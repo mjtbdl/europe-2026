@@ -58,8 +58,8 @@ button.warn{background:#b3261e;color:#fff;font-weight:600}
 @media(max-width:600px){#stats{display:none}}
 .flag{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0006;vertical-align:-1px;flex:none}
 /* side panel */
-#panel{position:fixed;top:calc(var(--st) + 46px);right:calc(var(--sr) + 6px);bottom:calc(var(--sb) + 6px);width:min(370px,52vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;transform:translateX(calc(100% + 20px));transition:transform .2s ease;z-index:6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-#panel.open{transform:none}
+#panel{position:fixed;top:calc(var(--st) + 46px);right:calc(var(--sr) + 6px);bottom:calc(var(--sb) + 6px);width:min(370px,52vw);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #000a;display:flex;flex-direction:column;transform:translateX(calc(100% + var(--sr) + 40px));visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s;z-index:6;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#panel.open{transform:none;visibility:visible;transition:transform .2s ease}
 #panel header{display:flex;align-items:center;gap:8px;padding:8px 8px 7px 14px;border-bottom:1px solid var(--line)}
 #panel header h2{font:700 19px/1 var(--head);letter-spacing:.05em;text-transform:uppercase;margin:0;flex:1}
 #pclose{min-height:32px}
