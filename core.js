@@ -1,0 +1,368 @@
+/* Europe 2026 — core: data, constants, state, geometry, paths, saving */
+'use strict';
+
+const START = { y: 2026, m: 11, d: 20 };      // 20 December 2026 (month is 0-based)
+const MEN = 4000;                              // soldiers in a full brigade
+const STACK = 6;                               // brigades per hex
+const TYPES = {
+  infantry:  { n: 'Infantry',        s: 'INF', atk: 6,  def: 10, spd: 1.0, org: 60, sup: 1.0, days: 45 },
+  mech:      { n: 'Mechanised',      s: 'MECH', atk: 9, def: 9,  spd: 1.8, org: 50, sup: 1.5, days: 75 },
+  armour:    { n: 'Armour',          s: 'ARM', atk: 16, def: 7,  spd: 1.8, org: 40, sup: 2.0, days: 100 },
+  artillery: { n: 'Artillery',       s: 'ART', atk: 14, def: 4,  spd: 0.9, org: 40, sup: 1.5, days: 75 },
+  sf:        { n: 'Special forces',  s: 'SF',  atk: 10, def: 9,  spd: 1.4, org: 70, sup: 1.0, days: 90 },
+};
+const TYPE_KEYS = Object.keys(TYPES);
+const TERRAIN = [
+  { n: 'Plains',    cost: 1.0, def: 1.0,  arm: 1.0 },
+  { n: 'Forest',    cost: 1.5, def: 1.25, arm: 0.7 },
+  { n: 'Hills',     cost: 1.5, def: 1.3,  arm: 0.8 },
+  { n: 'Mountains', cost: 2.5, def: 1.7,  arm: 0.5 },
+  { n: 'Marsh',     cost: 2.2, def: 1.4,  arm: 0.5 },
+  { n: 'City',      cost: 1.2, def: 1.8,  arm: 0.6 },
+];
+const DIFF = {
+  easy:   { n: 'Easy',   thr: 1.8, every: 6, miss: 0.25 },
+  normal: { n: 'Normal', thr: 1.4, every: 3, miss: 0.08 },
+  hard:   { n: 'Hard',   thr: 1.2, every: 1, miss: 0.0 },
+};
+const SPEEDS = [0, 6.6, 3.3, 1.6, 0.8, 0.3];   // real seconds per in-game day
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/* ---------------------------------------------------------------- static map */
+const M = {};          // filled by loadMap
+function b64(s, T) {
+  const bin = atob(s); const u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new T(u.buffer);
+}
+async function loadMap(onProgress) {
+  const res = await fetch('map.json');
+  if (!res.ok) throw new Error('map.json ' + res.status);
+  let text;
+  if (res.body && res.body.getReader) {
+    const rd = res.body.getReader(); const parts = []; let got = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onProgress && onProgress(got); }
+    const all = new Uint8Array(got); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; }
+    text = new TextDecoder().decode(all);
+  } else text = await res.text();
+  const d = JSON.parse(text);
+  Object.assign(M, {
+    cols: d.cols, rows: d.rows, HEX: d.hex, S: d.hex / Math.sqrt(3), DY: 1.5 * d.hex / Math.sqrt(3),
+    ctype: b64(d.ctype, Uint8Array), country: b64(d.country, Uint8Array), controller0: b64(d.controller, Uint8Array),
+    region: b64(d.region, Uint16Array), district: b64(d.district, Uint16Array), terrain: b64(d.terrain, Uint8Array),
+    pop: b64(d.pop, Uint32Array), flags: b64(d.flags, Uint8Array), countries: d.countries, regions: d.regions,
+    districts: d.districts, places: d.places, units0: d.units, wars0: d.wars,
+  });
+  M.N = M.cols * M.rows;
+  // neighbours (only playable)
+  const N = M.N, nb = new Int32Array(N * 6).fill(-1);
+  for (let i = 0; i < N; i++) {
+    if (M.ctype[i] !== 2) continue;
+    const r = (i / M.cols) | 0, c = i % M.cols;
+    const D = (r & 1) ? [[0, 1], [1, 1], [1, 0], [0, -1], [-1, 0], [-1, 1]] : [[0, 1], [1, 0], [1, -1], [0, -1], [-1, -1], [-1, 0]];
+    // order: E, SE, SW, W, NW, NE
+    for (let k = 0; k < 6; k++) {
+      const r2 = r + D[k][0], c2 = c + D[k][1];
+      if (r2 < 0 || r2 >= M.rows || c2 < 0 || c2 >= M.cols) continue;
+      const j = r2 * M.cols + c2;
+      if (M.ctype[j] === 2) nb[i * 6 + k] = j;
+    }
+  }
+  M.nb = nb;
+  // any-sea neighbour flag already in flags bit0 (coastal); playable list
+  const pl = []; for (let i = 0; i < N; i++) if (M.ctype[i] === 2) pl.push(i);
+  M.playable = Int32Array.from(pl);
+  // hex values for war score
+  M.value = new Float32Array(N);
+  for (const i of pl) M.value[i] = 1 + Math.min(40, M.pop[i] / 60000) + (M.terrain[i] === 5 ? 4 : 0) + ((M.flags[i] & 4) ? 40 : 0);
+  // terrain shares per country (home-ground bonus)
+  M.tshare = M.countries.map(() => new Float32Array(6));
+  for (const i of pl) M.tshare[M.country[i]][M.terrain[i]]++;
+  M.countries.forEach((c, ci) => { const t = M.tshare[ci]; const s = t.reduce((a, b) => a + b, 0) || 1; for (let k = 0; k < 6; k++) t[k] /= s; });
+  // place lookup for names
+  M.placeAt = new Map();
+  for (const p of M.places) { const o = M.placeAt.get(p.i); if (!o || o.p < p.p) M.placeAt.set(p.i, p); }
+  M.colRGB = M.countries.map(c => hexRGB(c.col));
+  M.baseCount = M.countries.length;
+  return M;
+}
+function hexRGB(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+function hx(i) { const r = (i / M.cols) | 0, c = i % M.cols; return c * M.HEX + (r & 1) * M.HEX / 2; }
+function hy(i) { return ((i / M.cols) | 0) * M.DY; }
+function worldToHex(x, y) {
+  const S = M.S;
+  const qf = (Math.sqrt(3) / 3 * x - y / 3) / S, rf = (2 / 3 * y) / S;
+  let X = qf, Z = rf, Y = -X - Z;
+  let rx = Math.round(X), ry = Math.round(Y), rz = Math.round(Z);
+  const dx = Math.abs(rx - X), dy = Math.abs(ry - Y), dz = Math.abs(rz - Z);
+  if (dx > dy && dx > dz) rx = -ry - rz; else if (dy > dz) ry = -rx - rz; else rz = -rx - ry;
+  const row = rz, col = rx + (rz - (rz & 1)) / 2;
+  if (row < 0 || row >= M.rows || col < 0 || col >= M.cols) return -1;
+  return row * M.cols + col;
+}
+function hexDist(a, b) { const dx = hx(a) - hx(b), dy = hy(a) - hy(b); return Math.sqrt(dx * dx + dy * dy) / M.HEX; }
+function hexName(i) {
+  const p = M.placeAt.get(i); if (p) return p.n;
+  const d = M.districts[M.district[i]]; return d ? d.n : '—';
+}
+function nearPlaceName(i) {
+  const p = M.placeAt.get(i); if (p) return p.n;
+  for (let k = 0; k < 6; k++) { const j = M.nb[i * 6 + k]; if (j >= 0 && M.placeAt.get(j)) return 'near ' + M.placeAt.get(j).n; }
+  const d = M.districts[M.district[i]]; return d ? d.n + ' district' : 'open country';
+}
+function cname(c) { return M.countries[c] ? M.countries[c].n : '—'; }
+
+/* ---------------------------------------------------------------- game state */
+let G = null;          // the whole game state (serialisable)
+function resetDynamic() {
+  M.countries.length = M.baseCount; M.colRGB.length = M.baseCount; M.tshare.length = M.baseCount;
+  for (const c of M.countries) delete c.dynHex;
+}
+function newGame(playerA3, diff) {
+  resetDynamic();
+  const nC = M.countries.length;
+  G = {
+    v: 1, day: 0, player: M.countries.findIndex(c => c.a3 === playerA3), diff: diff || 'normal', speed: 0,
+    owner: Uint8Array.from(M.country), ctrl: Uint8Array.from(M.controller0), integ: new Uint8Array(M.N),
+    occ: {},              // hex -> {c, d}
+    units: [], armies: [], wars: [], nextId: 1, log: [],
+    cs: M.countries.map((c, ci) => ({
+      mp: 0, cas: 0, exh: 0, queue: [], train: null,
+    })),
+    seed: 2026, created: Date.now(), msgSeen: {}, autoResearch: true,
+  };
+  for (let i = 0; i < M.N; i++) G.integ[i] = M.ctype[i] === 2 ? 100 : 0;
+  for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: -1027 });
+  for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(MEN * u.s), org: 1, exp: 0.25, ent: 0.4 });
+  // Russia and Ukraine have fought since 2022: veterans, worn, dug in
+  for (const u of G.units) {
+    const a3 = M.countries[u.c].a3;
+    if (a3 === 'RUS' || a3 === 'UKR') { u.exp = 0.5; u.ent = 0.8; u.men = Math.round(u.men * (a3 === 'UKR' ? 0.78 : 0.85)); }
+  }
+  M.countries.forEach((c, ci) => {
+    const army = G.units.filter(u => u.c === ci).reduce((a, u) => a + u.men, 0);
+    G.cs[ci].mp = Math.max(0, Math.round(c.pop * (c.a3 === 'UKR' || c.a3 === 'RUS' ? 0.03 : 0.02) - army)) + Math.round(c.res * 0.3);
+  });
+  const ru = cidx('RUS'), ua = cidx('UKR');
+  if (ru >= 0) G.cs[ru].exh = 35; if (ua >= 0) G.cs[ua].exh = 55;
+  Econ.init(); Pol.init(); Soc.init(); Events.init();
+  Ops.ensure(); Goals.ensure(); G.story = {};
+  Econ.monthly(true);   // calibrate output again now that unrest and sanctions exist, so starting GDP is the real one
+  logMsg('The game begins. Russia and Ukraine are at war; the rest of Europe is at peace, for now.', 'info');
+  return G;
+}
+const money = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return a >= 1000 ? s + '$' + (a / 1000).toFixed(2) + ' tn' : a >= 1 ? s + '$' + a.toFixed(a >= 100 ? 0 : 1) + ' bn' : s + '$' + Math.round(a * 1000) + ' m'; };
+function cidx(a3) { return M.countries.findIndex(c => c.a3 === a3); }
+function addUnit(c, t, h, o = {}) {
+  const T = TYPES[t];
+  const u = { id: G.nextId++, c, t, h, men: o.men ?? MEN, org: (o.org ?? 1) * T.org, exp: o.exp ?? 0, ent: o.ent ?? 0,
+    sup: 10, out: 0, ord: null, path: null, prog: 0, army: o.army ?? 0, sail: null, land: 0 };
+  G.units.push(u); return u;
+}
+function unitsAt(h) { return G.units.filter(u => u.h === h && !u.sail); }
+let unitIndex = null;   // hex -> [units], rebuilt each tick
+function rebuildIndex() {
+  unitIndex = new Map();
+  for (const u of G.units) { if (u.sail) continue; let a = unitIndex.get(u.h); if (!a) unitIndex.set(u.h, a = []); a.push(u); }
+}
+function uAt(h) { return (unitIndex && unitIndex.get(h)) || []; }
+
+/* ---------------------------------------------------------------- wars */
+function atWar(a, b) {
+  if (a === b || a === 255 || b === 255) return false;
+  for (const w of G.wars) if ((w.a === a && w.b === b) || (w.a === b && w.b === a)) return true;
+  return false;
+}
+function enemiesOf(c) { const e = []; for (const w of G.wars) { if (w.a === c) e.push(w.b); else if (w.b === c) e.push(w.a); } return e; }
+function findWar(a, b) { return G.wars.find(w => (w.a === a && w.b === b) || (w.a === b && w.b === a)); }
+
+/* ---------------------------------------------------------------- movement rules and paths */
+function canEnter(c, h) {
+  if (h < 0 || M.ctype[h] !== 2) return false;
+  const k = G.ctrl[h];
+  return k === c || atWar(c, k);
+}
+class Heap {
+  constructor() { this.a = []; }
+  push(p, v) { const a = this.a; a.push([p, v]); let i = a.length - 1; while (i > 0) { const j = (i - 1) >> 1; if (a[j][0] <= a[i][0]) break; [a[i], a[j]] = [a[j], a[i]]; i = j; } }
+  pop() { const a = this.a; const top = a[0]; const last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[i], a[m]] = [a[m], a[i]]; i = m; } } return top; }
+  get size() { return this.a.length; }
+}
+// A* path for country c from a to b. Through own and enemy (at war) hexes. Returns array of hexes (excluding a) or null.
+function findPath(c, a, b, maxNodes = 40000, ownOnly = false) {
+  if (a === b) return [];
+  if (!canEnter(c, b)) return null;
+  const g = new Map(), came = new Map(); const open = new Heap();
+  g.set(a, 0); open.push(hexDist(a, b), a); let n = 0;
+  while (open.size) {
+    const [, cur] = open.pop();
+    if (cur === b) break;
+    if (++n > maxNodes) return null;
+    const gc = g.get(cur);
+    for (let k = 0; k < 6; k++) {
+      const j = M.nb[cur * 6 + k]; if (j < 0) continue;
+      if (!canEnter(c, j)) continue;
+      const enemy = G.ctrl[j] !== c;
+      if (ownOnly && enemy && j !== b) continue;
+      const cost = TERRAIN[M.terrain[j]].cost + (enemy ? 1.5 : 0);
+      const ng = gc + cost;
+      if (!g.has(j) || ng < g.get(j)) { g.set(j, ng); came.set(j, cur); open.push(ng + hexDist(j, b), j); }
+    }
+  }
+  if (!came.has(b)) return null;
+  const p = []; let x = b; while (x !== a) { p.push(x); x = came.get(x); } p.reverse(); return p;
+}
+
+/* ---------------------------------------------------------------- supply */
+// per-country distance (in terrain-cost units) from a supply hub through own-controlled hexes
+const SUPPLY_RANGE = 40;   // in quarter terrain-cost units; home land moves supply almost freely (roads and rail)
+let supplyCache = new Map();   // c -> Uint8Array dist (255 = none)
+function supplyRange(c) { return Math.round(SUPPLY_RANGE * (1 + (G.ec ? techFx(c, 'supply') + 0.1 * planRamp(c, 'infra') : 0))); }
+function computeSupply(c) {
+  const N = M.N, dist = new Uint8Array(N).fill(255);
+  const open = new Heap();
+  for (const i of M.playable) {
+    if (G.ctrl[i] !== c) continue;
+    if (M.terrain[i] === 5 || (M.flags[i] & 4) || ((M.flags[i] & 2) && G.owner[i] === c)) {
+      if (G.owner[i] === c || G.integ[i] > 30 || (G.occ[i] && false)) { dist[i] = 0; open.push(0, i); }
+    }
+  }
+  while (open.size) {
+    const [d, cur] = open.pop(); if (d > dist[cur]) continue;
+    for (let k = 0; k < 6; k++) {
+      const j = M.nb[cur * 6 + k]; if (j < 0 || G.ctrl[j] !== c) continue;
+      const nd = d + (G.owner[j] === c && G.integ[j] >= 50 ? 1 : Math.round(TERRAIN[M.terrain[j]].cost * 4));
+      const q = Math.min(254, nd);
+      if (q < dist[j]) { dist[j] = q; open.push(q, j); }
+    }
+  }
+  supplyCache.set(c, dist);
+  return dist;
+}
+function inSupply(c, h) {
+  // brigades based in a friendly foreign country (not at war with it) are supplied by the host
+  const k = G.ctrl[h]; if (k !== c && !atWar(c, k)) return true;
+  let d = supplyCache.get(c);
+  if (!d) { if (!enemiesOf(c).length && c !== G.player) return true; d = computeSupply(c); }
+  const range = supplyRange(c);
+  if (d[h] <= range) return true;
+  for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && d[j] <= range - 4) return true; }
+  return false;
+}
+
+/* ---------------------------------------------------------------- dates, log */
+function dateOf(day) { const d = new Date(Date.UTC(START.y, START.m, START.d)); d.setUTCDate(d.getUTCDate() + day); return d; }
+function dateStr(day) { const d = dateOf(day); return d.getUTCDate() + ' ' + MONTHS[d.getUTCMonth()] + ' ' + d.getUTCFullYear(); }
+function logMsg(text, kind = 'info', hex = -1) {
+  G.log.unshift({ d: G.day, t: text, k: kind, h: hex });
+  if (G.log.length > 300) G.log.length = 300;
+  if (typeof UI !== 'undefined' && UI.onLog) UI.onLog(G.log[0]);
+}
+
+/* ---------------------------------------------------------------- random */
+function rnd() { // deterministic-ish LCG on G.seed
+  G.seed = (G.seed * 1664525 + 1013904223) >>> 0; return G.seed / 4294967296;
+}
+
+/* ---------------------------------------------------------------- save format */
+function u8b64(u) { let s = ''; const CH = 0x8000; for (let i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, u.subarray(i, i + CH)); return btoa(s); }
+const TA = { Uint8Array, Uint16Array, Int16Array, Uint32Array, Float32Array, Int32Array };
+function taReplacer(k, v) {
+  for (const n in TA) if (v instanceof TA[n]) return { __t: n, b: u8b64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
+  if (v instanceof Map) return { __m: [...v.entries()] };
+  return v;
+}
+function taReviver(k, v) {
+  if (v && typeof v === 'object' && v.__t && TA[v.__t]) {
+    const bin = atob(v.b); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return new TA[v.__t](u.buffer);
+  }
+  if (v && typeof v === 'object' && v.__m) return new Map(v.__m);
+  return v;
+}
+function serialize() {
+  const o = Object.assign({}, G);
+  o.units = G.units.map(u => [u.id, u.c, TYPE_KEYS.indexOf(u.t), u.h, Math.round(u.men), +u.org.toFixed(2), +u.exp.toFixed(3), +u.ent.toFixed(3),
+    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0]);
+  o.v = 2;
+  // large per-hex float arrays are stored for playable hexes only
+  const pk = a => { const out = new Float32Array(M.playable.length); for (let k = 0; k < M.playable.length; k++) out[k] = a[M.playable[k]]; return out; };
+  if (G.hm) o.hm = pk(G.hm); if (G.pop) o.pop = pk(G.pop); o.pk = 1;
+  return JSON.stringify(o, taReplacer);
+}
+function deserialize(s) {
+  const o = JSON.parse(s, taReviver);
+  const dec = (x) => { const bin = atob(x); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+  if (typeof o.owner === 'string') { o.owner = dec(o.owner); o.ctrl = dec(o.ctrl); o.integ = dec(o.integ); }
+  if (o.pk) { const un = a => { const out = new Float32Array(M.N); for (let k = 0; k < M.playable.length; k++) out[M.playable[k]] = a[k]; return out; }; if (o.hm) o.hm = un(o.hm); if (o.pop) o.pop = un(o.pop); delete o.pk; }
+  o.units = o.units.map(a => ({ id: a[0], c: a[1], t: TYPE_KEYS[a[2]], h: a[3], men: a[4], org: a[5], exp: a[6], ent: a[7], sup: a[8], out: a[9],
+    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0 }));
+  return o;
+}
+// after loading a save: rebuild dynamic countries and fill in systems missing from older saves
+function afterLoad() {
+  resetDynamic();
+  if (G.extraC && G.extraC.length) restoreExtraCountries();
+  if (!G.ec) Econ.init();
+  if (!G.dip) Pol.init();
+  if (!G.so) Soc.init();
+  if (!G.ev) Events.init();
+  if (!G.pop) G.pop = Float32Array.from(M.pop);
+  Events.ensure(); Ops.ensure(); Goals.ensure();
+}
+async function packString(s) {
+  try {
+    if (typeof CompressionStream === 'undefined') return 'J' + s;
+    const cs = new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'));
+    const buf = new Uint8Array(await new Response(cs).arrayBuffer());
+    return 'Z' + u8b64(buf);
+  } catch (e) { return 'J' + s; }
+}
+async function unpackString(p) {
+  if (p[0] === 'J') return p.slice(1);
+  const bin = atob(p.slice(1)); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const ds = new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(ds).text();
+}
+const SAVE_KEY = 'eu2026-save-v1';
+const Save = {
+  db: null, uid: null, cloudState: 'connecting', lastCloud: 0, lastLocal: 0, busy: false,
+  async init() {
+    try {
+      if (!window.claude || !window.claude.use) { this.cloudState = 'off'; return; }
+      const [db, user] = await Promise.all([window.claude.use('db'), window.claude.use('user')]);
+      if (!db || !user) { this.cloudState = 'off'; UI.refreshSaveState(); return; }
+      this.uid = await user.id(); this.db = db; this.cloudState = 'ready'; UI.refreshSaveState();
+    } catch (e) { this.cloudState = 'off'; UI.refreshSaveState(); }
+  },
+  docRef() { return this.db.doc('data/users/' + this.uid + '/save-main'); },
+  async readCloud() {
+    if (!this.db) return null;
+    try {
+      const snap = await withTimeout(this.docRef().get(), 10000);
+      if (!snap || !snap.exists) return null;
+      return snap.data();
+    } catch (e) { return null; }
+  },
+  readLocal() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
+  async save(opts = {}) {
+    if (!G || this.busy) return;
+    this.busy = true;
+    try {
+      const data = await packString(serialize());
+      const rec = { t: Date.now(), day: G.day, player: G.player, data };
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(rec)); this.lastLocal = rec.t; } catch (e) { }
+      lastSnapshot = rec;
+      if (this.db && (opts.cloud !== false)) {
+        try { await withTimeout(this.docRef().set(rec), 15000); this.lastCloud = rec.t; this.cloudState = 'ready'; }
+        catch (e) { this.cloudState = navigator.onLine === false ? 'offline' : 'error'; }
+      }
+    } finally { this.busy = false; UI.refreshSaveState(); }
+  },
+  async clear() {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) { }
+    if (this.db) { try { await withTimeout(this.docRef().delete(), 8000); } catch (e) { } }
+  },
+};
+let lastSnapshot = null;
+function withTimeout(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]); }
