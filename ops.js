@@ -185,7 +185,7 @@ const GOALS = {
     reward: 'A full intelligence picture of them for a year', win(c, d) { (G.intel = G.intel || {})[d.t] = G.day + 365; } },
   order: { n: 'Restore order', days: 300,
     setup(c) { const byR = new Map(); for (const h of M.playable) if (G.owner[h] === c && G.ctrl[h] === c) { const r = M.region[h]; const o = byR.get(r) || [0, 0]; o[0] += G.unrest[h]; o[1]++; byR.set(r, o); } let best = -1, bu = 28; for (const [r, o] of byR) if (o[1] >= 3 && o[0] / o[1] > bu) { bu = o[0] / o[1]; best = r; } return best >= 0 ? { r: best, from: bu } : null; },
-    text: d => `Bring unrest in ${M.regions[d.r].n} under 15 (now ${Math.round(regionUnrest(G.player, d.r))})`, hint: 'Programmes there, minority rights, stability',
+    text: d => `Bring unrest in ${M.regions[d.r].n} under 15 (now ${Math.round(regionUnrest(G.player, d.r))})`, hint: 'An investment programme there, a state of emergency, the National unity plan, higher stability',
     prog: (c, d) => (d.from - regionUnrest(c, d.r)) / (d.from - 15),
     reward: 'Stability +3 and faster integration there', win(c, d) { stab(c, 3); for (const h of M.playable) if (M.region[h] === d.r && G.owner[h] === c) G.integ[h] = Math.min(100, G.integ[h] + 15); } },
   hold: { n: 'Hold the line', days: 120, atEnd: true,

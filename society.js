@@ -22,6 +22,9 @@ const Soc = {
   },
   minorityShare(c) { let n = 0, m = 0; const nat = natCul(c); for (const h of M.playable) if (G.owner[h] === c) { n++; if (M.cul1[h] !== nat) m++; } return n ? m / n : 0; },
   unrestTick(init) {
+    // investment calms a place while it runs: district programmes most, national ones a little
+    const calm = new Int8Array(M.N);
+    if (G.ec) for (let c = 0; c < NC(); c++) { const e = G.ec[c]; if (!e || !e.progs) continue; for (const p of e.progs) if (p.left > 0 && p.hexes) { const v = p.scope === 'district' ? 10 : p.scope === 'region' ? 8 : 2; for (const h of p.hexes) if (calm[h] < v) calm[h] = v; } }
     for (const h of M.playable) {
       const c = G.ctrl[h], o = G.owner[h], so = G.so[c]; if (!so) continue;
       const nat = natCul(c);
@@ -35,6 +38,7 @@ const Soc = {
       const e = G.ec && G.ec[c]; if (e) t += Math.max(0, e.infl - 8) * 0.4;
       if (battles.has(h)) t += 15;
       if (so.ohal > 0) t -= 15;
+      t -= calm[h];
       if (hasPlan(c, 'unity')) t -= 8 * planRamp(c, 'unity');
       if (so.grp[7] < 0 && M.cul1[h] !== nat) t += -so.grp[7] / 5;
       t = Math.max(0, Math.min(100, t));
