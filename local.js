@@ -34,7 +34,7 @@ const Local = {
     if (s >= 100) c2 = c1;
     M.cul1[h] = c1; M.cul2[h] = c2; M.csh[h] = s; G.culx[h] = [c1, c2, s];
   },
-  hexes(c, scope, area) { return M.playable.filter(h => G.owner[h] === c && (scope === 'district' ? M.district[h] === area : M.region[h] === area)); },
+  hexes(c, scope, area) { return ownHexes(c).filter(h => G.owner[h] === c && (scope === 'district' ? M.district[h] === area : M.region[h] === area)); },
   minority(c, r) { const nat = natCul(c); const hs = this.hexes(c, 'region', r); if (!hs.length) return 0; return hs.filter(h => M.cul1[h] !== nat || (M.cul2[h] !== nat && M.csh[h] < 90)).length / hs.length; },
   active(c, kind, area) { return (G.local || []).find(m => m.c === c && m.k === kind && m.a === area); },
   add(c, kind, scope, area) {
@@ -69,7 +69,7 @@ const Local = {
   build() {
     this.ensure();
     const m = LOCALMOD = new Int8Array(M.N);
-    for (const x of G.local) { const L = LOCAL[x.k]; if (!L.unrest) continue; for (const h of M.playable) if (G.owner[h] === x.c && (x.s === 'district' ? M.district[h] === x.a : M.region[h] === x.a)) m[h] = Math.max(-60, Math.min(60, m[h] + L.unrest)); }
+    for (const x of G.local) { const L = LOCAL[x.k]; if (!L.unrest) continue; for (const h of ownHexes(x.c)) if (G.owner[h] === x.c && (x.s === 'district' ? M.district[h] === x.a : M.region[h] === x.a)) m[h] = Math.max(-60, Math.min(60, m[h] + L.unrest)); }
     // brigades standing in a place calm it, a little around it too
     for (const u of G.units) { if (u.sail || G.owner[u.h] !== u.c) continue; m[u.h] -= 10; for (let q = 0; q < 6; q++) { const j = M.nb[u.h * 6 + q]; if (j >= 0 && G.owner[j] === u.c && m[j] > -30) m[j] -= 4; } }
   },
@@ -88,7 +88,7 @@ const Local = {
     // AI governments use the same tools where unrest runs high
     for (let c = 0; c < NC(); c++) {
       if (c === G.player || !G.ec[c] || rnd() > 0.25) continue;
-      const by = new Map(); for (const h of M.playable) if (G.owner[h] === c) { const o = by.get(M.region[h]) || { s: 0, n: 0 }; o.s += G.unrest[h]; o.n++; by.set(M.region[h], o); }
+      const by = new Map(); for (const h of ownHexes(c)) if (G.owner[h] === c) { const o = by.get(M.region[h]) || { s: 0, n: 0 }; o.s += G.unrest[h]; o.n++; by.set(M.region[h], o); }
       for (const [r, o] of by) {
         if (o.n < 2 || o.s / o.n < 45) continue;
         const gov = G.pol[c].gov, fam = Pol.fam(c), mino = this.minority(c, r) >= 0.3;

@@ -76,8 +76,7 @@ const Society2 = {
 };
 
 (function () {
-  const mon = Soc.monthly.bind(Soc);
-  Soc.monthly = function (init) { const r = mon(init); if (!init) Society2.monthly(); return r; };
+  onDay(26, () => { if (G.so) Society2.monthly(); });
 })();
 
 // the player can back a side in someone else's civil war

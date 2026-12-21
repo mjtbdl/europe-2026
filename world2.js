@@ -62,7 +62,7 @@ const AMB = {
   NLD: { k: 'economy', text: 'Trade with all of Europe: grow the economy by 25%.' },
 };
 const AIMS = {
-  conquest: { n: 'Conquer', d: 'Control a quarter of all land on the map.', prog: c => myHexCount(c) / Math.max(1, M.playable.length) / 0.25 },
+  conquest: { n: 'Conquer', d: 'Control a quarter of all land on the map.', prog: c => ctrlHexes(c).length / Math.max(1, M.playable.length) / 0.25 },
   bloc: { n: 'Lead a bloc', d: 'Found or lead a bloc with 8 or more members.', prog: c => Math.max(0, ...G.dip.blocs.filter(b => b.members[0] === c || b.founder === c).map(b => b.members.length / 8)) },
   economy: { n: 'Top economy', d: 'Have Europe\'s largest economy for two years in a row.', prog: c => Math.min(1, (G.aim.topDays || 0) / 730) },
   ambition: { n: 'National ambition', d: 'Fulfil your national ambition.', prog: c => Ambition.progress(c) },
@@ -295,8 +295,9 @@ const Ambition = {
   text(c) { const a = G.amb && G.amb[c]; return a ? a.text : 'Keep the country safe and growing.'; },
   beaten(c, t) { let n = 0, lost = 0; for (const h of M.playable) if (M.country[h] === t) { n++; if (G.owner[h] === c) lost++; } return n ? lost / n : 0; },
   inCamp(c, t) { return Pol.allied(c, t) || (G.client && G.client[t] === c) || this.beaten(c, t) >= 0.2 || (t < NC() && M.countries[t].hexes <= 0 && M.playable.some(h => M.country[h] === t && G.owner[h] === c)); },
-  // how far along the ambition is, 0..1
-  progress(c) {
+  // how far along the ambition is, 0..1 (worked out at most once a day per country)
+  progress(c) { const m = (this._m = this._m && this._m.day === G.day && this._m.g === G ? this._m : { day: G.day, g: G, v: {} }); if (m.v[c] == null) m.v[c] = this.calc(c); return m.v[c]; },
+  calc(c) {
     const a = G.amb && G.amb[c]; if (!a || !G.ec[c]) return 0;
     switch (a.k) {
       case 'bloc': return Math.min(1, AIMS.bloc.prog(c));
@@ -318,6 +319,7 @@ const Ambition = {
     this.ensure(); const P = G.player;
     for (const k in G.amb) {
       const a = G.amb[k], c = +k; if (!G.ec[c] || M.countries[c].hexes <= 0) continue;
+      if (c !== P && (c + Math.floor(G.day / 30)) % 6 !== 0) continue;
       if (!a.done && this.progress(c) >= 1) {
         a.done = G.day;
         if (c === P || AMB[M.countries[c].a3]) logMsg(`${cname(c)} fulfils its national ambition`, c === P ? 'good' : 'info', M.countries[c].cap);
@@ -447,7 +449,8 @@ SPY_DAYS.stir = 50;
   };
   // monthly diplomacy runs the world's new layers too
   const mon = Pol.monthly.bind(Pol);
-  Pol.monthly = function () { World2.ensure(); mon(); World2.monthly(); };
+  Pol.monthly = function () { World2.ensure(); mon(); };
+  onDay(11, () => { if (G.dip) { World2.ensure(); World2.monthly(); } });
 })();
 
 // how relations got where they are, for the diplomacy window

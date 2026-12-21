@@ -225,7 +225,8 @@ const Parties = {
   // reformers run cheaper programmes
   if (Econ.startProg) { const sp = Econ.startProg.bind(Econ); Econ.startProg = function (c, ...a) { const p = sp(c, ...a); if (p && Parties.has(c, 'Reformer')) p.cost *= 0.9; return p; }; }
   const mon = Pol.monthly.bind(Pol);
-  Pol.monthly = function () { mon(); Parties.monthly(); };
+  Pol.monthly = function () { mon(); };
+  onDay(21, () => { if (G.pol) Parties.monthly(); });
 })();
 
 /* ---------------------------------------------------------------- goals from the government, the groups and the situation */

@@ -129,8 +129,7 @@ const PEACE = {
     }
     return acc(from, to, kind);
   };
-  const mon = Soc.monthly.bind(Soc);
-  Soc.monthly = function (init) { const r = mon(init); if (!init) Mil2.monthly(); return r; };
+  onDay(16, () => { if (G.so) Mil2.monthly(); });
   // battles teach commanders: mark brigades that fought this month
   const rb = resolveBattles;
   resolveBattles = function () { rb(); for (const b of battles.values()) for (const id of [...b.att, ...b.def]) { const u = G.units.find(x => x.id === id); if (u) u._foughtM = 1; } };

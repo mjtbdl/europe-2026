@@ -167,6 +167,17 @@ function rebuildIndex() {
   for (const u of G.units) { if (u.sail) continue; let a = unitIndex.get(u.h); if (!a) unitIndex.set(u.h, a = []); a.push(u); }
 }
 function uAt(h) { return (unitIndex && unitIndex.get(h)) || []; }
+// hexes by controller and by owner, rebuilt once a day (and when countries are added)
+let _hl = { day: -1, g: null, n: 0, ctrl: [], own: [] };
+function hexLists() {
+  if (_hl.day === G.day && _hl.g === G && _hl.n === M.countries.length) return _hl;
+  const n = M.countries.length, ctrl = Array.from({ length: n }, () => []), own = Array.from({ length: n }, () => []);
+  for (const h of M.playable) { const a = ctrl[G.ctrl[h]]; if (a) a.push(h); const b = own[G.owner[h]]; if (b) b.push(h); }
+  _hl = { day: G.day, g: G, n, ctrl, own }; return _hl;
+}
+function ctrlHexes(c) { return hexLists().ctrl[c] || []; }
+function ownHexes(c) { return hexLists().own[c] || []; }
+function hexListsDirty() { _hl.day = -1; }
 
 /* ---------------------------------------------------------------- wars */
 function atWar(a, b) {
@@ -219,10 +230,11 @@ function findPath(c, a, b, maxNodes = 40000, ownOnly = false) {
 const SUPPLY_RANGE = 40;   // in quarter terrain-cost units; home land moves supply almost freely (roads and rail)
 let supplyCache = new Map();   // c -> Uint8Array dist (255 = none)
 function supplyRange(c) { return Math.round(SUPPLY_RANGE * (1 + (G.ec ? techFx(c, 'supply') + 0.1 * planRamp(c, 'infra') : 0))); }
+const supplyBuf = new Map();
 function computeSupply(c) {
-  const N = M.N, dist = new Uint8Array(N).fill(255);
+  const N = M.N; let dist = supplyBuf.get(c); if (!dist || dist.length !== N) { dist = new Uint8Array(N); supplyBuf.set(c, dist); } dist.fill(255);
   const open = new Heap();
-  for (const i of M.playable) {
+  for (const i of ctrlHexes(c)) {
     if (G.ctrl[i] !== c) continue;
     if (M.terrain[i] === 5 || (M.flags[i] & 4) || ((M.flags[i] & 2) && G.owner[i] === c)) {
       if (G.owner[i] === c || G.integ[i] > 30 || (G.occ[i] && false)) { dist[i] = 0; open.push(0, i); }

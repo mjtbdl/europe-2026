@@ -205,5 +205,6 @@ OPX.regime = {
     return decl(a, b, opts);
   };
   const mon = Pol.monthly.bind(Pol);
-  Pol.monthly = function () { mon(); Regime.monthly(); };
+  Pol.monthly = function () { mon(); };
+  onDay(14, () => { if (G.pol) Regime.monthly(); });
 })();

@@ -113,7 +113,7 @@ function withdrawFromSalients(c, units, D) {
 }
 function frontHexes(c, enemies) {
   const es = new Set(enemies); const out = [];
-  for (const i of M.playable) {
+  for (const i of ctrlHexes(c)) {
     if (G.ctrl[i] !== c) continue;
     for (let k = 0; k < 6; k++) { const j = M.nb[i * 6 + k]; if (j >= 0 && es.has(G.ctrl[j])) { out.push(i); break; } }
   }

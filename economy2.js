@@ -49,7 +49,7 @@ const Econ2 = {
       // AI: lines follow the situation
       if (c !== G.player && rnd() < 0.1) { const war = enemiesOf(c).length > 0 || (G.aiPlan && G.aiPlan[c]); this.setLines(c, war ? { mil: 0.35, cons: 0.4, exp: 0.25 } : { mil: 0.15, cons: 0.5, exp: 0.35 }); }
       // AI redraws integrated land into its own districts now and then
-      if (c !== G.player && rnd() < 0.05) for (const h of M.playable) if (G.owner[h] === c && this.canRedraw(c, h)) { this.redraw(c, h, this.redrawTarget(c, h)); break; }
+      if (c !== G.player && rnd() < 0.05) for (const h of ownHexes(c)) if (G.owner[h] === c && this.canRedraw(c, h)) { this.redraw(c, h, this.redrawTarget(c, h)); break; }
     }
   },
   // export growth, read by the economy each month
@@ -85,8 +85,7 @@ const Econ2 = {
 };
 
 (function () {
-  const mon = Soc.monthly.bind(Soc);
-  Soc.monthly = function (init) { const r = mon(init); if (!init) Econ2.monthly(); return r; };
+  onDay(6, () => { if (G.so) Econ2.monthly(); });
   const ld = Local.load.bind(Local), rs = Local.reset.bind(Local);
   Local.load = function () { ld(); Econ2.load(); };
   Local.reset = function () { rs(); Econ2.reset(); };

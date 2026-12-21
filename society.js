@@ -145,7 +145,7 @@ const Soc = {
   rebelCheck(c) {
     // regions with very high unrest rise up
     const byR = new Map();
-    for (const h of M.playable) if (G.ctrl[h] === c && G.owner[h] === c) { const r = M.region[h]; const o = byR.get(r) || { s: 0, n: 0, hs: [] }; o.s += G.unrest[h]; o.n++; if (G.unrest[h] >= 70) o.hs.push(h); byR.set(r, o); }
+    for (const h of ctrlHexes(c)) if (G.ctrl[h] === c && G.owner[h] === c) { const r = M.region[h]; const o = byR.get(r) || { s: 0, n: 0, hs: [] }; o.s += G.unrest[h]; o.n++; if (G.unrest[h] >= 70) o.hs.push(h); byR.set(r, o); }
     const so = G.so[c];
     for (const [r, o] of byR) {
       const avg = o.s / o.n;

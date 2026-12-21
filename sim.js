@@ -1,6 +1,9 @@
 /* Europe 2026 — simulation: one in-game day per tick */
 'use strict';
 
+// systems that run once a month on their own day of the month
+const DAYHOOKS = {};
+function onDay(d, f) { (DAYHOOKS[d] = DAYHOOKS[d] || []).push(f); }
 let battles = new Map();   // target hex -> {att:[ids], def:[ids], R, days}
 let dirtyMap = true;       // hex data changed -> re-upload texture
 const FX = { flips: [] };
@@ -61,14 +64,21 @@ function battleOdds(att, target, defs) {
   return { A, D, R: A / Math.max(0.25, D) };
 }
 
+const supplyAge = new Map();
 function tickDay() {
   G.day++;
   rebuildIndex();
   supplyCache = new Map();
-  // supply maps for countries at war and the player (others are at home and supplied)
+  // supply maps for countries at war and the player (others are at home and supplied):
+  // rebuilt when the land a country holds changes, otherwise every few days
   const touched = new Set([G.player]);
   for (const w of G.wars) { touched.add(w.a); touched.add(w.b); }
-  for (const c of touched) computeSupply(c);
+  hexListsDirty();
+  for (const c of touched) {
+    const n = ctrlHexes(c).length, s = supplyAge.get(c);
+    if (s && s.g === G && s.n === n && G.day - s.day < 4 && G.day >= s.day && supplyBuf.get(c)) supplyCache.set(c, supplyBuf.get(c));
+    else { computeSupply(c); supplyAge.set(c, { g: G, n, day: G.day }); }
+  }
 
   // ---- supply status
   for (const u of G.units) {
@@ -219,6 +229,7 @@ function tickDay() {
     }
     if (G.day > 5) Save.save({ cloud: dateOf(G.day).getUTCMonth() % 3 === 0 });
   }
+  { const hk = DAYHOOKS[dateOf(G.day).getUTCDate()]; if (hk) for (const f of hk) { try { f(); } catch (e) { console.error('hook', e); } } }
   rebuildIndex();
 }
 
