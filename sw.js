@@ -1,5 +1,5 @@
 // Europe 2026: keeps the game on the phone so it opens without internet
-const CACHE = 'eu2026-51748a36ce';
+const CACHE = 'eu2026-e64c21add5';
 const FILES = ["./", "index.html", "core.js", "world.js", "sim.js", "ai.js", "render.js", "econ.js", "politics.js", "society.js", "events.js", "ops.js", "ui.js", "ui2.js", "map.json", "world.json", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-180.png"];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });

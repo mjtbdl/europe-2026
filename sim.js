@@ -29,14 +29,14 @@ function techDef(u) {
 }
 function attackPower(u, target) {
   const T = typeOf(u), tr = TERRAIN[M.terrain[target]];
-  let p = T.atk * eff(u) * homeBonus(u.c, target) * techAtk(u);
+  let p = T.atk * eff(u) * homeBonus(u.c, target) * techAtk(u) * (1 + 0.3 * ((u.tx && u.tx[M.terrain[target]]) || 0)) * (typeof genMul === 'function' ? genMul(u, target, true) : 1);
   if (u.t === 'armour' || u.t === 'mech') p *= u.t === 'armour' ? tr.arm : (1 + tr.arm) / 2;
   if (u.land > 0) p *= 0.55;   // landing from the sea
   return p;
 }
 function defendPower(u) {
   const T = typeOf(u);
-  return T.def * eff(u) * (1 + u.ent) * homeBonus(u.c, u.h) * (u.land > 0 ? 0.7 : 1) * techDef(u);
+  return T.def * eff(u) * (1 + u.ent) * homeBonus(u.c, u.h) * (u.land > 0 ? 0.7 : 1) * techDef(u) * (1 + 0.3 * ((u.tx && u.tx[M.terrain[u.h]]) || 0)) * (typeof genMul === 'function' ? genMul(u, u.h, false) : 1);
 }
 function unitPower(u) { return (typeOf(u).atk + typeOf(u).def) / 2 * eff(u); }
 
@@ -56,6 +56,8 @@ function battleOdds(att, target, defs) {
     for (const u of uAt(j)) if (u.t === 'artillery' && u.ord && u.ord.k === 'support' && u.c === defs[0].c) D += 0.5 * attackPower(u, target);
   }
   D *= TERRAIN[M.terrain[target]].def * 1.1;
+  // guerrillas: rebels fight best in forests, hills, mountains and marsh
+  if (defs.length && M.countries[defs[0].c].kind === 'rebel' && M.terrain[target] >= 1 && M.terrain[target] <= 4) D *= 1.4;
   return { A, D, R: A / Math.max(0.25, D) };
 }
 
@@ -181,7 +183,7 @@ function tickDay() {
     cs.mp += c.pop * law * (1 + (G.ec ? techFx(ci, 'mp') : 0)) / (20 * 365);
     if (cs.queue.length) {
       const slots = trainingSlots(ci);
-      const speed = 1 + (G.ec ? techFx(ci, 'train') + 0.33 * planRamp(ci, 'military') : 0);
+      const speed = 1 + (G.ec ? techFx(ci, 'train') + 0.33 * planRamp(ci, 'military') : 0) + (G.boost && G.boost[ci] && G.boost[ci].train > G.day ? 0.25 : 0);
       for (let s = 0; s < Math.min(slots, cs.queue.length); s++) {
         const q = cs.queue[s]; q.left -= speed;
       }
@@ -314,14 +316,14 @@ function resolveBattles() {
     const days = old ? old.days + 1 : 1;
     const rF = () => 0.85 + 0.3 * rnd();
     // modern war favours the defender: attackers bleed more, even when they win
-    const dLoss = 4.5 * Math.pow(R, 0.7), aLoss = 6 * Math.pow(1 / R, 0.8);
+    const dLoss = 4.5 * Math.pow(R, 0.7), aLoss = 6 * Math.pow(1 / R, 0.8); let casD = 0, casA = 0; const ter = M.terrain[t];
     for (const u of engagedD) {
       u.org -= dLoss * rF(); const m = MEN * 0.0045 * Math.pow(R, 0.7) * rF() * (u.men / MEN);
-      u.men -= m; G.cs[u.c].cas += m; u._fought = true; u.exp = Math.min(1, u.exp + 0.004);
+      u.men -= m; G.cs[u.c].cas += m; u._fought = true; u.exp = Math.min(1, u.exp + 0.004); casD += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
     }
     for (const u of att) {
       u.org -= aLoss * rF(); const m = MEN * 0.008 * Math.pow(1 / R, 0.6) * rF() * (u.men / MEN);
-      u.men -= m; G.cs[u.c].cas += m; u._fought = true; u.exp = Math.min(1, u.exp + 0.004); u.ent = 0;
+      u.men -= m; G.cs[u.c].cas += m; u._fought = true; u.exp = Math.min(1, u.exp + 0.004); u.ent = 0; casA += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
     }
     // artillery supporting takes light wear
     for (let k = 0; k < 6; k++) { const j = M.nb[t * 6 + k]; if (j < 0) continue; for (const u of uAt(j)) if (u.t === 'artillery' && u.ord && u.ord.k === 'support') { u.org -= 1; u._fought = true; } }
@@ -345,7 +347,7 @@ function resolveBattles() {
       continue;
     }
     for (const u of att) if (u.org <= typeOf(u).org * 0.12) { u.ord = null; if (u.landing) { u.landing = false; retreatOrSurrender(u, t, []); } }
-    next.set(t, { att: att.map(u => u.id), def: defs.map(u => u.id), R, days, ac: b.c, dc: defs[0].c });
+    next.set(t, { att: att.map(u => u.id), def: defs.map(u => u.id), R, days, ac: b.c, dc: defs[0].c, casA: (old ? old.casA || 0 : 0) + casA, casD: (old ? old.casD || 0 : 0) + casD });
   }
   battles = next;
   G.units = G.units.filter(u => !u._dead);
@@ -442,7 +444,7 @@ function makePeace(a, b, kind) {
     if (kind === 'white') { G.ctrl[i] = o; }
     else if (kind === 'claim') {
       const reg = w.cb;
-      if (c === w.attacker && M.region[i] === reg) { G.owner[i] = c; G.integ[i] = 0; moved++; } else G.ctrl[i] = o;
+      if (c === w.attacker && (w.cbo ? cbHas(w.cbo, i) : M.region[i] === reg)) { G.owner[i] = c; G.integ[i] = 0; moved++; } else G.ctrl[i] = o;
     }
     else { G.owner[i] = c; G.integ[i] = 0; moved++; }
   }

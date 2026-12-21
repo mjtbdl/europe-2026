@@ -40,6 +40,7 @@ const AI = {
       if (a.mode === 'front' || a.mode === 'offensive') {
         if (!atWar(P, a.enemy)) { a.mode = 'none'; UI.notify(`${a.name}: no longer at war with ${cname(a.enemy)}; holding position`, 'info'); continue; }
         let front = frontHexes(P, [a.enemy]);
+        if (a.zone && a.mode === 'front') { const z = new Set(a.zone); const f2 = front.filter(h => z.has(h)); if (f2.length) front = f2; }
         if (a.mode === 'offensive') {
           if (G.ctrl[a.target] === P) { a.mode = 'front'; UI.notify(`${a.name} reached its objective ${nearPlaceName(a.target)}`, 'good', a.target); logMsg(`${a.name} reached ${nearPlaceName(a.target)}`, 'good', a.target); continue; }
           front.sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target));

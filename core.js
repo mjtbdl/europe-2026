@@ -145,6 +145,7 @@ function newGame(playerA3, diff) {
   });
   const ru = cidx('RUS'), ua = cidx('UKR');
   if (ru >= 0) G.cs[ru].exh = 35; if (ua >= 0) G.cs[ua].exh = 55;
+  Local.reset();
   Econ.init(); Pol.init(); Soc.init(); Events.init();
   Ops.ensure(); Goals.ensure(); G.story = {};
   Econ.monthly(true);   // calibrate output again now that unrest and sanctions exist, so starting GDP is the real one
@@ -266,7 +267,7 @@ function rnd() { // deterministic-ish LCG on G.seed
 
 /* ---------------------------------------------------------------- save format */
 function u8b64(u) { let s = ''; const CH = 0x8000; for (let i = 0; i < u.length; i += CH) s += String.fromCharCode.apply(null, u.subarray(i, i + CH)); return btoa(s); }
-const TA = { Uint8Array, Uint16Array, Int16Array, Uint32Array, Float32Array, Int32Array };
+const TA = { Uint8Array, Uint16Array, Int16Array, Uint32Array, Float32Array, Int32Array, Int8Array };
 function taReplacer(k, v) {
   for (const n in TA) if (v instanceof TA[n]) return { __t: n, b: u8b64(new Uint8Array(v.buffer, v.byteOffset, v.byteLength)) };
   if (v instanceof Map) return { __m: [...v.entries()] };
@@ -283,7 +284,7 @@ function taReviver(k, v) {
 function serialize() {
   const o = Object.assign({}, G);
   o.units = G.units.map(u => [u.id, u.c, TYPE_KEYS.indexOf(u.t), u.h, Math.round(u.men), +u.org.toFixed(2), +u.exp.toFixed(3), +u.ent.toFixed(3),
-    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0]);
+    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0]);
   o.v = 2;
   // large per-hex float arrays are stored for playable hexes only
   const pk = a => { const out = new Float32Array(M.playable.length); for (let k = 0; k < M.playable.length; k++) out[k] = a[M.playable[k]]; return out; };
@@ -296,7 +297,7 @@ function deserialize(s) {
   if (typeof o.owner === 'string') { o.owner = dec(o.owner); o.ctrl = dec(o.ctrl); o.integ = dec(o.integ); }
   if (o.pk) { const un = a => { const out = new Float32Array(M.N); for (let k = 0; k < M.playable.length; k++) out[M.playable[k]] = a[k]; return out; }; if (o.hm) o.hm = un(o.hm); if (o.pop) o.pop = un(o.pop); delete o.pk; }
   o.units = o.units.map(a => ({ id: a[0], c: a[1], t: TYPE_KEYS[a[2]], h: a[3], men: a[4], org: a[5], exp: a[6], ent: a[7], sup: a[8], out: a[9],
-    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0 }));
+    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null }));
   return o;
 }
 // after loading a save: rebuild dynamic countries and fill in systems missing from older saves
@@ -308,7 +309,13 @@ function afterLoad() {
   if (!G.so) Soc.init();
   if (!G.ev) Events.init();
   if (!G.pop) G.pop = Float32Array.from(M.pop);
-  Events.ensure(); Ops.ensure(); Goals.ensure();
+  Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load();
+  // older saves: party leaders with names
+  for (let c = 0; c < NC(); c++) {
+    const p = G.pol && G.pol[c]; if (!p) continue; const real = PARTY_LEADERS[M.countries[c].w.a3] || {};
+    p.parties.forEach((x, i) => { if (x.n === 'Others' || x.ln) return; x.ln = i === p.lead && !/^Leader of /.test(p.leader.n) ? p.leader.n : (real[x.n] || makeName(c)); });
+    if (/^Leader of /.test(p.leader.n)) p.leader.n = (p.parties[p.lead] || {}).ln || makeName(c);
+  }
 }
 async function packString(s) {
   try {

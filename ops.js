@@ -62,7 +62,7 @@ const Ops = {
       case 'law': return `Parliament debates: ${LAWS[o.to].n}`;
       case 'merc': return 'Mercenary brigade on its way';
       case 'proj': return `${PROJECTS[o.p].n} at ${nearPlaceName(o.h)}`;
-      case 'refer': { const cl = G.dip.claims.find(x => x.id === o.cl); return `Referendum in ${cl ? M.regions[cl.region].n : 'the region'}`; }
+      case 'refer': { const cl = G.dip.claims.find(x => x.id === o.cl); return `Referendum in ${cl ? claimName(cl) : 'the region'}`; }
       case 'peace': return `Peace talks with ${cname(t)}`;
       case 'retort': return `${cname(t)} is deciding how to answer`;
       default: return o.k;
@@ -129,8 +129,8 @@ const Ops = {
     if (o.k === 'refer') {
       const cl = G.dip.claims.find(x => x.id === o.cl); if (!cl) return;
       const r = Pol.referendum(cl); dirtyMap = true;
-      if (r.ok) this.say(o, `Referendum passed in ${M.regions[cl.region].n} (${Math.round(r.share || 0)}% of our people there). The land you hold is annexed.`, 'good');
-      else this.say(o, r.why || `The referendum in ${M.regions[cl.region].n} failed`, 'bad');
+      if (r.ok) this.say(o, `Referendum passed in ${claimName(cl)} (${Math.round(r.share || 0)}% of our people there). The land you hold is annexed.`, 'good');
+      else this.say(o, r.why || `The referendum in ${claimName(cl)} failed`, 'bad');
       return;
     }
     if (o.k === 'peace') {

@@ -39,6 +39,7 @@ const Soc = {
       if (battles.has(h)) t += 15;
       if (so.ohal > 0) t -= 15;
       t -= calm[h];
+      if (LOCALMOD) t += LOCALMOD[h];
       if (hasPlan(c, 'unity')) t -= 8 * planRamp(c, 'unity');
       if (so.grp[7] < 0 && M.cul1[h] !== nat) t += -so.grp[7] / 5;
       t = Math.max(0, Math.min(100, t));
@@ -92,7 +93,10 @@ const Soc = {
       // coups where the army has turned
       if (so.grp[0] < -45 && so.stab < 35 && rnd() < 0.08) this.coup(c);
       // civil war when everything falls apart
-      if (!so.civil && so.stab < 12 && (so.grp[0] < -40 || p.legit < 20 || Pol.govSupport(c) < 30) && G.day > 120) { so.lowStab = (so.lowStab || 0) + 1; if (so.lowStab >= 3) this.civilWar(c); } else so.lowStab = 0;
+      // civil war: collapsed stability, a strong rival faction, and a spark (a contested election, a failed coup, bankruptcy)
+      const rival = so.grp[0] < -40 || p.legit < 20 || Pol.govSupport(c) < 30 || (p.parties.filter(x => !x.g && x.n !== 'Others').reduce((m, x) => Math.max(m, x.s), 0) > 35);
+      const spark = (so.cwTrig || 0) > G.day || so.stab < 6;
+      if (!so.civil && so.stab < 14 && rival && spark && G.day > 120) { so.lowStab = (so.lowStab || 0) + 1; if (so.lowStab >= 3) this.civilWar(c); } else so.lowStab = 0;
       this.rebelCheck(c);
     }
   },
@@ -130,7 +134,7 @@ const Soc = {
   coup(c, foreign) {
     const p = G.pol[c];
     const ok = rnd() < 0.45;
-    if (!ok) { logMsg(`A coup attempt in ${cname(c)} fails; the plotters are arrested`, c === G.player ? 'bad' : 'info'); G.so[c].grp[0] -= 10; G.so[c].stab -= 5; return; }
+    if (!ok) { logMsg(`A coup attempt in ${cname(c)} fails; the plotters are arrested`, c === G.player ? 'bad' : 'info'); G.so[c].grp[0] -= 10; G.so[c].stab -= 5; G.so[c].cwTrig = G.day + 365; if (typeof Society2 !== 'undefined') Society2.afterFailedCoup(c); return; }
     p.gov = 'aut'; p.leader = { t: 'Head of the military council', n: 'Military council' }; p.next = -1; p.legit = 40;
     p.parties.forEach(x => x.g = 0); p.parties.unshift({ n: 'Military council', f: 'nat', s: 30, g: 1 }); p.lead = 0; Pol.normalise(c);
     G.so[c].stab = Math.max(20, G.so[c].stab); G.so[c].grp[0] = 30;
@@ -157,9 +161,11 @@ const Soc = {
     const main = +Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
     const sep = main !== nat;
     const rn = M.regions[r].n;
-    const name = sep ? `${rn} separatists` : `${cname(c)} rebels (${rn})`;
+    const kind2 = typeof Society2 !== 'undefined' ? Society2.rebelKind(c, r, sep) : { name: sep ? `${rn} separatists` : `${cname(c)} rebels (${rn})` };
+    const name = kind2.name;
     const cap = hexes[0];
-    const i = addCountry({ parent: c, name, col: '#5b5b66', cap, cul: sep ? main : nat, gov: 'hyb', kind: 'rebel', gdpShare: 0.01, region: r, leaderTitle: 'Leader', leader: sep ? `${culName(main)} separatist leadership` : 'Rebel command', party: name, fam: sep ? 'reg' : 'nat' });
+    const i = addCountry({ parent: c, name, col: '#5b5b66', cap, cul: sep ? main : nat, gov: 'hyb', kind: 'rebel', gdpShare: 0.01, region: r, leaderTitle: 'Leader', leader: makeName(c, sep ? main : nat), party: name, fam: kind2.fam || (sep ? 'reg' : 'nat') });
+    if (i >= 0 && kind2.sponsor != null && typeof Society2 !== 'undefined') Society2.sponsorRebels(kind2.sponsor, i, c);
     if (i < 0) return;
     for (const h of hexes) { G.ctrl[h] = i; }
     const n = Math.max(1, Math.min(6, Math.round(hexes.length / 3)));
@@ -187,7 +193,7 @@ const Soc = {
     const opp = G.pol[c].parties.filter(x => !x.g).sort((a, b) => b.s - a.s)[0];
     const name = `${cname(c)} opposition forces`;
     const capR = take[0];
-    const i = addCountry({ parent: c, name, col: '#6b5b7b', cap: capR, cul: natCul(c), gov: 'hyb', kind: 'civil', gdpShare: 0.3, leaderTitle: 'Leader', leader: opp ? 'Leadership of ' + opp.n : 'Opposition council', party: opp ? opp.n : name, fam: opp ? opp.f : 'cr' });
+    const i = addCountry({ parent: c, name, col: '#6b5b7b', cap: capR, cul: natCul(c), gov: 'hyb', kind: 'civil', gdpShare: 0.3, leaderTitle: 'Leader', leader: opp && opp.ln ? opp.ln : makeName(c), party: opp ? opp.n : name, fam: opp ? opp.f : 'cr' });
     if (i < 0) return;
     const takeSet = new Set(take);
     for (const h of take) G.ctrl[h] = i;

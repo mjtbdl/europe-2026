@@ -99,7 +99,7 @@ const Econ = {
       const c = G.ctrl[h]; if (c >= nC) continue;
       const own = G.owner[h] === c;
       let eff = own ? (0.4 + 0.6 * G.integ[h] / 100) : 0.25;
-      if (G.unrest) eff *= 1 - G.unrest[h] / 220;
+      if (G.unrest) { const un = G.unrest[h]; eff *= 1 - un / 220; if (un >= 60) eff *= un >= 75 ? 0.85 : 0.92; }
       if (battles.has(h)) eff *= 0.4;
       const popF = M.pop[h] > 0 ? Math.min(1.2, G.pop[h] / M.pop[h]) : 1;
       accO[c] += M.out[h] * G.hm[h] * eff * popF;
@@ -107,7 +107,7 @@ const Econ = {
       accE[c] += M.energy[h] * eff * (G.hm[h] > 1 ? 1 + (G.hm[h] - 1) * 0.5 : 1);
       accF[c] += M.food[h] * eff;
     }
-    for (let c = 0; c < nC; c++) this.country(c, accO[c], accT[c], accE[c], accF[c], first);
+    for (let c = 0; c < nC; c++) { if (G.ec[c] && G.ec[c].eBoost) accE[c] *= 1 + G.ec[c].eBoost * 2; this.country(c, accO[c], accT[c], accE[c], accF[c], first); }
     if (!first) {
       // world energy price: shocks fade toward normal
       G.world.ePrice += (1.0 - G.world.ePrice) * 0.03;
@@ -155,6 +155,7 @@ const Econ = {
     if (hasPlan(c, 'industry')) g += 0.6 * planRamp(c, 'industry');
     g += (e.infra - 2.5) * 0.2 + (e.edu - e.edu0) * 0.1;
     if (sanc > 0) g -= sanc * 3;
+    if (typeof Econ2 !== 'undefined') g += Econ2.growthAdj(c);
     e.prod *= 1 + g / 1200;
     e.growth = g;
     // budget ($bn per year)
@@ -164,7 +165,7 @@ const Econ = {
     const upkeepNeed = brigs * e.upk * (1 - 0.15 * planRamp(c, 'military')) + e.merc * e.upk * 2;
     const milSpend = Y * e.mil / 100;
     e.equip += ((milSpend >= upkeepNeed ? Math.min(1.1, 0.95 + 0.15 * (milSpend / Math.max(0.001, upkeepNeed) - 1)) : milSpend / Math.max(0.001, upkeepNeed)) - e.equip) * 0.1;
-    e.equip = Math.max(0.3, Math.min(1.1, e.equip));
+    e.equip = Math.max(0.3, Math.min(1.1 + (e.lineEq || 0), e.equip + (e.lineEq || 0) * 0.1));
     let progCost = 0;
     for (const p of e.progs) { if (p.left > 0) { progCost += p.cost; } }
     const planCost = Y * (0.005 * (hasPlan(c, 'infra') ? 1 : 0) + 0.004 * (hasPlan(c, 'energy') ? 1 : 0) + 0.01 * (hasPlan(c, 'welfare') ? 1 : 0) - 0.01 * planRamp(c, 'fiscal'));
@@ -197,7 +198,7 @@ const Econ = {
   },
   default(c) {
     const e = G.ec[c];
-    e.debt *= 0.5; e.bankrupt = 60; e.prod *= 0.92;
+    e.debt *= 0.5; e.bankrupt = 60; e.prod *= 0.92; if (G.so && G.so[c]) G.so[c].cwTrig = G.day + 365;
     if (G.so) { G.so[c].stab = Math.max(0, G.so[c].stab - 25); }
     logMsg(`${cname(c)} defaults on its debt: half is written off, the economy shrinks and its credit rating falls to D`, c === G.player ? 'bad' : 'info', M.countries[c].cap);
     if (c === G.player) { UI.notify('Your country has defaulted on its debt', 'bad'); UI.autoPause('event'); }
@@ -241,7 +242,7 @@ const Econ = {
   },
   research(c) {
     const e = G.ec[c];
-    const pts = Math.sqrt(Math.max(0.1, e.gdp)) * (e.edu / 4) * (1 + techFx(c, 'res') + 0.25 * planRamp(c, 'education') + 0.02 * (e.univ || 0));
+    const pts = Math.sqrt(Math.max(0.1, e.gdp)) * (e.edu / 4) * (1 + techFx(c, 'res') + 0.25 * planRamp(c, 'education') + 0.02 * (e.univ || 0) + (G.boost && G.boost[c] && G.boost[c].res > G.day ? 0.2 : 0));
     e.rpRate = pts;
     if (!e.research) {
       if (c !== G.player || G.autoResearch) { const t = this.pickTech(c); if (t) e.research = t.id; }

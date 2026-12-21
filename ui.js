@@ -6,7 +6,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
 const pct = x => Math.round(x * 100) + '%';
 const flag = c => `<span class="flag" style="background:${esc(M.countries[c].col)}"></span>`;
-const MODES = ['Political', 'Terrain', 'Supply', 'Culture', 'Unrest', 'Relations', 'Resources'];
+const MODES = ['Political', 'Terrain', 'Supply', 'Culture', 'Unrest', 'Relations', 'Resources', 'Spies'];
 const svgI = (d, w = 1.7) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICON = {
   brig: svgI('<path d="M10 2.5l6 2.5v4.5c0 4-2.7 6.6-6 8-3.3-1.4-6-4-6-8V5z"/>'),
@@ -109,11 +109,13 @@ const UI = {
     if (!G.armies.length) h += `<div class="muted" style="font-size:13px;margin-bottom:6px">Select brigades on the map, then make them an army to give fronts and offensives.</div>`;
     for (const a of G.armies) {
       const n = G.units.filter(u => u.army === a.id).length;
-      const mode = a.mode === 'front' ? `Holding the front against ${esc(cname(a.enemy))}` : a.mode === 'offensive' ? `Offensive toward ${esc(nearPlaceName(a.target))}` : 'No orders';
-      h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigades · ${mode}</small></div>
+      const mode = a.mode === 'front' ? `Holding ${a.zone ? 'a drawn front' : 'the front'} against ${esc(cname(a.enemy))}` : a.mode === 'offensive' ? `Offensive toward ${esc(nearPlaceName(a.target))}` : 'No orders';
+      const gen = a.gen ? `General ${esc(a.gen.n)} (${esc(a.gen.t)}, ${['', 'one star', 'two stars', 'three stars', 'four stars'][a.gen.rank] || 'one star'}, ${Math.round(a.gen.xp)} xp)` : 'No general';
+      h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigades · ${mode}</small><small>${gen}${a.gen ? ' · ' + esc(GENTRAIT[a.gen.t]) : ''}</small></div>
         <div class="btns" style="width:100%;margin:2px 0 0">
           <button data-act="armySel" data-id="${a.id}">Select</button>
           <button data-act="armyFront" data-id="${a.id}">Hold front</button>
+          <button data-act="armyDraw" data-id="${a.id}">Draw front</button>
           <button data-act="armyOff" data-id="${a.id}">Offensive</button>
           <button data-act="armyStop" data-id="${a.id}">No orders</button>
           <button data-act="armyDel" data-id="${a.id}">Disband</button></div></div>`;
@@ -184,7 +186,17 @@ const UI = {
     for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${x.left} months left · relations now ${sgn(Pol.rel(P, x.b))}</small><div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
     if (prog.length) h += `<div class="row"><div class="grow">${prog.length} investment programme${prog.length > 1 ? 's' : ''}<small>See Economy</small></div></div>`;
     if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${q[0].left} days</small></div></div>`;
-    Goals.ensure();
+    Goals.ensure(); World2.ensure();
+    { const aim = G.aim || {}; const A = AIMS[aim.k]; const am = G.amb[P]; const rk = G.rank[P];
+      h += `<h3>Our place in the world</h3>`;
+      h += `<div class="row"><div class="grow"><b>${rk ? `Rank ${rk} of ${G.rankN}: ${RANKN[rankTier(rk)]}` : 'Ranking after the first month'}</b><small>${rk ? esc(RANKB[rankTier(rk)]) : 'Power counts the economy, the army, land and allies.'}</small></div></div>`;
+      if (am) h += `<div class="row"><div class="grow"><b>National ambition${am.done ? ': fulfilled' : ''}</b><small>${esc(am.text)}</small><div class="meter"><i style="width:${pct(Ambition.progress(P))};background:#d8b15a"></i></div></div></div>`;
+      h += `<div class="row"><div class="grow"><b>Aim: ${A ? esc(A.n) : 'not chosen'}${aim.won ? ' · achieved' : ''}</b><small>${A ? esc(A.d) : 'Choose what winning means for you.'}</small>${A && aim.k !== 'sandbox' ? `<div class="meter"><i style="width:${pct(Math.min(1, A.prog(P)))};background:var(--good)"></i></div>` : ''}</div><button data-act="aim">${A ? 'Change' : 'Choose'}</button></div>`;
+      const fps = (G.dip.fp || []).filter(f => (f.a === P || f.b === P) && f.heat >= 15).sort((x, y) => y.heat - x.heat);
+      for (const f of fps) { const o = f.a === P ? f.b : f.a; h += `<div class="row" data-act="country" data-c="${o}"><div class="grow"><b>Tension over ${esc(f.place)}</b><small>With ${esc(cname(o))}: ${Math.round(f.heat)} of 100${f.heat >= 75 ? ' · troops on alert' : ''}</small><div class="meter"><i style="width:${Math.round(f.heat)}%;background:var(--bad)"></i></div></div><span class="tag">Open</span></div>`; }
+      for (const B of G.dip.blocs.filter(b => b.vs === P)) h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b><small>${B.members.map(cname).map(esc).join(', ')}. It falls apart after calm years.</small></div></div>`;
+      for (let c = 0; c < NC(); c++) if (G.aiPlan && G.aiPlan[c] && G.aiPlan[c].t === P) h += `<div class="row" data-act="country" data-c="${c}"><div class="grow"><b style="color:var(--bad)">${esc(cname(c))} is massing troops</b><small>Our border is the target. Allies, forts and brigades on the border help.</small></div><span class="tag">Open</span></div>`;
+    }
     h += `<h3>Goals · ${G.goalsWon || 0} achieved so far</h3>`;
     if (!G.goals.length) h += `<div class="muted" style="font-size:12.5px;margin-bottom:6px">New goals arrive every few weeks.</div>`;
     for (const g of G.goals) { const D = GOALS[g.k]; h += `<div class="row"><div class="grow"><b>${esc(D.n)}</b><small>${esc(D.text(g.d))}</small><small>By ${dateStr(g.e)} · ${esc(D.hint || '')}</small><small>Reward: ${esc(D.reward)}</small><div class="meter"><i style="width:${pct(Goals.progress(g))};background:var(--good)"></i></div></div></div>`; }
@@ -213,6 +225,8 @@ const ACT = {
   train(d) { const cs = G.cs[G.player]; if (cs.mp < MEN) return; cs.mp -= MEN; const e = G.ec[G.player]; e.debt += e.upk * 0.5; cs.queue.push({ t: d.t, left: TYPES[d.t].days, total: TYPES[d.t].days }); UI.render(); },
   untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) cs.mp += MEN; UI.render(); },
   goStack(d) { const h = +d.h; R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); dirtyMap = true; showSel(); },
+  aim() { aimCard(); },
+  spymap() { View.mode = 7; const mb = $('mode'); if (mb && mb.querySelector('span')) mb.querySelector('span').textContent = MODES[7]; dirtyMap = true; UI.close(); },
   goHex(d) { centerOn(+d.h, Math.max(View.s, 1.2 * View.dpr)); R.selHex = +d.h; dirtyMap = true; },
   armyNew() {
     const id = (G.armies.reduce((m, a) => Math.max(m, a.id), 0) || 0) + 1;
@@ -344,15 +358,20 @@ function showHex(h) {
   const b = battles.get(h);
   if (b) {
     const A = b.att.map(id => G.units.find(u => u.id === id)).filter(Boolean), D = b.def.map(id => G.units.find(u => u.id === id)).filter(Boolean);
-    h2 += `<div class="sub" style="margin-top:8px"><b>Battle, day ${b.days}</b> · odds ${b.R.toFixed(2)} : 1 for ${esc(cname(b.ac))}</div>
-      <div class="kv"><span>Attacking</span><span>${esc(cname(b.ac))}: ${A.length} brigades, organisation ${pct(avgOrg(A))}</span><span>Defending</span><span>${esc(cname(b.dc))}: ${D.length} brigades, organisation ${pct(avgOrg(D))}</span></div>`;
+    const gname = us => { for (const u of us) { const a = u.army && u.c === G.player ? G.armies.find(x => x.id === u.army) : null; const g = a ? a.gen : G.chief && G.chief[u.c]; if (g) return `General ${g.n} (${g.t})`; } return 'no general'; };
+    const sup = us => us.length ? (us.every(u => inSupply(u.c, u.h)) ? 'supplied' : 'short of supply') : '';
+    const pr = Math.max(0, Math.min(1, 1 - avgOrg(D) / Math.max(0.05, avgOrg(D) + avgOrg(A))));
+    h2 += `<div class="sub" style="margin-top:8px"><b>Battle, day ${b.days}</b> · odds ${b.R.toFixed(2)} : 1 for ${esc(cname(b.ac))} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div><div class="meter" style="margin:4px 0"><i style="width:${pct(pr)};background:var(--bad)"></i></div>
+      <div class="kv"><span>Attacking</span><span>${esc(cname(b.ac))}: ${A.length} brigades, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc(cname(b.dc))}: ${D.length} brigades, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
   }
   const us = uAt(h);
   if (us.length) {
     const by = {}; for (const u of us) (by[u.c] = by[u.c] || []).push(u);
     h2 += `<div class="sub" style="margin-top:8px">${Object.entries(by).map(([c, l]) => `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''}`).join('<br>')}</div>`;
   }
+  if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button></div>`;
   card.innerHTML = h2; card.classList.add('show');
+  const lb = card.querySelector('[data-c=local]'); if (lb) lb.onclick = () => localDialog(h);
   card.querySelector('[data-c=close]').onclick = () => { R.selHex = -1; dirtyMap = true; hideCard(); };
 }
 function avgOrg(us) { if (!us.length) return 0; return us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length; }
@@ -411,20 +430,33 @@ function sailTo(us, t) {
 
 /* ---------------------------------------------------------------- input */
 const ptrs = new Map(); let gesture = null;
+// the game always shows in landscape: held upright, the whole page is turned a quarter turn
+const ROT = { on: false };
+function orient() {
+  const p = innerHeight > innerWidth; ROT.on = p;
+  const de = document.documentElement; de.classList.toggle('portrait', p);
+  const W = p ? innerHeight : innerWidth, H = p ? innerWidth : innerHeight;
+  de.classList.toggle('nw1100', W <= 1100); de.classList.toggle('nw860', W <= 860); de.classList.toggle('nw600', W <= 600); de.classList.toggle('nh430', H <= 430); de.classList.toggle('nh340', H <= 340);
+  const r = document.getElementById('root'); if (!r) return;
+  if (p) { r.style.width = innerHeight + 'px'; r.style.height = innerWidth + 'px'; } else { r.style.width = ''; r.style.height = ''; }
+}
+function loc(cx, cy) { return ROT.on ? [cy, innerWidth - cx] : [cx, cy]; }
 function hexAtScreen(cx, cy) {
-  const r = $('map').getBoundingClientRect();
-  const [wx, wy] = s2w((cx - r.left) * View.dpr, (cy - r.top) * View.dpr);
+  const [lx, ly] = loc(cx, cy);
+  const [wx, wy] = s2w(lx * View.dpr, ly * View.dpr);
   return worldToHex(wx, wy);
 }
 function setupInput() {
   const c = $('map');
   c.addEventListener('pointerdown', e => {
     c.setPointerCapture(e.pointerId);
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const [EX, EY] = loc(e.clientX, e.clientY);
+    ptrs.set(e.pointerId, { x: EX, y: EY });
     if (ptrs.size === 1) {
       const h = hexAtScreen(e.clientX, e.clientY);
       const onSel = R.sel.size && selUnits().some(u => u.h === h);
-      gesture = { kind: UI.arrowArmy ? 'arrow' : onSel ? 'order' : 'pan', x0: e.clientX, y0: e.clientY, t0: performance.now(), moved: 0, h0: h };
+      gesture = { kind: UI.frontArmy ? 'fline' : UI.arrowArmy ? 'arrow' : onSel ? 'order' : 'pan', x0: EX, y0: EY, t0: performance.now(), moved: 0, h0: h };
+      if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); R.fline = [[wx, wy]]; }
       if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow = { x0: wx, y0: wy, x1: wx, y1: wy }; }
     } else if (ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
@@ -434,27 +466,29 @@ function setupInput() {
   });
   c.addEventListener('pointermove', e => {
     const p = ptrs.get(e.pointerId); if (!p || !gesture) return;
-    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    const [EX, EY] = loc(e.clientX, e.clientY);
+    const dx = EX - p.x, dy = EY - p.y; p.x = EX; p.y = EY;
     if (gesture.kind === 'pinch' && ptrs.size === 2) {
       const [a, b] = [...ptrs.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       View.x -= (mx - gesture.mx) * View.dpr / View.s; View.y -= (my - gesture.my) * View.dpr / View.s;
-      const r = c.getBoundingClientRect();
-      zoomAt((mx - r.left) * View.dpr, (my - r.top) * View.dpr, d / gesture.d0);
+      zoomAt(mx * View.dpr, my * View.dpr, d / gesture.d0);
       gesture.d0 = d; gesture.mx = mx; gesture.my = my; return;
     }
-    gesture.moved = Math.max(gesture.moved, Math.hypot(e.clientX - gesture.x0, e.clientY - gesture.y0));
+    gesture.moved = Math.max(gesture.moved, Math.hypot(EX - gesture.x0, EY - gesture.y0));
     if (gesture.kind === 'pan') { View.x -= dx * View.dpr / View.s; View.y -= dy * View.dpr / View.s; clampView(); R.dirty = true; }
     else if (gesture.kind === 'order' && gesture.moved > 8) {
       const h = hexAtScreen(e.clientX, e.clientY);
       if (h !== gesture.hLast) { gesture.hLast = h; R.path = orderTo(h, true); dirtyMap = true; }
     } else if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow.x1 = wx; R.arrow.y1 = wy; R.ovDirty = true; }
+    else if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); const l = R.fline[R.fline.length - 1]; if (Math.hypot(wx - l[0], wy - l[1]) > M.HEX * 0.4) R.fline.push([wx, wy]); R.ovDirty = true; }
   });
   const end = e => {
     const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
     if (!gesture) return;
     if (gesture.kind === 'pinch') { if (ptrs.size === 0) gesture = null; else { const q = [...ptrs.values()][0]; gesture = { kind: 'pan', x0: q.x, y0: q.y, t0: 0, moved: 99 }; } return; }
     const g = gesture; gesture = null;
+    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); UI.frontArmy = 0; if (a) drawnFront(a, pts); return; }
     if (g.kind === 'arrow') {
       const h = hexAtScreen(e.clientX, e.clientY); R.arrow = null; R.ovDirty = true;
       const a = G.armies.find(x => x.id === UI.arrowArmy); UI.arrowArmy = 0;
@@ -468,13 +502,13 @@ function setupInput() {
     if (g.moved < 9 && performance.now() - g.t0 < 500) { if (!tapLabel(e.clientX, e.clientY)) tap(hexAtScreen(e.clientX, e.clientY)); }
   };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); gesture = null; R.arrow = null; R.path = null; dirtyMap = true; });
-  c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoomAt((e.clientX - r.left) * View.dpr, (e.clientY - r.top) * View.dpr, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  c.addEventListener('wheel', e => { e.preventDefault(); const [lx, ly] = loc(e.clientX, e.clientY); zoomAt(lx * View.dpr, ly * View.dpr, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault());
 }
-function toCanvas(e) { const r = $('map').getBoundingClientRect(); return [(e.clientX - r.left) * View.dpr, (e.clientY - r.top) * View.dpr]; }
+function toCanvas(e) { const [lx, ly] = loc(e.clientX, e.clientY); return [lx * View.dpr, ly * View.dpr]; }
 function tapLabel(cx, cy) {
   if (R.sel.size || !R.labelHits) return false;
-  const r = $('map').getBoundingClientRect(), x = (cx - r.left) * View.dpr, y = (cy - r.top) * View.dpr;
+  const [lx, ly] = loc(cx, cy), x = lx * View.dpr, y = ly * View.dpr;
   const hit = R.labelHits.find(b => x >= b[1] && x <= b[3] && y >= b[2] && y <= b[4]);
   if (!hit || hit[0] === G.player) return false;
   countryDialog(hit[0]); return true;
@@ -545,8 +579,8 @@ function loop(t) {
 
 /* ---------------------------------------------------------------- start screen art */
 function drawStartArt(sel = -1) {
-  const cv = $('startArt'); const r = cv.getBoundingClientRect(); const dpr = Math.min(2, devicePixelRatio || 1);
-  cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr);
+  const cv = $('startArt'); const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.max(1, cv.clientWidth * dpr); cv.height = Math.max(1, cv.clientHeight * dpr);
   const ctx = cv.getContext('2d');
   const g = ctx.createRadialGradient(cv.width * .45, cv.height * .45, 10, cv.width * .5, cv.height * .5, Math.max(cv.width, cv.height) * .75);
   g.addColorStop(0, '#12293a'); g.addColorStop(1, '#070e15'); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
@@ -588,7 +622,7 @@ function drawStartArt(sel = -1) {
 /* ---------------------------------------------------------------- boot */
 let booted = false;
 async function boot(hotData) {
-  Snd.init();
+  Snd.init(); orient(); addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 50));
   try {
     await loadMap(got => { $('load').textContent = `Loading the map… ${(got / 1e6).toFixed(1)} MB`; });
   } catch (e) { $('load').textContent = 'Could not load the map. Check the connection and reload.'; return; }

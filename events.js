@@ -39,6 +39,8 @@ function quakeFx(c, h, costF, help) {
   spend(c, 0.015 * costF); stab(c, -4);
   if (help) { for (const k of nbs(c)) Pol.addRel(c, k, 8); grp(c, 5, -4); } else { G.so[c].nation += 5; grp(c, 5, 6); }
 }
+const GRIEF = ['', 'taxes and red tape', 'prices and pay', 'farm subsidies and cheap imports', "the government's social policies", 'what they call a weak foreign policy', 'corruption and press freedom', 'discrimination against their communities'];
+function angriest(c, below) { const g = G.so[c].grp; let b = -1, bv = below; for (let k = 1; k < 8; k++) if (g[k] < bv) { bv = g[k]; b = k; } return b; }
 const hasTrade = (a, b) => G.dip.trade.some(x => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a));
 const sancEither = (a, b) => G.dip.sanc.some(s => (s[0] === a && s[1] === b) || (s[0] === b && s[1] === a));
 
@@ -76,12 +78,12 @@ const EVENTS = [
         { label: 'Keep everything open', effect: 'Stability −4; a few more deaths.', fn: () => { stab(c, -4); for (const h of M.playable) if (G.owner[h] === c) G.pop[h] *= 0.9995; } }] }) },
 
   /* ------------------------------------------------ economy */
-  { id: 'crash', kind: 'economy', news: true, w: c => G.ec[c].debt / G.ec[c].gdp > 1.0 || G.ec[c].infl > 20 ? 1.0 : 0.12, cd: 365 * 4,
+  { id: 'crash', kind: 'economy', news: true, w: c => G.ec[c].debt / G.ec[c].gdp > 1.0 || G.ec[c].infl > 20 ? 1.0 : G.ec[c].debt / G.ec[c].gdp > 0.8 || G.ec[c].infl > 8 || (G.ec[c].growth || 0) < 0 ? 0.25 : 0.02, cd: 365 * 4,
     make: c => ({ title: 'Banking crisis', text: 'A large bank is close to collapse and savers queue outside branches.',
       options: [{ label: 'Bail out the banks', effect: 'Debt rises by 4% of GDP; business is relieved.', fn: () => { spend(c, 0.04); grp(c, 1, 10); grp(c, 2, -6); } },
         { label: 'Let it fail', effect: 'Output −3%; workers and savers are angry.', fn: () => { G.ec[c].prod *= 0.97; grp(c, 2, -12); stab(c, -5); } }] }) },
-  { id: 'strike', kind: 'politics', news: true, w: c => G.so[c].grp[2] < -30 ? 1.2 : 0.15, cd: 365,
-    make: c => ({ title: 'General strike', text: 'Unions call a nationwide strike over pay and prices.',
+  { id: 'strike', kind: 'politics', news: true, w: c => G.so[c].grp[2] < -30 ? 1.2 : G.so[c].grp[2] < -15 ? 0.4 : 0, cd: 365,
+    make: c => ({ title: 'General strike', text: `Unions call a nationwide strike over pay and prices. Workers' approval of the government is ${Math.round(G.so[c].grp[2])}.`,
       options: [{ label: 'Raise wages and welfare', effect: 'Welfare +1% of GDP; workers satisfied.', fn: () => { G.ec[c].wel += 1; grp(c, 2, 15); } },
         { label: 'Wait it out', effect: 'A month of lost output; workers stay angry.', fn: () => { G.ec[c].prod *= 0.985; grp(c, 2, -6); } }] }) },
   { id: 'investor', kind: 'economy', w: c => G.so[c].stab > 50 && G.ec[c].rating !== 'D' ? 0.35 : 0, cd: 365 * 2,
@@ -100,7 +102,7 @@ const EVENTS = [
     make: c => ({ title: 'A research breakthrough', text: 'Scientists at one of our universities report a result that could matter for industry and defence.',
       options: [{ label: 'Fund a national programme', effect: 'Costs 0.04% of GDP; a large boost to research.', fn: () => { spend(c, 0.0004); G.ec[c].rpBank = (G.ec[c].rpBank || 0) + 150; } },
         { label: 'Let industry pick it up', effect: 'Business +5; a small boost to research.', fn: () => { grp(c, 1, 5); G.ec[c].rpBank = (G.ec[c].rpBank || 0) + 50; } }] }) },
-  { id: 'braindrain', kind: 'politics', w: c => G.so[c].stab < 50 || (G.ec[c].growth || 0) < 1 ? 0.35 : 0.05, cd: 365 * 2,
+  { id: 'braindrain', kind: 'politics', w: c => G.so[c].stab < 50 || (G.ec[c].growth || 0) < 1 ? 0.35 : 0, cd: 365 * 2,
     make: c => ({ title: 'The young are leaving', text: 'Graduates are moving abroad for better pay. Hospitals and tech firms cannot fill jobs.',
       options: [{ label: 'Raise education spending', effect: 'Education +0.3% of GDP; urban professionals +6.', fn: () => { G.ec[c].edu += 0.3; grp(c, 6, 6); } },
         { label: 'Do nothing', effect: 'Urban professionals −6; output −0.3%.', fn: () => { grp(c, 6, -6); G.ec[c].prod *= 0.997; } }] }) },
@@ -122,15 +124,15 @@ const EVENTS = [
         { label: 'Shelve it', effect: 'Workers +6; business −4.', fn: () => { grp(c, 2, 6); grp(c, 1, -4); } }] }) },
 
   /* ------------------------------------------------ politics and society */
-  { id: 'protest', kind: 'politics', news: true, w: c => G.so[c].stab < 40 ? 1.5 : 0.1, cd: 365,
-    make: c => ({ title: 'Mass protests', text: `Tens of thousands march in ${hexName(M.countries[c].cap)} against the government.`, hex: M.countries[c].cap,
-      options: [{ label: 'Make concessions', effect: 'Stability +6; welfare spending +0.5% of GDP.', fn: () => { G.ec[c].wel += 0.5; stab(c, 6); grp(c, 2, 6); } },
-        { label: 'Crack down', effect: 'Protests stop for now; legitimacy and urban approval fall; democracies object.', fn: () => { stab(c, 2); G.pol[c].legit -= 10; grp(c, 6, -15); demRel(c, -5); } }] }) },
+  { id: 'protest', kind: 'politics', news: true, w: c => angriest(c, -20) < 0 ? 0 : G.so[c].stab < 40 ? 1.5 : 0.6, cd: 365,
+    make: c => { const k = angriest(c, -20); return { title: 'Mass protests', text: `${GROUPS[k]} march in ${hexName(M.countries[c].cap)} in their tens of thousands, angry about ${GRIEF[k]}. Their approval of the government is ${Math.round(G.so[c].grp[k])}.`, hex: M.countries[c].cap,
+      options: [{ label: 'Make concessions', effect: `Stability +6; welfare spending +0.5% of GDP; ${GROUPS[k].toLowerCase()} +12.`, fn: () => { G.ec[c].wel += 0.5; stab(c, 6); grp(c, k, 12); } },
+        { label: 'Crack down', effect: `Protests stop for now; legitimacy −10; ${GROUPS[k].toLowerCase()} −10, urban professionals −10; democracies object.`, fn: () => { stab(c, 2); G.pol[c].legit -= 10; grp(c, k, -10); if (k !== 6) grp(c, 6, -10); demRel(c, -5); } }] }; } },
   { id: 'scandal', kind: 'politics', news: true, w: c => G.pol[c].gov !== 'aut' ? 0.4 : 0, cd: 365 * 2,
     make: c => ({ title: 'Corruption scandal', text: 'Journalists reveal that ministers took money from contractors.',
       options: [{ label: 'Fire the ministers', effect: 'The governing parties lose some support; legitimacy holds.', fn: () => { govSupport(c, -3); } },
         { label: 'Deny everything', effect: 'Legitimacy −12; the opposition gains more.', fn: () => { G.pol[c].legit -= 12; govSupport(c, -5); } }] }) },
-  { id: 'rally', kind: 'politics', w: c => G.pol[c].gov !== 'aut' ? 0.3 : 0, cd: 365 * 2,
+  { id: 'rally', kind: 'politics', w: c => G.pol[c].gov !== 'aut' && G.pol[c].parties.filter(x => !x.g && x.n !== 'Others').reduce((a, x) => a + x.s, 0) > 40 ? 0.3 : 0, cd: 365 * 2,
     make: c => ({ title: 'Opposition rally', text: `The opposition plans its largest rally yet in ${hexName(M.countries[c].cap)}.`, hex: M.countries[c].cap,
       options: [{ label: 'Let it go ahead', effect: 'Legitimacy +2; governing parties −1 point.', fn: () => { G.pol[c].legit += 2; govSupport(c, -1); } },
         { label: 'Ban it', effect: 'Legitimacy −8; urban professionals −10; democracies object.', fn: () => { G.pol[c].legit -= 8; grp(c, 6, -10); govSupport(c, 1); demRel(c, -3); } }] }) },
@@ -146,7 +148,7 @@ const EVENTS = [
     make: c => { const r = minorityRegion(c); const h = M.playable.find(x => M.region[x] === r); const cul = culName(M.cul1[h]); return { title: `${cul} leaders want language rights`, hex: h, text: `Leaders of the ${cul} community in ${M.regions[r].n} ask for schools and courts in their own language.`,
       options: [{ label: 'Grant the rights', effect: `Minorities +12; nationalists −8; unrest in ${M.regions[r].n} −10.`, fn: () => { grp(c, 7, 12); grp(c, 5, -8); regionUnrestAdd(c, r, -10); } },
         { label: 'Refuse', effect: `Minorities −10; nationalists +4; unrest in ${M.regions[r].n} +12.`, fn: () => { grp(c, 7, -10); grp(c, 5, 4); regionUnrestAdd(c, r, 12); } }] }; } },
-  { id: 'generals', kind: 'war', w: c => G.so[c].grp[0] < -10 ? 0.8 : 0.1, cd: 365 * 2,
+  { id: 'generals', kind: 'war', w: c => G.so[c].grp[0] < -10 ? 0.8 : G.so[c].grp[0] < 5 ? 0.15 : 0, cd: 365 * 2,
     make: c => ({ title: 'The generals want more', text: 'The chief of staff warns that the army is short of ammunition, spare parts and pay.',
       options: [{ label: 'Raise military spending', effect: 'Military budget +0.3% of GDP; armed forces +12.', fn: () => { G.ec[c].mil += 0.3; grp(c, 0, 12); } },
         { label: 'Refuse', effect: 'Armed forces −8.', fn: () => { grp(c, 0, -8); } }] }) },
@@ -178,17 +180,17 @@ const EVENTS = [
   /* ------------------------------------------------ neighbours and diplomacy */
   { id: 'refugees', kind: 'diplomacy', w: c => nbs(c).some(n => enemiesOf(n).length) ? 0.6 : 0, cd: 365,
     make: c => { const n = nbs(c).find(x => enemiesOf(x).length); return { title: `Refugees from ${cname(n)}`, text: `People fleeing the war in ${cname(n)} reach our border.`,
-      options: [{ label: 'Open the border', effect: `Relations with ${cname(n)} +10; costs 0.1% of GDP; some groups object.`, fn: () => { Pol.addRel(c, n, 10); spend(c, 0.001); grp(c, 5, -6); grp(c, 2, -3); } },
+      options: [{ label: 'Open the border', effect: `Relations with ${cname(n)} +10; costs 0.1% of GDP; some groups object. Some refugees stay and settle near the border.`, fn: () => { Pol.addRel(c, n, 10); spend(c, 0.001); grp(c, 5, -6); grp(c, 2, -3); Local.refugees(c, n, 6); } },
         { label: 'Close the border', effect: `Relations with ${cname(n)} −10; nationalists approve.`, fn: () => { Pol.addRel(c, n, -10); grp(c, 5, 6); } }] }; } },
   { id: 'boats', kind: 'diplomacy', w: c => isA(c, MEDC) && month() >= 3 && month() <= 9 ? 0.35 : 0, cd: 365,
     make: c => ({ title: 'Boats in the sea', text: 'Overcrowded boats carrying migrants are drifting toward our coast. Some have already sunk.',
       options: [{ label: 'Rescue them and take them in', effect: 'Costs money; nationalists −6; democracies approve.', fn: () => { spend(c, 0.0004); grp(c, 5, -6); demRel(c, 2); } },
         { label: 'Turn them back', effect: 'Nationalists +6; legitimacy −2; democracies object.', fn: () => { grp(c, 5, 6); G.pol[c].legit -= 2; demRel(c, -3); } }] }) },
-  { id: 'incident', kind: 'war', w: c => nbs(c).some(n => Pol.rel(c, n) < -30 && !atWar(c, n)) ? 0.6 : 0, cd: 300,
+  { id: 'incident', kind: 'war', w: c => nbs(c).some(n => Pol.rel(c, n) < -30 && !atWar(c, n)) ? 0.6 : 0, cd: 300, ai: c => rnd() < (Pol.fam(c) === 'nat' || G.pol[c].gov !== 'dem' ? 0.6 : 0.25) ? 0 : 1,
     make: c => { const n = nbs(c).filter(x => Pol.rel(c, x) < -30 && !atWar(c, x))[0]; return { title: `Border incident with ${cname(n)}`, text: `Soldiers exchanged fire on the border with ${cname(n)}. Both sides blame the other.`,
       options: [{ label: 'Escalate', effect: 'War support and tension rise; relations −15.', fn: () => { Pol.addRel(c, n, -15); G.dip.tension += 3; G.so[c].warSup += 10; grp(c, 5, 5); } },
         { label: 'De-escalate', effect: 'Relations +5; nationalists call it weakness.', fn: () => { Pol.addRel(c, n, 5); grp(c, 5, -5); } }] }; } },
-  { id: 'diaspora', kind: 'diplomacy', w: c => nbs(c).some(n => Pol.kinRegions(c, n).length) ? 0.25 : 0, cd: 365 * 2,
+  { id: 'diaspora', kind: 'diplomacy', w: c => nbs(c).some(n => Pol.kinRegions(c, n).length) ? 0.25 : 0, cd: 365 * 2, ai: c => (Pol.fam(c) === 'nat' || G.pol[c].gov !== 'dem') && M.countries[c].hexes > 15 && rnd() < 0.5 ? 0 : 1,
     make: c => { const n = nbs(c).find(x => Pol.kinRegions(c, x).length); const kr = Pol.kinRegions(c, n)[0]; return { title: `Our people in ${M.regions[kr.r].n}`, text: `${culName(natCul(c))} speakers in ${M.regions[kr.r].n} (${cname(n)}) say they face discrimination and ask for our help.`,
       options: [{ label: 'Speak up for them', effect: 'Starts the claims ladder for this region.', fn: () => { Pol.startClaim(c, n, kr.r); grp(c, 5, 6); } },
         { label: 'Stay quiet', effect: 'Nationalists are disappointed.', fn: () => { grp(c, 5, -4); } }] }; } },
@@ -305,7 +307,7 @@ const Events = {
     if (ev.pre) ev.pre();
     ev.kind = ev.kind || E.kind;
     if (c === G.player) { UI.eventCard(ev); return true; }
-    const k = rnd() < 0.6 ? 0 : 1;
+    const k = E.ai ? E.ai(c) : rnd() < 0.6 ? 0 : 1;
     try { ev.options[Math.min(k, ev.options.length - 1)].fn(); } catch (e) { }
     if (E.news && (Pol.neighbours(G.player).includes(c) || G.ec[c].gdp > 400 || E.id === 'quake')) logMsg(`${cname(c)}: ${ev.title}`, 'info', ev.hex ?? M.countries[c].cap);
     return true;

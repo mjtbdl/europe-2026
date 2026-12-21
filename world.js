@@ -23,7 +23,7 @@ async function loadWorld() {
   const full = (s, T, per = 1) => { const a = b64(s, T); const o = new T(N * per); for (let k = 0; k < pl.length; k++) for (let j = 0; j < per; j++) o[pl[k] * per + j] = a[k * per + j]; return o; };
   M.W = d;
   M.cul1 = full(d.cul1, Uint8Array); M.cul2 = full(d.cul2, Uint8Array); M.csh = full(d.csh, Uint8Array);
-  M.res = full(d.res, Uint8Array, d.resNames.length); M.resNames = d.resNames;
+  M.res = full(d.res, Uint8Array, d.resNames.length); M.resNames = d.resNames; M.exeu = d.exeu || []; M.exnato = d.exnato || [];
   M.out = full(d.out, Float32Array); M.food = full(d.food, Float32Array); M.energy = full(d.energy, Float32Array); M.tour = full(d.tour, Float32Array);
   M.cultures = d.cultures;
   d.countries.forEach((w, i) => { Object.assign(M.countries[i], { w }); });

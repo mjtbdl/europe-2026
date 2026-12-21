@@ -86,7 +86,7 @@ void main(){
     float u = xx.b;
     col = u < .25 ? mix(vec3(.42,.52,.42), vec3(.80,.72,.35), u/.25) : u < .6 ? mix(vec3(.80,.72,.35), vec3(.85,.42,.25), (u-.25)/.35) : mix(vec3(.85,.42,.25), vec3(.62,.10,.10), (u-.6)/.4);
   }
-  else if(uMode==5){
+  else if(uMode==5||uMode==7){
     col = land(texelFetch(uRel, ivec2(ctl,0),0).rgb);
     if(ctl==uPlayer) col = vec3(.30,.50,.82);
   }
@@ -232,6 +232,9 @@ function uploadData() {
     const rp = new Uint8Array(256 * 4);
     for (let c = 0; c < M.countries.length; c++) {
       const v = (G.dip ? Pol.rel(G.player, c) : 0) / 100;
+      if (View.mode === 7) { const sp = G.dip && G.dip.spy[G.player]; const n = sp ? Math.min(100, sp.net[c] || 0) / 100 : 0; const a = sp && sp.as && sp.as[c] > 0;
+        const col = n <= 0 && !a ? [70, 72, 78] : [Math.round(95 + 80 * n), Math.round(85 + 20 * n), Math.round(110 + 120 * n)];
+        rp[c * 4] = col[0]; rp[c * 4 + 1] = col[1]; rp[c * 4 + 2] = col[2]; rp[c * 4 + 3] = 255; continue; }
       const col = atWar(G.player, c) ? [150, 25, 25] : v >= 0 ? [Math.round(235 - 140 * v), Math.round(235 - 40 * v), Math.round(225 - 120 * v)] : [Math.round(240 + 0 * v), Math.round(225 + 120 * v), Math.round(215 + 130 * v)];
       rp[c * 4] = col[0]; rp[c * 4 + 1] = col[1]; rp[c * 4 + 2] = col[2]; rp[c * 4 + 3] = 255;
     }
@@ -345,6 +348,8 @@ function drawOverlay() {
     let sx = 0, sy = 0; for (const u of us) { sx += hx(u.h); sy += hy(u.h); } sx /= us.length; sy /= us.length;
     drawArrow(ctx, w2s(sx, sy), w2s(hx(a.target), hy(a.target)), 'rgba(200,40,30,.85)');
   }
+  if (R.fline && R.fline.length > 1) { ctx.save(); ctx.strokeStyle = 'rgba(216,177,90,.95)'; ctx.lineWidth = 4 * View.dpr; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); R.fline.forEach(([x, y], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke(); ctx.restore(); }
+  if (G.armies) for (const a of G.armies) if (a.fl && a.mode === 'front' && a.zone) { ctx.save(); ctx.strokeStyle = 'rgba(216,177,90,.55)'; ctx.setLineDash([6 * View.dpr, 5 * View.dpr]); ctx.lineWidth = 2.5 * View.dpr; ctx.beginPath(); a.fl.forEach(([x, y], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke(); ctx.restore(); }
   if (R.arrow) drawArrow(ctx, w2s(R.arrow.x0, R.arrow.y0), w2s(R.arrow.x1, R.arrow.y1), 'rgba(200,40,30,.9)');
   // battles
   for (const [t, b] of battles) {
