@@ -80,7 +80,7 @@ const UI = {
     $('modal').classList.add('show'); box.scrollTop = 0;
     if (ev.hex >= 0) centerOn(ev.hex);
   },
-  dialog(html, bind) { const box = $('mbox'); const same = $('modal').classList.contains('show'); const st = box.scrollTop; box.innerHTML = html; $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
+  dialog(html, bind) { const box = $('mbox'); const same = $('modal').classList.contains('show'); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
   closeDialog() { $('modal').classList.remove('show'); setTimeout(() => this.nextCard(), 150); },
   open(tab) {
     if (this.tab === tab) { this.close(); return; }
@@ -294,7 +294,7 @@ function showSel() {
   const anyArt = us.some(u => u.t === 'artillery');
   const inPort = us.every(u => !u.sail && (M.flags[u.h] & 2) && G.ctrl[u.h] === P);
   const stackAll = here.size === 1 ? uAt(us[0].h).filter(u => u.c === P) : us;
-  let h = `<h4>${flag(P)} ${us.length} brigade${us.length > 1 ? 's' : ''}<button class="x" data-c="desel">Done</button></h4><div class="sub">${esc(loc)}${UI.seaMode ? ' · tap a coast to sail to' : ''}</div><div class="ulist">`;
+  let h = `<h4>${flag(P)} ${us.length} brigade${us.length > 1 ? 's' : ''}<button class="x" data-c="desel" aria-label="Deselect"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc(loc)}${UI.seaMode ? ' · tap a coast to sail to' : ''}</div><div class="ulist">`;
   for (const u of stackAll) {
     const on = R.sel.has(u.id);
     const st = u.sail ? 'at sea' : u.out ? 'cut off' : (u.ord && u.ord.k === 'attack') ? 'attacking' : (u.path && u.path.length) ? 'moving' : (u.ord && u.ord.k === 'support') ? 'fire support' : 'holding';
@@ -327,7 +327,7 @@ function showHex(h) {
   const reg = M.regions[M.region[h]], dis = M.districts[M.district[h]];
   const name = M.placeAt.get(h) ? M.placeAt.get(h).n : (dis ? dis.n + ' district' : 'Hex');
   const P = G.player;
-  let h2 = `<h4>${flag(ctl)} ${esc(name)}<button class="x" data-c="close">Close</button></h4><div class="sub">${esc([dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div><div class="kv">
+  let h2 = `<h4>${flag(ctl)} ${esc(name)}<button class="x" data-c="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc([dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div><div class="kv">
     <span>Terrain</span><span>${TERRAIN[M.terrain[h]].n}${(M.flags[h] & 2) ? ' · port' : (M.flags[h] & 1) ? ' · coast' : ''}${(M.flags[h] & 4) ? ' · capital' : ''}</span>
     <span>Population</span><span>${fmt(M.pop[h])}</span>
     <span>Owner</span><span>${esc(cname(own))}</span>
@@ -465,15 +465,22 @@ function setupInput() {
       UI.notify(`${a.name}: offensive toward ${nearPlaceName(h)}`, 'good', h); R.ovDirty = true; return;
     }
     if (g.kind === 'order' && g.moved > 8) { const h = hexAtScreen(e.clientX, e.clientY); orderTo(h, false); return; }
-    if (g.moved < 9 && performance.now() - g.t0 < 500) tap(hexAtScreen(e.clientX, e.clientY));
+    if (g.moved < 9 && performance.now() - g.t0 < 500) { if (!tapLabel(e.clientX, e.clientY)) tap(hexAtScreen(e.clientX, e.clientY)); }
   };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); gesture = null; R.arrow = null; R.path = null; dirtyMap = true; });
   c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(); zoomAt((e.clientX - r.left) * View.dpr, (e.clientY - r.top) * View.dpr, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault());
 }
 function toCanvas(e) { const r = $('map').getBoundingClientRect(); return [(e.clientX - r.left) * View.dpr, (e.clientY - r.top) * View.dpr]; }
+function tapLabel(cx, cy) {
+  if (R.sel.size || !R.labelHits) return false;
+  const r = $('map').getBoundingClientRect(), x = (cx - r.left) * View.dpr, y = (cy - r.top) * View.dpr;
+  const hit = R.labelHits.find(b => x >= b[1] && x <= b[3] && y >= b[2] && y <= b[4]);
+  if (!hit || hit[0] === G.player) return false;
+  countryDialog(hit[0]); return true;
+}
 function tap(h) {
-  if (h < 0) return;
+  if (h < 0 || M.ctype[h] !== 2) { if (!R.sel.size || !UI.seaMode) { R.sel.clear(); R.selHex = -1; hideCard(); dirtyMap = true; } if (h < 0) return; }
   const P = G.player;
   const mineHere = uAt(h).filter(u => u.c === P);
   if (R.sel.size) {
@@ -625,6 +632,7 @@ function enterGame(fresh) {
     resize(); addEventListener('resize', () => { resize(); });
     setupInput();
     document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => UI.open(b.dataset.tab));
+    $('modal').addEventListener('click', e => { if (e.target === $('modal') && !UI.cardOpen) UI.closeDialog(); });
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) Snd.play('tap'); }, true);
     $('pclose').onclick = () => UI.close();
     $('pbody').addEventListener('pointerdown', () => { panelTouch = true; }); $('card').addEventListener('pointerdown', () => { cardTouch = true; }); addEventListener('pointerup', () => { setTimeout(() => { panelTouch = false; cardTouch = false; }, 600); });
@@ -658,7 +666,7 @@ function enterGame(fresh) {
   }
 }
 function openSearch() {
-  UI.dialog(`<h2>Find a place</h2><input id="q" placeholder="City, region or country" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)" autocomplete="off"><div id="res" style="margin-top:8px"></div><button class="opt" id="cx"><b>Close</b></button>`, box => {
+  UI.dialog(`<h2>Find a place</h2><input id="q" placeholder="City, region or country" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)" autocomplete="off"><div id="res" style="margin-top:8px"></div>`, box => {
     const q = box.querySelector('#q'), res = box.querySelector('#res');
     const items = [];
     for (const p of M.places) items.push({ n: p.n, sub: cname(M.country[p.i]), h: p.i, w: p.p });
@@ -672,7 +680,6 @@ function openSearch() {
       res.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const it = hits[+b.dataset.k]; UI.closeDialog(); centerOn(it.h, Math.max(View.s, 0.9 * View.dpr)); R.selHex = it.h; dirtyMap = true; showHex(it.h); });
     };
     q.oninput = run; setTimeout(() => q.focus(), 50);
-    box.querySelector('#cx').onclick = () => UI.closeDialog();
   });
 }
 let bootStarted = false;

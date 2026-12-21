@@ -210,7 +210,6 @@ function countryDialog(c, flash) {
     const pl = Pol.spyPlan(P, c, k);
     h += opt('act', A.n, `${esc(A.d)} ${pl.ok ? `About ${SPY_DAYS[k]} days · chance ${pct(pl.ch)} · risk ${pct(pl.risk)} · ${money(pl.cost)}` : esc(pl.why)}.`, { data: `data-k="${k}"`, off: !pl.ok });
   }
-  h += `<button class="opt" data-a="close"><b>Close</b></button>`;
   const bind = box => {
     box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       const a = b.dataset.a; let f = null;

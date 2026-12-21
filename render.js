@@ -335,6 +335,7 @@ function drawOverlay() {
   const ctx = R.ctx, dpr = View.dpr;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, View.w, View.h);
+  R.labelHits = [];
   const hexPx = M.HEX * View.s;
   const vis = (x, y, m) => x > -m && y > -m && x < View.w + m && y < View.h + m;
   // offensive arrows of player's armies
@@ -422,6 +423,7 @@ function drawOverlay() {
     const tw = ctx.measureText(t).width;
     if (!free(x - tw / 2, y - fs / 2, tw, fs)) continue;
     ctx.strokeText(t, x, y); ctx.fillText(t, x, y);
+    const pad = 8 * dpr; R.labelHits.push([l.ci, x - tw / 2 - pad, y - fs / 2 - pad, x + tw / 2 + pad, y + fs / 2 + pad]);
   }
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
   if (hexPx >= 11 * dpr) {
