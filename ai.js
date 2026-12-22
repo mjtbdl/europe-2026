@@ -100,8 +100,11 @@ function withdrawFromSalients(c, units, D) {
   for (const u of units) {
     if (u.sail || u.landing || (u.path && u.path.length) || (u.ord && u.ord.k === 'attack')) continue;
     if (G.diff === 'easy' && rnd() < 0.5) continue;
+    // only pull back when a pocket is really closing: most neighbours lost and enemy brigades right next to us
     const e = enemyNeighbours(c, u.h);
     if (e < 4) continue;
+    let foes = 0; for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j >= 0 && uAt(j).some(x => atWar(x.c, c))) foes++; }
+    if (foes < 2 && e < 5) continue;
     let best = -1, bs = e;
     for (let k = 0; k < 6; k++) {
       const j = M.nb[u.h * 6 + k]; if (j < 0 || G.ctrl[j] !== c) continue;
@@ -151,7 +154,8 @@ function assignToFront(c, units, front, opts = {}) {
   const free = [];
   for (const u of pool) {
     const f = byHex.get(u.h);
-    if (f && f.have < f.want && !(u.path && u.path.length)) { f.have++; u.goal = u.h; if (u.t === 'artillery') u.ord = { k: 'support' }; continue; }
+    // a brigade facing the enemy holds its ground instead of running to another stretch of the front
+    if (f && !(u.path && u.path.length) && (f.have < f.want || (threatAt(c, u.h) > 0 && f.have < 4))) { f.have++; u.goal = u.h; if (u.t === 'artillery') u.ord = { k: 'support' }; continue; }
     if (u.goal !== undefined && u.path && u.path.length) { const g = byHex.get(u.goal); if (g && g.have < g.want) { g.have++; continue; } }
     free.push(u);
   }
