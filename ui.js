@@ -376,7 +376,7 @@ function showHex(h) {
     ${(() => { const rs = M.resNames.map((n, k) => M.res[h * M.resNames.length + k] ? n : null).filter(Boolean); return rs.length ? `<span>Resources</span><span>${rs.join(', ')}</span>` : ''; })()}
     ${G.fort && G.fort[h] ? '<span>Defences</span><span>Fortified</span>' : ''}`;
   if (ctl === P) h2 += `<span>Supply</span><span>${inSupply(P, h) ? 'In supply' : 'No supply'}</span>`;
-  if (G.occ[h]) h2 += `<span>Taking it</span><span>${esc(cname(G.occ[h].c))}, ${G.occ[h].d} day(s) left</span>`;
+  if (G.occ[h]) { const o = G.occ[h], dl = Math.max(1, Math.ceil(o.d)); h2 += `<span>Taking it</span><span>${esc(cname(o.c))}, ${dl} day${dl > 1 ? 's' : ''} left${o.st === 2 ? `<br><small class="bad">Stopped: ${esc(cname(ctl))} brigades next to it outnumber ours. Push them back or bring more brigades.</small>` : o.st === 1 ? `<br><small class="muted">Slowed: ${esc(cname(ctl))} brigades next to it</small>` : ''}</span>`; }
   h2 += `</div>`;
   const b = battles.get(h);
   if (b) {
@@ -476,7 +476,8 @@ function orient() {
   const W = p ? innerHeight : innerWidth, H = p ? innerWidth : innerHeight;
   de.classList.toggle('nw1100', W <= 1100); de.classList.toggle('nw860', W <= 860); de.classList.toggle('nw600', W <= 600); de.classList.toggle('nh430', H <= 430); de.classList.toggle('nh340', H <= 340);
   const r = document.getElementById('root'); if (!r) return;
-  if (p) { r.style.width = innerHeight + 'px'; r.style.height = innerWidth + 'px'; } else { r.style.width = ''; r.style.height = ''; }
+  const long = navigator.standalone === true && screen && screen.height ? Math.max(innerHeight, Math.max(screen.width, screen.height)) : innerHeight;
+  if (p) { r.style.width = long + 'px'; r.style.height = innerWidth + 'px'; } else { r.style.width = ''; r.style.height = ''; }
 }
 function loc(cx, cy) { return ROT.on ? [cy, innerWidth - cx] : [cx, cy]; }
 // when the game is turned, phones cannot scroll turned panels by themselves: scroll them by hand, with momentum

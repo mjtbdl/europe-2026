@@ -164,11 +164,13 @@ function tickDay() {
     const mine = here.some(u => u.c === o.c);
     const theirs = here.some(u => u.c === G.ctrl[h]);
     if (!mine || theirs || !atWar(o.c, G.ctrl[h])) { if (!mine) delete G.occ[k]; continue; }
-    // zone of control: no progress while the holder's brigades stand next to the hex
-    let zoc = false;
-    for (let d = 0; d < 6 && !zoc; d++) { const j = M.nb[h * 6 + d]; if (j >= 0) for (const u of uAt(j)) if (u.c === G.ctrl[h]) { zoc = true; break; } }
-    if (zoc && G.owner[h] !== o.c) continue;
-    o.d -= 1;
+    // zone of control: the holder's fighting-fit brigades next to the hex slow the takeover, and stop it if they outnumber ours
+    let foes = 0;
+    if (G.owner[h] !== o.c) for (let d = 0; d < 6; d++) { const j = M.nb[h * 6 + d]; if (j >= 0) for (const u of uAt(j)) if (u.c === G.ctrl[h] && u.org > typeOf(u).org * 0.25 && !(u.ret != null && G.day - u.ret <= 4)) foes++; }
+    const ours = here.filter(u => u.c === o.c).length;
+    o.st = foes ? (ours > foes ? 1 : 2) : 0;
+    if (o.st === 2) continue;
+    o.d -= o.st === 1 ? 0.5 : 1;
     if (o.d <= 0) { flipHex(h, o.c); delete G.occ[k]; }
   }
   // abandoned pockets: enemy hex with no units, all land neighbours held by one enemy at war
@@ -386,6 +388,7 @@ const USTATE = {
   sea:     ['At sea', '#5aa9ff', 'Sailing.'],
   support: ['Fire support', '#c9a0ff', 'Artillery firing into battles next to it.'],
   recover: ['Recovering', '#e8c25a', 'Low organisation: needs a few calm days.'],
+  taking:  ['Taking the hex', '#e3a63b', 'Holding an enemy hex until it changes hands.'],
   dug:     ['Dug in', '#6fdc7a', 'Holding and entrenched: defends better.'],
   hold:    ['Holding', '#9aa4b1', 'Holding its hex.'],
 };
@@ -399,6 +402,7 @@ function unitState(u) {
   if (u.path && u.path.length) return 'moving';
   if (u.ord && u.ord.k === 'support') return 'support';
   if (u.org < typeOf(u).org * 0.45) return 'recover';
+  if (G.occ[u.h] && G.occ[u.h].c === u.c) return 'taking';
   if (u.ent >= 0.3) return 'dug';
   return 'hold';
 }

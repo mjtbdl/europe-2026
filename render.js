@@ -335,7 +335,7 @@ function drawCounter(ctx, x, y, w, h, u, selected) {
   if (s === 'dot') { ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.arc(x, iy + ih / 2, ih * 0.22, 0, Math.PI * 2); ctx.fill(); }
   if (s === 'sf') { ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.font = `700 ${Math.round(ih * 0.8)}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('SF', x, iy + ih / 2 + 0.5); }
   if (u.merc) { ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(x + w / 2 - 3 * dpr, y - h / 2 + 3 * dpr, 1.6 * dpr, 0, Math.PI * 2); ctx.fill(); }
-  { const st = unitState(u); if (st !== 'hold' && st !== 'moving' && st !== 'sea' && st !== 'dug') { const r = Math.max(3.4 * dpr, h * 0.26), cx = x - w / 2 + r * 0.55, cy = y - h / 2 + r * 0.55; ctx.fillStyle = USTATE[st][1]; ctx.strokeStyle = 'rgba(6,8,12,.95)'; ctx.lineWidth = 1 * dpr;
+  { const st = unitState(u); if (st !== 'hold' && st !== 'moving' && st !== 'sea' && st !== 'dug' && st !== 'taking') { const r = Math.max(3.4 * dpr, h * 0.26), cx = x - w / 2 + r * 0.55, cy = y - h / 2 + r * 0.55; ctx.fillStyle = USTATE[st][1]; ctx.strokeStyle = 'rgba(6,8,12,.95)'; ctx.lineWidth = 1 * dpr;
     if (st === 'retreat' || st === 'pullback') { ctx.beginPath(); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy); ctx.lineTo(cx + r, cy + r); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     else { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } } }
   if (u.c === G.player) dirMark(ctx, x, y, w / 2, h / 2, u);
