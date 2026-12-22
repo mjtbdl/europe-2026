@@ -90,6 +90,7 @@ input[type=range]{accent-color:var(--acc)}
 #tools .bar button{display:flex;align-items:center;gap:6px;min-width:36px;color:#c9d1da}
 #tools svg{width:18px;height:18px;flex:none}
 #pvbar{position:fixed;right:calc(var(--sr) + 8px);bottom:calc(var(--sb) + 6px);z-index:6;display:none;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:6px 6px 6px 12px;box-shadow:0 4px 14px #0007;max-width:calc(100 * var(--vw) - 24px - var(--sl) - var(--sr))}#pvbar.on{display:flex}html.pv #tools{display:none}#pvbar .t{font-size:12px;line-height:1.3;margin-right:4px}#pvbar .t>b:first-child{display:block;font-size:14px}#pvbar b.good,.pvs b.good{color:#7fe08e;font-weight:600}#pvbar b.bad,.pvs b.bad{color:#ff8a70;font-weight:600}#pvbar .t small{display:block;color:var(--mute);font-size:11px}#pvbar button{min-height:38px;padding:0 13px;border-radius:9px;background:var(--chip);white-space:nowrap}#pvbar button.pri{background:var(--acc);color:var(--accInk)}.opt.pv{display:flex;gap:11px;align-items:flex-start}.pvc{flex:0 0 auto;width:108px;height:72px;border-radius:7px;border:1px solid #ffffff1c;cursor:pointer}.pvx{flex:1;min-width:0}.pvx .pvs{color:var(--ink);margin-top:3px}.opt .pvs b{display:inline;font-weight:600}.pvs b.good{color:#7fe08e}.pvs b.bad{color:#ff8a70}.opt.pv .btns{margin-top:6px}html.nw600 .pvc{width:84px;height:56px}
+#deal{position:fixed;top:calc(var(--st) + 46px);right:calc(var(--sr) + 6px);bottom:calc(var(--sb) + 6px);width:min(370px,calc(52 * var(--vw)));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px #000a;display:none;flex-direction:column;z-index:7}#deal.on{display:flex}#deal header{display:flex;align-items:center;gap:8px;padding:8px 8px 6px 14px;border-bottom:1px solid var(--line)}#deal header h2{font:700 18px/1.1 var(--head);letter-spacing:.04em;text-transform:uppercase;margin:0;flex:1}#deal .mx{position:static}#dealleg{font-size:11px;color:var(--mute);padding:5px 14px 0}#dealb{overflow:auto;padding:6px 14px 12px;min-height:0;overscroll-behavior:contain}#dealb h3{font:700 13px/1 var(--head);letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin:12px 0 6px}.chips{display:flex;flex-wrap:wrap;gap:5px}.chips button{min-height:34px;padding:0 11px;border-radius:9px;background:var(--chip);border:1px solid #ffffff14;font-size:13px}.chips button.on{background:var(--acc);color:var(--accInk);border-color:transparent}#dealb .hint{font-size:11.5px;color:var(--mute);margin:5px 0 0}.dv{border-radius:10px;padding:8px 10px;margin:4px 0 6px;background:#3a1311;border:1px solid #b3261e66}.dv.ok{background:#11301c;border-color:#3fb95066}.dv b{display:block}.dv small{display:block;color:var(--mute);font-size:11.5px;margin-top:2px}.dbar{position:relative;height:8px;margin-top:6px}.dbar i{position:absolute;left:0;height:4px;border-radius:2px}.dbar i.g{top:0;background:#7fe08e}.dbar i.a{top:4px;background:#e3a63b}.dsum{font-size:12.5px;line-height:1.4}.dsum b.good{color:#7fe08e;font-weight:600}.dsum b.bad{color:#ff8a70;font-weight:600}ul.terms{margin:4px 0 8px;padding-left:18px;font-size:12.5px;line-height:1.45}.pvrow{display:flex;gap:11px;align-items:flex-start;margin:4px 0 8px}.pvrow .pvs b.good{color:#7fe08e}.pvrow .pvs b.bad{color:#ff8a70}.pvrow .pvs{font-size:12.5px}.dgo{margin-top:12px}.dgo button{min-height:40px;padding:0 16px;border-radius:9px;background:var(--chip)}.dgo button.pri{background:var(--acc);color:var(--accInk)}html.pv #tools{display:none}
 #selbar{display:none}#selbar button{font-size:12.5px;padding:0 9px}#tools #selt.on{background:var(--acc);color:#10151b}html.nw600 #selt span{display:none}
 #mode span{font:600 14px/1 var(--head);letter-spacing:.04em;text-transform:uppercase}
 #modes{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 50px);display:none;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px;z-index:7;box-shadow:0 8px 24px #000a;max-height:calc(100% - 110px);overflow-y:auto}
@@ -115,7 +116,7 @@ input[type=range]{accent-color:var(--acc)}
 .toast{background:#141b23f5;border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:9px;padding:6px 11px;box-shadow:0 6px 18px #0008;font-size:13px;line-height:1.35;pointer-events:none;animation:tin .2s ease;transition:opacity .3s}
 .toast.go{pointer-events:auto}
 .toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--bad)}.toast.go{cursor:pointer}.toast.out{opacity:0}
-body:has(#panel.open) #toasts{left:calc(var(--sl) + 8px);transform:none;align-items:flex-start;width:min(360px,calc(100 * var(--vw) - 400px))}
+body:has(#deal.on) #toasts,body:has(#panel.open) #toasts{left:calc(var(--sl) + 8px);transform:none;align-items:flex-start;width:min(360px,calc(100 * var(--vw) - 400px))}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
 #optray{position:fixed;top:calc(var(--st) + 47px);right:calc(var(--sr) + 6px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:4;pointer-events:none}
 #optray button{pointer-events:auto;position:relative;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:26px;padding:0 9px;font-size:12px;max-width:min(240px,calc(34 * var(--vw)));white-space:nowrap;box-shadow:0 3px 10px #0007;display:flex;gap:6px;align-items:center}
@@ -216,6 +217,7 @@ html.nh340 #start .side{gap:6px;padding-top:calc(var(--st) + 10px)}html.nh340 #s
 <div id="card"></div>
 <div id="toasts"></div>
 <div id="pvbar"></div>
+<div id="deal"><header><h2 id="dealt">Peace</h2><button class="mx" id="dealx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></header><div id="dealleg"></div><div id="dealb"></div></div>
 <div id="optray"></div>
 <div id="modal"><div id="mbox"></div></div>
 
@@ -265,9 +267,11 @@ html.nh340 #start .side{gap:6px;padding-top:calc(var(--st) + 10px)}html.nh340 #s
 <script src="military2.js"></script>
 <script src="economy2.js"></script>
 <script src="events2.js"></script>
+<script src="peace.js"></script>
 <script src="ui.js"></script>
 <script src="ui2.js"></script>
 <script src="ui3.js"></script>
+<script src="ui4.js"></script>
 <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
 </body>
 </html>

@@ -68,7 +68,7 @@ const UI = {
     const box = $('mbox'); const kind = ICON['k_' + ev.kind] ? ev.kind : 'info';
     const head = `<div class="evart k-${kind}">${ICON['k_' + kind]}<div><div class="evhead">${flag(G.player)} ${esc(cname(G.player))} · ${dateStr(G.day)}${this.cards.length ? ` · ${this.cards.length} more waiting` : ''}</div><h2>${esc(ev.title)}</h2></div></div>`;
     const list = ev.list ? `<div class="evlist">${ev.list.map(r => `<div class="row"><div class="grow"><b>${esc(r[0])}</b><small>${esc(r[1])}</small><small>${esc(r[2] || '')}</small></div></div>`).join('')}</div>` : '';
-    box.innerHTML = head + `<p>${esc(ev.text)}</p>` + list + ev.options.map((o, i) =>
+    box.innerHTML = head + `<p>${esc(ev.text)}</p>` + list + (ev.html || '') + ev.options.map((o, i) =>
       `<button class="opt ${ev.options.length === 1 ? 'pri' : ''}" data-i="${i}"><b>${esc(o.label)}</b><span>${esc(o.effect || '')}</span></button>`).join('');
     box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       $('modal').classList.remove('show'); this.cardOpen = false;
@@ -77,7 +77,7 @@ const UI = {
       dirtyMap = true; UI.opsChanged = true; UI.render(); updateTop();
       setTimeout(() => this.nextCard(), 180);
     });
-    $('modal').classList.add('show'); box.scrollTop = 0;
+    $('modal').classList.add('show'); box.scrollTop = 0; if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
     if (ev.hex >= 0) centerOn(ev.hex);
   },
   dialog(html, bind) { const box = $('mbox'); const same = $('modal').classList.contains('show'); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
@@ -393,6 +393,7 @@ function showHex(h) {
     h2 += `<div class="sub" style="margin-top:8px">${Object.entries(by).map(([c, l]) => { const sc = {}; for (const u of l) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; } return `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''} · ${Object.entries(sc).map(([k, n]) => `<b style="color:${USTATE[k][1]}">●</b> ${n > 1 || l.length > 1 ? n + ' ' : ''}${USTATE[k][0].toLowerCase()}`).join(', ')}`; }).join('<br>')}</div>`;
   }
   if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button></div>`;
+  if (typeof PeaceUI !== 'undefined') h2 += PeaceUI.hexNote(h);
   card.innerHTML = h2; card.classList.add('show');
   const lb = card.querySelector('[data-c=local]'); if (lb) lb.onclick = () => localDialog(h);
   card.querySelector('[data-c=close]').onclick = () => { R.selHex = -1; dirtyMap = true; hideCard(); };

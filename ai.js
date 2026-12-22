@@ -60,8 +60,7 @@ const AI = {
       if (w.a !== P && w.b !== P) {
         // AI vs AI
         for (const [c, o] of [[w.a, w.b], [w.b, w.a]]) {
-          const capFallen = G.ctrl[M.countries[c].cap] !== c;
-          if (capFallen && occupiedShareOf(w, c) >= 0.5) { makePeace(o, c, 'keep'); break; }
+          if (capFallen(c) && occupiedShareOf(w, c) >= 0.5) { makePeace(o, c, 'keep'); break; }
         }
         if (findWar(w.a, w.b) && G.cs[w.a].exh > 85 && G.cs[w.b].exh > 85 && Math.abs(w.ws) < 15 && G.day % 30 === 0) makePeace(w.a, w.b, 'keep');
         continue;
@@ -69,7 +68,9 @@ const AI = {
       const c = w.a === P ? w.b : w.a;
       if ((G.day - (w.lastOffer ?? -999)) < 60) continue;
       const ws = wsFor(w, c);
-      if (ws <= -35 && G.cs[c].exh >= 45) {
+      if (ws <= -35 && G.cs[c].exh >= 45 && typeof Peace !== 'undefined') { w.lastOffer = G.day; Peace.offer(c, 'ask'); }
+      else if (ws >= 40 && G.cs[c].exh < 70 && typeof Peace !== 'undefined') { w.lastOffer = G.day; Peace.offer(c, 'demand'); }
+      else if (ws <= -35 && G.cs[c].exh >= 45) {
         w.lastOffer = G.day;
         UI.eventCard({
           title: `${cname(c)} asks for peace`,

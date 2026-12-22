@@ -136,6 +136,7 @@ void main(){
   }
   // overlays: 1 selected, 2 path, 4 highlight, 8 changes hands (peace preview)
   if((ov & 4)!=0) col = mix(col, vec3(1.,.90,.45), .35);
+  if((ov & 16)!=0){ float sz = fract((w.x + w.y * .35) * uScale / (6.*px)); col = mix(col, col * .45, .55 * smoothstep(.55, .62, sz)); }
   if((ov & 8)!=0){ float st = fract((w.x - w.y) * uScale / (8.*px)); col = mix(col * 1.12, vec3(1.), .42 * smoothstep(.38, .48, st) * (1. - smoothstep(.80, .90, st))); }
   if((ov & 2)!=0) col = mix(col, vec3(1.), .28);
   if((ov & 1)!=0) col = mix(col, vec3(1.,.86,.30), LINE(edge, 2.6*px));
@@ -212,6 +213,9 @@ function uploadData() {
   if (R.preview) for (const [h, o] of R.preview) { d[h * 4] = o; d[h * 4 + 1] = o; }
   if (R.hi) for (const h of R.hi) d[h * 4 + 3] |= 4;
   if (R.chg) for (const h of R.chg) d[h * 4 + 3] |= 8;
+  if (R.dmzv) for (const h of R.dmzv) d[h * 4 + 3] |= 16;
+  // demilitarised zones that involve us stay visible
+  if (G.dip && G.dip.dmz && !R.preview) for (const z of G.dip.dmz) if (z.until > G.day && (z.c === G.player || z.by === G.player)) for (const h of z.hexes) d[h * 4 + 3] |= 16;
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tex);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, M.cols, M.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
   const w = new Uint8Array(128 * 128);

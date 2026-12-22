@@ -84,6 +84,7 @@ async function loadMap(onProgress) {
   for (const p of M.places) { const o = M.placeAt.get(p.i); if (!o || o.p < p.p) M.placeAt.set(p.i, p); }
   M.colRGB = M.countries.map(c => hexRGB(c.col));
   M.baseCount = M.countries.length;
+  for (const c of M.countries) c.cap0 = c.cap;
   return M;
 }
 function hexRGB(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
@@ -145,7 +146,7 @@ function newGame(playerA3, diff) {
   });
   const ru = cidx('RUS'), ua = cidx('UKR');
   if (ru >= 0) G.cs[ru].exh = 35; if (ua >= 0) G.cs[ua].exh = 55;
-  Local.reset();
+  Local.reset(); if (typeof Peace !== 'undefined') Peace.reset();
   Econ.init(); Pol.init(); Soc.init(); Events.init();
   Ops.ensure(); Goals.ensure(); G.story = {};
   Econ.monthly(true);   // calibrate output again now that unrest and sanctions exist, so starting GDP is the real one
@@ -178,6 +179,11 @@ function hexLists() {
 function ctrlHexes(c) { return hexLists().ctrl[c] || []; }
 function ownHexes(c) { return hexLists().own[c] || []; }
 function hexListsDirty() { _hl.day = -1; }
+// the peacetime seat of government: losing it means the capital has fallen (the government may sit elsewhere for now)
+function homeCap(c) { return G.caph && G.caph[c] != null ? G.caph[c] : M.countries[c].cap; }
+function capFallen(c) { return G.ctrl[homeCap(c)] !== c; }
+// share of a country's land (by value) held by anyone it is at war with
+function lostShare(c) { let v = 0, l = 0; for (const h of M.playable) if (G.owner[h] === c) { v += M.value[h]; const k = G.ctrl[h]; if (k !== c && atWar(c, k)) l += M.value[h]; } return v ? l / v : 0; }
 
 /* ---------------------------------------------------------------- wars */
 function atWar(a, b) {
@@ -236,7 +242,7 @@ function computeSupply(c) {
   const open = new Heap();
   for (const i of ctrlHexes(c)) {
     if (G.ctrl[i] !== c) continue;
-    if (M.terrain[i] === 5 || (M.flags[i] & 4) || ((M.flags[i] & 2) && G.owner[i] === c)) {
+    if (M.terrain[i] === 5 || (M.flags[i] & 4) || i === M.countries[c].cap || ((M.flags[i] & 2) && G.owner[i] === c)) {
       if (G.owner[i] === c || G.integ[i] > 30 || (G.occ[i] && false)) { dist[i] = 0; open.push(0, i); }
     }
   }
@@ -321,7 +327,7 @@ function afterLoad() {
   if (!G.so) Soc.init();
   if (!G.ev) Events.init();
   if (!G.pop) G.pop = Float32Array.from(M.pop);
-  Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load();
+  Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load(); if (typeof Peace !== 'undefined') Peace.load();
   // older saves: party leaders with names
   for (let c = 0; c < NC(); c++) {
     const p = G.pol && G.pol[c]; if (!p) continue; const real = PARTY_LEADERS[M.countries[c].w.a3] || {};

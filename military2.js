@@ -121,8 +121,8 @@ const PEACE = {
     if (kind === 'districts') { const r = acc(from, to, 'keep'); const s = r.score - 8; return { ok: s >= 0, score: s }; }
     if (kind === 'puppet' || kind === 'regime') {
       const w = findWar(from, to); if (!w) return { ok: false, score: -99 };
-      const capFallen = G.ctrl[M.countries[to].cap] !== to; const lost = occupiedShareOf(w, to) * 100; const ws = wsFor(w, from) || 0;
-      let s = ws * 0.8 + G.cs[to].exh * 0.5 + (capFallen ? 35 : 0) + lost * 0.6 - (kind === 'puppet' ? 75 : 60);
+      const capFall = capFallen(to); const lost = occupiedShareOf(w, to) * 100; const ws = wsFor(w, from) || 0;
+      let s = ws * 0.8 + G.cs[to].exh * 0.5 + (capFall ? 35 : 0) + lost * 0.6 - (kind === 'puppet' ? 75 : 60);
       return { ok: s >= 0, score: Math.round(s) };
     }
     return acc(from, to, kind);

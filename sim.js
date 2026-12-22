@@ -572,11 +572,11 @@ function peaceAcceptance(from, to, kind) {
   const exh = G.cs[to].exh;
   const lost = occupiedShareOf(w, to) * 100;     // share of 'to' held by 'from'
   const gained = occupiedShareOf(w, from) * 100; // share of 'from' held by 'to'
-  const capFallen = G.ctrl[M.countries[to].cap] !== to;
+  const capFall = capFallen(to);
   let score;
   if (kind === 'white') score = -wsTo * 0.8 + exh * 0.6 - gained * 1.2 - 5;
-  else score = -wsTo * 1.0 + exh * 0.7 - lost * 1.4 + gained * 1.0 + (capFallen ? 40 : 0) - 10;
-  if (capFallen && lost >= 50) score = Math.max(score, 10);
+  else score = -wsTo * 1.0 + exh * 0.7 - lost * 1.4 + gained * 1.0 + (capFall ? 40 : 0) - 10;
+  if (capFall && lost >= 50) score = Math.max(score, 10);
   if (G.day - w.start < 30 && kind !== 'white') score -= 25;
   return { ok: score >= 0, score: Math.round(score) };
 }
