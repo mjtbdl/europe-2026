@@ -138,6 +138,19 @@ function assignToFront(c, units, front, opts = {}) {
     const cap = M.countries[c].cap; const g = avail.find(u => u.h === cap && u.t === 'infantry');
     if (g) pool = avail.filter(u => u !== g);
   }
+  // worn-out brigades on the line step back a hex to refill (no refilling next to the enemy)
+  pool = pool.filter(u => {
+    if (u.rest && (u.men >= MEN * 0.85 || G.cs[c].mp < 400 || (nearFoe(c, u.h) && !(u.path && u.path.length)))) u.rest = 0;
+    if (!u.rest && u.men < MEN * 0.5 && G.cs[c].mp >= 400 && nearFoe(c, u.h) && !(u.path && u.path.length)) {
+      const mates = uAt(u.h).filter(x => x.c === c && x !== u && x.men >= MEN * 0.5).length;
+      if (mates || u.men < MEN * 0.3) {
+        let back = -1;
+        for (let k = 0; k < 6 && back < 0; k++) { const j = M.nb[u.h * 6 + k]; if (j >= 0 && G.ctrl[j] === c && !nearFoe(c, j) && !uAt(j).some(x => x.c !== c) && uAt(j).length < STACK && inSupply(c, j)) back = j; }
+        if (back >= 0) { u.rest = 1; u.path = [back]; u.ord = { k: 'move' }; u.prog = 0; u.goal = back; }
+      }
+    }
+    return !u.rest;
+  });
   const pr = front.map(h => ({ h, p: 1 + threatAt(c, h) * 0.6 + M.value[h] * 0.04, want: 0, have: 0 }));
   pr.sort((a, b) => b.p - a.p);
   let U = pool.length;

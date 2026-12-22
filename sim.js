@@ -184,9 +184,9 @@ function tickDay() {
       if (!u.out) { u.org = Math.min(T.org, u.org + 4); { const cap = 0.5 + (G.ec ? techFx(u.c, 'ent') : 0); u.ent = u.ent > cap ? u.ent : Math.min(cap, u.ent + (u.path ? 0 : 0.01)); } }
       else u.org = Math.min(T.org, u.org + 0.5);
       // reinforcement
-      if (!u.out && u.men < MEN) {
-        const cs = G.cs[u.c]; const need = Math.min(MEN - u.men, 80 * (1 + (G.ec ? techFx(u.c, 'reinf') : 0))); const got = Math.min(need, cs.mp);
-        u.men += got; cs.mp -= got;
+      if (!u.out && u.men < MEN && !nearFoe(u.c, u.h)) {
+        const cs = G.cs[u.c]; const need = Math.min(MEN - u.men, 80 * (1 + (G.ec ? techFx(u.c, 'reinf') : 0))); const got = Math.max(0, Math.min(need, cs.mp));
+        if (got > 0) { u.exp = (u.exp * u.men + 0.05 * got) / (u.men + got); u.men += got; cs.mp -= got; }
       }
     }
     if (u.out > 14) u.men -= MEN * 0.01;
@@ -351,7 +351,7 @@ function resolveBattles() {
     for (let k = 0; k < 6; k++) { const j = M.nb[t * 6 + k]; if (j < 0) continue; for (const u of uAt(j)) if (u.t === 'artillery' && u.ord && u.ord.k === 'support') { u.org -= 1; u._fought = true; } }
     // defenders broken?
     const broken = engagedD.filter(u => u.org <= 0);
-    for (const u of broken) casD += retreatOrSurrender(u, t, att) || 0;
+    for (const u of broken) casD += retreatOrSurrender(u, t, att, R) || 0;
     defs = uAt(t).filter(x => atWar(x.c, b.c) && x.org > 0 && G.units.includes(x));
     if (!defs.length) {
       // attackers win: advance
@@ -402,7 +402,25 @@ function unitState(u) {
   if (u.ent >= 0.3) return 'dug';
   return 'hold';
 }
-function retreatOrSurrender(u, from, att) {
+// enemy brigades right next to a hex
+function nearFoe(c, h) {
+  for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j < 0) continue; for (const x of uAt(j)) if (x.c !== c && atWar(c, x.c)) return true; }
+  return false;
+}
+// a brigade wiped out: overrun, caught, surrendered or fallen apart
+const LOSTHOW = { overrun: 'overrun while regrouping', caught: 'caught by pursuing tanks', pocket: 'surrounded and surrendered', shattered: 'shattered in the retreat', trapped: 'surrounded and surrendered' };
+let killToastDay = -1;
+function brigadeLost(u, from, att, how) {
+  const men = u.men; u._dead = true; G.cs[u.c].cas += men;
+  const foe = att[0] ? att[0].c : -1;
+  if (foe >= 0) { const w = findWar(u.c, foe); if (w) { if (w.a === u.c) { w.routA = (w.routA || 0) + 3; w.kA = (w.kA || 0) + 1; } else { w.routB = (w.routB || 0) + 3; w.kB = (w.kB || 0) + 1; } } }
+  const T = TYPES[u.t].n.toLowerCase(), txt = LOSTHOW[how];
+  logMsg(`${cname(u.c)} ${T} brigade ${txt} ${nearPlaceName(from)}`, u.c === G.player ? 'bad' : (foe === G.player ? 'good' : 'info'), from);
+  if (u.c === G.player) { UI.notify(`A ${T} brigade was ${txt}`, 'bad', from); if (how === 'pocket' || how === 'trapped') UI.autoPause('encircled'); }
+  else if (foe === G.player && killToastDay !== G.day) { killToastDay = G.day; UI.notify(`${cname(u.c)} ${T} brigade ${txt}`, 'good', from); }
+  return men;
+}
+function retreatOrSurrender(u, from, att, R = 1) {
   const attackers = new Set(att.map(a => a.h));
   let best = -1, bs = -1e9;
   for (let k = 0; k < 6; k++) {
@@ -417,45 +435,54 @@ function retreatOrSurrender(u, from, att) {
     s -= there.length * 0.3;
     if (s > bs) { bs = s; best = j; }
   }
+  // overrun: broken again while still regrouping from the last retreat
+  if (att.length && u.ret != null && G.day - u.ret <= 4 && rnd() < Math.min(0.85, Math.max(0.1, 0.15 + 0.35 * (R - 1)))) return brigadeLost(u, from, att, 'overrun');
+  // pocket: cut off from supply with no supplied hex to fall back to; a few fight their way out
+  if (att.length && u.out && !(best >= 0 && inSupply(u.c, best))) {
+    const out = breakout(u, from, true);
+    if (out >= 0 && rnd() < 0.4) return breakOut(u, from, out);
+    return brigadeLost(u, from, att, 'pocket');
+  }
   if (best >= 0) {
     // a broken brigade pays for its retreat: stragglers, prisoners and guns left behind,
     // worse when tanks pursue, when it runs into a crowded or cut-off hex
     const mobile = att.filter(a => a.t === 'armour' || a.t === 'mech').length;
     let share = 0.035 + Math.min(0.06, mobile * 0.02) + (u.t === 'artillery' ? 0.03 : 0) + (uAt(best).filter(x => x.c === u.c).length >= STACK ? 0.03 : 0) + (inSupply(u.c, best) ? 0 : 0.03);
     share *= 0.85 + 0.3 * rnd();
+    // pursuit: tanks can catch brigades slower than themselves
+    const caught = mobile > 0 && TYPES[u.t].spd < 1.5 && rnd() < Math.min(0.35, mobile * 0.07) * (R >= 1 ? 1 : 0.5);
+    if (caught) share += 0.25 + 0.15 * rnd();
     const lost = u.men * share; u.men -= lost; G.cs[u.c].cas += lost; G.cs[u.c].exh = Math.min(100, G.cs[u.c].exh + 0.05);
     if (att.length) { const w = findWar(u.c, att[0].c); if (w) { if (w.a === u.c) w.routA = (w.routA || 0) + 1; else w.routB = (w.routB || 0) + 1; } }
-    if (u.c === G.player || (att[0] && att[0].c === G.player)) logMsg(`${cname(u.c)} ${TYPES[u.t].n.toLowerCase()} brigade retreats ${nearPlaceName(from)}, losing ${Math.round(lost).toLocaleString("en")} men`, u.c === G.player ? 'bad' : 'good', best);
-    if (u.men < MEN * 0.12) { u._dead = true; G.cs[u.c].cas += u.men; if (u.c === G.player) UI.notify(`A ${TYPES[u.t].n.toLowerCase()} brigade was shattered in the retreat`, 'bad', from); return lost; }
+    if (caught && u.men < MEN * 0.45) return lost + brigadeLost(u, from, att, 'caught');
+    // weak brigades fall apart: the weaker, the likelier
+    if (u.men < MEN * 0.12 || (u.men < MEN * 0.5 && rnd() < (0.5 - u.men / MEN) * 1.6)) return lost + brigadeLost(u, from, att, 'shattered');
+    if (u.c === G.player || (att[0] && att[0].c === G.player)) logMsg(`${cname(u.c)} ${TYPES[u.t].n.toLowerCase()} brigade ${caught ? 'caught by tanks while retreating' : 'retreats'} ${nearPlaceName(from)}, losing ${Math.round(lost).toLocaleString("en")} men`, u.c === G.player ? 'bad' : 'good', best);
     u.h = best; u.org = Math.max(u.org, 1); u.ord = null; u.path = null; u.ent = 0; u.landing = false; u.ret = G.day;
     if (unitIndex) { const a = unitIndex.get(from); if (a) unitIndex.set(from, a.filter(x => x !== u)); let b2 = unitIndex.get(best); if (!b2) unitIndex.set(best, b2 = []); b2.push(u); }
     return lost;
   } else {
     // try to break out through up to three enemy hexes to friendly lines, at a heavy cost
     const out = breakout(u, from);
-    if (out >= 0) {
-      const lost = u.men * 0.4; u.men -= lost; G.cs[u.c].cas += lost;
-      u.h = out; u.org = 1; u.ord = null; u.path = null; u.ent = 0; u.landing = false;
-      if (unitIndex) { const a = unitIndex.get(from); if (a) unitIndex.set(from, a.filter(x => x !== u)); let b2 = unitIndex.get(out); if (!b2) unitIndex.set(out, b2 = []); b2.push(u); }
-      if (u.c === G.player) UI.notify(`${TYPES[u.t].n} brigade broke out of encirclement with heavy losses`, 'bad', out);
-      return;
-    }
-    u._dead = true; G.cs[u.c].cas += u.men;
-    logMsg(`${cname(u.c)} ${TYPES[u.t].n.toLowerCase()} brigade surrounded and surrendered ${nearPlaceName(from)}`, u.c === G.player ? 'bad' : 'info', from);
-    if (u.c === G.player) { UI.notify(`${TYPES[u.t].n} brigade surrounded and surrendered`, 'bad', from); UI.autoPause('encircled'); }
-    if (unitIndex) { const a = unitIndex.get(from); if (a) unitIndex.set(from, a.filter(x => x !== u)); }
-    u.h = -1; u.men = 0;
+    if (out >= 0) return breakOut(u, from, out);
+    return brigadeLost(u, from, att, 'trapped');
   }
 }
-
-function breakout(u, from) {
+function breakOut(u, from, out) {
+  const lost = u.men * 0.4; u.men -= lost; G.cs[u.c].cas += lost;
+  u.h = out; u.org = 1; u.ord = null; u.path = null; u.ent = 0; u.landing = false; u.ret = G.day;
+  if (unitIndex) { const a = unitIndex.get(from); if (a) unitIndex.set(from, a.filter(x => x !== u)); let b2 = unitIndex.get(out); if (!b2) unitIndex.set(out, b2 = []); b2.push(u); }
+  if (u.c === G.player) UI.notify(`${TYPES[u.t].n} brigade broke out of encirclement with heavy losses`, 'bad', out);
+  return lost;
+}
+function breakout(u, from, needSup) {
   const seen = new Set([from]); let q = [from];
   for (let step = 0; step < 3 && q.length; step++) {
     const nq = [];
     for (const h of q) for (let k = 0; k < 6; k++) {
       const j = M.nb[h * 6 + k]; if (j < 0 || seen.has(j)) continue; seen.add(j);
       if (uAt(j).some(x => atWar(x.c, u.c))) continue;
-      if (G.ctrl[j] === u.c) return j;
+      if (G.ctrl[j] === u.c && (!needSup || inSupply(u.c, j))) return j;
       nq.push(j);
     }
     q = nq;
