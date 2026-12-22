@@ -297,6 +297,20 @@ function setFront(a, e) { a.mode = 'front'; a.enemy = e; a.last = -99; UI.notify
 
 /* ---------------------------------------------------------------- selection card */
 function selUnits() { return G.units.filter(u => R.sel.has(u.id)); }
+// the selection tool: drag a box, tap stacks to add or remove them
+function setBoxSel(on) {
+  UI.boxSel = on; $('selt').classList.toggle('on', on); $('selbar').style.display = on ? 'flex' : 'none';
+  if (on) { UI.close(); UI.notify('Drag a box around brigades, or tap stacks to add or remove them. Then tap a hex to send them.', 'info'); }
+  R.box = null; R.ovDirty = true;
+}
+function onScreen(h) { const [x, y] = w2s(hx(h), hy(h)); return x >= 0 && y >= 0 && x <= View.w && y <= View.h; }
+function boxSelect(b) {
+  const x0 = Math.min(b.x0, b.x1), x1 = Math.max(b.x0, b.x1), y0 = Math.min(b.y0, b.y1), y1 = Math.max(b.y0, b.y1);
+  let n = 0;
+  for (const u of G.units) { if (u.c !== G.player || u.sail) continue; const [x, y] = w2s(hx(u.h), hy(u.h)); if (x >= x0 && x <= x1 && y >= y0 && y <= y1) { R.sel.add(u.id); n++; } }
+  UI.notify(n ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades of ours in that box', 'info');
+  dirtyMap = true; showSel();
+}
 function hideCard() { $('card').classList.remove('show'); }
 function showSel() {
   const us = selUnits();
@@ -309,7 +323,15 @@ function showSel() {
   const inPort = us.every(u => !u.sail && (M.flags[u.h] & 2) && G.ctrl[u.h] === P);
   const stackAll = here.size === 1 ? uAt(us[0].h).filter(u => u.c === P) : us;
   let h = `<h4>${flag(P)} ${us.length} brigade${us.length > 1 ? 's' : ''}<button class="x" data-c="desel" aria-label="Deselect"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc(loc)}${UI.seaMode ? ' · tap a coast to sail to' : ''}</div><div class="ulist">`;
-  for (const u of stackAll) {
+  if (here.size > 1) {
+    // many places: a short summary keeps the map visible
+    const byT = {}; for (const u of us) byT[u.t] = (byT[u.t] || 0) + 1;
+    const men = us.reduce((a, u) => a + u.men, 0) / (us.length * MEN), org = us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length;
+    const mov = us.filter(u => u.path && u.path.length).length, att = us.filter(u => u.ord && u.ord.k === 'attack').length;
+    h += `<div class="urow"><span class="nm">${Object.entries(byT).map(([t, n]) => `${n} ${TYPES[t].n.toLowerCase()}`).join(', ')}<br><small class="muted">${mov ? mov + ' moving' : ''}${mov && att ? ', ' : ''}${att ? att + ' attacking' : ''}${!mov && !att ? 'holding' : ''}</small></span>
+      <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(men)};background:#2f9e44"></i></div></span>
+      <span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(org)};background:#e8a317"></i></div></span></div>`;
+  } else for (const u of stackAll) {
     const on = R.sel.has(u.id);
     const st = u.sail ? 'at sea' : u.out ? 'cut off' : (u.ord && u.ord.k === 'attack') ? 'attacking' : (u.path && u.path.length) ? 'moving' : (u.ord && u.ord.k === 'support') ? 'fire support' : 'holding';
     const arm = u.army ? (G.armies.find(a => a.id === u.army) || {}).name : '';
@@ -318,7 +340,7 @@ function showSel() {
       <span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(Math.max(0, u.org) / TYPES[u.t].org)};background:#e8a317"></i></div></span></div>`;
   }
   h += `</div><div class="btns"><button data-c="hold">Hold</button>${anyArt ? '<button data-c="support">Fire support</button>' : ''}${inPort ? `<button data-c="sea" class="${UI.seaMode ? 'pri' : ''}">Sea transport</button>` : ''}<button data-c="army">Make army</button></div>
-    <div class="hint">${UI.seaMode ? 'Tap a coastal hex to sail there. Landing on an enemy coast is costly.' : 'Tap a hex to move or attack, or drag from the brigades to the target.'}</div>`;
+    <div class="hint">${UI.seaMode ? 'Tap a coastal hex to sail there. Landing on an enemy coast is costly.' : here.size > 1 ? 'Tap a hex to send them all: they spread over it and the hexes around it.' : 'Tap a hex to move or attack, or drag from the brigades to the target.'}${UI.boxSel ? ' Two fingers move the map while selecting.' : ''}</div>`;
   card.innerHTML = h; card.classList.add('show');
   card.querySelectorAll('[data-u]').forEach(el => el.onclick = () => { const id = +el.dataset.u; if (R.sel.has(id)) R.sel.delete(id); else R.sel.add(id); dirtyMap = true; showSel(); });
   card.querySelectorAll('[data-c]').forEach(el => el.onclick = () => {
@@ -386,11 +408,25 @@ function orderTo(target, preview) {
   if (k !== P && !atWar(P, k)) { if (!preview) UI.notify(`You are not at war with ${cname(k)}. Declare war in Diplomacy to cross their border.`, 'info'); return null; }
   const hostile = uAt(target).some(x => atWar(P, x.c));
   let moved = 0, attack = 0, days = 0, path0 = null;
+  // more brigades than fit in one hex: fill the target, then the hexes around it, nearest first
+  const dest = new Map();
+  if (!preview && us.length > 1) {
+    const ok = h => h >= 0 && M.ctype[h] === 2 && (G.ctrl[h] === P || atWar(P, G.ctrl[h]));
+    const room = new Map(); const free = h => { if (!room.has(h)) room.set(h, STACK - uAt(h).filter(x => x.c === P && !us.includes(x)).length); return room.get(h); };
+    const ring = [target]; const seen = new Set([target]);
+    for (let i = 0; i < ring.length && ring.length < 60; i++) for (let q = 0; q < 6; q++) { const j = M.nb[ring[i] * 6 + q]; if (j >= 0 && !seen.has(j) && ok(j)) { seen.add(j); ring.push(j); } }
+    const slots = hostile ? ring.filter(h => h !== target && !uAt(h).some(x => atWar(P, x.c)) && G.ctrl[h] === P) : ring;
+    const movers = us.filter(u => u.h !== target && !(hostile && isAdj(u.h, target))).sort((a, b) => hexDist(a.h, target) - hexDist(b.h, target));
+    if (hostile) { let n = us.filter(u => isAdj(u.h, target)).length; for (const u of movers) if (n < STACK) { dest.set(u.id, target); n++; } }
+    for (const u of movers) { if (dest.has(u.id)) continue; const s = slots.find(h => free(h) > 0); if (s == null) break; dest.set(u.id, s); room.set(s, free(s) - 1); }
+  }
   for (const u of us) {
     if (u.h === target) { if (!preview) { u.path = null; u.ord = null; } continue; }
     const adj = isAdj(u.h, target);
     if (hostile && adj) { attack++; if (!preview) { u.path = null; u.ord = { k: 'attack', h: target }; detach(u); } continue; }
-    const p = findPath(P, u.h, target, 40000);
+    const to = dest.get(u.id) ?? target;
+    if (to === u.h) { if (!preview) { u.path = null; u.ord = null; } continue; }
+    const p = findPath(P, u.h, to, 40000);
     if (!p) continue;
     path0 = path0 || p;
     let cost = 0; for (const h of p) cost += TERRAIN[M.terrain[h]].cost * (G.ctrl[h] === P ? 1 : 1.4);
@@ -404,7 +440,7 @@ function orderTo(target, preview) {
     const o = battleOdds(att, target, uAt(target).filter(x => atWar(P, x.c)));
     UI.notify(`Attack ${nearPlaceName(target)}: odds ${o.R.toFixed(2)} : 1`, o.R >= 1.2 ? 'good' : 'bad', target);
   }
-  if (moved) UI.notify(`${moved} brigade${moved > 1 ? 's' : ''} moving to ${nearPlaceName(target)}, about ${days} day${days > 1 ? 's' : ''}`, 'info');
+  if (moved) UI.notify(`${moved} brigade${moved > 1 ? 's' : ''} moving to ${nearPlaceName(target)}${dest.size && new Set(dest.values()).size > 1 ? ', spread over the hexes around it' : ''}, about ${days} day${days > 1 ? 's' : ''}`, 'info');
   if (!moved && !attack) UI.notify('No route there', 'info');
   R.path = null; dirtyMap = true; showSel();
   return true;
@@ -482,7 +518,8 @@ function setupInput() {
     if (ptrs.size === 1) {
       const h = hexAtScreen(e.clientX, e.clientY);
       const onSel = R.sel.size && selUnits().some(u => u.h === h);
-      gesture = { kind: UI.frontArmy ? 'fline' : UI.arrowArmy ? 'arrow' : onSel ? 'order' : 'pan', x0: EX, y0: EY, t0: performance.now(), moved: 0, h0: h };
+      gesture = { kind: UI.frontArmy ? 'fline' : UI.arrowArmy ? 'arrow' : UI.boxSel ? 'box' : onSel ? 'order' : 'pan', x0: EX, y0: EY, t0: performance.now(), moved: 0, h0: h };
+      if (gesture.kind === 'box') R.box = { x0: EX * View.dpr, y0: EY * View.dpr, x1: EX * View.dpr, y1: EY * View.dpr };
       if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); R.fline = [[wx, wy]]; }
       if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow = { x0: wx, y0: wy, x1: wx, y1: wy }; }
     } else if (ptrs.size === 2) {
@@ -508,6 +545,7 @@ function setupInput() {
       const h = hexAtScreen(e.clientX, e.clientY);
       if (h !== gesture.hLast) { gesture.hLast = h; R.path = orderTo(h, true); dirtyMap = true; }
     } else if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow.x1 = wx; R.arrow.y1 = wy; R.ovDirty = true; }
+    else if (gesture.kind === 'box') { R.box.x1 = EX * View.dpr; R.box.y1 = EY * View.dpr; R.ovDirty = true; }
     else if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); const l = R.fline[R.fline.length - 1]; if (Math.hypot(wx - l[0], wy - l[1]) > M.HEX * 0.4) R.fline.push([wx, wy]); R.ovDirty = true; }
   });
   const end = e => {
@@ -515,6 +553,7 @@ function setupInput() {
     if (!gesture) return;
     if (gesture.kind === 'pinch') { if (ptrs.size === 0) gesture = null; else { const q = [...ptrs.values()][0]; gesture = { kind: 'pan', x0: q.x, y0: q.y, t0: 0, moved: 99 }; } return; }
     const g = gesture; gesture = null;
+    if (g.kind === 'box') { const b = R.box; R.box = null; R.ovDirty = true; if (g.moved >= 9 && b) { boxSelect(b); return; } }
     if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); UI.frontArmy = 0; if (a) drawnFront(a, pts); return; }
     if (g.kind === 'arrow') {
       const h = hexAtScreen(e.clientX, e.clientY); R.arrow = null; R.ovDirty = true;
@@ -544,13 +583,14 @@ function tap(h) {
   if (h < 0 || M.ctype[h] !== 2) { if (!R.sel.size || !UI.seaMode) { R.sel.clear(); R.selHex = -1; hideCard(); dirtyMap = true; } if (h < 0) return; }
   const P = G.player;
   const mineHere = uAt(h).filter(u => u.c === P);
+  if (UI.boxSel && mineHere.length) { const all = mineHere.every(u => R.sel.has(u.id)); for (const u of mineHere) all ? R.sel.delete(u.id) : R.sel.add(u.id); R.selHex = -1; dirtyMap = true; showSel(); return; }
   if (R.sel.size) {
     const selHere = selUnits().some(u => u.h === h);
     if (mineHere.length && !UI.seaMode) {
       if (selHere) { R.sel.clear(); hideCard(); dirtyMap = true; R.selHex = h; showHex(h); return; }
       R.sel = new Set(mineHere.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSel(); return;
     }
-    if (M.ctype[h] === 2) { orderTo(h, false); return; }
+    if (M.ctype[h] === 2) { if (orderTo(h, false) && UI.boxSel) setBoxSel(false); return; }
     return;
   }
   if (mineHere.length) { R.sel = new Set(mineHere.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSel(); return; }
@@ -715,6 +755,17 @@ function enterGame(fresh) {
     $('home').onclick = () => centerOn(M.countries[G.player].cap, 0.55 * View.dpr);
     $('home').setAttribute('aria-label', 'Go to ' + cname(G.player));
     $('find').onclick = openSearch;
+    $('selt').onclick = () => setBoxSel(!UI.boxSel);
+    $('selbar').querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+      const k = b.dataset.s, P = G.player;
+      if (k === 'done') { setBoxSel(false); return; }
+      if (k === 'none') { R.sel.clear(); hideCard(); dirtyMap = true; return; }
+      let add = [];
+      if (k === 'screen') add = G.units.filter(u => u.c === P && !u.sail && onScreen(u.h));
+      if (k === 'idle') add = G.units.filter(u => u.c === P && !u.sail && !(u.path && u.path.length) && !u.ord && !(u.army && (G.armies.find(a => a.id === u.army) || {}).mode !== 'none'));
+      for (const u of add) R.sel.add(u.id);
+      UI.notify(add.length ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades found', 'info'); dirtyMap = true; showSel();
+    });
     document.addEventListener('visibilitychange', () => { if (document.hidden && G) Save.save(); });
     requestAnimationFrame(loop);
     if (window.claude && window.claude.hot) { try { window.claude.hot.snapshot(() => G ? { raw: serialize() } : {}); } catch (e) { } }

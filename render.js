@@ -348,6 +348,7 @@ function drawOverlay() {
     let sx = 0, sy = 0; for (const u of us) { sx += hx(u.h); sy += hy(u.h); } sx /= us.length; sy /= us.length;
     drawArrow(ctx, w2s(sx, sy), w2s(hx(a.target), hy(a.target)), 'rgba(200,40,30,.85)');
   }
+  if (R.box) { const b = R.box; ctx.save(); ctx.fillStyle = 'rgba(216,177,90,.12)'; ctx.strokeStyle = 'rgba(216,177,90,.95)'; ctx.lineWidth = 2 * View.dpr; ctx.setLineDash([7 * View.dpr, 5 * View.dpr]); const x = Math.min(b.x0, b.x1), y = Math.min(b.y0, b.y1), w = Math.abs(b.x1 - b.x0), hh = Math.abs(b.y1 - b.y0); ctx.fillRect(x, y, w, hh); ctx.strokeRect(x, y, w, hh); ctx.restore(); }
   if (R.fline && R.fline.length > 1) { ctx.save(); ctx.strokeStyle = 'rgba(216,177,90,.95)'; ctx.lineWidth = 4 * View.dpr; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); R.fline.forEach(([x, y], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke(); ctx.restore(); }
   if (G.armies) for (const a of G.armies) if (a.fl && a.mode === 'front' && a.zone) { ctx.save(); ctx.strokeStyle = 'rgba(216,177,90,.55)'; ctx.setLineDash([6 * View.dpr, 5 * View.dpr]); ctx.lineWidth = 2.5 * View.dpr; ctx.beginPath(); a.fl.forEach(([x, y], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke(); ctx.restore(); }
   if (R.arrow) drawArrow(ctx, w2s(R.arrow.x0, R.arrow.y0), w2s(R.arrow.x1, R.arrow.y1), 'rgba(200,40,30,.9)');

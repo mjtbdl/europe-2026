@@ -89,6 +89,7 @@ input[type=range]{accent-color:var(--acc)}
 #tools .bar{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:2px;box-shadow:0 4px 14px #0007}
 #tools .bar button{display:flex;align-items:center;gap:6px;min-width:36px;color:#c9d1da}
 #tools svg{width:18px;height:18px;flex:none}
+#selbar{display:none}#selbar button{font-size:12.5px;padding:0 9px}#tools #selt.on{background:var(--acc);color:#10151b}html.nw600 #selt span{display:none}
 #mode span{font:600 14px/1 var(--head);letter-spacing:.04em;text-transform:uppercase}
 #modes{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 50px);display:none;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px;z-index:7;box-shadow:0 8px 24px #000a;max-height:calc(100% - 110px);overflow-y:auto}
 #modes.show{display:flex}
@@ -206,7 +207,9 @@ html.nh340 #start .side{gap:6px;padding-top:calc(var(--st) + 10px)}html.nh340 #s
     <button id="mode" aria-label="Map mode"><svg viewBox="0 0 20 20"><path d="M10 3l7 3.5-7 3.5-7-3.5zM3 10l7 3.5 7-3.5M3 13.5l7 3.5 7-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Political</span></button>
     <button id="find" aria-label="Search"><svg viewBox="0 0 20 20"><circle cx="8.5" cy="8.5" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12.5 12.5L17 17" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <button id="home" aria-label="Go to your capital"><svg viewBox="0 0 20 20"><path d="M3 9.5L10 4l7 5.5M5.5 8v8h9V8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg></button>
+    <button id="selt" aria-label="Select brigades"><svg viewBox="0 0 20 20"><rect x="3" y="3" width="12" height="12" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="2.6 2.2"/><path d="M11 11l6 2.4-2.6 1 -1 2.6z" fill="currentColor"/></svg><span>Select</span></button>
   </div>
+  <div class="bar" id="selbar"><button data-s="screen">All on screen</button><button data-s="idle">All idle</button><button data-s="none">Clear</button><button data-s="done" class="pri">Done</button></div>
 </div>
 <div id="modes"></div>
 <div id="card"></div>
