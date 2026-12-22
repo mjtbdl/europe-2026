@@ -61,7 +61,9 @@ const Peace = {
     if (G.dip) { G.dip.truce = G.dip.truce || []; G.dip.dmz = G.dip.dmz || []; G.dip.rep = G.dip.rep || []; }
   },
   reset() { for (const c of M.countries) if (c.cap0 != null) c.cap = c.cap0; G.capx = {}; G.caph = {}; this.ensure(); },
-  load() { for (const c of M.countries) if (c.cap0 != null) c.cap = c.cap0; this.ensure(); for (const k in G.capx) if (M.countries[+k]) M.countries[+k].cap = G.capx[k]; },
+  load() { for (const c of M.countries) if (c.cap0 != null) c.cap = c.cap0; this.ensure(); for (const k in G.capx) if (M.countries[+k]) M.countries[+k].cap = G.capx[k]; hexListsDirty(); this.fixSeats(); },
+  // a seat that belongs to someone else now (an older peace, a claim, a referendum) moves for good
+  fixSeats() { for (let c = 0; c < NC(); c++) if (G.ec[c] && M.countries[c] && ownHexes(c).length && G.owner[M.countries[c].cap] !== c) Capital.check(c); },
 
   /* -------- truces: five years without war after every peace */
   truce(a, b) { this.ensure(); return G.dip.truce.find(t => ((t.a === a && t.b === b) || (t.a === b && t.b === a)) && t.until > G.day) || null; },
@@ -116,7 +118,7 @@ const Peace = {
     G.dip.dmz = G.dip.dmz.filter(z => z.until > G.day);
     G.dip.truce = G.dip.truce.filter(t => t.until > G.day);
     // a seat that is no longer ours (claims, referendums, breakaways) moves for good
-    for (let c = 0; c < NC(); c++) if (G.ec[c] && !M.countries[c].dyn && ownHexes(c).length && G.owner[M.countries[c].cap] !== c && G.ctrl[M.countries[c].cap] !== c && !enemiesOf(c).length) Capital.check(c);
+    this.fixSeats();
   },
 
   /* -------- allies fighting the same enemy */
