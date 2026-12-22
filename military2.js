@@ -104,10 +104,8 @@ const PEACE = {
   makePeace = function (a, b, kind) {
     if (kind === 'districts') {
       const w = findWar(a, b); if (!w) return;
-      for (const [x, y] of [[a, b], [b, a]]) {
-        const by = new Map(); for (const h of M.playable) if (G.owner[h] === y) { const d = M.district[h]; const o = by.get(d) || { n: 0, held: 0 }; o.n++; if (G.ctrl[h] === x) o.held++; by.set(d, o); }
-        for (const [d, o] of by) if (o.held * 2 >= o.n && o.held > 0) for (const h of M.playable) if (G.owner[h] === y && M.district[h] === d) { G.owner[h] = x; G.ctrl[h] = x; G.integ[h] = 0; }
-      }
+      // what changes hands is held by its new owner, everything else goes back; then each keeps what it holds
+      for (const [h, o] of peaceMap(a, b, 'districts')) G.ctrl[h] = o;
       return peace(a, b, 'keep');
     }
     if (kind === 'puppet' || kind === 'regime') {
@@ -148,18 +146,109 @@ function imposeRegime(c, t) {
   const r = Regime.of(c); const to = REGIMES[r].gov === 'dem' ? 'democracy' : r === 'theocracy' ? 'theocracy' : r === 'onepartyL' ? 'onepartyL' : 'hybrid';
   Regime.set(t, to, `imposed by ${cname(c)} after the war`); Pol.addRel(c, t, 10); World2.addGrudge(t, c, 20);
 }
+// who owns each hex after a peace of this kind (only hexes that are occupied now or change hands)
+function peaceMap(a, b, kind) {
+  const out = new Map();
+  for (const i of M.playable) { const o = G.owner[i], c = G.ctrl[i]; if ((o === a && c === b) || (o === b && c === a)) out.set(i, kind === 'keep' ? c : o); }
+  if (kind === 'districts') for (const [x, y] of [[a, b], [b, a]]) {
+    const by = new Map();
+    for (const h of M.playable) if (G.owner[h] === y) { const d = M.district[h]; let o = by.get(d); if (!o) by.set(d, o = { n: 0, held: 0 }); o.n++; if (G.ctrl[h] === x) o.held++; }
+    const win = new Set(); for (const [d, o] of by) if (o.held > 0 && o.held * 2 >= o.n) win.add(d);
+    if (win.size) for (const h of M.playable) if (G.owner[h] === y && win.has(M.district[h])) out.set(h, x);
+  }
+  return out;
+}
+const popAt = h => G.pop ? G.pop[h] : M.pop[h];
+const fmtPop = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
+// what a peace means for us, in a line or two
+function peaceSummary(P, m) {
+  let gain = 0, gp = 0, lose = 0, lp = 0, back = 0, regain = 0;
+  for (const [h, o] of m) {
+    const was = G.owner[h];
+    if (o === P && was !== P) { gain++; gp += popAt(h); }
+    else if (o !== P && was === P) { lose++; lp += popAt(h); }
+    else if (o !== P && G.ctrl[h] === P) back++;
+    else if (o === P && G.ctrl[h] !== P) regain++;
+  }
+  const cities = M.places.filter(p => m.get(p.i) === P && G.owner[p.i] !== P).sort((x, y) => y.p - x.p).slice(0, 2).map(p => p.n);
+  const lostC = M.places.filter(p => G.owner[p.i] === P && m.has(p.i) && m.get(p.i) !== P).sort((x, y) => y.p - x.p).slice(0, 2).map(p => p.n);
+  const out = [];
+  if (gain) out.push(`<b class="good">You gain ${gain} hex${gain > 1 ? 'es' : ''} · ${fmtPop(gp)} people${cities.length ? ' (' + cities.map(esc).join(', ') + ')' : ''}</b>`);
+  if (lose) out.push(`<b class="bad">You lose ${lose} hex${lose > 1 ? 'es' : ''} · ${fmtPop(lp)} people${lostC.length ? ' (' + lostC.map(esc).join(', ') + ')' : ''}</b>`);
+  if (back) out.push(`You hand back ${back} hex${back > 1 ? 'es' : ''} you hold`);
+  if (regain) out.push(`They hand back ${regain} of your hexes`);
+  if (!out.length) out.push('No border changes');
+  return { html: out.join('<br>'), gain, lose };
+}
+// the stretch of map a peace is about: occupied land and what changes hands, with some room around it
+function peaceArea(a, b, maps) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, n = 0;
+  const add = h => { const x = hx(h), y = hy(h); if (x < x0) x0 = x; if (y < y0) y0 = y; if (x > x1) x1 = x; if (y > y1) y1 = y; n++; };
+  for (const m of maps) for (const h of m.keys()) add(h);
+  if (!n) { const sm = ownHexes(a).length <= ownHexes(b).length ? a : b; for (const h of ownHexes(sm)) add(h); }
+  if (!n) return null;
+  const pad = Math.max(x1 - x0, y1 - y0) * 0.3 + 3 * M.HEX;
+  return [x0 - pad, y0 - pad, x1 + pad, y1 + pad];
+}
+// a small map of the borders after a peace
+function peaceThumb(cv, a, b, m, area) {
+  const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
+  let [x0, y0, x1, y1] = area;
+  const asp = W / H; if ((x1 - x0) / (y1 - y0) < asp) { const cx = (x0 + x1) / 2, w = (y1 - y0) * asp; x0 = cx - w / 2; x1 = cx + w / 2; } else { const cy = (y0 + y1) / 2, h = (x1 - x0) / asp; y0 = cy - h / 2; y1 = cy + h / 2; }
+  const k = W / (x1 - x0);
+  ctx.fillStyle = '#18303f'; ctx.fillRect(0, 0, W, H);
+  const r0 = Math.max(0, Math.floor(y0 / M.DY) - 1), r1 = Math.min(M.rows - 1, Math.ceil(y1 / M.DY) + 1), c0 = Math.max(0, Math.floor(x0 / M.HEX) - 1), c1 = Math.min(M.cols - 1, Math.ceil(x1 / M.HEX) + 1);
+  const cw = M.HEX * k + 0.9, ch = M.DY * k + 0.9;
+  for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
+    const i = r * M.cols + c; if (M.ctype[i] !== 2) continue;
+    const o = m.has(i) ? m.get(i) : G.ctrl[i], ch2 = m.has(i) && m.get(i) !== G.owner[i];
+    ctx.fillStyle = o === a || o === b ? rgbOf(o, ch2 ? 1.32 : 1) : rgbOf(o, 0.5);
+    ctx.fillRect((hx(i) - x0) * k - cw / 2, (hy(i) - y0) * k - ch / 2, cw, ch);
+  }
+  // hexes that change hands: a light hatch
+  ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = Math.max(1, W / 140);
+  for (const [i, o] of m) { if (o === G.owner[i]) continue; const x = (hx(i) - x0) * k, y = (hy(i) - y0) * k; if (x < -cw || y < -ch || x > W + cw || y > H + ch) continue; ctx.beginPath(); ctx.moveTo(x - cw / 2, y + ch / 2); ctx.lineTo(x + cw / 2, y - ch / 2); ctx.stroke(); }
+  ctx.restore();
+  for (const c of [a, b]) { const cap = M.countries[c].cap; if (cap == null || cap < 0) continue; const x = (hx(cap) - x0) * k, y = (hy(cap) - y0) * k; if (x < 0 || y < 0 || x > W || y > H) continue; ctx.fillStyle = '#fff'; ctx.strokeStyle = '#000a'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(x, y, Math.max(2.5, W / 60), 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+}
+// show the borders after a peace on the main map
+const PeacePreview = {
+  resume: 0,
+  show(c, k, capitulated) {
+    const P = G.player, m = peaceMap(P, c, k), area = peaceArea(P, c, [m]);
+    R.preview = m; R.chg = [...m].filter(([h, o]) => o !== G.owner[h]).map(([h]) => h); dirtyMap = true;
+    if (!UI.paused) { this.resume = G.speed || 2; setSpeed(0); }
+    UI.closeDialog(); UI.close(); if (typeof hideCard === 'function') hideCard();
+    if (area) { const [x0, y0, x1, y1] = area, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2; View.s = Math.max(View.minS, Math.min(View.maxS, Math.min(View.w / (x1 - x0), View.h * 0.82 / (y1 - y0)))); View.x = cx - View.w / 2 / View.s; View.y = cy - View.h * 0.45 / View.s; clampView(); R.dirty = true; }
+    const s = peaceSummary(P, m), bar = $('pvbar');
+    bar.innerHTML = `<div class="t"><b>${PEACE[k][0]}</b>${s.html}<small>Striped hexes change hands</small></div><button id="pvback">Back</button><button id="pvgo" class="pri">${capitulated ? 'Choose' : 'Propose'}</button>`;
+    bar.classList.add('on'); document.documentElement.classList.add('pv');
+    bar.querySelector('#pvback').onclick = () => { this.hide(); if (findWar(P, c)) peaceTermsDialog(c, capitulated); };
+    bar.querySelector('#pvgo').onclick = () => { this.hide(); peaceChoose(c, k, capitulated); };
+  },
+  hide() {
+    R.preview = null; R.chg = null; dirtyMap = true; $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
+    if (this.resume) { const s = this.resume; this.resume = 0; setSpeed(s); }
+  },
+};
+function peaceChoose(c, k, capitulated) {
+  const P = G.player; if (!findWar(P, c)) return;
+  if (capitulated) { makePeace(P, c, k); UI.notify(`Peace with ${cname(c)}: ${PEACE[k][0].toLowerCase()}`, 'good'); Snd.play('goal'); UI.render(); return; }
+  Ops.start({ k: 'peace', c: P, t: c, kind: k, days: 6 + rnd() * 5 });
+  UI.notify(`Envoys meet ${cname(c)}'s negotiators. An answer comes in about a week; fighting goes on meanwhile.`, 'info'); UI.render();
+}
 function peaceTermsDialog(c, capitulated) {
   const P = G.player, w = findWar(P, c); if (!w) return;
   const keys = ['keep', 'districts', 'puppet', 'regime', 'white'];
-  UI.dialog(`<h2>${capitulated ? `${esc(cname(c))} capitulates` : `Peace with ${esc(cname(c))}`}</h2><p class="muted" style="font-size:13px">War score ${Math.round(wsFor(w, P) || 0)}. Their exhaustion ${Math.round(G.cs[c].exh)}. You hold ${pct(occupiedShareOf(w, c) || 0)} of their land.${capitulated ? ' They will accept any terms.' : ''}</p>` +
-    keys.map(k => { const r = capitulated ? { ok: true } : peaceAcceptance(P, c, k); return `<button class="opt" data-k="${k}"><b>${PEACE[k][0]}</b><span>${PEACE[k][1]}<br>${r.ok ? 'They would likely accept.' : 'They would refuse for now.'}</span></button>`; }).join('') +
+  const maps = {}; for (const k of keys) maps[k] = k === 'keep' || k === 'districts' ? peaceMap(P, c, k) : peaceMap(P, c, 'white');
+  const area = peaceArea(P, c, [maps.keep, maps.districts]);
+  UI.dialog(`<h2>${capitulated ? `${esc(cname(c))} capitulates` : `Peace with ${esc(cname(c))}`}</h2><p class="muted" style="font-size:13px">War score ${Math.round(wsFor(w, P) || 0)}. Their exhaustion ${Math.round(G.cs[c].exh)}. You hold ${pct(occupiedShareOf(w, c) || 0)} of their land.${capitulated ? ' They will accept any terms.' : ''} Each small map shows the borders after that peace; tap it to see it on the big map.</p>` +
+    keys.map(k => { const r = capitulated ? { ok: true } : peaceAcceptance(P, c, k); const s = peaceSummary(P, maps[k]);
+      return `<div class="opt pv">${area ? `<canvas class="pvc" width="216" height="144" data-m="${k}"></canvas>` : ''}<div class="pvx"><b>${PEACE[k][0]}</b><span>${PEACE[k][1]}</span><span class="pvs">${s.html}</span><span>${r.ok ? 'They would likely accept.' : 'They would refuse for now.'}</span><div class="btns"><button data-m="${k}">See on map</button><button class="pri" data-k="${k}">${capitulated ? 'Choose' : 'Propose'}</button></div></div></div>`; }).join('') +
     `<button class="opt" id="no"><b>Keep fighting</b></button>`, box => {
-    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
-      UI.closeDialog(); const k = b.dataset.k;
-      if (capitulated) { makePeace(P, c, k); UI.notify(`Peace with ${cname(c)}: ${PEACE[k][0].toLowerCase()}`, 'good'); Snd.play('goal'); UI.render(); return; }
-      Ops.start({ k: 'peace', c: P, t: c, kind: k, days: 6 + rnd() * 5 });
-      UI.notify(`Envoys meet ${cname(c)}'s negotiators. An answer comes in about a week; fighting goes on meanwhile.`, 'info'); UI.render();
-    });
+    if (area) box.querySelectorAll('canvas[data-m]').forEach(cv => peaceThumb(cv, P, c, maps[cv.dataset.m], area));
+    box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => PeacePreview.show(c, b.dataset.m, capitulated));
+    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { UI.closeDialog(); peaceChoose(c, b.dataset.k, capitulated); });
     box.querySelector('#no').onclick = () => UI.closeDialog();
   });
 }
