@@ -441,6 +441,33 @@ function orient() {
   if (p) { r.style.width = innerHeight + 'px'; r.style.height = innerWidth + 'px'; } else { r.style.width = ''; r.style.height = ''; }
 }
 function loc(cx, cy) { return ROT.on ? [cy, innerWidth - cx] : [cx, cy]; }
+// when the game is turned, phones cannot scroll turned panels by themselves: scroll them by hand, with momentum
+function rotScroll(el, horiz) {
+  if (!el || el._rot) return; el._rot = true; let st = null;
+  el.addEventListener('pointerdown', e => {
+    if (!ROT.on || e.target.closest('input,textarea,select')) return;
+    const [x, y] = loc(e.clientX, e.clientY); const now = performance.now();
+    st = { id: e.pointerId, x, y, sx: el.scrollLeft, sy: el.scrollTop, moved: false, v: 0, lp: horiz ? x : y, lt: now };
+    cancelAnimationFrame(el._inert);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const [x, y] = loc(e.clientX, e.clientY); const d = horiz ? x - st.x : y - st.y;
+    if (!st.moved && Math.abs(d) > 6) { st.moved = true; try { el.setPointerCapture(e.pointerId); } catch (_) { } }
+    if (!st.moved) return;
+    if (horiz) el.scrollLeft = st.sx - d; else el.scrollTop = st.sy - d;
+    const now = performance.now(), p = horiz ? x : y; st.v = (p - st.lp) / Math.max(1, now - st.lt); st.lp = p; st.lt = now; UI.lastScroll = now;
+  });
+  const end = e => {
+    if (!st || e.pointerId !== st.id) return; const s = st; st = null; if (!s.moved) return;
+    el._swallow = performance.now(); let v = -s.v * 16;
+    const step = () => { if (Math.abs(v) < 0.4) return; if (horiz) el.scrollLeft += v; else el.scrollTop += v; v *= 0.94; UI.lastScroll = performance.now(); el._inert = requestAnimationFrame(step); };
+    el._inert = requestAnimationFrame(step);
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { if (el._swallow && performance.now() - el._swallow < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+function setupRotScroll() { rotScroll($('pbody')); rotScroll($('mbox')); rotScroll($('card')); rotScroll(document.querySelector('#start .side')); rotScroll($('picker'), true); }
 function hexAtScreen(cx, cy) {
   const [lx, ly] = loc(cx, cy);
   const [wx, wy] = s2w(lx * View.dpr, ly * View.dpr);
@@ -570,7 +597,7 @@ function loop(t) {
       acc -= len; n++;
       try { tickDay(); } catch (err) { console.error(err); UI.notify('Simulation error: ' + err.message, 'bad'); setSpeed(0); break; }
     }
-    if (n) { R.ovDirty = true; if (FX.flips.length) { dirtyMap = true; FX.flips = []; } dirtyMap = true; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); } if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch) { lastPanel = t; UI.render(); } }
+    if (n) { R.ovDirty = true; if (FX.flips.length) { dirtyMap = true; FX.flips = []; } dirtyMap = true; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); } if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch && t - (UI.lastScroll || 0) > 1500) { lastPanel = t; UI.render(); } }
     if (acc > len * 3) acc = 0;
   } else acc = 0;
   if (G) draw();
@@ -622,7 +649,7 @@ function drawStartArt(sel = -1) {
 /* ---------------------------------------------------------------- boot */
 let booted = false;
 async function boot(hotData) {
-  Snd.init(); orient(); addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 50));
+  Snd.init(); orient(); setupRotScroll(); addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 50));
   try {
     await loadMap(got => { $('load').textContent = `Loading the map… ${(got / 1e6).toFixed(1)} MB`; });
   } catch (e) { $('load').textContent = 'Could not load the map. Check the connection and reload.'; return; }
@@ -669,7 +696,15 @@ function enterGame(fresh) {
     $('modal').addEventListener('click', e => { if (e.target === $('modal') && !UI.cardOpen) UI.closeDialog(); });
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) Snd.play('tap'); }, true);
     $('pclose').onclick = () => UI.close();
-    $('pbody').addEventListener('pointerdown', () => { panelTouch = true; }); $('card').addEventListener('pointerdown', () => { cardTouch = true; }); addEventListener('pointerup', () => { setTimeout(() => { panelTouch = false; cardTouch = false; }, 600); });
+    $('pbody').addEventListener('pointerdown', () => { panelTouch = true; });
+    // while the panel is being scrolled (and its momentum runs) it is not redrawn, so the scroll is never cut short
+    $('pbody').addEventListener('scroll', () => { UI.lastScroll = performance.now(); }, { passive: true });
+    addEventListener('pointercancel', () => { setTimeout(() => { panelTouch = false; cardTouch = false; }, 900); });
+    // the panel header scrolls the panel too
+    { const hd = $('panel').querySelector('header'); let y0 = null;
+      hd.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = loc(e.clientX, e.clientY)[1]; hd.setPointerCapture(e.pointerId); });
+      hd.addEventListener('pointermove', e => { if (y0 == null) return; const y = loc(e.clientX, e.clientY)[1]; $('pbody').scrollTop -= y - y0; y0 = y; });
+      const up = () => { y0 = null; }; hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up); } $('card').addEventListener('pointerdown', () => { cardTouch = true; }); addEventListener('pointerup', () => { setTimeout(() => { panelTouch = false; cardTouch = false; }, 600); });
     $('date').onclick = () => setSpeed(UI.paused ? (G.speed || 2) : 0);
     $('sp0').onclick = () => setSpeed(0);
     for (let i = 1; i <= 5; i++) $('sp' + i).onclick = () => setSpeed(i);
