@@ -106,6 +106,7 @@ const UI = {
     const slots = trainingSlots(P);
     let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigades</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small></div></div>`;
     h += `<h3>Armies</h3>`;
+    h += `<div class="muted" style="font-size:12px;margin:-2px 0 8px;line-height:1.6">Marks on brigades: <b style="color:#ff6b57">●</b> fighting or cut off · <b style="color:#ff9f43">◀</b> retreating or pulling back · <b style="color:#ff9f43">●</b> advancing to attack · <b style="color:#e8c25a">●</b> recovering · <b style="color:#c9a0ff">●</b> fire support. No mark: holding, dug in or moving. Tap a hex for details.</div>`;
     if (!G.armies.length) h += `<div class="muted" style="font-size:13px;margin-bottom:6px">Select brigades on the map, then make them an army to give fronts and offensives.</div>`;
     for (const a of G.armies) {
       const n = G.units.filter(u => u.army === a.id).length;
@@ -327,13 +328,13 @@ function showSel() {
     // many places: a short summary keeps the map visible
     const byT = {}; for (const u of us) byT[u.t] = (byT[u.t] || 0) + 1;
     const men = us.reduce((a, u) => a + u.men, 0) / (us.length * MEN), org = us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length;
-    const mov = us.filter(u => u.path && u.path.length).length, att = us.filter(u => u.ord && u.ord.k === 'attack').length;
-    h += `<div class="urow"><span class="nm">${Object.entries(byT).map(([t, n]) => `${n} ${TYPES[t].n.toLowerCase()}`).join(', ')}<br><small class="muted">${mov ? mov + ' moving' : ''}${mov && att ? ', ' : ''}${att ? att + ' attacking' : ''}${!mov && !att ? 'holding' : ''}</small></span>
+    const sc = {}; for (const u of us) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; }
+    h += `<div class="urow"><span class="nm">${Object.entries(byT).map(([t, n]) => `${n} ${TYPES[t].n.toLowerCase()}`).join(', ')}<br><small class="muted">${Object.entries(sc).map(([k, n]) => `<b style="color:${USTATE[k][1]}">●</b> ${n} ${USTATE[k][0].toLowerCase()}`).join(' · ')}</small></span>
       <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(men)};background:#2f9e44"></i></div></span>
       <span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(org)};background:#e8a317"></i></div></span></div>`;
   } else for (const u of stackAll) {
     const on = R.sel.has(u.id);
-    const st = u.sail ? 'at sea' : u.out ? 'cut off' : (u.ord && u.ord.k === 'attack') ? 'attacking' : (u.path && u.path.length) ? 'moving' : (u.ord && u.ord.k === 'support') ? 'fire support' : 'holding';
+    const sk = unitState(u); const st = `<b style="color:${USTATE[sk][1]}">●</b> ${USTATE[sk][0].toLowerCase()}`;
     const arm = u.army ? (G.armies.find(a => a.id === u.army) || {}).name : '';
     h += `<div class="urow ${on ? '' : 'off'}" data-u="${u.id}"><span class="nm">${TYPES[u.t].n}<br><small class="muted">${st}${arm ? ' · ' + esc(arm) : ''}</small></span>
       <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(u.men / MEN)};background:#2f9e44"></i></div></span>
@@ -389,7 +390,7 @@ function showHex(h) {
   const us = uAt(h);
   if (us.length) {
     const by = {}; for (const u of us) (by[u.c] = by[u.c] || []).push(u);
-    h2 += `<div class="sub" style="margin-top:8px">${Object.entries(by).map(([c, l]) => `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''}`).join('<br>')}</div>`;
+    h2 += `<div class="sub" style="margin-top:8px">${Object.entries(by).map(([c, l]) => { const sc = {}; for (const u of l) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; } return `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''} · ${Object.entries(sc).map(([k, n]) => `<b style="color:${USTATE[k][1]}">●</b> ${n > 1 || l.length > 1 ? n + ' ' : ''}${USTATE[k][0].toLowerCase()}`).join(', ')}`; }).join('<br>')}</div>`;
   }
   if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button></div>`;
   card.innerHTML = h2; card.classList.add('show');

@@ -328,6 +328,9 @@ function drawCounter(ctx, x, y, w, h, u, selected) {
   if (s === 'dot') { ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.beginPath(); ctx.arc(x, iy + ih / 2, ih * 0.22, 0, Math.PI * 2); ctx.fill(); }
   if (s === 'sf') { ctx.fillStyle = 'rgba(255,255,255,.95)'; ctx.font = `700 ${Math.round(ih * 0.8)}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('SF', x, iy + ih / 2 + 0.5); }
   if (u.merc) { ctx.fillStyle = '#ffd166'; ctx.beginPath(); ctx.arc(x + w / 2 - 3 * dpr, y - h / 2 + 3 * dpr, 1.6 * dpr, 0, Math.PI * 2); ctx.fill(); }
+  { const st = unitState(u); if (st !== 'hold' && st !== 'moving' && st !== 'sea' && st !== 'dug') { const r = Math.max(3.4 * dpr, h * 0.26), cx = x - w / 2 + r * 0.55, cy = y - h / 2 + r * 0.55; ctx.fillStyle = USTATE[st][1]; ctx.strokeStyle = 'rgba(6,8,12,.95)'; ctx.lineWidth = 1 * dpr;
+    if (st === 'retreat' || st === 'pullback') { ctx.beginPath(); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy); ctx.lineTo(cx + r, cy + r); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } } }
   // bars: strength and organisation
   const by = y + h * 0.18, bw = w * 0.8, bh = Math.max(1.5, h * 0.11);
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x - bw / 2, by, bw, bh * 2 + 1);
@@ -404,6 +407,7 @@ function drawOverlay() {
           ctx.fillStyle = 'rgba(0,0,0,.45)'; rrect(ctx, x - rr + dpr, y - rr * 0.7 + 1.4 * dpr, rr * 2, rr * 1.4, rr * 0.3); ctx.fill();
           ctx.fillStyle = rgbOf(c, 0.9); rrect(ctx, x - rr, y - rr * 0.7, rr * 2, rr * 1.4, rr * 0.3); ctx.fill();
           ctx.strokeStyle = sel ? '#ffd166' : 'rgba(6,8,12,.95)'; ctx.lineWidth = (sel ? 2.2 : 1) * dpr; ctx.stroke();
+          { const order = ['defend', 'attack', 'cutoff', 'retreat', 'pullback', 'advance']; const sts = list.map(unitState); const top = order.find(o => sts.includes(o)); if (top) { ctx.fillStyle = USTATE[top][1]; ctx.beginPath(); ctx.arc(x - rr * 0.95, y - rr * 0.65, Math.max(2.2 * dpr, rr * 0.38), 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(6,8,12,.95)'; ctx.lineWidth = dpr; ctx.stroke(); } }
           if (rr > 6 * dpr) { ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(rr * 1.15)}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(list.length), x, y + 0.5); }
         }
         gi++;

@@ -140,6 +140,7 @@ function tickDay() {
     u.prog += sp / TERRAIN[M.terrain[next]].cost;
     if (u.prog >= 1) {
       if (away) {
+        u.dis = G.day;
         // the rearguard pays: men and order lost, more against tanks
         const fast = foe.some(x => x.t === 'armour' || x.t === 'mech');
         const lost = u.men * (fast ? 0.025 : 0.012) * (0.8 + 0.4 * rnd()); u.men -= lost; G.cs[u.c].cas += lost;
@@ -373,6 +374,34 @@ function resolveBattles() {
   battles = next;
   G.units = G.units.filter(u => !u._dead);
 }
+// what a brigade is doing, in one word, with a colour for the map
+const USTATE = {
+  defend:  ['Defending', '#ff6b57', 'In a battle: the enemy attacks its hex.'],
+  attack:  ['Attacking', '#ff6b57', 'In a battle: it attacks the next hex.'],
+  advance: ['Advancing to attack', '#ff9f43', 'On its way to attack; the battle starts on contact.'],
+  retreat: ['Retreating', '#ff9f43', 'Driven out of its hex in the last days: regrouping, weak until organisation recovers.'],
+  pullback:['Pulling back', '#ff9f43', 'Leaving contact with the enemy: slow, and the rearguard takes losses.'],
+  cutoff:  ['Cut off', '#ff6b57', 'Out of supply: losing strength until supply comes back.'],
+  moving:  ['Moving', '#5aa9ff', 'On the march.'],
+  sea:     ['At sea', '#5aa9ff', 'Sailing.'],
+  support: ['Fire support', '#c9a0ff', 'Artillery firing into battles next to it.'],
+  recover: ['Recovering', '#e8c25a', 'Low organisation: needs a few calm days.'],
+  dug:     ['Dug in', '#6fdc7a', 'Holding and entrenched: defends better.'],
+  hold:    ['Holding', '#9aa4b1', 'Holding its hex.'],
+};
+function unitState(u) {
+  if (u.sail) return 'sea';
+  if (isEngagedDefender(u)) return 'defend';
+  if (u.ord && u.ord.k === 'attack') return battles.has(u.ord.h) && battles.get(u.ord.h).att.includes(u.id) ? 'attack' : 'advance';
+  if (u.out) return 'cutoff';
+  if (u.ret != null && G.day - u.ret <= 4) return 'retreat';
+  if (u.dis != null && G.day - u.dis <= 1 && u.path && u.path.length) return 'pullback';
+  if (u.path && u.path.length) return 'moving';
+  if (u.ord && u.ord.k === 'support') return 'support';
+  if (u.org < typeOf(u).org * 0.45) return 'recover';
+  if (u.ent >= 0.3) return 'dug';
+  return 'hold';
+}
 function retreatOrSurrender(u, from, att) {
   const attackers = new Set(att.map(a => a.h));
   let best = -1, bs = -1e9;
@@ -398,7 +427,7 @@ function retreatOrSurrender(u, from, att) {
     if (att.length) { const w = findWar(u.c, att[0].c); if (w) { if (w.a === u.c) w.routA = (w.routA || 0) + 1; else w.routB = (w.routB || 0) + 1; } }
     if (u.c === G.player || (att[0] && att[0].c === G.player)) logMsg(`${cname(u.c)} ${TYPES[u.t].n.toLowerCase()} brigade retreats ${nearPlaceName(from)}, losing ${Math.round(lost).toLocaleString("en")} men`, u.c === G.player ? 'bad' : 'good', best);
     if (u.men < MEN * 0.12) { u._dead = true; G.cs[u.c].cas += u.men; if (u.c === G.player) UI.notify(`A ${TYPES[u.t].n.toLowerCase()} brigade was shattered in the retreat`, 'bad', from); return lost; }
-    u.h = best; u.org = Math.max(u.org, 1); u.ord = null; u.path = null; u.ent = 0; u.landing = false;
+    u.h = best; u.org = Math.max(u.org, 1); u.ord = null; u.path = null; u.ent = 0; u.landing = false; u.ret = G.day;
     if (unitIndex) { const a = unitIndex.get(from); if (a) unitIndex.set(from, a.filter(x => x !== u)); let b2 = unitIndex.get(best); if (!b2) unitIndex.set(best, b2 = []); b2.push(u); }
     return lost;
   } else {
