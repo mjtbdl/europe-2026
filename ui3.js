@@ -60,12 +60,18 @@ const CountryExtra = {
       h += `<h3 class="dh">Civil war: ${esc(cname(cs.gov))} against ${esc(cname(cs.reb))}</h3>`;
       for (const side of [cs.gov, cs.reb]) h += `<button class="opt" data-a="vol" data-s="${side}" ${busy || side === P ? 'disabled' : ''}><b>Send volunteers to ${esc(cname(side))}</b><span>${busy ? `Volunteers on their way: ${Ops.left(busy)} days` : `A brigade of 3,000 from our reserves arrives in about 3 weeks. Costs ${money(G.ec[P].gdp * 0.0005)}. Relations with ${esc(cname(side === cs.gov ? cs.reb : cs.gov))} −25.`}</span></button>`;
     }
+    // an ally (or friend) at war: send volunteers
+    if (!cs && c !== P && !atWar(P, c) && (Pol.allied(P, c) || Pol.rel(P, c) >= 40)) {
+      const foes = enemiesOf(c).filter(k => k !== P && !atWar(P, k) && !M.countries[k].dyn);
+      if (foes.length) { const busy = Ops.find(o => o.k === 'volunteers' && o.c === P); const foe = foes[0];
+        h += `<h3 class="dh">Their war with ${esc(cname(foe))}</h3><button class="opt" data-a="vol" data-s="${c}" data-f="${foe}" ${busy ? 'disabled' : ''}><b>Send volunteers to ${esc(cname(c))}</b><span>${busy ? `Volunteers on their way: ${Ops.left(busy)} days` : `A brigade of 3,000 from our reserves fights under their flag; we stay out of the war. Arrives in about 3 weeks. Costs ${money(G.ec[P].gdp * 0.0005)}. Relations with ${esc(cname(foe))} −25.`}</span></button>`; }
+    }
     const R = Regime.of(c); if (R !== 'democracy') h += `<div class="muted" style="font-size:12.5px;margin:4px 0">Regime: ${esc(REGIMES[R].n)}.</div>`;
     if (G.client && G.client[c] != null && G.client[c] !== P) h += `<div class="muted" style="font-size:12.5px;margin:4px 0">Friendly government of ${esc(cname(G.client[c]))}.</div>`;
     return h;
   },
   on: {
-    vol(c, b) { const P = G.player, s = +b.dataset.s, cs = civilSides(c); if (!cs || G.cs[P].mp < 3000) return { t: 'Not enough reserves for volunteers.', k: 'info' }; G.cs[P].mp -= 3000; G.ec[P].debt += G.ec[P].gdp * 0.0005; Ops.start({ k: 'volunteers', c: P, t: s, foe: s === cs.gov ? cs.reb : cs.gov, days: 21 }); return { t: `Volunteers leave for ${cname(s)}.`, k: 'good' }; },
+    vol(c, b) { const P = G.player, s = +b.dataset.s, cs = civilSides(c); const foe = b.dataset.f != null ? +b.dataset.f : cs ? (s === cs.gov ? cs.reb : cs.gov) : -1; if (foe < 0) return { t: 'Nobody to fight.', k: 'info' }; if (G.cs[P].mp < 3000) return { t: 'Not enough reserves for volunteers.', k: 'info' }; G.cs[P].mp -= 3000; G.ec[P].debt += G.ec[P].gdp * 0.0005; Ops.start({ k: 'volunteers', c: P, t: s, foe, days: 21 }); return { t: `Volunteers leave for ${cname(s)}.`, k: 'good' }; },
   },
 };
 

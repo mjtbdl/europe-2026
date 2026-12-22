@@ -121,7 +121,12 @@ const Pol = {
     if (this.allied(a, b)) return 'You are allies';
     return null;
   },
-  hasCB(a, b) { return G.dip.cb.find(x => x.c === a && x.t === b && x.until > G.day); },
+  hasCB(a, b) {
+    const cb = G.dip.cb.find(x => x.c === a && x.t === b && x.until > G.day); if (cb) return cb;
+    // standing by an ally (or a friendly government) that is already at war with them is a reason the world accepts
+    for (const w of G.wars) { if (w.civil || w.rebel) continue; const o = w.a === b ? w.b : w.b === b ? w.a : -1; if (o < 0 || o === a) continue; if (this.allied(a, o) || (G.client && (G.client[o] === a || G.client[a] === o))) return { c: a, t: b, region: -1, ally: o, until: G.day + 1 }; }
+    return null;
+  },
   declare(a, b, opts = {}) {
     const cb = this.hasCB(a, b);
     const nap = this.nap(a, b);
@@ -138,6 +143,14 @@ const Pol = {
     if (!cb) for (let k = 0; k < NC(); k++) {
       if (k === a || k === G.player || !G.ec[k]) continue;
       if (G.pol[k].gov === 'dem' && this.rel(k, b) > 20 && this.rel(k, a) < 30 && rnd() < 0.6 && !G.dip.sanc.some(s => s[0] === k && s[1] === a)) G.dip.sanc.push([k, a]);
+    }
+    // an ally that starts a war asks the player to join
+    if (a !== G.player && b !== G.player && this.allied(G.player, a) && !atWar(G.player, b) && typeof UI !== 'undefined' && G.day > 1) {
+      const P = G.player;
+      UI.eventCard({ kind: 'war', title: `${cname(a)} asks for help`, hex: M.countries[b].cap, text: `Our ally ${cname(a)} has gone to war with ${cname(b)} and asks us to stand with it. The alliance does not force us: it only binds us if ${cname(a)} is attacked.`,
+        options: [{ label: 'Join the war', effect: `War on ${cname(b)}. Joining an ally counts as a reason for war. Relations with ${cname(a)} +15.`, fn: () => { this.declare(P, b); this.addRel(P, a, 15); } },
+          { label: 'Send aid and volunteers', effect: `Aid of ${money(G.ec[P].gdp * 0.001)} a year and a volunteer brigade. Relations with ${cname(a)} +8, with ${cname(b)} −25.`, fn: () => { if (!G.dip.aid.some(x => x.f === P && x.t === a)) G.dip.aid.push({ f: P, t: a, amt: G.ec[P].gdp * 0.001 }); if (G.cs[P].mp >= 3000) { G.cs[P].mp -= 3000; Ops.start({ k: 'volunteers', c: P, t: a, foe: b, days: 21 }); } this.addRel(P, a, 8); } },
+          { label: 'Stay out', effect: `Relations with ${cname(a)} −8.`, fn: () => this.addRel(P, a, -8) }] });
     }
     // the victim's allies join
     for (const d of this.defenders(b)) {
