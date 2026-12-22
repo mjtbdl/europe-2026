@@ -331,6 +331,7 @@ function drawCounter(ctx, x, y, w, h, u, selected) {
   { const st = unitState(u); if (st !== 'hold' && st !== 'moving' && st !== 'sea' && st !== 'dug') { const r = Math.max(3.4 * dpr, h * 0.26), cx = x - w / 2 + r * 0.55, cy = y - h / 2 + r * 0.55; ctx.fillStyle = USTATE[st][1]; ctx.strokeStyle = 'rgba(6,8,12,.95)'; ctx.lineWidth = 1 * dpr;
     if (st === 'retreat' || st === 'pullback') { ctx.beginPath(); ctx.moveTo(cx + r, cy - r); ctx.lineTo(cx - r, cy); ctx.lineTo(cx + r, cy + r); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     else { ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); } } }
+  if (u.c === G.player) dirMark(ctx, x, y, w / 2, h / 2, u);
   // bars: strength and organisation
   const by = y + h * 0.18, bw = w * 0.8, bh = Math.max(1.5, h * 0.11);
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x - bw / 2, by, bw, bh * 2 + 1);
@@ -354,6 +355,7 @@ function drawOverlay() {
   if (R.box) { const b = R.box; ctx.save(); ctx.fillStyle = 'rgba(216,177,90,.12)'; ctx.strokeStyle = 'rgba(216,177,90,.95)'; ctx.lineWidth = 2 * View.dpr; ctx.setLineDash([7 * View.dpr, 5 * View.dpr]); const x = Math.min(b.x0, b.x1), y = Math.min(b.y0, b.y1), w = Math.abs(b.x1 - b.x0), hh = Math.abs(b.y1 - b.y0); ctx.fillRect(x, y, w, hh); ctx.strokeRect(x, y, w, hh); ctx.restore(); }
   if (R.fline && R.fline.length > 1) { ctx.save(); ctx.strokeStyle = 'rgba(216,177,90,.95)'; ctx.lineWidth = 4 * View.dpr; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath(); R.fline.forEach(([x, y], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke(); ctx.restore(); }
   if (G.armies) for (const a of G.armies) if (a.fl && a.mode === 'front' && a.zone) { ctx.save(); ctx.strokeStyle = 'rgba(216,177,90,.55)'; ctx.setLineDash([6 * View.dpr, 5 * View.dpr]); ctx.lineWidth = 2.5 * View.dpr; ctx.beginPath(); a.fl.forEach(([x, y], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke(); ctx.restore(); }
+  drawRoutes(ctx);
   if (R.arrow) drawArrow(ctx, w2s(R.arrow.x0, R.arrow.y0), w2s(R.arrow.x1, R.arrow.y1), 'rgba(200,40,30,.9)');
   // battles
   for (const [t, b] of battles) {
@@ -408,6 +410,7 @@ function drawOverlay() {
           ctx.fillStyle = rgbOf(c, 0.9); rrect(ctx, x - rr, y - rr * 0.7, rr * 2, rr * 1.4, rr * 0.3); ctx.fill();
           ctx.strokeStyle = sel ? '#ffd166' : 'rgba(6,8,12,.95)'; ctx.lineWidth = (sel ? 2.2 : 1) * dpr; ctx.stroke();
           { const order = ['defend', 'attack', 'cutoff', 'retreat', 'pullback', 'advance']; const sts = list.map(unitState); const top = order.find(o => sts.includes(o)); if (top) { ctx.fillStyle = USTATE[top][1]; ctx.beginPath(); ctx.arc(x - rr * 0.95, y - rr * 0.65, Math.max(2.2 * dpr, rr * 0.38), 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(6,8,12,.95)'; ctx.lineWidth = dpr; ctx.stroke(); } }
+          if (c === P) { const mv = list.find(u => unitRoute(u)); if (mv) dirMark(ctx, x, y, rr, rr * 0.7, mv); }
           if (rr > 6 * dpr) { ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(rr * 1.15)}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(list.length), x, y + 0.5); }
         }
         gi++;
@@ -450,6 +453,118 @@ function drawOverlay() {
       ctx.strokeText(p.n, x, yy); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText(p.n, x, yy);
     }
   }
+  drawRouteLabels(ctx);
+}
+/* ---------------------------------------------------------------- where brigades are going */
+// hexes still ahead of a brigade, next first
+function unitRoute(u) {
+  if (u.ord && u.ord.k === 'attack' && u.ord.h != null && u.ord.h !== u.h) return [u.ord.h, ...(u.ord.then || [])];
+  if (u.path && u.path.length) return u.path;
+  return null;
+}
+function routeDays(u, r) {
+  const base = typeOf(u).spd * (u.out ? 0.5 : 1); let d = 0;
+  r.forEach((h, i) => { d += TERRAIN[M.terrain[h]].cost / (base * (G.ctrl[h] === u.c ? 1 : 0.7)) * (i === 0 ? Math.max(0.05, 1 - u.prog) : 1); });
+  return Math.max(1, Math.ceil(d));
+}
+// a smooth line through hex centres with an arrowhead at the end
+function routeLine(ctx, pts, col, wid, dash, head, cut) {
+  const n = pts.length; if (n < 2) return;
+  const E = pts[n - 1], B = n > 2 ? [(pts[n - 2][0] + E[0]) / 2, (pts[n - 2][1] + E[1]) / 2] : pts[0];
+  let dx = E[0] - B[0], dy = E[1] - B[1], L = Math.hypot(dx, dy); if (L < 1) return;
+  dx /= L; dy /= L;
+  const tip = [E[0] - dx * cut, E[1] - dy * cut], hl = head, hw = head * 0.62, base = [tip[0] - dx * hl * 0.8, tip[1] - dy * hl * 0.8];
+  const path = () => { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < n - 1; i++) { const m = [(pts[i][0] + pts[i + 1][0]) / 2, (pts[i][1] + pts[i + 1][1]) / 2]; ctx.quadraticCurveTo(pts[i][0], pts[i][1], m[0], m[1]); } ctx.lineTo(base[0], base[1]); };
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.setLineDash(dash ? [wid * 1.6, wid * 1.5] : []);
+  path(); ctx.strokeStyle = 'rgba(4,8,12,.72)'; ctx.lineWidth = wid + 2.4 * View.dpr; ctx.stroke();
+  path(); ctx.strokeStyle = col; ctx.lineWidth = wid; ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(tip[0], tip[1]); ctx.lineTo(tip[0] - dx * hl - dy * hw, tip[1] - dy * hl + dx * hw); ctx.lineTo(tip[0] - dx * hl * 0.72, tip[1] - dy * hl * 0.72); ctx.lineTo(tip[0] - dx * hl + dy * hw, tip[1] - dy * hl - dx * hw); ctx.closePath();
+  ctx.fillStyle = col; ctx.strokeStyle = 'rgba(4,8,12,.8)'; ctx.lineWidth = 1.2 * View.dpr; ctx.fill(); ctx.stroke();
+}
+const ROUTECOL = { move: '#7fe08e', attack: '#ff5a45', sea: '#5aa9ff' };
+function drawRoutes(ctx) {
+  const dpr = View.dpr, P = G.player, hexPx = M.HEX * View.s;
+  const C = h => w2s(hx(h), hy(h));
+  const groups = new Map();
+  for (const u of G.units) {
+    if (u.c !== P) continue;
+    const sel = R.sel.has(u.id);
+    if (!sel && hexPx < 7 * dpr) continue;
+    if (u.sail) {
+      const k = 's' + u.h + ':' + u.sail.to; const g = groups.get(k);
+      if (g) { g.n++; g.sel = g.sel || sel; g.days = Math.max(g.days, u.sail.d); continue; }
+      groups.set(k, { kind: 'sea', u, n: 1, sel, from: u.h, to: u.sail.to, days: u.sail.d }); continue;
+    }
+    const r = unitRoute(u); if (!r) continue;
+    const atk = !!(u.ord && u.ord.k === 'attack');
+    const k = u.h + ':' + r[r.length - 1] + ':' + (atk ? r[0] : '');
+    const g = groups.get(k);
+    if (g) { g.n++; g.sel = g.sel || sel; if (!atk) g.days = Math.max(g.days, routeDays(u, r)); continue; }
+    groups.set(k, { kind: atk ? 'attack' : 'move', u, r, n: 1, sel, days: atk ? 0 : routeDays(u, r) });
+  }
+  if (!groups.size) { R.rlabels = null; return; }
+  const list = [...groups.values()].sort((a, b) => a.sel - b.sel);
+  const nSel = list.filter(g => g.sel).length;
+  const cut = Math.min(hexPx * 0.22, 9 * dpr);
+  const labels = new Map(); R.rlabels = labels;
+  const addL = (h, n, days, kind) => { const k = h + kind; const l = labels.get(k); if (l) { l.n += n; l.days = Math.max(l.days, days); } else labels.set(k, { h, n, days, kind }); };
+  ctx.save();
+  for (const g of list) {
+    const wid = (g.sel ? 3.6 : 2) * dpr, head = (g.sel ? 13 : 8.5) * dpr;
+    ctx.globalAlpha = g.sel ? 0.97 : 0.5;
+    if (g.kind === 'sea') {
+      const a = C(g.from), b = C(g.to);
+      routeLine(ctx, [a, b], ROUTECOL.sea, wid, true, head, cut);
+      // the ship, part way across
+      const f = g.u.sail.d0 ? Math.max(0, Math.min(1, 1 - g.u.sail.d / g.u.sail.d0)) : 0.5, sx = a[0] + (b[0] - a[0]) * f, sy = a[1] + (b[1] - a[1]) * f;
+      ctx.globalAlpha = 1; ctx.fillStyle = rgbOf(P, 0.95); ctx.strokeStyle = g.sel ? '#ffd166' : 'rgba(4,8,12,.9)'; ctx.lineWidth = (g.sel ? 2 : 1.2) * dpr;
+      const sr = Math.max(4.5 * dpr, Math.min(9 * dpr, hexPx * 0.25));
+      ctx.beginPath(); ctx.moveTo(sx - sr, sy - sr * 0.25); ctx.lineTo(sx + sr, sy - sr * 0.25); ctx.lineTo(sx + sr * 0.6, sy + sr * 0.55); ctx.lineTo(sx - sr * 0.6, sy + sr * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (g.sel || hexPx >= 18 * dpr) addL(g.to, g.n, g.days, 'sea');
+      continue;
+    }
+    const u = g.u, r = g.r;
+    let s = C(u.h);
+    if (u.prog > 0 && g.kind === 'move') { const nx = C(r[0]); s = [s[0] + (nx[0] - s[0]) * u.prog * 0.6, s[1] + (nx[1] - s[1]) * u.prog * 0.6]; }
+    if (g.kind === 'attack') {
+      routeLine(ctx, [s, C(r[0])], ROUTECOL.attack, wid * 1.1, false, head * 1.1, cut * 1.4);
+      // the way on after winning
+      if (r.length > 1 && g.sel) { ctx.globalAlpha = 0.75; routeLine(ctx, r.map(C), ROUTECOL.move, wid * 0.8, true, head * 0.85, cut); }
+    } else routeLine(ctx, [s, ...r.map(C)], ROUTECOL.move, wid, false, head, cut);
+    if (g.sel) {
+      const e = C(r[r.length - 1]), rr = Math.max(5 * dpr, Math.min(16 * dpr, hexPx * 0.34));
+      ctx.globalAlpha = 0.9; ctx.strokeStyle = g.kind === 'attack' && r.length === 1 ? ROUTECOL.attack : ROUTECOL.move; ctx.lineWidth = 1.6 * dpr; ctx.setLineDash([3 * dpr, 3 * dpr]);
+      ctx.beginPath(); ctx.arc(e[0], e[1], rr, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+      addL(r[r.length - 1], g.n, g.days, g.kind === 'attack' && r.length === 1 ? 'attack' : 'move');
+    }
+  }
+  ctx.restore();
+}
+// arrival labels, drawn last so names don't cover them: how many brigades, and days to get there
+function drawRouteLabels(ctx) {
+  const labels = R.rlabels; if (!labels || !labels.size || labels.size > 8) return;
+  const dpr = View.dpr, hexPx = M.HEX * View.s;
+  ctx.save(); ctx.font = `700 ${Math.round(11 * dpr)}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const l of labels.values()) {
+    const e = w2s(hx(l.h), hy(l.h)), col = ROUTECOL[l.kind];
+    const t = (l.n > 1 ? l.n + ' · ' : '') + (l.kind === 'attack' ? 'attack' : l.days + (l.days === 1 ? ' day' : ' days'));
+    const tw = ctx.measureText(t).width, ph = 15 * dpr, px = e[0], py = e[1] - Math.max(14 * dpr, Math.min(26 * dpr, hexPx * 0.55));
+    ctx.fillStyle = 'rgba(10,14,20,.9)'; rrect(ctx, px - tw / 2 - 5 * dpr, py - ph / 2, tw + 10 * dpr, ph, 4 * dpr); ctx.fill();
+    ctx.strokeStyle = col; ctx.lineWidth = 1.2 * dpr; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.fillText(t, px, py + 0.5);
+  }
+  ctx.restore();
+}
+// small arrow on a counter's edge, pointing at the next hex
+function dirMark(ctx, x, y, rx, ry, u) {
+  const r = u.sail ? null : unitRoute(u); if (!r) return;
+  const [nx, ny] = w2s(hx(r[0]), hy(r[0])), [cx, cy] = w2s(hx(u.h), hy(u.h));
+  let dx = nx - cx, dy = ny - cy; const L = Math.hypot(dx, dy); if (L < 1) return; dx /= L; dy /= L;
+  const k = 1 / Math.max(Math.abs(dx) / rx, Math.abs(dy) / ry), ex = x + dx * k, ey = y + dy * k, s = Math.max(3.2 * View.dpr, Math.min(rx, ry) * 0.55);
+  ctx.beginPath(); ctx.moveTo(ex + dx * s, ey + dy * s); ctx.lineTo(ex - dy * s * 0.75, ey + dx * s * 0.75); ctx.lineTo(ex + dy * s * 0.75, ey - dx * s * 0.75); ctx.closePath();
+  ctx.fillStyle = u.ord && u.ord.k === 'attack' ? ROUTECOL.attack : ROUTECOL.move; ctx.strokeStyle = 'rgba(4,8,12,.9)'; ctx.lineWidth = 1 * View.dpr; ctx.fill(); ctx.stroke();
 }
 function drawArrow(ctx, a, b, col) {
   const dpr = View.dpr; const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy); if (L < 8) return;

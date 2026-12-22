@@ -457,7 +457,7 @@ function sailTo(us, t) {
     if (!(M.flags[u.h] & 2)) continue;
     const d = hexDist(u.h, t) * M.HEX;
     if (d > 1500) { UI.notify('Too far: sea transport reaches about 1,500 km', 'info'); return null; }
-    u.sail = { to: t, d: Math.ceil(d / 400) + 1 }; u.path = null; u.ord = null; detach(u); n++;
+    u.sail = { to: t, d: Math.ceil(d / 400) + 1, d0: Math.ceil(d / 400) + 1 }; u.path = null; u.ord = null; detach(u); n++;
   }
   UI.seaMode = false;
   UI.notify(`${n} brigade(s) sailing to ${nearPlaceName(t)}`, 'info', t);
