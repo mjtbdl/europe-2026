@@ -132,9 +132,19 @@ function tickDay() {
     }
     if (there.filter(x => x.c === u.c).length >= STACK) continue;
     if (there.some(x => x.c !== u.c && !atWar(u.c, x.c))) { u.path = null; continue; }
-    const sp = typeOf(u).spd * (u.out ? 0.5 : 1) * (G.ctrl[next] === u.c ? 1 : 0.7) * ((u.t === 'armour' || u.t === 'mech') && G.ec ? 1 + techFx(u.c, 'mobS') : 1);
+    // pulling out of contact: enemy brigades next to us and the step takes us away from them
+    let foe = null;
+    for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j < 0) continue; for (const x of uAt(j)) if (atWar(u.c, x.c) && !x.sail && x.org > typeOf(x).org * 0.25) { foe = foe || []; foe.push(x); } }
+    const away = foe && foe.every(x => hexDist(next, x.h) > hexDist(u.h, x.h) - 0 && hexDist(next, x.h) >= 2);
+    const sp = typeOf(u).spd * (u.out ? 0.5 : 1) * (G.ctrl[next] === u.c ? 1 : 0.7) * ((u.t === 'armour' || u.t === 'mech') && G.ec ? 1 + techFx(u.c, 'mobS') : 1) * (away ? 0.6 : 1);
     u.prog += sp / TERRAIN[M.terrain[next]].cost;
     if (u.prog >= 1) {
+      if (away) {
+        // the rearguard pays: men and order lost, more against tanks
+        const fast = foe.some(x => x.t === 'armour' || x.t === 'mech');
+        const lost = u.men * (fast ? 0.025 : 0.012) * (0.8 + 0.4 * rnd()); u.men -= lost; G.cs[u.c].cas += lost;
+        u.org = Math.max(0.5, u.org - typeOf(u).org * 0.08);
+      }
       u.prog = 0; moveUnit(u, next); u.path.shift(); u.ent = 0;
       if (G.ctrl[next] !== u.c) startOcc(next, u.c);
       if (!u.path.length) { u.path = null; if (u.ord && u.ord.k === 'move') u.ord = null; }
@@ -340,7 +350,7 @@ function resolveBattles() {
     for (let k = 0; k < 6; k++) { const j = M.nb[t * 6 + k]; if (j < 0) continue; for (const u of uAt(j)) if (u.t === 'artillery' && u.ord && u.ord.k === 'support') { u.org -= 1; u._fought = true; } }
     // defenders broken?
     const broken = engagedD.filter(u => u.org <= 0);
-    for (const u of broken) retreatOrSurrender(u, t, att);
+    for (const u of broken) casD += retreatOrSurrender(u, t, att) || 0;
     defs = uAt(t).filter(x => atWar(x.c, b.c) && x.org > 0 && G.units.includes(x));
     if (!defs.length) {
       // attackers win: advance
@@ -379,8 +389,18 @@ function retreatOrSurrender(u, from, att) {
     if (s > bs) { bs = s; best = j; }
   }
   if (best >= 0) {
+    // a broken brigade pays for its retreat: stragglers, prisoners and guns left behind,
+    // worse when tanks pursue, when it runs into a crowded or cut-off hex
+    const mobile = att.filter(a => a.t === 'armour' || a.t === 'mech').length;
+    let share = 0.035 + Math.min(0.06, mobile * 0.02) + (u.t === 'artillery' ? 0.03 : 0) + (uAt(best).filter(x => x.c === u.c).length >= STACK ? 0.03 : 0) + (inSupply(u.c, best) ? 0 : 0.03);
+    share *= 0.85 + 0.3 * rnd();
+    const lost = u.men * share; u.men -= lost; G.cs[u.c].cas += lost; G.cs[u.c].exh = Math.min(100, G.cs[u.c].exh + 0.05);
+    if (att.length) { const w = findWar(u.c, att[0].c); if (w) { if (w.a === u.c) w.routA = (w.routA || 0) + 1; else w.routB = (w.routB || 0) + 1; } }
+    if (u.c === G.player || (att[0] && att[0].c === G.player)) logMsg(`${cname(u.c)} ${TYPES[u.t].n.toLowerCase()} brigade retreats ${nearPlaceName(from)}, losing ${Math.round(lost).toLocaleString("en")} men`, u.c === G.player ? 'bad' : 'good', best);
+    if (u.men < MEN * 0.12) { u._dead = true; G.cs[u.c].cas += u.men; if (u.c === G.player) UI.notify(`A ${TYPES[u.t].n.toLowerCase()} brigade was shattered in the retreat`, 'bad', from); return lost; }
     u.h = best; u.org = Math.max(u.org, 1); u.ord = null; u.path = null; u.ent = 0; u.landing = false;
     if (unitIndex) { const a = unitIndex.get(from); if (a) unitIndex.set(from, a.filter(x => x !== u)); let b2 = unitIndex.get(best); if (!b2) unitIndex.set(best, b2 = []); b2.push(u); }
+    return lost;
   } else {
     // try to break out through up to three enemy hexes to friendly lines, at a heavy cost
     const out = breakout(u, from);
@@ -426,7 +446,8 @@ function updateWar(w) {
   }
   w.occA = aHoldsB / (vB || 1); w.occB = bHoldsA / (vA || 1);   // share of enemy land held
   const casA = G.cs[w.a].cas, casB = G.cs[w.b].cas;
-  const battleTerm = 15 * Math.tanh((casB - casA) / 40000);
+  // battles: losses and routs (brigades driven back) both count
+  const battleTerm = 15 * Math.tanh((casB - casA) / 40000) + Math.max(-10, Math.min(10, ((w.routB || 0) - (w.routA || 0)) * 0.3));
   w.ws = Math.max(-100, Math.min(100, 100 * w.occA - 100 * w.occB + battleTerm));   // from a's view
   for (const [c, occ] of [[w.a, w.occB], [w.b, w.occA]]) {
     const cs = G.cs[c], pop = M.countries[c].pop;
