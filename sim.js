@@ -75,7 +75,7 @@ function tickDay() {
   for (const w of G.wars) { touched.add(w.a); touched.add(w.b); }
   hexListsDirty();
   for (const c of touched) {
-    const n = ctrlHexes(c).length, s = supplyAge.get(c);
+    const n = ctrlHexes(c).length + ':' + supplyHosts(c).join(), s = supplyAge.get(c);
     if (s && s.g === G && s.n === n && G.day - s.day < 4 && G.day >= s.day && supplyBuf.get(c)) supplyCache.set(c, supplyBuf.get(c));
     else { computeSupply(c); supplyAge.set(c, { g: G, n, day: G.day }); }
   }
@@ -131,12 +131,11 @@ function tickDay() {
       u.ord = { k: 'attack', h: next, then: u.path.slice(1) }; u.path = null; continue;
     }
     if (there.filter(x => x.c === u.c).length >= STACK) continue;
-    if (there.some(x => x.c !== u.c && !atWar(u.c, x.c))) { u.path = null; continue; }
     // pulling out of contact: enemy brigades next to us and the step takes us away from them
     let foe = null;
     for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j < 0) continue; for (const x of uAt(j)) if (atWar(u.c, x.c) && !x.sail && x.org > typeOf(x).org * 0.25) { foe = foe || []; foe.push(x); } }
     const away = foe && foe.every(x => hexDist(next, x.h) > hexDist(u.h, x.h) - 0 && hexDist(next, x.h) >= 2);
-    const sp = typeOf(u).spd * (u.out ? 0.5 : 1) * (G.ctrl[next] === u.c ? 1 : 0.7) * ((u.t === 'armour' || u.t === 'mech') && G.ec ? 1 + techFx(u.c, 'mobS') : 1) * (away ? 0.6 : 1);
+    const sp = typeOf(u).spd * (u.out ? 0.5 : 1) * (G.ctrl[next] === u.c || friendly(u.c, G.ctrl[next]) ? 1 : 0.7) * ((u.t === 'armour' || u.t === 'mech') && G.ec ? 1 + techFx(u.c, 'mobS') : 1) * (away ? 0.6 : 1);
     u.prog += sp / TERRAIN[M.terrain[next]].cost;
     if (u.prog >= 1) {
       if (away) {
@@ -146,6 +145,7 @@ function tickDay() {
         const lost = u.men * (fast ? 0.025 : 0.012) * (0.8 + 0.4 * rnd()); u.men -= lost; G.cs[u.c].cas += lost;
         u.org = Math.max(0.5, u.org - typeOf(u).org * 0.08);
       }
+      if (G.ctrl[u.h] !== u.c) fromHost(u, G.ctrl[next]);
       u.prog = 0; moveUnit(u, next); u.path.shift(); u.ent = 0;
       if (G.ctrl[next] !== u.c) startOcc(next, u.c);
       if (!u.path.length) { u.path = null; if (u.ord && u.ord.k === 'move') u.ord = null; }
@@ -163,6 +163,7 @@ function tickDay() {
     const here = uAt(h);
     const mine = here.some(u => u.c === o.c);
     const theirs = here.some(u => u.c === G.ctrl[h]);
+    if (!mine && !theirs) { const f = here.find(u => atWar(u.c, G.ctrl[h])); if (f) { o.c = f.c; continue; } }   // a friend left standing there carries on
     if (!mine || theirs || !atWar(o.c, G.ctrl[h])) { if (!mine) delete G.occ[k]; continue; }
     // zone of control: the holder's fighting-fit brigades next to the hex slow the takeover, and stop it if they outnumber ours
     let foes = 0;
@@ -245,6 +246,7 @@ function tickDay() {
   { const hk = DAYHOOKS[dateOf(G.day).getUTCDate()]; if (hk) for (const f of hk) { try { f(); } catch (e) { console.error('hook', e); } } }
   // ---- countries: size, and those that lost their last land
   if (typeof Nation !== 'undefined') Nation.daily();
+  if (typeof Pass !== 'undefined') Pass.daily();
   rebuildIndex();
 }
 
@@ -260,8 +262,11 @@ function spawnHex(ci) {
   if (best < 0) for (const i of M.playable) if (G.ctrl[i] === ci) return i;
   return best;
 }
+// an attack out of a friend's land, when that friend is not in the war
+function fromHost(u, foe) { const k = G.ctrl[u.h]; if (k !== u.c && foe !== k && atWar(u.c, foe) && friendly(u.c, k) && !atWar(k, foe)) Pass.used(k, u.c, foe); }
 function startOcc(h, c) {
-  if (G.occ[h] && G.occ[h].c === c) return;
+  if (!atWar(c, G.ctrl[h]) && G.owner[h] !== c) return;   // guests on friendly land take nothing
+  const o = G.occ[h]; if (o && (o.c === c || (!atWar(o.c, c) && uAt(h).some(u => u.c === o.c)))) return;
   const city = M.terrain[h] === 5 ? 4 : 0;
   const days = G.owner[h] === c ? 1 : Math.max(2, Math.round((G.owner[h] === G.ctrl[h] ? 4 : 2) + city + Math.min(4, M.pop[h] / 100000)));
   G.occ[h] = { c, d: days };
@@ -288,7 +293,7 @@ function flipHex(h, c) {
 function sweepPockets() {
   for (const i of M.playable) {
     const k = G.ctrl[i];
-    if (uAt(i).some(u => u.c === k)) continue;
+    if (uAt(i).some(u => u.c === k || friendly(u.c, k))) continue;
     let holder = -1, ok = true, any = false;
     for (let d = 0; d < 6; d++) {
       const j = M.nb[i * 6 + d]; if (j < 0) continue;
@@ -329,12 +334,12 @@ function resolveBattles() {
       // empty or abandoned hex: walk in
       for (const u of att) {
         if (u.landing) { u.landing = false; u.ord = null; if (G.ctrl[t] !== u.c) startOcc(t, u.c); continue; }
-        if (uAt(t).filter(x => x.c === u.c).length >= STACK || uAt(t).some(x => x.c !== u.c && !atWar(x.c, u.c))) { u.ord = null; continue; }
+        if (uAt(t).filter(x => x.c === u.c).length >= STACK || uAt(t).some(x => x.c !== u.c && !atWar(x.c, u.c) && atWar(x.c, G.ctrl[t]))) { u.ord = null; continue; }
         if (u.c !== b.c) continue;
         u.prog += typeOf(u).spd * (u.out ? 0.5 : 1) * 0.7 / TERRAIN[M.terrain[t]].cost;
         if (u.prog >= 1) {
           const then = u.ord.then; u.ord = null; u.path = null;
-          u.prog = 0; u.h = t; u.ent = 0; if (G.ctrl[t] !== u.c) startOcc(t, u.c);
+          fromHost(u, G.ctrl[t]); u.prog = 0; u.h = t; u.ent = 0; if (G.ctrl[t] !== u.c) startOcc(t, u.c);
           if (then && then.length) { u.path = then; u.ord = { k: 'move' }; }
         }
       }
@@ -347,6 +352,7 @@ function resolveBattles() {
     const R = o.R;
     const old = battles.get(t);
     const days = old ? old.days + 1 : 1;
+    if (days === 1) for (const u of att) if (G.ctrl[u.h] !== u.c) fromHost(u, defs[0].c);
     const rF = () => 0.85 + 0.3 * rnd();
     // modern war favours the defender: attackers bleed more, even when they win
     const dLoss = 4.5 * Math.pow(R, 0.7), aLoss = 6 * Math.pow(1 / R, 0.8); let casD = 0, casA = 0; const ter = M.terrain[t], foeD = defs[0].c;
@@ -368,7 +374,8 @@ function resolveBattles() {
       // attackers win: advance
       const attC = b.c;
       const advancing = att.filter(u => u.org > typeOf(u).org * 0.15 && G.units.includes(u));
-      flipHex(t, attC); delete G.occ[t];
+      if (atWar(attC, G.ctrl[t])) flipHex(t, attC);   // enemies driven off a friend's land: it stays theirs
+      delete G.occ[t];
       let placed = 0;
       for (const u of advancing) {
         const then = u.ord && u.ord.then;
@@ -439,7 +446,7 @@ function retreatOrSurrender(u, from, att, R = 1) {
   let best = -1, bs = -1e9;
   for (let k = 0; k < 6; k++) {
     const j = M.nb[from * 6 + k]; if (j < 0) continue;
-    if (G.ctrl[j] !== u.c) continue;
+    if (G.ctrl[j] !== u.c && !friendly(u.c, G.ctrl[j])) continue;
     const there = uAt(j);
     if (there.some(x => atWar(x.c, u.c))) continue;
     let s = 0;
@@ -496,7 +503,7 @@ function breakout(u, from, needSup) {
     for (const h of q) for (let k = 0; k < 6; k++) {
       const j = M.nb[h * 6 + k]; if (j < 0 || seen.has(j)) continue; seen.add(j);
       if (uAt(j).some(x => atWar(x.c, u.c))) continue;
-      if (G.ctrl[j] === u.c && (!needSup || inSupply(u.c, j))) return j;
+      if ((G.ctrl[j] === u.c || friendly(u.c, G.ctrl[j])) && (!needSup || inSupply(u.c, j))) return j;
       nq.push(j);
     }
     q = nq;
@@ -566,7 +573,7 @@ function makePeace(a, b, kind) {
     if (u.sail) continue;
     if (u.c === a || u.c === b) {
       u.ord = null; u.path = null; u.landing = false;
-      if (G.ctrl[u.h] !== u.c) { const h = nearestOwn(u.c, u.h); u.h = h >= 0 ? h : M.countries[u.c].cap; }
+      if (G.ctrl[u.h] !== u.c && !friendly(u.c, G.ctrl[u.h]) && !atWar(u.c, G.ctrl[u.h])) { const h = nearestOwn(u.c, u.h); u.h = h >= 0 ? h : M.countries[u.c].cap; }
     }
   }
   const msg = kind === 'white' ? `${cname(a)} and ${cname(b)} make peace; borders return to how they were` : `${cname(a)} and ${cname(b)} make peace; each keeps the land it holds (${moved} hexes change owner)`;

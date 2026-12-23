@@ -37,7 +37,7 @@ function drawnFront(a, pts) {
   }
   // widen by two rings
   for (let r = 0; r < 2; r++) for (const h of [...near]) for (let q = 0; q < 6; q++) { const j = M.nb[h * 6 + q]; if (j >= 0) near.add(j); }
-  const zone = [...near].filter(h => G.ctrl[h] === P);
+  const zone = [...near].filter(h => G.ctrl[h] === P || friendly(P, G.ctrl[h]));
   const foes = {}; for (const h of near) { const k = G.ctrl[h]; if (k !== P && atWar(P, k)) foes[k] = (foes[k] || 0) + 1; }
   const e = Object.keys(foes).sort((x, y) => foes[y] - foes[x])[0];
   if (!zone.length || e == null) { UI.notify('The line must run along a front with a country you are at war with', 'info'); return; }

@@ -29,14 +29,15 @@ const ICON = {
 const UI = {
   tab: null, seaMode: false, arrowArmy: 0, paused: true, lastToast: {},
   held: [],
-  notify(text, kind = 'info', hex = -1) {
+  notify(text, kind = 'info', hex = -1, go = null) {
     // while a decision card is open, messages wait so they never cover it
-    if (this.cardOpen || $('modal').classList.contains('show')) { this.held.push([text, kind, hex]); if (this.held.length > 4) this.held.shift(); return; }
+    if (this.cardOpen || $('modal').classList.contains('show')) { this.held.push([text, kind, hex, go]); if (this.held.length > 4) this.held.shift(); return; }
     const key = text; const now = performance.now();
     if (this.lastToast[key] && now - this.lastToast[key] < 4000) return;
     this.lastToast[key] = now;
     const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text;
-    t._d = [text, kind, hex];
+    t._d = [text, kind, hex, go];
+    if (go) { t.classList.add('go'); t.onclick = () => { t.remove(); go(); }; } else
     if (hex >= 0) { t.classList.add('go'); t.onclick = () => { centerOn(hex, Math.max(View.s, 1.2 * View.dpr)); }; }
     const box = $('toasts'); box.prepend(t);
     while (box.children.length > 3) box.lastChild.remove();
@@ -51,7 +52,7 @@ const UI = {
   onLog() { if (this.tab === 'events') this.render(); },
   refreshSaveState() { if (this.tab === 'menu') this.render(); },
   // decision cards wait in a queue, so two at once never overwrite each other
-  cards: [], cardOpen: false,
+  cards: [], cardOpen: false, openedAt: -1e9,
   eventCard(ev) {
     this.cards.push(ev); this.autoPause(ev.kind === 'war' && /declares war/.test(ev.title) ? 'war' : 'event');
     if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard();
@@ -63,7 +64,7 @@ const UI = {
       if (this.resumeTo && !$('modal').classList.contains('show')) { const s = this.resumeTo; this.resumeTo = 0; setSpeed(s); }
       return;
     }
-    this.cardOpen = true; this.cur = ev; Snd.play(ev.kind === 'war' ? 'war' : 'card');
+    this.cardOpen = true; this.cur = ev; this.openedAt = performance.now(); Snd.play(ev.kind === 'war' ? 'war' : 'card');
     for (const t of [...$('toasts').children]) { if (t._d) { this.held.push(t._d); this.lastToast[t._d[0]] = 0; } t.remove(); }
     const box = $('mbox'); const kind = ICON['k_' + ev.kind] ? ev.kind : 'info';
     const head = `<div class="evart k-${kind}">${ICON['k_' + kind]}<div><div class="evhead">${flag(G.player)} ${esc(cname(G.player))} · ${dateStr(G.day)}${this.cards.length ? ` · ${this.cards.length} more waiting` : ''}</div><h2>${esc(ev.title)}</h2></div></div>`;
@@ -81,7 +82,7 @@ const UI = {
     if (ev.hex >= 0) centerOn(ev.hex);
   },
   dialog(html, bind) { if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; }   // a decision card that was open comes back after the dialog
-    const box = $('mbox'); const same = $('modal').classList.contains('show'); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
+    const box = $('mbox'); const same = $('modal').classList.contains('show'); if (!same) this.openedAt = performance.now(); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
   closeDialog() { $('modal').classList.remove('show'); setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 150); },
   // a clean desk for another game
   reset() {
@@ -150,12 +151,15 @@ const UI = {
       const run = i < slots;
       h += `<div class="row"><div class="grow">${TYPES[q.t].n}<small>${run ? daysTxt(q.left / trainSpeed(P)) + ' left' : 'waiting for a slot'}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div><button data-act="untrain" data-i="${i}">Cancel</button></div>`;
     });
+    { const open = Pass.hosts(P), guests = {}; for (const u of G.units) if (u.c !== P && !u.sail && G.ctrl[u.h] === P && !atWar(P, u.c)) guests[u.c] = (guests[u.c] || 0) + 1;
+      h += `<h3>Passage</h3><div class="row"><div class="grow">${open.length ? `Open to our brigades<small>${open.map(k => `${esc(cname(k))} (${esc(Pass.term(P, k))})`).join(', ')}</small>` : 'No other country is open to our brigades<small>Allies let us through. Others can be asked on their page, under Diplomacy.</small>'}</div></div>`;
+      for (const k in guests) h += `<div class="row"><div class="grow">${flag(+k)} ${esc(cname(+k))}'s brigades are on our land<small>${guests[k]} brigade${guests[k] > 1 ? 's' : ''} · ${esc(Pass.term(+k, P))}</small></div><button data-act="country" data-c="${k}">Page</button></div>`; }
     h += `<h3>Where your brigades are</h3>`;
     const stacks = new Map(); for (const u of mine) { if (u.sail) continue; let a = stacks.get(u.h); if (!a) stacks.set(u.h, a = []); a.push(u); }
     const list = [...stacks.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 40);
     for (const [hx_, us] of list) {
       const cut = us.some(u => u.out); const fight = us.some(u => u.ord && u.ord.k === 'attack') || battles.has(hx_);
-      h += `<div class="row" data-act="goStack" data-h="${hx_}"><div class="grow">${esc(nearPlaceName(hx_))}<small>${us.length} brigade${us.length > 1 ? 's' : ''}${fight ? ' · in battle' : ''}${cut ? ' · cut off' : ''}</small></div><span class="tag">Select</span></div>`;
+      h += `<div class="row" data-act="goStack" data-h="${hx_}"><div class="grow">${esc(nearPlaceName(hx_))}<small>${us.length} brigade${us.length > 1 ? 's' : ''}${G.ctrl[hx_] !== P ? ` · in ${esc(cname(G.ctrl[hx_]))}` : ''}${fight ? ' · in battle' : ''}${cut ? ' · cut off' : ''}</small></div><span class="tag">Select</span></div>`;
     }
     const sailing = mine.filter(u => u.sail);
     if (sailing.length) h += `<div class="row"><div class="grow">At sea<small>${sailing.length} brigade(s) in transit</small></div></div>`;
@@ -230,7 +234,7 @@ const UI = {
     return `${window.__newVersion ? `<div class="row"><div class="grow"><b>A new version is ready</b><small>Your game is saved first.</small></div><button class="pri" data-act="update">Update now</button></div>` : ''}<h3>Save</h3><div class="row"><div class="grow">${esc(cloudTxt)}<small>${Save.lastLocal ? 'On this phone ' + timeAgo(Save.lastLocal) : 'Not saved yet'} · autosaves every month in game</small></div><button class="pri" data-act="save">Save now</button></div>
       <h3>Sound</h3><div class="btns"><button data-act="sound" class="${Snd.on ? 'pri' : ''}">${Snd.on ? 'Sound on' : 'Sound off'}</button></div>
       <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
-      <h3>Controls</h3><div class="row"><div class="grow" style="font-size:13px">
+      <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button class="pri" data-act="guide">Start the guide</button></div><div class="row"><div class="grow" style="font-size:13px">
       Drag to move the map, pinch to zoom.<br>Tap your brigades to select them, then tap a hex to move or attack. You can also drag from selected brigades to the target.<br>
       Make an army from selected brigades in Military, then order it to hold a front or draw an offensive arrow.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
       Economy: budget sliders, national plan, programmes (tap a hex first to target its region), research.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Journal: what is under way, your goals with their rewards, and the news. Chips under the tabs show the next operations to finish.<br>Politics and society: parties, elections, interest groups, conscription and the state of emergency.</div></div>
@@ -343,7 +347,7 @@ function showSel() {
   const loc = here.size === 1 ? nearPlaceName(us[0].h) : `${here.size} places`;
   const P = G.player;
   const anyArt = us.some(u => u.t === 'artillery');
-  const inPort = us.every(u => !u.sail && (M.flags[u.h] & 2) && G.ctrl[u.h] === P);
+  const inPort = us.every(u => !u.sail && (M.flags[u.h] & 2) && (G.ctrl[u.h] === P || friendly(P, G.ctrl[u.h])));
   const stackAll = here.size === 1 ? uAt(us[0].h).filter(u => u.c === P) : us;
   let h = `<h4>${flag(P)} ${us.length} brigade${us.length > 1 ? 's' : ''}<button class="x" data-c="desel" aria-label="Deselect"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc(loc)}${UI.seaMode ? ' · tap a coast to sail to' : ''}</div><div class="btns"><button data-c="hold">Hold</button>${anyArt ? '<button data-c="support">Fire support</button>' : ''}${inPort ? `<button data-c="sea" class="${UI.seaMode ? 'pri' : ''}">Sea transport</button>` : ''}<button data-c="army">Make army</button></div><div class="ulist">`;
   if (here.size > 1) {
@@ -390,6 +394,7 @@ function showHex(h) {
     <span>Population</span><span>${fmt(G.pop ? G.pop[h] : M.pop[h])}</span>
     <span>Owner</span><span>${esc(cname(own))}</span>
     <span>Held by</span><span>${esc(cname(ctl))}${ctl !== own ? ' (occupied)' : ''}</span>
+    ${ctl !== P && friendly(P, ctl) ? `<span>Our brigades</span><span>May cross here (${esc(Pass.term(P, ctl))})</span>` : ''}
     <span>Integration</span><span>${G.integ[h]}%</span>
     <span>People</span><span>${esc(M.csh[h] >= 99 || M.cul1[h] === M.cul2[h] ? culName(M.cul1[h]) : `${M.csh[h]}% ${culName(M.cul1[h])}, ${100 - M.csh[h]}% ${culName(M.cul2[h])}`)}</span>
     <span>Unrest</span><span>${G.unrest ? G.unrest[h] : 0}</span>
@@ -406,7 +411,7 @@ function showHex(h) {
     const sup = us => us.length ? (us.every(u => inSupply(u.c, u.h)) ? 'supplied' : 'short of supply') : '';
     const pr = Math.max(0, Math.min(1, 1 - avgOrg(D) / Math.max(0.05, avgOrg(D) + avgOrg(A))));
     h2 += `<div class="sub" style="margin-top:8px"><b>Battle, day ${b.days}</b> · odds ${b.R.toFixed(2)} : 1 for ${esc(cname(b.ac))} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div><div class="meter" style="margin:4px 0"><i style="width:${pct(pr)};background:var(--bad)"></i></div>
-      <div class="kv"><span>Attacking</span><span>${esc([b.ac, ...new Set(A.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${A.length} brigade${A.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc(cname(b.dc))}: ${D.length} brigade${D.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
+      <div class="kv"><span>Attacking</span><span>${esc([b.ac, ...new Set(A.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${A.length} brigade${A.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc([b.dc, ...new Set(D.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${D.length} brigade${D.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
   }
   const us = uAt(h);
   if (us.length) {
@@ -428,17 +433,17 @@ function orderTo(target, preview) {
   if (!us.length || target < 0 || M.ctype[target] !== 2) return null;
   if (UI.seaMode && !preview) return sailTo(us, target);
   const k = G.ctrl[target];
-  if (k !== P && !atWar(P, k)) { if (!preview) UI.notify(`You are not at war with ${cname(k)}. Declare war in Diplomacy to cross their border.`, 'info'); return null; }
   const hostile = uAt(target).some(x => atWar(P, x.c));
+  if (k !== P && !atWar(P, k) && !friendly(P, k) && !(hostile && us.some(u => isAdj(u.h, target)))) { if (!preview) UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => { UI.cdTab = 'Diplomacy'; countryDialog(k); }); return null; }
   let moved = 0, attack = 0, days = 0, path0 = null;
   // more brigades than fit in one hex: fill the target, then the hexes around it, nearest first
   const dest = new Map();
   if (!preview && us.length > 1) {
-    const ok = h => h >= 0 && M.ctype[h] === 2 && (G.ctrl[h] === P || atWar(P, G.ctrl[h]));
+    const ok = h => canEnter(P, h);
     const room = new Map(); const free = h => { if (!room.has(h)) room.set(h, STACK - uAt(h).filter(x => x.c === P && !us.includes(x)).length); return room.get(h); };
     const ring = [target]; const seen = new Set([target]);
     for (let i = 0; i < ring.length && ring.length < 60; i++) for (let q = 0; q < 6; q++) { const j = M.nb[ring[i] * 6 + q]; if (j >= 0 && !seen.has(j) && ok(j)) { seen.add(j); ring.push(j); } }
-    const slots = hostile ? ring.filter(h => h !== target && !uAt(h).some(x => atWar(P, x.c)) && G.ctrl[h] === P) : ring;
+    const slots = hostile ? ring.filter(h => h !== target && !uAt(h).some(x => atWar(P, x.c)) && (G.ctrl[h] === P || friendly(P, G.ctrl[h]))) : ring;
     const movers = us.filter(u => u.h !== target && !(hostile && isAdj(u.h, target))).sort((a, b) => hexDist(a.h, target) - hexDist(b.h, target));
     if (hostile) { let n = us.filter(u => isAdj(u.h, target)).length; for (const u of movers) if (n < STACK) { dest.set(u.id, target); n++; } }
     for (const u of movers) { if (dest.has(u.id)) continue; const s = slots.find(h => free(h) > 0); if (s == null) break; dest.set(u.id, s); room.set(s, free(s) - 1); }
@@ -452,7 +457,7 @@ function orderTo(target, preview) {
     const p = findPath(P, u.h, to, 40000);
     if (!p) continue;
     path0 = path0 || p;
-    let cost = 0; for (const h of p) cost += TERRAIN[M.terrain[h]].cost * (G.ctrl[h] === P ? 1 : 1.4);
+    let cost = 0; for (const h of p) cost += TERRAIN[M.terrain[h]].cost * (G.ctrl[h] === P || friendly(P, G.ctrl[h]) ? 1 : 1.4);
     days = Math.max(days, Math.ceil(cost / TYPES[u.t].spd));
     if (!preview) { u.path = p; u.ord = { k: 'move' }; u.prog = 0; detach(u); }
     moved++;
@@ -473,7 +478,7 @@ function sailTo(us, t) {
   const P = G.player;
   if (!(M.flags[t] & 1)) { UI.notify('Pick a coastal hex', 'info'); return null; }
   const k = G.ctrl[t];
-  if (k !== P && !atWar(P, k)) { UI.notify(`You are not at war with ${cname(k)}`, 'info'); return null; }
+  if (k !== P && !atWar(P, k) && !friendly(P, k)) { UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => { UI.cdTab = 'Diplomacy'; countryDialog(k); }); return null; }
   let n = 0;
   for (const u of us) {
     if (!(M.flags[u.h] & 2)) continue;
@@ -785,6 +790,8 @@ function enterGame(fresh) {
     resize(); addEventListener('resize', () => { resize(); });
     setupInput();
     document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => UI.open(b.dataset.tab));
+    // the tap that opened a page, or one meant for the map when a card pops up, must not press or close anything on it
+    $('modal').addEventListener('click', e => { if (performance.now() - UI.openedAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
     $('modal').addEventListener('click', e => { if (e.target === $('modal') && !UI.cardOpen) UI.closeDialog(); });
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) Snd.play('tap'); }, true);
     $('pclose').onclick = () => UI.close();
@@ -836,10 +843,10 @@ function enterGame(fresh) {
     UI.eventCard({
       title: `You lead ${cname(G.player)}`, kind: 'story',
       text: `December 2026. NATO and the EU are gone, Russia and Ukraine are still at war, and old disputes are waking up. ${G.pol[G.player].leader.t} ${G.pol[G.player].leader.n} governs a ${FAM[Pol.fam(G.player)]} government. Someone cut Europe's undersea cables and pipelines in 2025, and nobody knows who.`,
-      options: [{ label: 'Take command', effect: 'The game starts paused. Press 2 for normal speed.', fn: () => { } }], hex: M.countries[G.player].cap,
+      options: Guide.mem() === 'done' ? [{ label: 'Take command', effect: 'The game starts paused. Press 2 for normal speed.', fn: () => { } }] : [{ label: 'Show me how to play', effect: 'Seven short steps on the map. You can close them at any time.', fn: () => setTimeout(() => Guide.start(0), 250) }, { label: 'Take command', effect: 'The game starts paused. Press 2 for normal speed. The guide is in the Game menu.', fn: () => Guide.mem('done') }], hex: M.countries[G.player].cap,
     });
     Save.save();
-  }
+  } else if (!G.over && /^\d$/.test(Guide.mem() || '')) setTimeout(() => Guide.start(+Guide.mem()), 400);   // the guide was still open when the game was closed
 }
 function openSearch() {
   UI.dialog(`<h2>Find a place</h2><input id="q" placeholder="City, region or country" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)" autocomplete="off"><div id="res" style="margin-top:8px"></div>`, box => {

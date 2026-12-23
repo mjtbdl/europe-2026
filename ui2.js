@@ -183,7 +183,7 @@ function countryDialog(c, flash) {
   const nap = Pol.nap(P, c), ally = Pol.allied(P, c), trade = d.trade.some(x => (x[0] === P && x[1] === c) || (x[0] === c && x[1] === P));
   const ins = Ops.cool('insult:' + c);
   const opt = (a, label, sub, o = {}) => `<button class="opt ${o.cls || ''}" data-a="${a}" ${o.data || ''} ${o.off ? 'disabled' : ''}><b>${label}</b><span>${sub}</span>${o.meter != null ? `<span class="meter"><i style="width:${pct(o.meter)}"></i></span>` : ''}</button>`;
-  const ties = [war ? '<span class="tag war">At war</span>' : '', ally ? '<span class="tag">Ally</span>' : '', nap ? `<span class="tag">Pact to ${dateOf(nap[2]).getUTCFullYear()}</span>` : '', trade ? '<span class="tag">Trade deal</span>' : '', guar ? '<span class="tag">You guarantee them</span>' : '', aid ? '<span class="tag">You send aid</span>' : '', sanc ? '<span class="tag">You sanction them</span>' : '', theySanc ? '<span class="tag">They sanction you</span>' : '', recog ? '<span class="tag">Recognised</span>' : ''].join(' ');
+  const ties = [war ? '<span class="tag war">At war</span>' : '', ally ? '<span class="tag">Ally</span>' : '', !ally && Pass.ok(P, c) ? `<span class="tag">Our brigades may cross</span>` : '', nap ? `<span class="tag">Pact to ${dateOf(nap[2]).getUTCFullYear()}</span>` : '', trade ? '<span class="tag">Trade deal</span>' : '', guar ? '<span class="tag">You guarantee them</span>' : '', aid ? '<span class="tag">You send aid</span>' : '', sanc ? '<span class="tag">You sanction them</span>' : '', theySanc ? '<span class="tag">They sanction you</span>' : '', recog ? '<span class="tag">Recognised</span>' : ''].join(' ');
   const relCol = r >= 30 ? 'var(--good)' : r <= -30 ? 'var(--bad)' : 'var(--ink)';
   let h = `<h2>${flag(c)} ${esc(M.countries[c].n)}</h2>
     <p class="muted" style="font-size:13px;margin-bottom:6px">${esc(p.leader.t)}: ${esc(p.leader.n)} · ${FAM[Pol.fam(c)]} · ${{ dem: 'democracy', hyb: 'hybrid regime', aut: 'authoritarian' }[p.gov]} · GDP ${money(e.gdp)} · ${brig} brigades · stability ${Math.round(so.stab)}</p>
@@ -210,6 +210,9 @@ function countryDialog(c, flash) {
       if (have) continue;
       h += opt(k, name, `An envoy takes about ${DEAL[k][1]} days. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`);
     }
+    if (Pass.ok(P, c)) h += `<div class="row"><div class="grow">Our brigades may cross their land<small>${esc(Pass.term(P, c))[0].toUpperCase() + esc(Pass.term(P, c)).slice(1)} · they supply us there</small></div></div>`;
+    else if (!envoy) { const a = Pol.wouldAccept(P, c, 'pass'); h += opt('pass', 'Ask for passage', `Our brigades may cross their land and are supplied there, for a year. Attacking a third country from it drags them in. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`); }
+    if (Pass.list().some(x => x.h === P && x.g === c && !x.grace)) h += opt('passout', 'Close our land to their brigades', 'Relations −10. They get a month to leave.');
     if (!envoy) for (const B of d.blocs.filter(b => b.members.includes(P) && !b.members.includes(c))) { const a = Pol.wouldAccept(P, c, 'join'); h += opt('invite', `Invite them to ${esc(B.name)}`, `An envoy takes about two weeks. ${a.ok ? 'They would likely accept.' : esc(a.why) + '.'}`, { data: `data-b="${B.id}"` }); }
     h += guar ? opt('guarantee', 'Withdraw your guarantee', 'Relations −15. You no longer have to defend them.') : opt('guarantee', 'Guarantee their independence', 'Relations +10. If they are attacked, you will be asked to join the war.');
     h += aid ? opt('aid', `Stop aid (${money(aid.amt)} a year)`, 'Relations −10.') : opt('aid', 'Send aid', `${money(G.ec[P].gdp * 0.001)} a year. Relations +8 now and they stay grateful.`);
@@ -276,7 +279,8 @@ function countryDialog(c, flash) {
         if (d.improve.filter(x => x.a === P).length >= 3) f = { t: 'You already run three improvement efforts. Wait for one to finish.', k: 'info' };
         else { d.improve.push({ a: P, b: c, left: 6 }); f = { t: `Diplomats start work in ${cname(c)}: +2 a month for six months.`, k: 'good' }; }
       }
-      if (a === 'trade' || a === 'nap' || a === 'alliance' || a === 'invite') {
+      if (a === 'passout') { Pass.close(P, c); f = { t: `Our land is closed to ${cname(c)}'s brigades. They have a month to leave.` + relTxt(), k: 'info' }; }
+      if (a === 'trade' || a === 'nap' || a === 'alliance' || a === 'invite' || a === 'pass') {
         const deal = a === 'invite' ? 'join' : a; const days = DEAL[deal][1] * (0.8 + rnd() * 0.4);
         Ops.start({ k: 'envoy', c: P, t: c, deal, b: a === 'invite' ? +b.dataset.b : 0, days });
         f = { t: `Envoy sent to ${cname(c)} with ${DEAL[deal][0]}. Answer in about ${Math.round(days)} days.`, k: 'info' };

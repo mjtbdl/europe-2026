@@ -152,9 +152,14 @@ function newGame(playerA3, diff) {
   const ru = cidx('RUS'), ua = cidx('UKR');
   if (ru >= 0) G.cs[ru].exh = 35; if (ua >= 0) G.cs[ua].exh = 55;
   Local.reset(); if (typeof Peace !== 'undefined') Peace.reset();
-  Econ.init(); Pol.init(); Soc.init(); Events.init();
+  Econ.init(); Pol.init(); if (typeof Pass !== 'undefined') Pass.bases(); Soc.init(); Events.init();
   Ops.ensure(); Goals.ensure(); G.story = {};
+  // pages can be opened before the first month
+  if (typeof World2 !== 'undefined') World2.ensure(); if (typeof Parties !== 'undefined') Parties.ensure(); if (typeof Regime !== 'undefined') Regime.ensure();
   Econ.monthly(true);   // calibrate output again now that unrest and sanctions exist, so starting GDP is the real one
+  // the first budget is worked out now, so the Economy page is right before the first month ends
+  { const keep = JSON.stringify(G.ec), seed = G.seed, price = G.world.ePrice; Econ.monthly(); const L = G.ec.map(e => e && { last: e.last, growth: e.growth, rating: e.rating, rpRate: e.rpRate, merc: e.merc }); G.ec = JSON.parse(keep); G.seed = seed; G.world.ePrice = price; L.forEach((x, c) => { if (x) Object.assign(G.ec[c], x); }); }
+  if (typeof World2 !== 'undefined') { if (!G.aim) G.aim = { k: null, topDays: 0 }; World2.ranking(); G.aim.topDays = 0; }
   logMsg('The game begins. Russia and Ukraine are at war; the rest of Europe is at peace, for now.', 'info');
   return G;
 }
@@ -200,10 +205,12 @@ function enemiesOf(c) { const e = []; for (const w of G.wars) { if (w.a === c) e
 function findWar(a, b) { return G.wars.find(w => (w.a === a && w.b === b) || (w.a === b && w.b === a)); }
 
 /* ---------------------------------------------------------------- movement rules and paths */
+// a country whose land is open to our brigades: an ally, or one that granted passage
+function friendly(c, k) { return typeof Pass !== 'undefined' && Pass.ok(c, k); }
 function canEnter(c, h) {
   if (h < 0 || M.ctype[h] !== 2) return false;
   const k = G.ctrl[h];
-  return k === c || atWar(c, k);
+  return k === c || friendly(c, k) || atWar(c, k);
 }
 class Heap {
   constructor() { this.a = []; }
@@ -211,7 +218,7 @@ class Heap {
   pop() { const a = this.a; const top = a[0]; const last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && a[l][0] < a[m][0]) m = l; if (r < a.length && a[r][0] < a[m][0]) m = r; if (m === i) break; [a[i], a[m]] = [a[m], a[i]]; i = m; } } return top; }
   get size() { return this.a.length; }
 }
-// A* path for country c from a to b. Through own and enemy (at war) hexes. Returns array of hexes (excluding a) or null.
+// A* path for country c from a to b. Through own, friendly and enemy (at war) hexes; ownOnly: true = no enemy hexes, 'home' = only our own. Returns array of hexes (excluding a) or null.
 function findPath(c, a, b, maxNodes = 40000, ownOnly = false) {
   if (a === b) return [];
   if (!canEnter(c, b)) return null;
@@ -225,9 +232,9 @@ function findPath(c, a, b, maxNodes = 40000, ownOnly = false) {
     for (let k = 0; k < 6; k++) {
       const j = M.nb[cur * 6 + k]; if (j < 0) continue;
       if (!canEnter(c, j)) continue;
-      const enemy = G.ctrl[j] !== c;
-      if (ownOnly && enemy && j !== b) continue;
-      const cost = TERRAIN[M.terrain[j]].cost + (enemy ? 1.5 : 0);
+      const abroad = G.ctrl[j] !== c, enemy = abroad && !friendly(c, G.ctrl[j]);
+      if (ownOnly && (enemy || (abroad && ownOnly === 'home')) && j !== b) continue;
+      const cost = TERRAIN[M.terrain[j]].cost + (enemy ? 1.5 : abroad ? 0.2 : 0);
       const ng = gc + cost;
       if (!g.has(j) || ng < g.get(j)) { g.set(j, ng); came.set(j, cur); open.push(ng + hexDist(j, b), j); }
     }
@@ -242,9 +249,14 @@ const SUPPLY_RANGE = 40;   // in quarter terrain-cost units; home land moves sup
 let supplyCache = new Map();   // c -> Uint8Array dist (255 = none)
 function supplyRange(c) { return Math.round(SUPPLY_RANGE * (1 + (G.ec ? techFx(c, 'supply') + 0.1 * planRamp(c, 'infra') : 0))); }
 const supplyBuf = new Map();
+const NOHOSTS = [];
+function supplyHosts(c) { return typeof Pass !== 'undefined' && G.dip && Pass.abroad(c) ? Pass.roads(c) : NOHOSTS; }
 function computeSupply(c) {
   const N = M.N; let dist = supplyBuf.get(c); if (!dist || dist.length !== N) { dist = new Uint8Array(N); supplyBuf.set(c, dist); } dist.fill(255);
   const buckets = []; const put = (d, h) => { (buckets[d] || (buckets[d] = [])).push(h); };
+  // friends' cities and roads carry supply too, for a country with brigades abroad
+  const road = supplyHosts(c), open = new Uint8Array(256); open[c] = 1; for (const k of road) open[k] = 1;
+  for (const k of road) for (const i of ctrlHexes(k)) if (G.ctrl[i] === k && G.owner[i] === k && (M.terrain[i] === 5 || (M.flags[i] & 6))) { dist[i] = 0; put(0, i); }
   for (const i of ctrlHexes(c)) {
     if (G.ctrl[i] !== c) continue;
     if (M.terrain[i] === 5 || (M.flags[i] & 4) || i === M.countries[c].cap || ((M.flags[i] & 2) && G.owner[i] === c)) {
@@ -254,8 +266,8 @@ function computeSupply(c) {
   for (let d = 0; d < buckets.length; d++) { const B = buckets[d]; if (B) for (let q = 0; q < B.length; q++) {
     const cur = B[q]; if (d > dist[cur]) continue;
     for (let k = 0; k < 6; k++) {
-      const j = M.nb[cur * 6 + k]; if (j < 0 || G.ctrl[j] !== c) continue;
-      const nd = d + (G.owner[j] === c && G.integ[j] >= 50 ? 1 : Math.round(TERRAIN[M.terrain[j]].cost * 4));
+      const j = M.nb[cur * 6 + k]; if (j < 0 || !open[G.ctrl[j]]) continue;
+      const nd = d + (G.owner[j] === G.ctrl[j] && (G.owner[j] !== c || G.integ[j] >= 50) ? 1 : Math.round(TERRAIN[M.terrain[j]].cost * 4));
       const q = Math.min(254, nd);
       if (q < dist[j]) { dist[j] = q; put(q, j); }
     }
@@ -337,8 +349,9 @@ function afterLoad() {
   for (const p of G.projects || []) if (p.kind === 'port') M.flags[p.h] |= 2;
   for (const c in G.resUsed || {}) if (M.countries[+c]) M.countries[+c].res = Math.max(0, M.countries[+c].res0 - G.resUsed[c]);
   if (typeof Nation !== 'undefined') Nation.heal();
+  if (typeof Pass !== 'undefined') { Pass.dirty(); Pass.guests = new Set(); Pass.list(); }
   if (G.bat) { battles = new Map(G.bat); delete G.bat; }
-  Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load(); if (typeof Peace !== 'undefined') Peace.load();
+  Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load(); if (typeof Peace !== 'undefined') Peace.load(); if (typeof World2 !== 'undefined') World2.ensure();
   // older saves: party leaders with names
   for (let c = 0; c < NC(); c++) {
     const p = G.pol && G.pol[c]; if (!p) continue; const real = PARTY_LEADERS[M.countries[c].w.a3] || {};

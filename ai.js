@@ -11,13 +11,15 @@ const AI = {
     for (const c of warring) {
       if (c === G.player) continue;
       const en = enemiesOf(c);
-      const mine = G.units.filter(u => u.c === c && !u.sail);
+      const mine = G.units.filter(u => u.c === c && !u.sail && !(typeof Pass !== 'undefined' && Pass.isBase(u)));
       if (!mine.length) continue;
       const due = (G.day - (this.lastAssign[c] ?? -99)) >= D.every;
       const front = frontHexes(c, en);
-      if (due) { this.lastAssign[c] = G.day; assignToFront(c, mine.filter(u => u.t !== 'artillery' || true), front, { keepCapital: true }); }
+      // brigades it can spare help on a friend's front
+      const X = typeof Pass !== 'undefined' ? Pass.expedition(c, mine, front, en) : null;
+      if (due) { this.lastAssign[c] = G.day; assignToFront(c, X ? mine.filter(u => !X.team.has(u)) : mine, front, { keepCapital: true }); if (X) assignToFront(c, [...X.team], X.front, { paths: 3, nodes: 10000, fail: X.fail }); }
       withdrawFromSalients(c, mine, D);
-      attackStep(c, mine, front, { thr: D.thr + (POSTURE[M.countries[c].a3] || 0), miss: D.miss, coordinate: G.diff !== 'easy' });
+      attackStep(c, mine, X ? front.concat(X.front) : front, { thr: D.thr + (POSTURE[M.countries[c].a3] || 0), miss: D.miss, coordinate: G.diff !== 'easy' });
       this.recruit(c);
     }
     this.playerArmies();
@@ -40,6 +42,8 @@ const AI = {
       if (a.mode === 'front' || a.mode === 'offensive') {
         if (!atWar(P, a.enemy)) { a.mode = 'none'; UI.notify(`${a.name}: no longer at war with ${cname(a.enemy)}; holding position`, 'info'); continue; }
         let front = frontHexes(P, [a.enemy]);
+        // a friend's border with the enemy counts when the line was drawn there, for an offensive, or when we have no border of our own
+        if (typeof Pass !== 'undefined' && (a.zone || a.mode === 'offensive' || !front.length)) { const f2 = Pass.hostFront(P, [a.enemy], true); if (f2.length) front = front.concat(f2); }
         if (a.zone && a.mode === 'front') { const z = new Set(a.zone); const f2 = front.filter(h => z.has(h)); if (f2.length) front = f2; }
         if (a.mode === 'offensive') {
           if (G.ctrl[a.target] === P) { a.mode = 'front'; UI.notify(`${a.name} reached its objective ${nearPlaceName(a.target)}`, 'good', a.target); logMsg(`${a.name} reached ${nearPlaceName(a.target)}`, 'good', a.target); continue; }
@@ -121,6 +125,8 @@ function frontHexes(c, enemies) {
     if (G.ctrl[i] !== c) continue;
     for (let k = 0; k < 6; k++) { const j = M.nb[i * 6 + k]; if (j >= 0 && es.has(G.ctrl[j])) { out.push(i); break; } }
   }
+  // enemy brigades on a third country's land face us too
+  if (typeof Pass !== 'undefined') for (const g of Pass.guests) if (!es.has(G.ctrl[g]) && uAt(g).some(u => es.has(u.c))) for (let k = 0; k < 6; k++) { const j = M.nb[g * 6 + k]; if (j >= 0 && G.ctrl[j] === c && !out.includes(j)) out.push(j); }
   return out;
 }
 function threatAt(c, h) {
@@ -146,7 +152,7 @@ function assignToFront(c, units, front, opts = {}) {
       const mates = uAt(u.h).filter(x => x.c === c && x !== u && x.men >= MEN * 0.5).length;
       if (mates || u.men < MEN * 0.3) {
         let back = -1;
-        for (let k = 0; k < 6 && back < 0; k++) { const j = M.nb[u.h * 6 + k]; if (j >= 0 && G.ctrl[j] === c && !nearFoe(c, j) && !uAt(j).some(x => x.c !== c) && uAt(j).length < STACK && inSupply(c, j)) back = j; }
+        for (let k = 0; k < 6 && back < 0; k++) { const j = M.nb[u.h * 6 + k]; if (j >= 0 && (G.ctrl[j] === c || friendly(c, G.ctrl[j])) && !nearFoe(c, j) && !uAt(j).some(x => atWar(x.c, c)) && uAt(j).length < STACK && inSupply(c, j)) back = j; }
         if (back >= 0) { u.rest = 1; u.path = [back]; u.ord = { k: 'move' }; u.prog = 0; u.goal = back; }
       }
     }
@@ -177,15 +183,15 @@ function assignToFront(c, units, front, opts = {}) {
   if (!need.length) return;
   // greedy nearest matching
   free.sort((a, b) => a.id - b.id);
-  let pathBudget = opts.player ? 60 : 40;
+  let pathBudget = opts.paths || (opts.player ? 60 : 40);
   for (const u of free) {
     let best = null, bd = 1e9;
     for (const f of need) { if (f.have >= f.want) continue; const d = hexDist(u.h, f.h); if (d < bd) { bd = d; best = f; } }
     if (!best) break;
     if (best.h === u.h) { best.have++; u.goal = u.h; continue; }
     if (pathBudget-- <= 0) break;
-    const p = findPath(c, u.h, best.h, 9000, true);
-    if (!p) { continue; }
+    const p = findPath(c, u.h, best.h, opts.nodes || 9000, opts.player || opts.paths || G.ctrl[u.h] !== c ? true : 'home');
+    if (!p) { if (opts.fail) { opts.fail(); break; } continue; }
     best.have++; u.goal = best.h; u.path = p; u.ord = { k: 'move' }; u.prog = 0;
   }
 }
@@ -204,7 +210,7 @@ function attackStep(c, units, front, o) {
   for (const [h, us] of mineAt) {
     for (let k = 0; k < 6; k++) {
       const j = M.nb[h * 6 + k]; if (j < 0) continue;
-      const k2 = G.ctrl[j]; if (!atWar(c, k2)) continue;
+      let k2 = G.ctrl[j]; if (!atWar(c, k2)) { const x = typeof Pass !== 'undefined' && Pass.guests.has(j) ? uAt(j).find(u => atWar(u.c, c)) : null; if (!x) continue; k2 = x.c; }
       if (o.only !== undefined && k2 !== o.only) continue;
       if (o.target !== undefined && hexDist(j, o.target) > hexDist(h, o.target) + 0.6) continue;
       let t = targets.get(j); if (!t) targets.set(j, t = []);
@@ -245,7 +251,7 @@ function attackStep(c, units, front, o) {
       for (let k = 0; k < 6 && !guarded; k++) { const q = M.nb[t.j * 6 + k]; if (q >= 0) for (const x of uAt(q)) if (atWar(x.c, c)) { guarded = true; break; } }
       if (guarded && o.target === undefined) continue;
       // and only where it keeps the line together (two of its neighbours already ours)
-      let ours = 0; for (let k = 0; k < 6; k++) { const q = M.nb[t.j * 6 + k]; if (q >= 0 && G.ctrl[q] === c) ours++; }
+      let ours = 0; for (let k = 0; k < 6; k++) { const q = M.nb[t.j * 6 + k]; if (q >= 0 && (G.ctrl[q] === c || friendly(c, G.ctrl[q]))) ours++; }
       if (ours < 2) continue;
       const u = att.sort((a, b) => typeOf(b).spd - typeOf(a).spd)[0];
       u.ord = { k: 'attack', h: t.j }; used.add(u); continue;

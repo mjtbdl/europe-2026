@@ -397,6 +397,7 @@ function drawOverlay() {
     ctx.lineWidth = 2.5 * dpr; ctx.beginPath(); ctx.arc(x, yy, r + 3 * dpr, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
   }
   // units
+  const shown = new Set();
   if (hexPx >= 7 * dpr) {
     rebuildIndex();
     const P = G.player, mine = G.units.filter(u => u.c === P && !u.sail);
@@ -409,12 +410,12 @@ function drawOverlay() {
       for (const u of mine) if (hexDist(u.h, h) <= 2.2) return true;
       return false;
     };
-    for (const [h, us0] of unitIndex) {
+    for (const [h, us0] of unitIndex) {   // hexes with a counter: city names keep clear of them
       const [x0, y0] = w2s(hx(h), hy(h)); if (!vis(x0, y0, hexPx)) continue;
       let us = us0;
       if (us.some(u => u.c !== P) && !seen(h)) { us = us.filter(u => u.c === P || (G.intel && G.intel[u.c] > G.day)); if (!us.length) continue; }
       const by = new Map(); for (const u of us) { let a = by.get(u.c); if (!a) by.set(u.c, a = []); a.push(u); }
-      let gi = 0;
+      let gi = 0; shown.add(h);
       for (const [c, list] of by) {
         const sel = list.some(u => R.sel.has(u.id));
         if (hexPx >= 44 * dpr) {
@@ -470,10 +471,10 @@ function drawOverlay() {
     for (const p of M.places) {
       if (p.p < minPop) continue;
       const [x, y] = w2s(hx(p.i), hy(p.i)); if (!vis(x, y, 60)) continue;
-      const yy = y + (hexPx >= 44 * dpr ? hexPx * 0.44 : 10 * dpr);
+      const busy = shown.has(p.i), yy = y + (hexPx >= 44 * dpr ? hexPx * 0.44 : busy ? Math.max(5 * dpr, Math.min(11 * dpr, hexPx * 0.36)) * 0.7 + 8 * dpr : 10 * dpr);
       const tw = ctx.measureText(p.n).width;
       if (!free(x - tw / 2, yy - 6 * dpr, tw, 12 * dpr)) continue;
-      ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(4,8,12,.8)'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); ctx.arc(x, y, 2.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (!busy) { ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(4,8,12,.8)'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); ctx.arc(x, y, 2.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       ctx.lineWidth = 3 * dpr; ctx.strokeStyle = 'rgba(4,8,12,.65)';
       ctx.strokeText(p.n, x, yy); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText(p.n, x, yy);
     }
@@ -489,7 +490,7 @@ function unitRoute(u) {
 }
 function routeDays(u, r) {
   const base = typeOf(u).spd * (u.out ? 0.5 : 1); let d = 0;
-  r.forEach((h, i) => { d += TERRAIN[M.terrain[h]].cost / (base * (G.ctrl[h] === u.c ? 1 : 0.7)) * (i === 0 ? Math.max(0.05, 1 - u.prog) : 1); });
+  r.forEach((h, i) => { d += TERRAIN[M.terrain[h]].cost / (base * (G.ctrl[h] === u.c || friendly(u.c, G.ctrl[h]) ? 1 : 0.7)) * (i === 0 ? Math.max(0.05, 1 - u.prog) : 1); });
   return Math.max(1, Math.ceil(d));
 }
 // a smooth line through hex centres with an arrowhead at the end
