@@ -29,7 +29,8 @@ function minorityRegion(c) {
 }
 function coastal(c) { return M.playable.some(h => G.owner[h] === c && (M.flags[h] & 1)); }
 function rivalOf(c) { let b = -1, br = -20; for (let k = 0; k < NC(); k++) if (k !== c && realC(k) && Pol.rel(c, k) < br) { br = Pol.rel(c, k); b = k; } return b; }
-function grp(c, k, v) { const so = G.so[c]; (so.grpMod = so.grpMod || [])[k] = (so.grpMod[k] || 0) + v; }
+// a group's opinion moves at once by v; grpMod keeps it there and lets it fade over the following months
+function grp(c, k, v) { const so = G.so[c]; (so.grpMod = so.grpMod || [])[k] = (so.grpMod[k] || 0) + v; so.grp[k] = Math.max(-100, Math.min(100, (so.grp[k] || 0) + v)); }
 function stab(c, v) { G.so[c].stab = Math.max(0, Math.min(100, G.so[c].stab + v)); }
 function govSupport(c, v) { const p = G.pol[c]; for (const x of p.parties) x.s += x.g ? v : -v * 0.4; Pol.normalise(c); }
 function regionMul(c, r, f) { for (const h of M.playable) if (M.region[h] === r && G.owner[h] === c) G.hm[h] *= f; }

@@ -78,7 +78,7 @@ const Econ = {
   initCountry(c, share) {
     const w = M.countries[c].w;
     const gdp = w.gdp * (share ?? 1);
-    const brig = G.units ? G.units.filter(u => u.c === c).length : 0;
+    const brig = G.units ? upkWeight(c) : 0;
     const mil = w.mil, edu = w.a3 === 'TUR' ? 3.5 : 4.5, infra = 2.5, intel = 0.15;
     const rate = w.rate;
     const intPct = (w.debt / 100) * rate;
@@ -165,7 +165,7 @@ const Econ = {
     // budget ($bn per year)
     const Y = e.gdp;
     const revenue = Y * e.tax / 100 * (1 + techFx(c, 'tax')) * (so && so.ohal > 0 ? 0.95 : 1);
-    let brigs = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs++; if (u.merc) mercs++; }
+    let brigs = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs += TYPES[u.t].upk; if (u.merc) mercs++; }   // tanks cost more to keep than infantry
     e.merc = mercs;
     const upkeepNeed = brigs * e.upk * (1 - 0.15 * planRamp(c, 'military')) + e.merc * e.upk * 2;
     const milSpend = Y * e.mil / 100;

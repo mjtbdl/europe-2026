@@ -35,6 +35,7 @@ html.portrait #pbody,html.portrait #mbox,html.portrait #card,html.portrait #star
 html.portrait #root{left:100vw;transform-origin:0 0;transform:rotate(90deg)}
 :root{--vw:1vw;--vh:1vh}html.portrait{--vw:1vh;--vh:1vw}
 html.portrait{--st:env(safe-area-inset-right,0px);--sl:env(safe-area-inset-top,0px);--sr:env(safe-area-inset-bottom,0px);--sb:env(safe-area-inset-left,0px)}
+html.portrait.strip{--sr:0px}
 #map,#ov{position:fixed;left:calc(-1 * var(--bleed));top:calc(-1 * var(--bleed));width:calc(100% + 2 * var(--bleed));height:calc(100% + 2 * var(--bleed));display:block}
 #ov{pointer-events:none}
 /* one top bar across the screen */
@@ -152,6 +153,7 @@ body:has(#guide.on):not(:has(#panel.open)) #optray{top:calc(var(--st) + 53px + v
 .opt:not(:disabled):active{background:#26303b}
 .opt b{display:block;font-weight:600}
 .opt span{display:block;font-size:12.5px;color:var(--mute)}
+.opt b .flag{display:inline-block}
 .opt.pri{background:var(--acc);color:var(--accInk);border-color:transparent}.opt.pri span{color:#3a2b0b}
 .opt.warn{background:#3a1311;border-color:#b3261e88}.opt.warn span{color:#e8a49b}
 .relbox{background:var(--chip);border-radius:10px;padding:7px 10px;margin-bottom:6px;font-size:13px}.relbox b{font:700 20px/1 var(--head)}.relbox .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.relbox .tags:empty{display:none}

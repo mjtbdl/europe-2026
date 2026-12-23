@@ -358,7 +358,7 @@ function drawCounter(ctx, x, y, w, h, u, selected) {
   // bars: strength and organisation
   const by = y + h * 0.18, bw = w * 0.8, bh = Math.max(1.5, h * 0.11);
   ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(x - bw / 2, by, bw, bh * 2 + 1);
-  ctx.fillStyle = u.out ? '#ff6b57' : '#6fdc7a'; ctx.fillRect(x - bw / 2, by, bw * Math.max(0, Math.min(1, u.men / MEN)), bh);
+  ctx.fillStyle = u.out ? '#ff6b57' : '#6fdc7a'; ctx.fillRect(x - bw / 2, by, bw * Math.max(0, Math.min(1, u.men / fullMen(u))), bh);
   ctx.fillStyle = '#ffd166'; ctx.fillRect(x - bw / 2, by + bh + 1, bw * Math.max(0, Math.min(1, u.org / TYPES[u.t].org)), bh);
 }
 function drawOverlay() {

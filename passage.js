@@ -47,6 +47,32 @@ const Pass = {
     return !x ? '' : x.grace ? `leave by ${dateStr(x.until)}` : x.base ? 'base agreement' : x.until == null ? 'until we close it' : `until ${dateStr(x.until)}`;
   },
 
+  // ways from g to c: open already, or the fewest countries to ask, by land and over the sea
+  ways(g, c) {
+    const r = this.row(g), W = new Map();
+    // a closed country counts more when it would refuse
+    const shut = k => { if (k === g || k === c || r[k]) return 0; if (!W.has(k)) W.set(k, this.accept(g, k).ok ? 1 : 1.8); return W.get(k); };
+    const no = k => !G.ec[k] || atWar(g, k) || atWar(c, k) || M.countries[k].kind === 'rebel' || (k !== c && !r[k] && Pol.rel(c, k) <= -40);   // their enemies will not let us through to them
+    // cheapest chain of neighbours from a set of starts to c, counting the closed countries on it
+    const search = starts => {
+      const D = new Map(), from = new Map(), Q = [];
+      for (const s of starts) { D.set(s, shut(s)); Q.push(s); }
+      while (Q.length) {
+        Q.sort((a, b) => D.get(b) - D.get(a)); const x = Q.pop(); if (x === c) break;
+        for (const k of Pol.neighbours(x)) { if (no(k)) continue; const n = D.get(x) + shut(k) + 0.01; if (!D.has(k) || n < D.get(k) - 1e-9) { D.set(k, n); from.set(k, x); if (!Q.includes(k)) Q.push(k); } }
+      }
+      if (!D.has(c)) return null; const path = []; let x = c; for (;;) { path.unshift(x); if (!from.has(x)) break; x = from.get(x); } return { ask: path.filter(shut), at: path[0], n: D.get(c) };
+    };
+    const land = search([g]); if (land && !land.ask.length) return { open: true };
+    let sea = null; const ports = ctrlHexes(g).filter(h => M.flags[h] & 2);
+    if (ports.length) {
+      const near = k => { const co = ctrlHexes(k).filter(h => M.flags[h] & 1); const st = Math.max(1, Math.floor(co.length / 25)); for (let i = 0; i < co.length; i += st) for (const p of ports) if (hexDist(p, co[i]) * M.HEX <= 1450) return true; return false; };
+      const st = []; for (let k = 0; k < NC(); k++) if (k !== g && !no(k) && ctrlHexes(k).some(h => M.flags[h] & 1) && near(k)) st.push(k);
+      sea = st.length ? search(st) : null;
+    }
+    return { land: land && land.ask.length <= 3 ? land : null, sea: sea && sea.ask.length <= 3 ? sea : null };
+  },
+
   /* -------------------------------- asking and granting */
   accept(g, h) {
     const r = Pol.rel(g, h), num = v => (v < 0 ? '−' + -v : v);
@@ -104,7 +130,7 @@ const Pass = {
     if (team.length > quota + 2) { team.sort((a, b) => hexDist(a.h, front[0]) - hexDist(b.h, front[0])); team = team.slice(0, Math.max(0, quota)); }
     else if (team.length < quota) {
       const T = new Set(team), at = front[0];
-      const add = mine.filter(u => !T.has(u) && !(u.path && u.path.length) && !(u.ord && u.ord.k === 'attack') && !isEngagedDefender(u) && u.org > typeOf(u).org * 0.6 && u.men > MEN * 0.6 && !nearFoe(c, u.h) && hexDist(u.h, at) <= 70)
+      const add = mine.filter(u => !T.has(u) && !(u.path && u.path.length) && !(u.ord && u.ord.k === 'attack') && !isEngagedDefender(u) && u.org > typeOf(u).org * 0.6 && u.men > fullMen(u) * 0.6 && !nearFoe(c, u.h) && hexDist(u.h, at) <= 70)
         .sort((a, b) => hexDist(a.h, at) - hexDist(b.h, at)).slice(0, Math.min(4, quota - team.length));
       team = team.concat(add);
     }
@@ -201,7 +227,16 @@ const Pass = {
 };
 {
   const wa = Pol.wouldAccept.bind(Pol), pr = Pol.propose.bind(Pol);
-  Pol.wouldAccept = function (from, to, kind) { return kind === 'pass' ? Pass.accept(from, to) : wa(from, to, kind); };
+  Pol.wouldAccept = function (from, to, kind) {
+    if (kind === 'pass') return Pass.accept(from, to);
+    const r = wa(from, to, kind);
+    // a country that fears a stronger neighbour looks for protection sooner
+    if (!r.ok && kind === 'join' && !atWar(from, to)) {
+      const rel = Pol.rel(from, to), foe = Pol.neighbours(to).find(k => k !== from && G.ec[k] && Pol.rel(to, k) <= -40 && Pol.power(k) > Pol.power(to));
+      if (foe != null) return rel >= 20 ? { ok: true, why: '' } : { ok: false, why: `They fear ${cname(foe)} and would join at relations of 20 or more (now ${rel < 0 ? '−' + -rel : rel})` };
+    }
+    return r;
+  };
   Pol.propose = function (from, to, kind, bloc) {
     if (kind !== 'pass') { const r = pr(from, to, kind, bloc); Pass.dirty(); return r; }
     const r = Pass.accept(from, to); if (!r.ok) { this.addRel(from, to, -2); return r; }

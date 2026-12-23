@@ -60,7 +60,7 @@ const UI = {
   nextCard() {
     const ev = this.cards.shift();
     if (!ev) {
-      const held = this.held.splice(0); held.slice(-3).forEach((x, i) => setTimeout(() => this.notify(...x), 120 * i));
+      const held = this.held.splice(0); held.slice(-Math.max(1, 3 - $('toasts').children.length)).forEach((x, i) => setTimeout(() => this.notify(...x), 120 * i));
       if (this.resumeTo && !$('modal').classList.contains('show')) { const s = this.resumeTo; this.resumeTo = 0; setSpeed(s); }
       return;
     }
@@ -73,7 +73,8 @@ const UI = {
       `<button class="opt ${ev.options.length === 1 ? 'pri' : ''}" data-i="${i}"><b>${esc(o.label)}</b><span>${esc(o.effect || '')}</span></button>`).join('');
     box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       $('modal').classList.remove('show'); this.cardOpen = false;
-      try { ev.options[+b.dataset.i].fn(); } catch (e) { console.error(e); }
+      const was = mood(); try { ev.options[+b.dataset.i].fn(); } catch (e) { console.error(e); }
+      const ch = moodChange(was); if (ch) this.notify(ch, 'info');
       logMsg(`${ev.title}: ${ev.options[+b.dataset.i].label}`, 'info', ev.hex ?? -1);
       dirtyMap = true; UI.opsChanged = true; UI.render(); updateTop();
       setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 180);
@@ -86,7 +87,7 @@ const UI = {
   closeDialog() { $('modal').classList.remove('show'); setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 150); },
   // a clean desk for another game
   reset() {
-    this.cards.length = 0; this.held.length = 0; this.cardOpen = false; this.resumeTo = 0; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null; this._tray = null;
+    this.cards.length = 0; this.held.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null; this._tray = null;
     $('modal').classList.remove('show'); $('toasts').innerHTML = '';
     if (this.boxSel) setBoxSel(false); if (this.deal) PeaceUI.closeDeal();
     $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
@@ -124,7 +125,7 @@ const UI = {
     const P = G.player, cs = G.cs[P];
     const mine = G.units.filter(u => u.c === P);
     const slots = trainingSlots(P);
-    let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigades</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small></div></div>`;
+    let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigades</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small><small>${TYPE_KEYS.map(k => [k, mine.filter(u => u.t === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${TYPES[k].n.toLowerCase()} (${money(n * TYPES[k].upk * G.ec[P].upk)})`).join(', ')} a year</small></div></div>`;
     h += `<h3>Armies <button class="link" data-act="legend">${UI.showLegend ? 'Hide the marks' : 'What do the marks mean?'}</button></h3>`;
     if (UI.showLegend) h += `<div class="muted" style="font-size:12px;margin:-2px 0 8px;line-height:1.6">Marks on brigades: <b style="color:#ff6b57">●</b> fighting or cut off · <b style="color:#ff9f43">◀</b> retreating or pulling back · <b style="color:#ff9f43">●</b> advancing to attack · <b style="color:#e8c25a">●</b> recovering · <b style="color:#c9a0ff">●</b> fire support. No mark: holding, dug in or moving. Tap a hex for details.</div>`;
     if (!G.armies.length) h += `<div class="muted" style="font-size:13px;margin-bottom:6px">Select brigades on the map, then make them an army to give fronts and offensives.</div>`;
@@ -143,13 +144,15 @@ const UI = {
     }
     if (R.sel.size) h += `<div class="btns"><button class="pri" data-act="armyNew">New army from ${R.sel.size} selected</button></div>`;
     h += `<h3>Training · ${Math.min(cs.queue.length, slots)} of ${slots} slots busy</h3>`;
+    { const ownPlace = G.rally != null && !canTrainAt(P, G.rally); if (G.rally != null && !ownPlace && G.owner[G.rally] !== P) G.rally = null;
+      h += `<div class="row"><div class="grow">New brigades are trained <b>${esc(atPlace(ownPlace ? G.rally : M.countries[P].cap))}</b><small>Applies to brigades you order from now on.</small></div>${ownPlace ? '<button data-act="trainCap">Capital</button>' : ''}<button data-act="trainPick">Change</button></div>`; }
     for (const k of TYPE_KEYS) {
       const T = TYPES[k];
-      h += `<div class="row"><div class="grow"><b>${T.n}</b><small>${T.days} days · ${fmt(MEN)} manpower · ${money(G.ec[P].upk * 0.5)} · attack ${T.atk}, defence ${T.def}, speed ${T.spd}</small></div><button data-act="train" data-t="${k}" ${cs.mp < MEN ? 'disabled' : ''}>Train</button></div>`;
+      h += `<div class="row"><div class="grow"><b>${T.n}</b><small>${T.days} days · ${T.men.toLocaleString('en')} men · ${money(trainCost(P, k))}, then ${money(G.ec[P].upk * T.upk)}/year</small><small>Attack ${T.atk}, defence ${T.def}, speed ${T.spd}</small></div><button data-act="train" data-t="${k}" ${cs.mp < T.men ? 'disabled' : ''}>Train</button></div>`;
     }
     cs.queue.forEach((q, i) => {
       const run = i < slots;
-      h += `<div class="row"><div class="grow">${TYPES[q.t].n}<small>${run ? daysTxt(q.left / trainSpeed(P)) + ' left' : 'waiting for a slot'}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div><button data-act="untrain" data-i="${i}">Cancel</button></div>`;
+      h += `<div class="row"><div class="grow">${TYPES[q.t].n}<small>${run ? daysTxt(q.left / trainSpeed(P)) + ' left' : 'waiting for a slot'} · ${esc(atPlace(q.at ?? M.countries[P].cap))}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div><button data-act="untrain" data-i="${i}">Cancel</button></div>`;
     });
     { const open = Pass.hosts(P), guests = {}; for (const u of G.units) if (u.c !== P && !u.sail && G.ctrl[u.h] === P && !atWar(P, u.c)) guests[u.c] = (guests[u.c] || 0) + 1;
       h += `<h3>Passage</h3><div class="row"><div class="grow">${open.length ? `Open to our brigades<small>${open.map(k => `${esc(cname(k))} (${esc(Pass.term(P, k))})`).join(', ')}</small>` : 'No other country is open to our brigades<small>Allies let us through. Others can be asked on their page, under Diplomacy.</small>'}</div></div>`;
@@ -242,13 +245,21 @@ const UI = {
       <h3>Game</h3><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
   },
 };
+// opinion of the groups, stability and legitimacy, to show what a decision changed
+function mood() { const so = G.so[G.player], p = G.pol[G.player]; return so && p ? { P: G.player, v: [...so.grp, so.stab, p.legit] } : null; }
+function moodChange(a) {
+  const b = mood(); if (!a || !b || a.P !== b.P) return ''; const n = [...GROUPS, 'Stability', 'Legitimacy'];
+  return b.v.map((v, i) => [n[i], Math.round(v) - Math.round(a.v[i]), Math.round(v)]).filter(x => x[1]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 4).map(([t, d, v]) => `${t} ${sgn(d)} (now ${v < 0 ? '−' + -v : v})`).join(' · ');
+}
 const daysTxt = d => { const n = Math.max(1, Math.ceil(d - 1e-6)); return n + (n === 1 ? ' day' : ' days'); };
 function timeAgo(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; }
 
 /* ---------------------------------------------------------------- actions */
 const ACT = {
-  train(d) { const cs = G.cs[G.player]; if (cs.mp < MEN) return; cs.mp -= MEN; const e = G.ec[G.player]; e.debt += e.upk * 0.5; cs.queue.push({ t: d.t, left: TYPES[d.t].days, total: TYPES[d.t].days }); UI.render(); },
-  untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) cs.mp += MEN; UI.render(); },
+  train(d) { const P = G.player, cs = G.cs[P], T = TYPES[d.t]; if (cs.mp < T.men) return; cs.mp -= T.men; const cost = trainCost(P, d.t); G.ec[P].debt += cost; const q = { t: d.t, left: T.days, total: T.days, cost }; if (G.rally != null && !canTrainAt(P, G.rally)) q.at = G.rally; cs.queue.push(q); UI.render(); },
+  trainPick() { UI.pickTrain = true; UI.close(); R.sel.clear(); hideCard(); UI.notify('Tap one of our hexes: new brigades will be trained there', 'info'); dirtyMap = true; },
+  trainCap() { G.rally = null; UI.render(); },
+  untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) { cs.mp += TYPES[q.t].men; if (q.cost && q.left === q.total) G.ec[G.player].debt -= q.cost; } UI.render(); },
   goStack(d) { const h = +d.h; R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); dirtyMap = true; showSel(); },
   aim() { aimCard(); },
   legend() { UI.showLegend = !UI.showLegend; UI.render(); },
@@ -285,7 +296,7 @@ const ACT = {
     const cb = Pol.hasCB(P, c), nap = Pol.nap(P, c);
     const helpers = Pol.defenders(c).filter(k => k !== P && !atWar(k, P)).map(cname);
     UI.dialog(`<h2>Declare war on ${esc(cname(c))}?</h2><p>${esc(cname(c))} has ${theirs} brigades. You have ${mine}.</p>
-      <p class="muted" style="font-size:13px">${cb ? 'You have a reason for war, so most of the world will accept it.' : 'You have no reason for war: relations with everyone fall sharply, democracies may sanction you and world tension rises.'}${nap ? ' You also break your non-aggression pact with them.' : ''}${helpers.length ? ' Likely to join them: ' + esc(helpers.join(', ')) + '.' : ''}</p>
+      <p class="muted" style="font-size:13px">${cb ? `Reason for war: ${esc(cbText(cb))}. Most of the world will accept it.` : 'You have no reason for war: relations with everyone fall sharply, democracies may sanction you and world tension rises.'}${nap ? ' You also break your non-aggression pact with them.' : ''}${helpers.length ? ' Likely to join them: ' + esc(helpers.join(', ')) + '.' : ''}</p>
       <button class="opt warn" id="yes"><b>Declare war</b><span>Their brigades will move to the border and fight back.</span></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
       box.querySelector('#yes').onclick = () => { UI.closeDialog(); Pol.declare(P, c); UI.notify(`You are at war with ${cname(c)}`, 'bad'); UI.render(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();
@@ -353,7 +364,7 @@ function showSel() {
   if (here.size > 1) {
     // many places: a short summary keeps the map visible
     const byT = {}; for (const u of us) byT[u.t] = (byT[u.t] || 0) + 1;
-    const men = us.reduce((a, u) => a + u.men, 0) / (us.length * MEN), org = us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length;
+    const men = us.reduce((a, u) => a + u.men, 0) / us.reduce((a, u) => a + fullMen(u), 0), org = us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length;
     const sc = {}; for (const u of us) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; }
     h += `<div class="urow"><span class="nm">${Object.entries(byT).map(([t, n]) => `${n} ${TYPES[t].n.toLowerCase()}`).join(', ')}<br><small class="muted">${Object.entries(sc).map(([k, n]) => `<b style="color:${USTATE[k][1]}">●</b> ${n} ${USTATE[k][0].toLowerCase()}`).join(' · ')}</small></span>
       <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(men)};background:#2f9e44"></i></div></span>
@@ -363,7 +374,7 @@ function showSel() {
     const sk = unitState(u); const st = `<b style="color:${USTATE[sk][1]}">●</b> ${USTATE[sk][0].toLowerCase()}`;
     const arm = u.army ? (G.armies.find(a => a.id === u.army) || {}).name : '';
     h += `<div class="urow ${on ? '' : 'off'}" data-u="${u.id}"><span class="nm">${TYPES[u.t].n}<br><small class="muted">${st}${arm ? ' · ' + esc(arm) : ''}</small></span>
-      <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(u.men / MEN)};background:#2f9e44"></i></div></span>
+      <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(u.men / fullMen(u))};background:#2f9e44"></i></div></span>
       <span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(Math.max(0, u.org) / TYPES[u.t].org)};background:#e8a317"></i></div></span></div>`;
   }
   h += `</div><div class="hint">${UI.seaMode ? 'Tap a coastal hex to sail there. Landing on an enemy coast is costly.' : here.size > 1 ? 'Tap a hex to send them all: they spread over it and the hexes around it.' : 'Tap a hex to move or attack, or drag from the brigades to the target.'}${UI.boxSel ? ' Two fingers move the map while selecting.' : ''}</div>`;
@@ -418,11 +429,17 @@ function showHex(h) {
     const by = {}; for (const u of us) (by[u.c] = by[u.c] || []).push(u);
     h2 += `<div class="sub" style="margin-top:8px">${Object.entries(by).map(([c, l]) => { const sc = {}; for (const u of l) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; } return `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''} · ${Object.entries(sc).map(([k, n]) => `<b style="color:${USTATE[k][1]}">●</b> ${n > 1 || l.length > 1 ? n + ' ' : ''}${USTATE[k][0].toLowerCase()}`).join(', ')}`; }).join('<br>')}</div>`;
   }
-  if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button></div>`;
+  if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button>${canTrainAt(P, h) ? '' : `<button data-c="train" class="${G.rally === h ? 'pri' : ''}">${G.rally === h ? 'Training here' : 'Train here'}</button>`}</div>`;
   if (typeof PeaceUI !== 'undefined') h2 += PeaceUI.hexNote(h);
   card.innerHTML = h2; card.classList.add('show');
+  const tb = card.querySelector('[data-c=train]'); if (tb) tb.onclick = () => setTrain(G.rally === h ? null : h);
   const lb = card.querySelector('[data-c=local]'); if (lb) lb.onclick = () => localDialog(h);
   card.querySelector('[data-c=close]').onclick = () => { R.selHex = -1; dirtyMap = true; hideCard(); };
+}
+// the place where new brigades are trained
+function setTrain(h) {
+  G.rally = h; UI.notify(h == null ? 'New brigades are trained in the capital again' : `New brigades will be trained ${atPlace(h)}`, 'good', h == null ? -1 : h); dirtyMap = true;
+  if (R.selHex >= 0) showHex(R.selHex); if (UI.tab === 'military') UI.render();
 }
 function avgOrg(us) { if (!us.length) return 0; return us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length; }
 function refreshCard() { if (R.sel.size) showSel(); else if (R.selHex >= 0) showHex(R.selHex); }
@@ -502,8 +519,9 @@ function orient() {
   const W = p ? innerHeight : innerWidth, H = p ? innerWidth : innerHeight;
   de.classList.toggle('nw1100', W <= 1100); de.classList.toggle('nw860', W <= 860); de.classList.toggle('nw600', W <= 600); de.classList.toggle('nh430', H <= 430); de.classList.toggle('nh340', H <= 340);
   const r = document.getElementById('root'); if (!r) return;
-  const long = navigator.standalone === true && screen && screen.height ? Math.max(innerHeight, Math.max(screen.width, screen.height)) : innerHeight;
-  if (p) { r.style.width = long + 'px'; r.style.height = innerWidth + 'px'; } else { r.style.width = ''; r.style.height = ''; }
+  // iOS keeps a strip at the bottom of Home Screen apps where a page cannot draw: stay out of it, and drop the margin for the home bar, which lies in it
+  de.classList.toggle('strip', p && navigator.standalone === true && !!screen && Math.max(screen.width, screen.height) - innerHeight > 20);
+  if (p) { r.style.width = innerHeight + 'px'; r.style.height = innerWidth + 'px'; } else { r.style.width = ''; r.style.height = ''; }
 }
 function loc(cx, cy) { return ROT.on ? [cy, innerWidth - cx] : [cx, cy]; }
 // when the game is turned, phones cannot scroll turned panels by themselves: scroll them by hand, with momentum
@@ -609,6 +627,10 @@ function tapLabel(cx, cy) {
   countryDialog(hit[0]); return true;
 }
 function tap(h) {
+  if (UI.pickTrain) {
+    if (h < 0 || M.ctype[h] !== 2) return; const no = canTrainAt(G.player, h); if (no) { UI.notify(no, 'info'); return; }
+    UI.pickTrain = false; $('toasts').innerHTML = ''; setTrain(h); UI.open('military'); return;
+  }
   if (h < 0 || M.ctype[h] !== 2) { if (!R.sel.size || !UI.seaMode) { R.sel.clear(); R.selHex = -1; hideCard(); dirtyMap = true; } if (h < 0) return; }
   const P = G.player;
   const mineHere = uAt(h).filter(u => u.c === P);

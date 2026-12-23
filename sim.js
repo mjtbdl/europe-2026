@@ -11,7 +11,7 @@ const FX = { flips: [] };
 function typeOf(u) { return TYPES[u.t]; }
 function eff(u) {
   const T = typeOf(u);
-  return (u.men / MEN) * (0.35 + 0.65 * Math.max(0, u.org) / T.org) * (u.out > 0 ? 0.5 : 1) * (1 + 0.25 * u.exp);
+  return (u.men / T.men) * (0.35 + 0.65 * Math.max(0, u.org) / T.org) * (u.out > 0 ? 0.5 : 1) * (1 + 0.25 * u.exp);
 }
 function homeBonus(c, h) { return 1 + 0.2 * M.tshare[c][M.terrain[h]] + (G.owner[h] === c ? 0.05 : 0); }
 function techAtk(u) {
@@ -187,15 +187,15 @@ function tickDay() {
       if (!u.out) { u.org = Math.min(T.org, u.org + 4); { const cap = 0.5 + (G.ec ? techFx(u.c, 'ent') : 0); u.ent = u.ent > cap ? u.ent : Math.min(cap, u.ent + (u.path ? 0 : 0.01)); } }
       else u.org = Math.min(T.org, u.org + 0.5);
       // reinforcement
-      if (!u.out && u.men < MEN && !nearFoe(u.c, u.h)) {
-        const cs = G.cs[u.c]; const need = Math.min(MEN - u.men, 80 * (1 + (G.ec ? techFx(u.c, 'reinf') : 0))); const got = Math.max(0, Math.min(need, cs.mp));
+      if (!u.out && u.men < T.men && !nearFoe(u.c, u.h)) {
+        const cs = G.cs[u.c]; const need = Math.min(T.men - u.men, 80 * T.men / MEN * (1 + (G.ec ? techFx(u.c, 'reinf') : 0))); const got = Math.max(0, Math.min(need, cs.mp));
         if (got > 0) { u.exp = (u.exp * u.men + 0.05 * got) / (u.men + got); u.men += got; cs.mp -= got; }
       }
     }
-    if (u.out > 14) u.men -= MEN * 0.01;
+    if (u.out > 14) u.men -= T.men * 0.01;
   }
   G.units = G.units.filter(u => {
-    if (u.men > 150) return true;
+    if (u.men > fullMen(u) * 0.04) return true;
     if (u.c === G.player) UI.notify(`${TYPES[u.t].n} brigade destroyed ${nearPlaceName(u.h)}`, 'bad', u.h);
     return false;
   });
@@ -214,7 +214,7 @@ function tickDay() {
       const done = cs.queue.filter(q => q.left <= 0);
       cs.queue = cs.queue.filter(q => q.left > 0);
       for (const q of done) {
-        const h = spawnHex(ci);
+        const h = trainHex(ci, q.at);
         if (h < 0) continue;
         const u = addUnit(ci, q.t, h, { org: 0.5, exp: 0, army: q.army || 0 });
         if (ci === G.player) UI.notify(`New ${TYPES[q.t].n.toLowerCase()} brigade ready in ${nearPlaceName(h)}`, 'good', h);
@@ -262,6 +262,16 @@ function spawnHex(ci) {
   if (best < 0) for (const i of M.playable) if (G.ctrl[i] === ci) return i;
   return best;
 }
+// where a new brigade appears: the place chosen for it, a hex beside it when it is full, or the nearest land we still hold
+function trainHex(ci, at) {
+  if (at == null || at < 0) return spawnHex(ci);
+  const ok = h => G.ctrl[h] === ci && uAt(h).filter(u => u.c === ci).length < STACK && !uAt(h).some(u => atWar(u.c, ci));
+  const seen = new Set([at]); let q = [at];
+  for (let r = 0; r < 12 && q.length; r++) { for (const h of q) if (ok(h)) return h; const n = []; for (const h of q) for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && !seen.has(j)) { seen.add(j); n.push(j); } } q = n; }
+  return spawnHex(ci);
+}
+// brigades can be trained in any hex that is really ours and in supply
+function canTrainAt(c, h) { return h >= 0 && M.ctype[h] === 2 && G.owner[h] === c && G.ctrl[h] === c && inSupply(c, h) ? '' : 'Choose a hex of our own that is in supply'; }
 // an attack out of a friend's land, when that friend is not in the war
 function fromHost(u, foe) { const k = G.ctrl[u.h]; if (k !== u.c && foe !== k && atWar(u.c, foe) && friendly(u.c, k) && !atWar(k, foe)) Pass.used(k, u.c, foe); }
 function startOcc(h, c) {
@@ -357,11 +367,11 @@ function resolveBattles() {
     // modern war favours the defender: attackers bleed more, even when they win
     const dLoss = 4.5 * Math.pow(R, 0.7), aLoss = 6 * Math.pow(1 / R, 0.8); let casD = 0, casA = 0; const ter = M.terrain[t], foeD = defs[0].c;
     for (const u of engagedD) {
-      u.org -= dLoss * rF(); const m = MEN * 0.0045 * Math.pow(R, 0.7) * rF() * (u.men / MEN);
+      u.org -= dLoss * rF(); const m = u.men * 0.0045 * Math.pow(R, 0.7) * rF();
       u.men -= m; G.cs[u.c].cas += m; warLoss(u.c, b.c, m); u._fought = true; u.exp = Math.min(1, u.exp + 0.004); casD += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
     }
     for (const u of att) {
-      u.org -= aLoss * rF(); const m = MEN * 0.008 * Math.pow(1 / R, 0.6) * rF() * (u.men / MEN);
+      u.org -= aLoss * rF(); const m = u.men * 0.008 * Math.pow(1 / R, 0.6) * rF();
       u.men -= m; G.cs[u.c].cas += m; warLoss(u.c, foeD, m); u._fought = true; u.exp = Math.min(1, u.exp + 0.004); u.ent = 0; casA += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
     }
     // artillery supporting takes light wear
@@ -475,9 +485,9 @@ function retreatOrSurrender(u, from, att, R = 1) {
     if (caught) share += 0.25 + 0.15 * rnd();
     const lost = u.men * share; u.men -= lost; G.cs[u.c].cas += lost; G.cs[u.c].exh = Math.min(100, G.cs[u.c].exh + 0.05);
     if (att.length) { const w = findWar(u.c, att[0].c); if (w) { if (w.a === u.c) w.routA = (w.routA || 0) + 1; else w.routB = (w.routB || 0) + 1; } }
-    if (caught && u.men < MEN * 0.45) return lost + brigadeLost(u, from, att, 'caught');
+    if (caught && u.men < fullMen(u) * 0.45) return lost + brigadeLost(u, from, att, 'caught');
     // weak brigades fall apart: the weaker, the likelier
-    if (u.men < MEN * 0.12 || (u.men < MEN * 0.5 && rnd() < (0.5 - u.men / MEN) * 1.6)) return lost + brigadeLost(u, from, att, 'shattered');
+    if (u.men < fullMen(u) * 0.12 || (u.men < fullMen(u) * 0.5 && rnd() < (0.5 - u.men / fullMen(u)) * 1.6)) return lost + brigadeLost(u, from, att, 'shattered');
     if (u.c === G.player || (att[0] && att[0].c === G.player)) logMsg(`${cname(u.c)} ${TYPES[u.t].n.toLowerCase()} brigade ${caught ? 'caught by tanks while retreating' : 'retreats'} ${nearPlaceName(from)}, losing ${Math.round(lost).toLocaleString("en")} men`, u.c === G.player ? 'bad' : 'good', best);
     u.h = best; u.org = Math.max(u.org, 1); u.ord = null; u.path = null; u.ent = 0; u.landing = false; u.ret = G.day;
     if (unitIndex) { const a = unitIndex.get(from); if (a) unitIndex.set(from, a.filter(x => x !== u)); let b2 = unitIndex.get(best); if (!b2) unitIndex.set(best, b2 = []); b2.push(u); }

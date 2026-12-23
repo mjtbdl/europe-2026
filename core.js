@@ -2,16 +2,21 @@
 'use strict';
 
 const START = { y: 2026, m: 11, d: 20 };      // 20 December 2026 (month is 0-based)
-const MEN = 4000;                              // soldiers in a full brigade
+const MEN = 4000;                              // soldiers in a full infantry brigade (other types: TYPES.men)
 const STACK = 6;                               // brigades per hex
 const TYPES = {
-  infantry:  { n: 'Infantry',        s: 'INF', atk: 6,  def: 10, spd: 1.0, org: 60, sup: 1.0, days: 45 },
-  mech:      { n: 'Mechanised',      s: 'MECH', atk: 9, def: 9,  spd: 1.8, org: 50, sup: 1.5, days: 75 },
-  armour:    { n: 'Armour',          s: 'ARM', atk: 16, def: 7,  spd: 1.8, org: 40, sup: 2.0, days: 100 },
-  artillery: { n: 'Artillery',       s: 'ART', atk: 14, def: 4,  spd: 0.9, org: 40, sup: 1.5, days: 75 },
-  sf:        { n: 'Special forces',  s: 'SF',  atk: 10, def: 9,  spd: 1.4, org: 70, sup: 1.0, days: 90 },
+  // men: soldiers in a full brigade; cost: price against the average; upk: yearly upkeep against the average
+  infantry:  { n: 'Infantry',        s: 'INF', atk: 6,  def: 10, spd: 1.0, org: 60, sup: 1.0, days: 45,  men: 4000, cost: 0.6, upk: 0.75 },
+  mech:      { n: 'Mechanised',      s: 'MECH', atk: 9, def: 9,  spd: 1.8, org: 50, sup: 1.5, days: 75,  men: 3500, cost: 1.3, upk: 1.25 },
+  armour:    { n: 'Armour',          s: 'ARM', atk: 16, def: 7,  spd: 1.8, org: 40, sup: 2.0, days: 100, men: 2500, cost: 2.2, upk: 1.7 },
+  artillery: { n: 'Artillery',       s: 'ART', atk: 14, def: 4,  spd: 0.9, org: 40, sup: 1.5, days: 75,  men: 2000, cost: 1.1, upk: 1.0 },
+  sf:        { n: 'Special forces',  s: 'SF',  atk: 10, def: 9,  spd: 1.4, org: 70, sup: 1.0, days: 90,  men: 2000, cost: 1.2, upk: 1.1 },
 };
 const TYPE_KEYS = Object.keys(TYPES);
+const fullMen = u => TYPES[u.t].men;
+// what a new brigade costs, and what the whole army costs a year in shares of an average brigade
+const trainCost = (c, t) => G.ec[c].upk * 0.5 * TYPES[t].cost;
+function upkWeight(c) { let w = 0; for (const u of G.units) if (u.c === c) w += TYPES[u.t].upk; return w; }
 const TERRAIN = [
   { n: 'Plains',    cost: 1.0, def: 1.0,  arm: 1.0 },
   { n: 'Forest',    cost: 1.5, def: 1.25, arm: 0.7 },
@@ -113,6 +118,7 @@ function nearPlaceName(i) {
   for (let k = 0; k < 6; k++) { const j = M.nb[i * 6 + k]; if (j >= 0 && M.placeAt.get(j)) return 'near ' + M.placeAt.get(j).n; }
   const d = M.districts[M.district[i]]; return d ? d.n + ' district' : 'open country';
 }
+const atPlace = h => { const n = nearPlaceName(h); return /^near /.test(n) ? n : 'in ' + n; };
 function cname(c) { return M.countries[c] ? M.countries[c].n : '—'; }
 
 /* ---------------------------------------------------------------- game state */
@@ -135,11 +141,11 @@ function newGame(playerA3, diff) {
     cs: M.countries.map((c, ci) => ({
       mp: 0, cas: 0, exh: 0, queue: [], train: null,
     })),
-    seed: 2026, created: Date.now(), msgSeen: {}, autoResearch: true,
+    seed: 2026, created: Date.now(), msgSeen: {}, autoResearch: true, tv: 1,
   };
   for (let i = 0; i < M.N; i++) G.integ[i] = M.ctype[i] === 2 ? 100 : 0;
   for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: -1027 });
-  for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(MEN * u.s), org: 1, exp: 0.25, ent: 0.4 });
+  for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(TYPES[u.t].men * u.s), org: 1, exp: 0.25, ent: 0.4 });
   // Russia and Ukraine have fought since 2022: veterans, worn, dug in
   for (const u of G.units) {
     const a3 = M.countries[u.c].a3;
@@ -167,7 +173,7 @@ const money = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return
 function cidx(a3) { return M.countries.findIndex(c => c.a3 === a3); }
 function addUnit(c, t, h, o = {}) {
   const T = TYPES[t];
-  const u = { id: G.nextId++, c, t, h, men: o.men ?? MEN, org: (o.org ?? 1) * T.org, exp: o.exp ?? 0, ent: o.ent ?? 0,
+  const u = { id: G.nextId++, c, t, h, men: Math.min(o.men ?? T.men, T.men), org: (o.org ?? 1) * T.org, exp: o.exp ?? 0, ent: o.ent ?? 0,
     sup: 10, out: 0, ord: null, path: null, prog: 0, army: o.army ?? 0, sail: null, land: 0 };
   G.units.push(u); return u;
 }
@@ -348,6 +354,8 @@ function afterLoad() {
   // ports built and reserves called up in this game
   for (const p of G.projects || []) if (p.kind === 'port') M.flags[p.h] |= 2;
   for (const c in G.resUsed || {}) if (M.countries[+c]) M.countries[+c].res = Math.max(0, M.countries[+c].res0 - G.resUsed[c]);
+  // older saves: every brigade had 4,000 men and cost the same
+  if (!G.tv) { G.tv = 1; const n = {}, w = {}; for (const u of G.units) { u.men = Math.min(fullMen(u), u.men * fullMen(u) / MEN); n[u.c] = (n[u.c] || 0) + 1; w[u.c] = (w[u.c] || 0) + TYPES[u.t].upk; } for (const c in n) if (G.ec[c]) G.ec[c].upk *= n[c] / w[c]; }
   if (typeof Nation !== 'undefined') Nation.heal();
   if (typeof Pass !== 'undefined') { Pass.dirty(); Pass.guests = new Set(); Pass.list(); }
   if (G.bat) { battles = new Map(G.bat); delete G.bat; }

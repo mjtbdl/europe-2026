@@ -29,10 +29,11 @@ const AI = {
     const cs = G.cs[c];
     if (cs.queue.length >= trainingSlots(c) || cs.mp < MEN * 2) return;
     const e = G.ec && G.ec[c];
-    if (e) { if ((e.last.balance < -0.06 * e.gdp && rnd() < 0.8) || e.equip < 0.95) return; e.debt += e.upk * 0.5; }
+    if (e) { if ((e.last.balance < -0.06 * e.gdp && rnd() < 0.8) || e.equip < 0.95) return; }
     const r = rnd();
     const t = r < 0.55 ? 'infantry' : r < 0.8 ? 'mech' : r < 0.92 ? 'artillery' : 'armour';
-    cs.mp -= MEN; cs.queue.push({ t, left: TYPES[t].days, total: TYPES[t].days });
+    if (e) e.debt += trainCost(c, t);
+    cs.mp -= TYPES[t].men; cs.queue.push({ t, left: TYPES[t].days, total: TYPES[t].days });
   },
   playerArmies() {
     const P = G.player;
@@ -147,10 +148,10 @@ function assignToFront(c, units, front, opts = {}) {
   }
   // worn-out brigades on the line step back a hex to refill (no refilling next to the enemy)
   pool = pool.filter(u => {
-    if (u.rest && (u.men >= MEN * 0.85 || G.cs[c].mp < 400 || (nearFoe(c, u.h) && !(u.path && u.path.length)))) u.rest = 0;
-    if (!u.rest && u.men < MEN * 0.5 && G.cs[c].mp >= 400 && nearFoe(c, u.h) && !(u.path && u.path.length)) {
-      const mates = uAt(u.h).filter(x => x.c === c && x !== u && x.men >= MEN * 0.5).length;
-      if (mates || u.men < MEN * 0.3) {
+    if (u.rest && (u.men >= fullMen(u) * 0.85 || G.cs[c].mp < 400 || (nearFoe(c, u.h) && !(u.path && u.path.length)))) u.rest = 0;
+    if (!u.rest && u.men < fullMen(u) * 0.5 && G.cs[c].mp >= 400 && nearFoe(c, u.h) && !(u.path && u.path.length)) {
+      const mates = uAt(u.h).filter(x => x.c === c && x !== u && x.men >= fullMen(x) * 0.5).length;
+      if (mates || u.men < fullMen(u) * 0.3) {
         let back = -1;
         for (let k = 0; k < 6 && back < 0; k++) { const j = M.nb[u.h * 6 + k]; if (j >= 0 && (G.ctrl[j] === c || friendly(c, G.ctrl[j])) && !nearFoe(c, j) && !uAt(j).some(x => atWar(x.c, c)) && uAt(j).length < STACK && inSupply(c, j)) back = j; }
         if (back >= 0) { u.rest = 1; u.path = [back]; u.ord = { k: 'move' }; u.prog = 0; u.goal = back; }

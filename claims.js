@@ -284,6 +284,8 @@ SPY_DAYS.kin = 40;
 const ClaimsMonthly = function () {
   const inv = G.dip.inv || {};
   for (const c in inv) for (const t in inv[c]) inv[c][t] = Math.max(0, inv[c][t] - 0.6);
+  // a finished claim stays a reason for war as long as it is pressed
+  for (const cl of G.dip.claims) if (cl.c === G.player && cl.step >= LADDER.length) { const cb = G.dip.cb.find(x => x.c === cl.c && x.t === cl.t && x.region === (claimScope(cl) === 'country' ? -1 : cl.region) && x.dist === cl.dist); if (cb) cb.until = Math.max(cb.until, G.day + 60); else G.dip.cb.push({ c: cl.c, t: cl.t, region: claimScope(cl) === 'country' ? -1 : cl.region, scope: claimScope(cl), dist: cl.dist, until: G.day + 60 }); }
   // the size of a new state is known from the day after it is founded
   G.dip.frozen = (G.dip.frozen || []).filter(f => f.b < NC() && M.countries[f.b] && ownHexes(f.b).length > 0);
   for (const cl of [...G.dip.claims]) if (!claimHexes(cl).length && !G.ops.some(o => o.cl === cl.id)) {

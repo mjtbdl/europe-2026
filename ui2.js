@@ -77,7 +77,7 @@ Object.assign(UI, {
     if (p.gov !== 'aut') h += `<div class="btns"><button data-act="media" ${mcool ? 'disabled' : ''}>${mcool ? `Media pressed: wait ${mcool} days` : 'Pressure the media'}</button>${p.gov !== 'dem' || so.ohal ? `<button data-act="rig" ${p.rigNext ? 'disabled' : ''}>${p.rigNext ? 'Next election will be rigged' : 'Rig the next election'}</button>` : ''}</div><div class="muted" style="font-size:12px">A campaign costs money and helps one party for six months. Media pressure and rigging work better but cost legitimacy, and can spark protests.</div>`;
     h += `<h3>Stability ${Math.round(so.stab)} · war support ${Math.round(so.warSup)} · nationalism ${Math.round(so.nation)}</h3>${bar(so.stab, 0, 100)}`;
     h += `<h3>Interest groups</h3>`;
-    GROUPS.forEach((g, k) => { h += `<div class="row"><div class="grow">${g} <span class="muted">${Math.round(so.grp[k])}</span>${bar(so.grp[k])}</div></div>`; });
+    GROUPS.forEach((g, k) => { const m = Math.round((so.grpMod || [])[k] || 0); h += `<div class="row"><div class="grow">${g} <span class="muted">${sgn(Math.round(so.grp[k])).replace('+', '')}</span>${m ? `<small>${sgn(m)} from recent decisions, fading</small>` : ''}${bar(so.grp[k])}</div></div>`; });
     const lop = Ops.find(o => o.k === 'law' && o.c === P);
     h += `<h3>Conscription · ${LAWS[so.law].n}</h3>`;
     if (lop) h += `<div class="row"><div class="grow">Parliament debates: ${LAWS[lop.to].n}<small>Vote in ${Ops.left(lop)} days. It can still fail if support drops.</small><div class="meter"><i style="width:${pct(Ops.frac(lop))}"></i></div></div></div>`;
@@ -109,7 +109,7 @@ Object.assign(UI, {
       const done = cl.step >= LADDER.length; const L = LADDER[Math.min(cl.step, LADDER.length - 1)];
       const fork = cl.step === 4 && cl.path !== 'war'; const pend = Ops.find(o => (o.k === 'askvote' || o.k === 'vote2' || o.k === 'breakaway') && o.cl === cl.id);
       const vote = Math.round(claimVote(cl));
-      const status = done ? (cl.refused ? `They refused a vote: reason for war ready` : 'Reason for war ready') : pend ? `${Ops.label(pend)}: ${Ops.left(pend)} days left` : fork ? `Autonomy push done. Choose the next step. A vote now: about ${vote}% for joining us` : `Step ${cl.step + 1} of 5: ${L.n}`;
+      const status = done ? `${cl.refused ? 'They refused a vote. ' : ''}Finished: a reason for war against ${cname(cl.t)}` : pend ? `${Ops.label(pend)}: ${Ops.left(pend)} days left` : fork ? `Autonomy push done. Choose the next step. A vote now: about ${vote}% for joining us` : `Step ${cl.step + 1} of 5: ${L.n}. Not a reason for war yet`;
       h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(claimName(cl))}</b> <span class="muted">${esc(cname(cl.t))} · ${SCOPE[claimScope(cl)].n}</span><small>${esc(status)}</small>${done || fork ? '' : `<div class="meter"><i style="width:${pct(cl.prog)}"></i></div>`}</div>
         <div class="btns" style="width:100%;margin:2px 0 0">${fork && !pend ? `<button class="pri" data-act="cvote" data-id="${cl.id}" title="">Demand a referendum</button><button data-act="cbreak" data-id="${cl.id}">Back a breakaway</button><button data-act="cwar" data-id="${cl.id}">Prepare to intervene</button>` : ''}${done || fork ? '' : `<button data-act="rush" data-id="${cl.id}" class="${cl.rush ? 'pri' : ''}">${cl.rush ? 'Rushing' : 'Rush'}</button>`}${cl.step >= 3 ? (() => { const ro = Ops.find(o => o.k === 'refer' && o.cl === cl.id); if (!ro && !claimHexes(cl).some(x => G.ctrl[x] === P)) return ''; return `<button data-act="referendum" data-id="${cl.id}" ${ro ? 'disabled' : ''}>${ro ? `Referendum in ${Ops.left(ro)} days` : 'Hold a referendum in the land we hold (30 days)'}</button>`; })() : ''}<button data-act="dropClaim" data-id="${cl.id}">Drop</button></div></div>`;
     }
@@ -121,7 +121,7 @@ Object.assign(UI, {
     for (const B of d.blocs) {
       const mine = B.members.includes(P);
       const ask = Ops.find(o => o.k === 'askJoin' && o.c === P && o.b === B.id);
-      h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b> <span class="muted">${B.kind === 'union' ? 'economic union' : 'defence pact'}</span><small>${B.members.map(cname).map(esc).join(', ')}</small></div>${mine ? `<button data-act="leaveBloc" data-id="${B.id}">Leave</button>` : `<button data-act="joinBloc" data-id="${B.id}" ${ask ? 'disabled' : ''}>${ask ? `Answer in ${Ops.left(ask)} days` : 'Ask to join'}</button>`}</div>`;
+      h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b> <span class="muted">${B.kind === 'union' ? 'economic union' : 'defence pact'}</span><small>${B.members.map(cname).map(esc).join(', ')}</small></div>${mine ? `<button class="pri" data-act="inviteList" data-id="${B.id}">Invite</button><button data-act="leaveBloc" data-id="${B.id}">Leave</button>` : `<button data-act="joinBloc" data-id="${B.id}" ${ask ? 'disabled' : ''}>${ask ? `Answer in ${Ops.left(ask)} days` : 'Ask to join'}</button>`}</div>`;
     }
     if (!myBlocs.length) h += `<div class="btns"><button data-act="newBloc" data-k="defence">Found a defence pact</button><button data-act="newBloc" data-k="union">Found an economic union</button></div>`;
     const al = d.allies.filter(x => x[0] === P || x[1] === P).map(x => x[0] === P ? x[1] : x[0]);
@@ -152,6 +152,24 @@ Object.assign(UI, {
 });
 
 /* ---------------------------------------------------------------- country dialog */
+// where a reason for war comes from, in words
+function cbText(cb) {
+  if (cb.ally != null) return `our ally ${cname(cb.ally)} is at war with them`;
+  const cl = G.dip.claims.find(x => x.c === cb.c && x.t === cb.t && x.step >= LADDER.length && x.region === cb.region && x.dist === cb.dist) || (cb.region === -1 ? G.dip.claims.find(x => x.c === cb.c && x.t === cb.t && x.step >= LADDER.length && claimScope(x) === 'country') : null);
+  if (cl) return `our finished claim on ${claimName(cl)}`;
+  if (cb.region >= 0 && M.regions[cb.region]) return `our claim on ${M.regions[cb.region].n}`;
+  return `what they did to us, until ${dateStr(cb.until)}`;
+}
+// an ally we cannot march to: which countries to ask, by land or over the sea
+function reachRow(c) {
+  const P = G.player; const w = Pass.ways(P, c); if (w.open) return '';
+  const nm = l => l.map(k => `${cname(k)}${Pol.wouldAccept(P, k, 'pass').ok ? ' (would agree)' : ` (relations ${sgn(Pol.rel(P, k))})`}`).join(' and ');
+  const t = [];
+  if (w.sea) t.push(w.sea.ask.length ? `By sea: ask ${nm(w.sea.ask)} for passage, sail to ${cname(w.sea.at)} and march on.` : `By sea: sail to ${w.sea.at === c ? 'their coast' : cname(w.sea.at) + ' and march on'}.`);
+  if (w.land) t.push(`By land: ask ${nm(w.land.ask)} for passage.`);
+  const go = [...new Set([...(w.sea ? w.sea.ask : []), ...(w.land ? w.land.ask : [])])].slice(0, 4);
+  return `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>How our brigades can reach them</b>${t.length ? t.map(x => `<small>${esc(x)}</small>`).join('') : '<small>There is no way there now. Aid and volunteers still help them.</small>'}</div>${go.length ? `<div class="btns" style="width:100%;margin:2px 0 0">${go.map(k => `<button data-a="goto" data-t="${k}">${esc(cname(k))}</button>`).join('')}</div>` : ''}</div>`;
+}
 // the long page about a country, split into tabs by its headings; what is under way stays on top
 function countryTabs(h) {
   const parts = h.split('<h3 class="dh">'); let head = parts[0]; const tabs = new Map();
@@ -186,7 +204,7 @@ function countryDialog(c, flash) {
   const ties = [war ? '<span class="tag war">At war</span>' : '', ally ? '<span class="tag">Ally</span>' : '', !ally && Pass.ok(P, c) ? `<span class="tag">Our brigades may cross</span>` : '', nap ? `<span class="tag">Pact to ${dateOf(nap[2]).getUTCFullYear()}</span>` : '', trade ? '<span class="tag">Trade deal</span>' : '', guar ? '<span class="tag">You guarantee them</span>' : '', aid ? '<span class="tag">You send aid</span>' : '', sanc ? '<span class="tag">You sanction them</span>' : '', theySanc ? '<span class="tag">They sanction you</span>' : '', recog ? '<span class="tag">Recognised</span>' : ''].join(' ');
   const relCol = r >= 30 ? 'var(--good)' : r <= -30 ? 'var(--bad)' : 'var(--ink)';
   let h = `<h2>${flag(c)} ${esc(M.countries[c].n)}</h2>
-    <p class="muted" style="font-size:13px;margin-bottom:6px">${esc(p.leader.t)}: ${esc(p.leader.n)} · ${FAM[Pol.fam(c)]} · ${{ dem: 'democracy', hyb: 'hybrid regime', aut: 'authoritarian' }[p.gov]} · GDP ${money(e.gdp)} · ${brig} brigades · stability ${Math.round(so.stab)}</p>
+    <p class="muted" style="font-size:13px;margin-bottom:6px">${esc(p.leader.t)}: ${esc(p.leader.n)} · ${FAM[Pol.fam(c)]} · ${{ dem: 'democracy', hyb: 'hybrid regime', aut: 'authoritarian' }[p.gov]} · GDP ${money(e.gdp)} · ${brig} brigade${brig === 1 ? '' : 's'} · stability ${Math.round(so.stab)}</p>
     <div class="relbox"><div><span class="muted">Relations</span> <b style="color:${relCol}">${sgn(r)}</b> <button class="link" data-a="why">Why?</button></div>${bar(r)}<div class="tags">${ties}</div></div>`;
   if (UI.showWhy === c) h += `<div class="why">${relReasons(P, c).map(([t, v]) => `<div><span>${esc(t)}</span><b style="color:${v > 0 ? 'var(--good)' : v < 0 ? 'var(--bad)' : 'var(--ink)'}">${sgn(Math.round(v))}</b></div>`).join('')}<div class="muted" style="font-size:11.5px;margin-top:3px">Recent actions push relations away from the base; they drift back over months. Grudges slow that down.</div></div>`;
   { const fl = World2.flash(P, c); const op = World2.pub(P, c); const tier = G.rank[c] ? `${RANKN[rankTier(G.rank[c])]}, rank ${G.rank[c]}` : '';
@@ -201,19 +219,21 @@ function countryDialog(c, flash) {
   }
   if (!war) {
     h += `<h3 class="dh">Diplomacy</h3>`;
+    if (ally) h += reachRow(c);
     h += imp ? '' : opt('improve', 'Improve relations', '+2 a month for six months, for a small cost.');
     if (envoy) h += '';
     else for (const k of ['trade', 'nap', 'alliance']) {
       const have = k === 'trade' ? trade : k === 'nap' ? nap : ally;
       const a = Pol.wouldAccept(P, c, k);
       const name = { trade: 'Propose a trade agreement', nap: 'Propose a non-aggression pact', alliance: 'Propose an alliance' }[k];
-      if (have) continue;
-      h += opt(k, name, `An envoy takes about ${DEAL[k][1]} days. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`);
+      if (have || (k === 'nap' && ally)) continue;   // allies need no promise not to attack
+      const what = k === 'alliance' ? 'Only between us two: we defend each other and open our land to each other. ' : '';
+      h += opt(k, name, `${what}An envoy takes about ${DEAL[k][1]} days. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`);
     }
     if (Pass.ok(P, c)) h += `<div class="row"><div class="grow">Our brigades may cross their land<small>${esc(Pass.term(P, c))[0].toUpperCase() + esc(Pass.term(P, c)).slice(1)} · they supply us there</small></div></div>`;
     else if (!envoy) { const a = Pol.wouldAccept(P, c, 'pass'); h += opt('pass', 'Ask for passage', `Our brigades may cross their land and are supplied there, for a year. Attacking a third country from it drags them in. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`); }
     if (Pass.list().some(x => x.h === P && x.g === c && !x.grace)) h += opt('passout', 'Close our land to their brigades', 'Relations −10. They get a month to leave.');
-    if (!envoy) for (const B of d.blocs.filter(b => b.members.includes(P) && !b.members.includes(c))) { const a = Pol.wouldAccept(P, c, 'join'); h += opt('invite', `Invite them to ${esc(B.name)}`, `An envoy takes about two weeks. ${a.ok ? 'They would likely accept.' : esc(a.why) + '.'}`, { data: `data-b="${B.id}"` }); }
+    if (!envoy) for (const B of d.blocs.filter(b => b.members.includes(P) && !b.members.includes(c))) { const a = Pol.wouldAccept(P, c, 'join'); h += opt('invite', `Invite them to ${esc(B.name)}`, `${B.kind === 'defence' ? `The whole group (${B.members.length} ${B.members.length === 1 ? 'member' : 'members'}): an attack on one is an attack on all.` : 'An economic union: trade and growth for all members.'} An envoy takes about two weeks. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`, { data: `data-b="${B.id}"` }); }
     h += guar ? opt('guarantee', 'Withdraw your guarantee', 'Relations −15. You no longer have to defend them.') : opt('guarantee', 'Guarantee their independence', 'Relations +10. If they are attacked, you will be asked to join the war.');
     h += aid ? opt('aid', `Stop aid (${money(aid.amt)} a year)`, 'Relations −10.') : opt('aid', 'Send aid', `${money(G.ec[P].gdp * 0.001)} a year. Relations +8 now and they stay grateful.`);
     if (M.countries[c].dyn || ['ABK', 'SOS', 'PMR', 'CYN', 'KOS'].includes(M.countries[c].a3)) h += recog ? opt('recog', 'Recognised', 'You recognise their independence.', { off: true }) : opt('recog', 'Recognise their independence', 'They love it (+30). The country they broke from does not (−30).');
@@ -240,7 +260,7 @@ function countryDialog(c, flash) {
     if (!clCool) for (const rr of [...adj].filter(x => !kr.some(k => k.r === x)).slice(0, 2)) { const has = hasCl('region', rr); h += opt('hclaim', `Historical claim on ${esc(M.regions[rr].n)}`, has ? 'You press this claim: see Diplomacy.' : 'No kin there: the ladder runs half as fast and looks worse.', { data: `data-r="${rr}"`, off: has }); }
     const cb = Pol.hasCB(P, c);
     h += `<h3 class="dh">War</h3>`;
-    h += opt('war', cb && cb.ally != null ? `Join ${esc(cname(cb.ally))}'s war` : 'Declare war', cb ? (cb.ally != null ? `You stand by your ally ${esc(cname(cb.ally))}, which is already at war with them: the world accepts this as a reason.` : 'You have a reason for war: the world will mostly accept it.') : 'No reason for war: relations with everyone fall sharply, sanctions likely, tension rises.', { cls: 'warn' });
+    h += opt('war', cb && cb.ally != null ? `Join ${esc(cname(cb.ally))}'s war` : 'Declare war', cb ? (cb.ally != null ? `You stand by your ally ${esc(cname(cb.ally))}, which is already at war with them: the world accepts this as a reason.` : `Reason for war: ${esc(cbText(cb))}. The world will mostly accept it.`) : 'No reason for war: relations with everyone fall sharply, sanctions likely, tension rises.', { cls: 'warn' });
   } else {
     const talks = ops.find(o => o.k === 'peace');
     h += `<h3 class="dh">War</h3>`;
@@ -274,6 +294,7 @@ function countryDialog(c, flash) {
       const r0 = Pol.rel(P, c);
       const relTxt = () => { const r1 = Pol.rel(P, c); return r1 !== r0 ? ` Relations ${sgn(r0)} → ${sgn(r1)}.` : ''; };
       if (a === 'close') { UI.closeDialog(); return; }
+      if (a === 'goto') { UI.cdTab = 'Diplomacy'; countryDialog(+b.dataset.t); box.scrollTop = 0; return; }
       if (a === 'why') { UI.showWhy = UI.showWhy === c ? -1 : c; countryDialog(c); return; }
       if (a === 'improve') {
         if (d.improve.filter(x => x.a === P).length >= 3) f = { t: 'You already run three improvement efforts. Wait for one to finish.', k: 'info' };
@@ -384,10 +405,19 @@ Object.assign(ACT, {
   cvote(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (!cl) return; cl.path = 'vote'; Ops.start({ k: 'askvote', c: G.player, t: cl.t, cl: cl.id, days: 20 }); UI.notify(`Our envoy asks ${cname(cl.t)} to allow a referendum in ${claimName(cl)}. An answer in about 20 days. If they refuse, you get a reason for war.`, 'info'); UI.render(); },
   cbreak(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (!cl) return; cl.path = 'break'; Ops.start({ k: 'breakaway', c: G.player, t: cl.t, cl: cl.id, days: 60 }); UI.notify(`Our people in ${claimName(cl)} prepare to declare independence in about 60 days. It works best where unrest is high.`, 'info'); UI.render(); },
   cwar(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (!cl) return; cl.path = 'war'; cl.prog = 0; UI.notify(`Preparing to intervene in ${claimName(cl)}: a reason for war in about a month`, 'info'); UI.render(); },
-  dropClaim(d) { G.dip.claims = G.dip.claims.filter(x => x.id !== +d.id); UI.notify('Claim dropped', 'info'); UI.render(); },
+  dropClaim(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (cl) G.dip.cb = G.dip.cb.filter(x => !(x.c === cl.c && x.t === cl.t && x.region === (claimScope(cl) === 'country' ? -1 : cl.region) && x.dist === cl.dist && (x.scope || 'region') === claimScope(cl))); G.dip.claims = G.dip.claims.filter(x => x.id !== +d.id); UI.notify('Claim dropped', 'info'); UI.render(); },
   counter(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (cl && !Ops.cool('counter:' + cl.id)) { Pol.counterClaim(G.player, cl); Ops.setCool('counter:' + cl.id, 180); UI.notify('Minority rights granted: their claim slips back a step', 'good'); } UI.render(); },
   probe() { const r = Pol.spyStart(G.player, G.player, 'probe'); UI.notify(r.ok ? `Investigators get to work: findings in about ${Ops.left(r.op)} days` : r.why, 'info'); UI.render(); },
   joinBloc(d) { const B = G.dip.blocs.find(b => b.id === +d.id); if (!B || Ops.find(o => o.k === 'askJoin' && o.b === B.id)) return; const days = 12 + rnd() * 6; Ops.start({ k: 'askJoin', c: G.player, b: B.id, days }); UI.notify(`Members of ${B.name} will decide in about ${Math.round(days)} days`, 'info'); UI.render(); },
+  // everyone who could join, the willing first
+  inviteList(d) {
+    const P = G.player, B = G.dip.blocs.find(b => b.id === +d.id); if (!B) return;
+    const L = []; for (let c = 0; c < NC(); c++) if (c !== P && G.ec[c] && ownHexes(c).length && !B.members.includes(c) && !atWar(P, c) && !['rebel', 'civil'].includes(M.countries[c].kind)) L.push({ c, r: Pol.rel(P, c), a: Pol.wouldAccept(P, c, 'join'), e: Ops.find(o => o.k === 'envoy' && o.c === P && o.t === c) });
+    L.sort((x, y) => (y.a.ok - x.a.ok) || y.r - x.r);
+    UI.dialog(`<h2>Invite to ${esc(B.name)}</h2><p class="muted" style="font-size:13px">An envoy takes about two weeks. Better relations make more countries willing.</p>` + L.slice(0, 16).map(x => `<button class="opt" data-c="${x.c}" ${x.e || !x.a.ok ? 'disabled' : ''}><b>${flag(x.c)} ${esc(cname(x.c))} <span class="muted" style="display:inline">${sgn(x.r)}</span></b><span>${x.e ? `Our envoy is there: ${Ops.left(x.e)} days left` : x.a.ok ? 'Would likely accept' : esc(x.a.why)}</span></button>`).join(''), box => box.querySelectorAll('[data-c]').forEach(b => b.onclick = () => {
+      const c = +b.dataset.c, days = DEAL.join[1] * (0.8 + rnd() * 0.4); Ops.start({ k: 'envoy', c: P, t: c, deal: 'join', b: B.id, days }); UI.closeDialog(); UI.render(); UI.notify(`Envoy sent to ${cname(c)}. Answer in about ${Math.round(days)} days.`, 'info');
+    }));
+  },
   leaveBloc(d) { const B = G.dip.blocs.find(b => b.id === +d.id); B.members = B.members.filter(m => m !== G.player); for (const m of B.members) Pol.addRel(G.player, m, -10); UI.notify(`You left ${B.name}. Its members are offended.`, 'bad'); UI.render(); },
   newBloc(d) { const id = G.dip.blocs.reduce((m, b) => Math.max(m, b.id), 0) + 1; const cap = hexName(M.countries[G.player].cap); G.dip.blocs.push({ id, name: `${cap} ${d.k === 'union' ? 'Economic Union' : 'Pact'}`, kind: d.k, members: [G.player] }); UI.notify('Bloc founded: invite members from their country page', 'good'); UI.render(); },
 });

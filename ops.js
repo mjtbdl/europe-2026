@@ -118,7 +118,7 @@ const Ops = {
       return;
     }
     if (o.k === 'merc') {
-      const h = spawnHex(c); if (h < 0) return this.say(o, 'The mercenaries found nowhere to land', 'bad');
+      const h = trainHex(c, c === G.player ? G.rally : null); if (h < 0) return this.say(o, 'The mercenaries found nowhere to land', 'bad');
       const u = addUnit(c, 'infantry', h, { org: 0.85, exp: 0.4 }); u.merc = 1;
       if (G.dip) for (let k = 0; k < NC(); k++) if (k !== c && G.pol[k] && G.pol[k].gov === 'dem') Pol.addRel(c, k, -2);
       dirtyMap = true;

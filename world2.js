@@ -177,7 +177,27 @@ const World2 = {
         if (c === P) UI.eventCard({ kind: 'diplomacy', title: 'A coalition forms against us', hex: M.countries[founders[0]].cap, text: `Our wars and claims have frightened the neighbours. ${founders.map(cname).join(' and ')} have founded a ${B.name}. Others may join. If we attack any member, all of them will fight.`, options: [{ label: 'Let them talk', effect: 'Calm years make the coalition fall apart.', fn: () => { } }] });
         continue;
       }
+      if (B) this.strike(B, c);
       if (B) for (const k of cand) if (!B.members.includes(k) && rnd() < 0.15 + (d.aggr[c] - 45) / 300) { B.members.push(k); logMsg(`${cname(k)} joins the ${B.name}`, c === P ? 'bad' : 'info'); if (G.pol[k].gov === 'dem' && !d.sanc.some(s => s[0] === k && s[1] === c) && rnd() < 0.3) d.sanc.push([k, c]); }
+    }
+  },
+
+  // a coalition that has become stronger than the aggressor does not wait for the next attack
+  strike(B, c) {
+    const d = G.dip, P = G.player; if (B.members.includes(P) && B.members.length < 3) return;
+    const ready = B.members.filter(k => k !== P && G.ec[k] && !enemiesOf(k).length && !truceOn(k, c) && G.cs[k].exh < 40 && Pol.rel(k, c) < -20);
+    let us = 0; for (const k of ready) us += Pol.power(k); let them = Pol.power(c); for (const k of Pol.defenders(c)) them += Pol.power(k) * 0.4;
+    if (ready.length < 2 || us < them * 1.1) { B.plan = null; return; }
+    if (B.plan) {
+      if (G.day < B.plan) return; B.plan = null;
+      ready.sort((a, b) => Pol.power(b) - Pol.power(a)); const lead = ready.find(k => Pol.neighbours(k).includes(c)) ?? ready[0];
+      d.cb.push({ c: lead, t: c, region: -1, scope: 'country', until: G.day + 30 }); Pol.declare(lead, c);
+      for (const k of ready) if (k !== lead && !atWar(k, c) && rnd() < 0.7) { declareWar(k, c); logMsg(`${cname(k)} marches with the ${B.name}`, c === P ? 'bad' : 'info'); }
+      return;
+    }
+    if (rnd() < 0.04 + ((d.aggr[c] || 0) - 45) / 1000) {
+      B.plan = G.day + 40 + Math.floor(rnd() * 40); logMsg(`Reports say the ${B.name} is massing troops`, c === P ? 'bad' : 'info', M.countries[ready[0]].cap);
+      if (c === P) UI.eventCard({ kind: 'war', title: 'The coalition is arming', hex: M.countries[ready[0]].cap, text: `The ${B.name} (${B.members.map(cname).join(', ')}) has become stronger than us and is moving brigades to our borders. It may attack within weeks.`, options: [{ label: 'Prepare', effect: 'Better relations with members, more allies or a stronger army can still stop it.', fn: () => { } }] });
     }
   },
 

@@ -122,7 +122,7 @@ const Soc = {
     const so = G.so[c]; const old = so.law; so.law = to;
     const dmp = (LAWS[to].mp - LAWS[old].mp) * M.countries[c].pop * (1 + techFx(c, 'mp'));
     G.cs[c].mp = Math.max(0, G.cs[c].mp + dmp);
-    if (to > old) { so.stab -= 4 * (to - old); (so.grpMod = so.grpMod || [])[2] = (so.grpMod[2] || 0) - 8; (so.grpMod)[0] = (so.grpMod[0] || 0) + 6; }
+    if (to > old) { so.stab -= 4 * (to - old); grp(c, 2, -8); grp(c, 0, 6); }
   },
   mobilise(c) {
     const so = G.so[c]; if (so.mobil > 0) return 'Reserves are already mobilised';
@@ -179,7 +179,7 @@ const Soc = {
     logMsg(`Uprising in ${rn}: ${name} take up arms against ${cname(c)}`, c === G.player ? 'bad' : 'info', cap);
     if (c === G.player) UI.eventCard({ title: `Uprising in ${rn}`, text: `${name} have seized ${hexes.length} hexes after months of unrest. How do we respond?`,
       options: [
-        { label: 'Offer autonomy and rights', effect: 'Unrest falls sharply across the region; minorities approve, nationalists are angry. The rebels may accept peace.', fn: () => { for (const h of M.playable) if (M.region[h] === r) G.unrest[h] = Math.max(0, G.unrest[h] - 40); const so = G.so[c]; (so.grpMod = so.grpMod || [])[7] = (so.grpMod[7] || 0) + 20; so.grpMod[5] = (so.grpMod[5] || 0) - 15; if (rnd() < 0.5) makePeace(c, i, 'white'); } },
+        { label: 'Offer autonomy and rights', effect: 'Unrest falls sharply across the region; minorities approve, nationalists are angry. The rebels may accept peace.', fn: () => { for (const h of M.playable) if (M.region[h] === r) G.unrest[h] = Math.max(0, G.unrest[h] - 40); grp(c, 7, 20); grp(c, 5, -15); if (rnd() < 0.5) makePeace(c, i, 'white'); } },
         { label: 'Crush the rebellion', effect: 'Fight it out. Democracies will criticise a harsh crackdown.', fn: () => { Pol.allAddRel(c, -5, k => G.pol[k] && G.pol[k].gov === 'dem'); } },
       ], hex: cap });
   },
