@@ -188,7 +188,7 @@ const EVENTS = [
         { label: 'Turn them back', effect: 'Nationalists +6; legitimacy −2; democracies object.', fn: () => { grp(c, 5, 6); G.pol[c].legit -= 2; demRel(c, -3); } }] }) },
   { id: 'incident', kind: 'war', w: c => nbs(c).some(n => Pol.rel(c, n) < -30 && !atWar(c, n)) ? 0.6 : 0, cd: 300, ai: c => rnd() < (Pol.fam(c) === 'nat' || G.pol[c].gov !== 'dem' ? 0.6 : 0.25) ? 0 : 1,
     make: c => { const n = nbs(c).filter(x => Pol.rel(c, x) < -30 && !atWar(c, x))[0]; return { title: `Border incident with ${cname(n)}`, text: `Soldiers exchanged fire on the border with ${cname(n)}. Both sides blame the other.`,
-      options: [{ label: 'Escalate', effect: 'War support and tension rise; relations −15.', fn: () => { Pol.addRel(c, n, -15); G.dip.tension += 3; G.so[c].warSup += 10; grp(c, 5, 5); } },
+      options: [{ label: 'Escalate', effect: 'War support and tension rise; relations −15.', fn: () => { Pol.addRel(c, n, -15); tense(3); G.so[c].warSup += 10; grp(c, 5, 5); } },
         { label: 'De-escalate', effect: 'Relations +5; nationalists call it weakness.', fn: () => { Pol.addRel(c, n, 5); grp(c, 5, -5); } }] }; } },
   { id: 'diaspora', kind: 'diplomacy', w: c => nbs(c).some(n => Pol.kinRegions(c, n).length) ? 0.25 : 0, cd: 365 * 2, ai: c => (Pol.fam(c) === 'nat' || G.pol[c].gov !== 'dem') && M.countries[c].hexes > 15 && rnd() < 0.5 ? 0 : 1,
     make: c => { const n = nbs(c).find(x => Pol.kinRegions(c, x).length); const kr = Pol.kinRegions(c, n)[0]; return { title: `Our people in ${M.regions[kr.r].n}`, text: `${culName(natCul(c))} speakers in ${M.regions[kr.r].n} (${cname(n)}) say they face discrimination and ask for our help.`,
@@ -223,7 +223,7 @@ const EVENTS = [
       const comply = () => { if (sanc) G.dip.sanc = G.dip.sanc.filter(s => !(s[0] === c && s[1] === k)); else if (aid) { G.dip.aid = G.dip.aid.filter(a => a !== aid); Pol.recompute(); } else spend(c, 0.0005); Pol.addRel(c, k, 12); G.pol[c].legit -= 5; grp(c, 5, -8); };
       return { title: `${cname(k)} makes demands`, kind: 'war', hex: M.countries[k].cap, text: `${cname(k)}, whose army is far larger than ours, demands that we ${what}. Its state media talk about "consequences".`,
         options: [{ label: 'Give in', effect: `Relations with ${cname(k)} +12; legitimacy −5; nationalists −8.`, fn: comply },
-          { label: 'Refuse', effect: `Relations with ${cname(k)} −12; tension +3; nationalists +5.`, fn: () => { Pol.addRel(c, k, -12); G.dip.tension += 3; grp(c, 5, 5); } }] };
+          { label: 'Refuse', effect: `Relations with ${cname(k)} −12; tension +3; nationalists +5.`, fn: () => { Pol.addRel(c, k, -12); tense(3); grp(c, 5, 5); } }] };
     } },
   { id: 'aidPlea', kind: 'diplomacy', playerOnly: true, w: c => { for (let k = 0; k < NC(); k++) if (k !== c && realC(k) && enemiesOf(k).length && !atWar(c, k) && Pol.rel(c, k) >= 15 && !G.dip.aid.some(a => a.f === c && a.t === k) && !enemiesOf(k).includes(c)) return 0.5; return 0; }, cd: 300,
     make: c => { const ks = []; for (let k = 0; k < NC(); k++) if (k !== c && realC(k) && enemiesOf(k).length && !atWar(c, k) && Pol.rel(c, k) >= 15 && !G.dip.aid.some(a => a.f === c && a.t === k) && !enemiesOf(k).includes(c)) ks.push(k); const k = pickOf(ks); const foe = enemiesOf(k)[0];
@@ -252,7 +252,7 @@ const EVENTS = [
         { label: 'Reject them', effect: `Relations with ${cname(o)} −5; nationalists +5.`, fn: () => { Pol.addRel(c, o, -5); grp(c, 5, 5); } }] }; } },
   { id: 'aegean', kind: 'war', w: c => isA(c, ['TUR', 'GRC']) ? 0.25 : 0, cd: 365 * 2,
     make: c => { const o = cidx(a3(c) === 'TUR' ? 'GRC' : 'TUR'); return { title: 'Clash near the islets', text: `Coast guard boats from ${cname(c)} and ${cname(o)} rammed each other near disputed islets in the Aegean.`,
-      options: [{ label: 'Send more ships', effect: `Relations with ${cname(o)} −8; nationalists +5; tension +1.`, fn: () => { Pol.addRel(c, o, -8); grp(c, 5, 5); G.dip.tension += 1; } },
+      options: [{ label: 'Send more ships', effect: `Relations with ${cname(o)} −8; nationalists +5; tension +1.`, fn: () => { Pol.addRel(c, o, -8); grp(c, 5, 5); tense(1); } },
         { label: 'Call the hotline', effect: `Relations with ${cname(o)} +2; nationalists −3.`, fn: () => { Pol.addRel(c, o, 2); grp(c, 5, -3); } }] }; } },
   { id: 'belarus', kind: 'diplomacy', w: c => isA(c, ['POL', 'LTU', 'LVA']) && nbs(c).includes(cidx('BLR')) ? 0.3 : 0, cd: 365 * 2,
     make: c => ({ title: 'Migrants pushed to the border', text: 'Belarusian guards are pushing groups of migrants across our border at night.',
@@ -277,7 +277,7 @@ const EVENTS = [
       options: [{ label: 'Good news for importers', effect: 'Energy prices −0.3. Exporters earn less.', fn: () => { } }], pre: () => { G.world.ePrice = Math.max(0.7, G.world.ePrice - 0.3); } }) },
   { id: 'pipeline', kind: 'story', global: true, w: () => 0.15, cd: 365 * 4,
     make: c => ({ title: 'Another pipeline is cut', text: 'A gas pipeline is damaged on the seabed. Nobody claims responsibility. Suspicions about 2025 return.',
-      options: [{ label: 'Demand an investigation', effect: 'World tension +4; our investigation of 2025 advances 10%.', fn: () => { G.dip.tension += 4; const m = G.dip.mystery; m.prog[c] = (m.prog[c] || 0) + 10; } },
+      options: [{ label: 'Demand an investigation', effect: 'World tension +4; our investigation of 2025 advances 10%.', fn: () => { tense(4); const m = G.dip.mystery; m.prog[c] = (m.prog[c] || 0) + 10; } },
         { label: 'Stay calm', effect: 'No effect.', fn: () => { } }], pre: () => { G.world.ePrice = Math.min(2.5, G.world.ePrice + 0.2); } }) },
   { id: 'tradeUnion', kind: 'diplomacy', global: true, oncePerGame: true, w: () => G.dip.blocs.filter(b => b.kind === 'union').length === 0 && G.day > 90 ? 0.6 : 0, cd: 365 * 30,
     make: c => { const founders = ['DEU', 'FRA', 'NLD', 'BEL', 'LUX', 'AUT'].map(cidx).filter(x => x >= 0 && !enemiesOf(x).length && x !== G.player); if (founders.length < 3) return null; return { title: 'A new trade union in Europe', text: `${founders.map(cname).join(', ')} found a new economic union to rebuild the single market the EU left behind. Members trade more easily.`,
@@ -315,7 +315,7 @@ const Events = {
   // the player's own decisions: one every three to six weeks
   daily() {
     this.ensure();
-    if (G.day < G.ev.next) return;
+    if (G.over || G.day < G.ev.next) return;
     const P = G.player; let list = this.eligible(P, false);
     for (let tries = 0; tries < 5 && list.length; tries++) {
       const x = this.pick(list);
@@ -335,6 +335,7 @@ const Events = {
       const x = this.pick(list); this.fire(c, x[0], x[2]);
     }
     // events for the whole of Europe, shown to the player
+    if (G.over) return;
     for (const E of EVENTS) {
       if (!E.global) continue;
       if ((G.ev.cd[E.id] ?? -1e9) > G.day || (E.oncePerGame && G.ev.once[E.id])) continue;

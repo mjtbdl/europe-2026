@@ -50,6 +50,8 @@ function culName(k) { return M.cultures[k] ? M.cultures[k].n : '—'; }
 function NC() { return M.countries.length; }
 
 /* -------- dynamic countries: rebels, breakaway states, civil-war sides */
+// energy and food needs of a part of a country
+function scaleMeta(m, share) { const f = share ?? 0.05, o = {}; for (const k in m) o[k] = typeof m[k] === 'number' ? m[k] * f : m[k]; return o; }
 function addCountry(o) {
   const parent = M.countries[o.parent];
   const i = M.countries.length;
@@ -57,6 +59,7 @@ function addCountry(o) {
   o.idx = i;
   const w = JSON.parse(JSON.stringify(parent.w));
   w.cul = o.cul ?? w.cul; w.gov = o.gov || 'hyb';
+  if (w.meta) w.meta = scaleMeta(w.meta, o.gdpShare);
   w.pol = { leader: [o.leaderTitle || 'Leader', o.leader || ('Leadership of ' + o.name), 0], next: 'none', parties: [{ n: o.party || o.name, f: o.fam || 'nat', s: 100, g: 1 }] };
   const c = { a3: o.a3 || ('X' + i), n: o.name, col: o.col || '#888888', cap: o.cap, pop: o.pop || 1e5, act: 0, res: 0, hexes: 0, w, dyn: true, parent: o.parent, kind: o.kind };
   M.countries.push(c); M.colRGB.push(hexRGB(c.col));
@@ -77,6 +80,7 @@ function restoreExtraCountries() {
   for (const o of list) {
     const parent = M.countries[o.parent];
     const w = JSON.parse(JSON.stringify(parent.w)); w.cul = o.cul ?? w.cul; w.gov = o.gov || 'hyb';
+    if (w.meta) w.meta = scaleMeta(w.meta, o.gdpShare);
     w.pol = { leader: [o.leaderTitle || 'Leader', o.leader || ('Leadership of ' + o.name), 0], next: 'none', parties: [{ n: o.party || o.name, f: o.fam || 'nat', s: 100, g: 1 }] };
     M.countries.push({ a3: o.a3 || ('X' + M.countries.length), n: o.name, col: o.col || '#888888', cap: o.cap, pop: o.pop || 1e5, act: 0, res: 0, hexes: 0, w, dyn: true, parent: o.parent, kind: o.kind });
     M.colRGB.push(hexRGB(o.col || '#888888')); M.tshare.push(Float32Array.from(M.tshare[o.parent]));

@@ -90,6 +90,8 @@ const Soc = {
       // emergency powers wear off
       if (so.ohal > 0) { so.ohal--; p.legit = Math.max(0, p.legit - 1); if (G.dip) Pol.allAddRel(c, -1, k => G.pol[k] && G.pol[k].gov === 'dem'); }
       if (so.mobil > 0) so.mobil--;
+      // in peace, war weariness fades and old losses weigh less
+      if (!at) { const cs = G.cs[c]; cs.exh = Math.max(0, cs.exh * 0.95 - 0.5); cs.cas0 = (cs.cas0 || 0) + (cs.cas - (cs.cas0 || 0)) * 0.08; }
       // coups where the army has turned
       if (so.grp[0] < -45 && so.stab < 35 && rnd() < 0.08) this.coup(c);
       // civil war when everything falls apart
@@ -128,7 +130,7 @@ const Soc = {
     if (n < 1) return 'No trained reserves';
     so.mobil = 12; so.stab -= 3; G.ec[c].prod *= 0.97;
     for (let k = 0; k < n; k++) G.cs[c].queue.unshift({ t: 'infantry', left: 30, total: 30 });
-    M.countries[c].res = Math.max(0, M.countries[c].res - n * MEN);
+    M.countries[c].res = Math.max(0, M.countries[c].res - n * MEN); (G.resUsed = G.resUsed || {})[c] = (G.resUsed[c] || 0) + n * MEN;
     return null;
   },
   coup(c, foreign) {
@@ -193,7 +195,7 @@ const Soc = {
     const opp = G.pol[c].parties.filter(x => !x.g).sort((a, b) => b.s - a.s)[0];
     const name = `${cname(c)} opposition forces`;
     const capR = take[0];
-    const i = addCountry({ parent: c, name, col: '#6b5b7b', cap: capR, cul: natCul(c), gov: 'hyb', kind: 'civil', gdpShare: 0.3, leaderTitle: 'Leader', leader: opp && opp.ln ? opp.ln : makeName(c), party: opp ? opp.n : name, fam: opp ? opp.f : 'cr' });
+    const i = addCountry({ parent: c, name, col: '#6b5b7b', cap: capR, pop: Math.round(take.reduce((a, h) => a + G.pop[h], 0)), cul: natCul(c), gov: 'hyb', kind: 'civil', gdpShare: 0.3, leaderTitle: 'Leader', leader: opp && opp.ln ? opp.ln : makeName(c), party: opp ? opp.n : name, fam: opp ? opp.f : 'cr' });
     if (i < 0) return;
     const takeSet = new Set(take);
     for (const h of take) G.ctrl[h] = i;

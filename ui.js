@@ -31,7 +31,7 @@ const UI = {
   held: [],
   notify(text, kind = 'info', hex = -1) {
     // while a decision card is open, messages wait so they never cover it
-    if (this.cardOpen) { this.held.push([text, kind, hex]); if (this.held.length > 4) this.held.shift(); return; }
+    if (this.cardOpen || $('modal').classList.contains('show')) { this.held.push([text, kind, hex]); if (this.held.length > 4) this.held.shift(); return; }
     const key = text; const now = performance.now();
     if (this.lastToast[key] && now - this.lastToast[key] < 4000) return;
     this.lastToast[key] = now;
@@ -63,7 +63,7 @@ const UI = {
       if (this.resumeTo && !$('modal').classList.contains('show')) { const s = this.resumeTo; this.resumeTo = 0; setSpeed(s); }
       return;
     }
-    this.cardOpen = true; Snd.play(ev.kind === 'war' ? 'war' : 'card');
+    this.cardOpen = true; this.cur = ev; Snd.play(ev.kind === 'war' ? 'war' : 'card');
     for (const t of [...$('toasts').children]) { if (t._d) { this.held.push(t._d); this.lastToast[t._d[0]] = 0; } t.remove(); }
     const box = $('mbox'); const kind = ICON['k_' + ev.kind] ? ev.kind : 'info';
     const head = `<div class="evart k-${kind}">${ICON['k_' + kind]}<div><div class="evhead">${flag(G.player)} ${esc(cname(G.player))} · ${dateStr(G.day)}${this.cards.length ? ` · ${this.cards.length} more waiting` : ''}</div><h2>${esc(ev.title)}</h2></div></div>`;
@@ -75,13 +75,22 @@ const UI = {
       try { ev.options[+b.dataset.i].fn(); } catch (e) { console.error(e); }
       logMsg(`${ev.title}: ${ev.options[+b.dataset.i].label}`, 'info', ev.hex ?? -1);
       dirtyMap = true; UI.opsChanged = true; UI.render(); updateTop();
-      setTimeout(() => this.nextCard(), 180);
+      setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 180);
     });
     $('modal').classList.add('show'); box.scrollTop = 0; if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
     if (ev.hex >= 0) centerOn(ev.hex);
   },
-  dialog(html, bind) { const box = $('mbox'); const same = $('modal').classList.contains('show'); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
-  closeDialog() { $('modal').classList.remove('show'); setTimeout(() => this.nextCard(), 150); },
+  dialog(html, bind) { if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; }   // a decision card that was open comes back after the dialog
+    const box = $('mbox'); const same = $('modal').classList.contains('show'); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
+  closeDialog() { $('modal').classList.remove('show'); setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 150); },
+  // a clean desk for another game
+  reset() {
+    this.cards.length = 0; this.held.length = 0; this.cardOpen = false; this.resumeTo = 0; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null; this._tray = null;
+    $('modal').classList.remove('show'); $('toasts').innerHTML = '';
+    if (this.boxSel) setBoxSel(false); if (this.deal) PeaceUI.closeDeal();
+    $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
+    R.preview = R.chg = R.hi = R.dmzv = R.path = R.arrow = R.fline = R.box = null;
+  },
   open(tab) {
     if (this.tab === tab) { this.close(); return; }
     this.tab = tab; $('panel').classList.add('open'); $('pbody').scrollTop = 0; drawTray();
@@ -95,8 +104,18 @@ const UI = {
     $('ptitle').textContent = T[this.tab];
     const body = $('pbody'); const st = body.scrollTop;
     body.innerHTML = this['p_' + this.tab]();
-    body.scrollTop = st;
+    body.scrollTop = st; this.nav(body);
     body.querySelectorAll('[data-act]').forEach(el => el.onclick = (e) => { e.stopPropagation(); ACT[el.dataset.act](el.dataset, el); });
+  },
+
+  // long panels get a row of chips that jump to their sections
+  nav(body) {
+    const nav = $('pnav'), hs = [...body.querySelectorAll('h3')], names = hs.map(x => x.firstChild.textContent.split(/ · |: /)[0].trim());
+    const key = hs.length > 3 ? this.tab + '|' + names.join('|') : '';
+    if (key === this._nav) return; this._nav = key;
+    nav.classList.toggle('on', !!key); nav.scrollLeft = 0;
+    nav.innerHTML = key ? names.map((n, i) => `<button data-i="${i}">${esc(n)}</button>`).join('') : '';
+    nav.querySelectorAll('button').forEach(b => b.onclick = () => { const h = body.querySelectorAll('h3')[+b.dataset.i]; if (h) { UI.lastScroll = performance.now(); body.scrollTop = h.offsetTop - body.offsetTop - 4; } });
   },
 
   /* -------------------------------------------------------------- panels */
@@ -105,8 +124,8 @@ const UI = {
     const mine = G.units.filter(u => u.c === P);
     const slots = trainingSlots(P);
     let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigades</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small></div></div>`;
-    h += `<h3>Armies</h3>`;
-    h += `<div class="muted" style="font-size:12px;margin:-2px 0 8px;line-height:1.6">Marks on brigades: <b style="color:#ff6b57">●</b> fighting or cut off · <b style="color:#ff9f43">◀</b> retreating or pulling back · <b style="color:#ff9f43">●</b> advancing to attack · <b style="color:#e8c25a">●</b> recovering · <b style="color:#c9a0ff">●</b> fire support. No mark: holding, dug in or moving. Tap a hex for details.</div>`;
+    h += `<h3>Armies <button class="link" data-act="legend">${UI.showLegend ? 'Hide the marks' : 'What do the marks mean?'}</button></h3>`;
+    if (UI.showLegend) h += `<div class="muted" style="font-size:12px;margin:-2px 0 8px;line-height:1.6">Marks on brigades: <b style="color:#ff6b57">●</b> fighting or cut off · <b style="color:#ff9f43">◀</b> retreating or pulling back · <b style="color:#ff9f43">●</b> advancing to attack · <b style="color:#e8c25a">●</b> recovering · <b style="color:#c9a0ff">●</b> fire support. No mark: holding, dug in or moving. Tap a hex for details.</div>`;
     if (!G.armies.length) h += `<div class="muted" style="font-size:13px;margin-bottom:6px">Select brigades on the map, then make them an army to give fronts and offensives.</div>`;
     for (const a of G.armies) {
       const n = G.units.filter(u => u.army === a.id).length;
@@ -129,7 +148,7 @@ const UI = {
     }
     cs.queue.forEach((q, i) => {
       const run = i < slots;
-      h += `<div class="row"><div class="grow">${TYPES[q.t].n}<small>${run ? q.left + ' days left' : 'waiting for a slot'}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div><button data-act="untrain" data-i="${i}">Cancel</button></div>`;
+      h += `<div class="row"><div class="grow">${TYPES[q.t].n}<small>${run ? daysTxt(q.left / trainSpeed(P)) + ' left' : 'waiting for a slot'}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div><button data-act="untrain" data-i="${i}">Cancel</button></div>`;
     });
     h += `<h3>Where your brigades are</h3>`;
     const stacks = new Map(); for (const u of mine) { if (u.sail) continue; let a = stacks.get(u.h); if (!a) stacks.set(u.h, a = []); a.push(u); }
@@ -186,7 +205,7 @@ const UI = {
     for (const o of ops) h += `<div class="row"><div class="grow">${esc(Ops.label(o))}<small>${Ops.left(o)} days left · done ${dateStr(o.e)}</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`;
     for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${x.left} months left · relations now ${sgn(Pol.rel(P, x.b))}</small><div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
     if (prog.length) h += `<div class="row"><div class="grow">${prog.length} investment programme${prog.length > 1 ? 's' : ''}<small>See Economy</small></div></div>`;
-    if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${q[0].left} days</small></div></div>`;
+    if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.slice(0, trainingSlots(P)).map(x => x.left)) / trainSpeed(P))}</small></div></div>`;
     Goals.ensure(); World2.ensure();
     { const aim = G.aim || {}; const A = AIMS[aim.k]; const am = G.amb[P]; const rk = G.rank[P];
       h += `<h3>Our place in the world</h3>`;
@@ -208,7 +227,7 @@ const UI = {
   p_menu() {
     const cl = Save.cloudState;
     const cloudTxt = cl === 'ready' ? (Save.lastCloud ? 'Saved to your account ' + timeAgo(Save.lastCloud) : 'Connected to your account') : cl === 'offline' ? 'Offline: saving on this phone, will sync when back online' : cl === 'connecting' ? 'Connecting…' : cl === 'error' ? 'Cloud save failed; saved on this phone' : 'Cloud save unavailable here; saving on this phone';
-    return `<h3>Save</h3><div class="row"><div class="grow">${esc(cloudTxt)}<small>${Save.lastLocal ? 'On this phone ' + timeAgo(Save.lastLocal) : 'Not saved yet'} · autosaves every month in game</small></div><button class="pri" data-act="save">Save now</button></div>
+    return `${window.__newVersion ? `<div class="row"><div class="grow"><b>A new version is ready</b><small>Your game is saved first.</small></div><button class="pri" data-act="update">Update now</button></div>` : ''}<h3>Save</h3><div class="row"><div class="grow">${esc(cloudTxt)}<small>${Save.lastLocal ? 'On this phone ' + timeAgo(Save.lastLocal) : 'Not saved yet'} · autosaves every month in game</small></div><button class="pri" data-act="save">Save now</button></div>
       <h3>Sound</h3><div class="btns"><button data-act="sound" class="${Snd.on ? 'pri' : ''}">${Snd.on ? 'Sound on' : 'Sound off'}</button></div>
       <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
       <h3>Controls</h3><div class="row"><div class="grow" style="font-size:13px">
@@ -219,6 +238,7 @@ const UI = {
       <h3>Game</h3><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
   },
 };
+const daysTxt = d => { const n = Math.max(1, Math.ceil(d - 1e-6)); return n + (n === 1 ? ' day' : ' days'); };
 function timeAgo(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; }
 
 /* ---------------------------------------------------------------- actions */
@@ -227,6 +247,7 @@ const ACT = {
   untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) cs.mp += MEN; UI.render(); },
   goStack(d) { const h = +d.h; R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); dirtyMap = true; showSel(); },
   aim() { aimCard(); },
+  legend() { UI.showLegend = !UI.showLegend; UI.render(); },
   spymap() { View.mode = 7; const mb = $('mode'); if (mb && mb.querySelector('span')) mb.querySelector('span').textContent = MODES[7]; dirtyMap = true; UI.close(); },
   goHex(d) { centerOn(+d.h, Math.max(View.s, 1.2 * View.dpr)); R.selHex = +d.h; dirtyMap = true; },
   armyNew() {
@@ -284,11 +305,12 @@ const ACT = {
     });
   },
   save() { Save.save(); UI.notify('Saving…'); },
+  async update() { setSpeed(0); await Save.save(); location.reload(); },
   sound() { Snd.set(!Snd.on); if (Snd.on) Snd.play('good'); UI.render(); },
   diff(d) { G.diff = d.d; UI.render(); },
   newgame() {
-    UI.dialog(`<h2>Start a new game?</h2><p>Your current game will be replaced when the new one saves.</p><button class="opt warn" id="yes"><b>Start over</b></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
-      box.querySelector('#yes').onclick = () => { UI.closeDialog(); startNew(G.diff); };
+    UI.dialog(`<h2>Start a new game?</h2><p>You go back to the start screen to choose a country and a difficulty. Your current game is saved and you can still continue it, until a new one starts.</p><button class="opt warn" id="yes"><b>Go to the start screen</b></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
+      box.querySelector('#yes').onclick = () => { UI.closeDialog(); toStart(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();
     });
   },
@@ -323,7 +345,7 @@ function showSel() {
   const anyArt = us.some(u => u.t === 'artillery');
   const inPort = us.every(u => !u.sail && (M.flags[u.h] & 2) && G.ctrl[u.h] === P);
   const stackAll = here.size === 1 ? uAt(us[0].h).filter(u => u.c === P) : us;
-  let h = `<h4>${flag(P)} ${us.length} brigade${us.length > 1 ? 's' : ''}<button class="x" data-c="desel" aria-label="Deselect"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc(loc)}${UI.seaMode ? ' · tap a coast to sail to' : ''}</div><div class="ulist">`;
+  let h = `<h4>${flag(P)} ${us.length} brigade${us.length > 1 ? 's' : ''}<button class="x" data-c="desel" aria-label="Deselect"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc(loc)}${UI.seaMode ? ' · tap a coast to sail to' : ''}</div><div class="btns"><button data-c="hold">Hold</button>${anyArt ? '<button data-c="support">Fire support</button>' : ''}${inPort ? `<button data-c="sea" class="${UI.seaMode ? 'pri' : ''}">Sea transport</button>` : ''}<button data-c="army">Make army</button></div><div class="ulist">`;
   if (here.size > 1) {
     // many places: a short summary keeps the map visible
     const byT = {}; for (const u of us) byT[u.t] = (byT[u.t] || 0) + 1;
@@ -340,8 +362,7 @@ function showSel() {
       <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(u.men / MEN)};background:#2f9e44"></i></div></span>
       <span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(Math.max(0, u.org) / TYPES[u.t].org)};background:#e8a317"></i></div></span></div>`;
   }
-  h += `</div><div class="btns"><button data-c="hold">Hold</button>${anyArt ? '<button data-c="support">Fire support</button>' : ''}${inPort ? `<button data-c="sea" class="${UI.seaMode ? 'pri' : ''}">Sea transport</button>` : ''}<button data-c="army">Make army</button></div>
-    <div class="hint">${UI.seaMode ? 'Tap a coastal hex to sail there. Landing on an enemy coast is costly.' : here.size > 1 ? 'Tap a hex to send them all: they spread over it and the hexes around it.' : 'Tap a hex to move or attack, or drag from the brigades to the target.'}${UI.boxSel ? ' Two fingers move the map while selecting.' : ''}</div>`;
+  h += `</div><div class="hint">${UI.seaMode ? 'Tap a coastal hex to sail there. Landing on an enemy coast is costly.' : here.size > 1 ? 'Tap a hex to send them all: they spread over it and the hexes around it.' : 'Tap a hex to move or attack, or drag from the brigades to the target.'}${UI.boxSel ? ' Two fingers move the map while selecting.' : ''}</div>`;
   card.innerHTML = h; card.classList.add('show');
   card.querySelectorAll('[data-u]').forEach(el => el.onclick = () => { const id = +el.dataset.u; if (R.sel.has(id)) R.sel.delete(id); else R.sel.add(id); dirtyMap = true; showSel(); });
   card.querySelectorAll('[data-c]').forEach(el => el.onclick = () => {
@@ -366,7 +387,7 @@ function showHex(h) {
   const P = G.player;
   let h2 = `<h4>${flag(ctl)} ${esc(name)}<button class="x" data-c="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc([dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div><div class="kv">
     <span>Terrain</span><span>${TERRAIN[M.terrain[h]].n}${(M.flags[h] & 2) ? ' · port' : (M.flags[h] & 1) ? ' · coast' : ''}${(M.flags[h] & 4) ? ' · capital' : ''}</span>
-    <span>Population</span><span>${fmt(M.pop[h])}</span>
+    <span>Population</span><span>${fmt(G.pop ? G.pop[h] : M.pop[h])}</span>
     <span>Owner</span><span>${esc(cname(own))}</span>
     <span>Held by</span><span>${esc(cname(ctl))}${ctl !== own ? ' (occupied)' : ''}</span>
     <span>Integration</span><span>${G.integ[h]}%</span>
@@ -385,7 +406,7 @@ function showHex(h) {
     const sup = us => us.length ? (us.every(u => inSupply(u.c, u.h)) ? 'supplied' : 'short of supply') : '';
     const pr = Math.max(0, Math.min(1, 1 - avgOrg(D) / Math.max(0.05, avgOrg(D) + avgOrg(A))));
     h2 += `<div class="sub" style="margin-top:8px"><b>Battle, day ${b.days}</b> · odds ${b.R.toFixed(2)} : 1 for ${esc(cname(b.ac))} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div><div class="meter" style="margin:4px 0"><i style="width:${pct(pr)};background:var(--bad)"></i></div>
-      <div class="kv"><span>Attacking</span><span>${esc(cname(b.ac))}: ${A.length} brigades, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc(cname(b.dc))}: ${D.length} brigades, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
+      <div class="kv"><span>Attacking</span><span>${esc([b.ac, ...new Set(A.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${A.length} brigade${A.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc(cname(b.dc))}: ${D.length} brigade${D.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
   }
   const us = uAt(h);
   if (us.length) {
@@ -506,7 +527,7 @@ function rotScroll(el, horiz) {
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
   el.addEventListener('click', e => { if (el._swallow && performance.now() - el._swallow < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
 }
-function setupRotScroll() { rotScroll($('pbody')); rotScroll($('mbox')); rotScroll($('card')); rotScroll(document.querySelector('#start .side')); rotScroll($('picker'), true); }
+function setupRotScroll() { rotScroll($('pbody')); rotScroll($('mbox')); rotScroll($('card')); rotScroll(document.querySelector('#start .side')); rotScroll($('picker'), true); rotScroll($('pnav'), true); }
 function hexAtScreen(cx, cy) {
   const [lx, ly] = loc(cx, cy);
   const [wx, wy] = s2w(lx * View.dpr, ly * View.dpr);
@@ -604,8 +625,9 @@ function tap(h) {
 function setSpeed(s) {
   if (s === 0) { UI.paused = true; } else { UI.paused = false; G.speed = s; }
   for (let i = 0; i <= 5; i++) $('sp' + i).classList.toggle('on', i === 0 ? UI.paused : (!UI.paused && G.speed === i));
-  if (UI.paused) Save.save({ cloud: false });
-  updateTop();
+  // pausing saves, but not again and again within the same day or a few seconds
+  if (UI.paused && Save.savedDay !== G.day && Date.now() - Save.lastLocal > 15000) Save.save({ cloud: false });
+  updateTop(); wake();
 }
 function updateTop() {
   if (!G) return;
@@ -631,20 +653,36 @@ function drawTray() {
   box.innerHTML = show.map(o => `<button data-tray><span>${esc(Ops.label(o))}</span> <b>${Ops.left(o)}d</b><i style="width:${pct(Ops.frac(o))}"></i></button>`).join('') + (ops.length > 2 ? `<button data-tray>+${ops.length - 2} more under way</button>` : '');
   box.querySelectorAll('[data-tray]').forEach(b => b.onclick = () => UI.open('events'));
 }
+// The loop only runs when there is something to do: every frame while the map is touched or needs drawing,
+// otherwise it sleeps until the next game day, and almost entirely while paused. This saves most of the battery.
+let loopTimer = 0, loopRaf = 0, lastActive = 0, sleepMs = 0;
+function wake() {
+  lastActive = performance.now();
+  if (loopRaf || !booted) return;
+  if (loopTimer) { clearTimeout(loopTimer); loopTimer = 0; }
+  loopRaf = requestAnimationFrame(loop);
+}
 let acc = 0, lastT = 0, tickCount = 0, lastPanel = 0, panelTouch = false, lastCard = 0, cardTouch = false;
 function loop(t) {
-  const dt = Math.min(0.25, (t - lastT) / 1000 || 0); lastT = t;
-  if (G && !UI.paused && $('modal').classList.contains('show') === false) {
+  loopRaf = 0;
+  const dt = Math.max(0, Math.min(0.25 + sleepMs / 1000, (t - lastT) / 1000 || 0)); lastT = t; sleepMs = 0;
+  const running = G && !UI.paused && !$('modal').classList.contains('show') && $('start').style.display === 'none';
+  if (running) {
     acc += dt; const len = SPEEDS[G.speed] || 3.3; let n = 0;
     while (acc >= len && n < 3) {
       acc -= len; n++;
       try { tickDay(); } catch (err) { console.error(err); UI.notify('Simulation error: ' + err.message, 'bad'); setSpeed(0); break; }
     }
-    if (n) { R.ovDirty = true; if (FX.flips.length) { dirtyMap = true; FX.flips = []; } dirtyMap = true; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); } if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch && t - (UI.lastScroll || 0) > 1500) { lastPanel = t; UI.render(); } }
+    // the hex data goes to the graphics chip again only when borders, marks or the shown map layer changed
+    if (n) { R.ovDirty = true; if (FX.flips.length || R.sel.size || View.mode >= 2 || dateOf(G.day).getUTCDate() === 1) dirtyMap = true; FX.flips = []; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); } if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch && t - (UI.lastScroll || 0) > 1500) { lastPanel = t; UI.render(); } }
     if (acc > len * 3) acc = 0;
   } else acc = 0;
-  if (G) draw();
-  requestAnimationFrame(loop);
+  if (G && $('start').style.display === 'none') draw();
+  if (loopRaf) return;                              // something woke the loop meanwhile
+  if (document.hidden) return;                      // waking up again is handled when the game comes back to the front
+  if (ptrs.size || t - lastActive < 350 || R.dirty || R.ovDirty || dirtyMap) { loopRaf = requestAnimationFrame(loop); return; }
+  sleepMs = running ? Math.max(16, Math.min(1000, ((SPEEDS[G.speed] || 3.3) - acc) * 1000)) : 500;
+  loopTimer = setTimeout(() => { loopTimer = 0; loopRaf = requestAnimationFrame(loop); }, sleepMs);
 }
 
 /* ---------------------------------------------------------------- start screen art */
@@ -711,19 +749,30 @@ async function boot(hotData) {
   findSave();
 }
 let foundSave = null;
-async function findSave() {
-  const local = Save.readLocal();
-  const cloud = await Save.readCloud();
-  const best = [local, cloud].filter(Boolean).sort((a, b) => b.t - a.t)[0];
+async function findSave() { offerSave(Save.readLocal()); offerSave(await Save.readCloud()); }   // the phone's save shows at once, a newer one from the account follows
+function offerSave(best) {
   if (!best || (foundSave && foundSave.t >= best.t)) return;
   foundSave = best;
-  const b = $('cont'); b.style.display = ''; b.textContent = `Continue${best.player != null && M.countries[best.player] ? ' as ' + M.countries[best.player].n : ''} · ${dateStr(best.day)}`;
+  const b = $('cont'); b.style.display = ''; b.disabled = false; b.textContent = `Continue${best.player != null && M.countries[best.player] ? ' as ' + M.countries[best.player].n : ''} · ${dateStr(best.day)}`;
   b.onclick = async () => {
     b.disabled = true; b.textContent = 'Loading…';
     try { G = deserialize(await unpackString(foundSave.data)); afterLoad(); enterGame(); }
     catch (e) { b.disabled = false; b.textContent = 'Save could not be read'; }
   };
 }
+// back to the start screen: another country, another difficulty, or on with the saved game
+async function toStart() {
+  setSpeed(0); UI.close(); hideCard();
+  if (!G.over) await Save.save();
+  $('start').style.display = ''; drawStartArt(-1); foundSave = null; findSave();
+}
+// our country is gone: lead another one, or start over
+UI.gameOver = by => {
+  const P = G.player, cand = [by, ...Object.keys(G.rank || {}).map(Number).sort((a, b) => G.rank[a] - G.rank[b])].filter((c, i, l) => c >= 0 && c !== P && G.ec[c] && !M.countries[c].dyn && M.countries[c].hexes > 0 && l.indexOf(c) === i).slice(0, 3);
+  UI.eventCard({ kind: 'bad', title: `The end of ${cname(P)}`, hex: M.countries[P].cap, text: `We have lost our last land. ${cname(P)} lasted until ${dateStr(G.day)}. History goes on without it, but you do not have to stop here.`,
+    options: [...cand.map((c, i) => ({ label: `Lead ${cname(c)}`, effect: i === 0 && c === by ? 'The country that took our land.' : `Rank ${G.rank[c] || '–'} in the world today.`, fn: () => { Nation.lead(c); UI._pl = null; R.sel.clear(); refreshPalette(); centerOn(M.countries[c].cap, 0.6 * View.dpr); } })),
+      { label: 'Start a new game', effect: 'Back to the start screen.', fn: () => { setTimeout(toStart, 50); } }] });
+};
 function startNew(diff, a3) {
   newGame(a3 || 'TUR', diff);
   enterGame(true);
@@ -769,16 +818,20 @@ function enterGame(fresh) {
       for (const u of add) R.sel.add(u.id);
       UI.notify(add.length ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades found', 'info'); dirtyMap = true; showSel();
     });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && G) Save.save(); });
-    requestAnimationFrame(loop);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G) Save.save(); Snd.sleep(); } else { lastT = performance.now(); dirtyMap = true; wake(); } });
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'input', 'click']) addEventListener(ev, wake, { capture: true, passive: true });
+    addEventListener('resize', wake);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });   // ask the phone not to clear the save
+    lastT = performance.now(); wake();
     if (window.claude && window.claude.hot) { try { window.claude.hot.snapshot(() => G ? { raw: serialize() } : {}); } catch (e) { } }
-  } else { battles = new Map(); }
+  } else { UI.reset(); }
   refreshPalette(); R.xInit = false; supplyCache = new Map();
   G.speed = G.speed || 2;
   UI.close(); R.sel.clear(); R.selHex = -1; hideCard();
-  dirtyMap = true; rebuildIndex();
+  Save.savedDay = null; dirtyMap = true; rebuildIndex();
   centerOn(M.countries[G.player].cap, 0.5 * View.dpr);
   setSpeed(0);
+  if (G.over) UI.gameOver(G.owner[homeCap(G.player)]);
   if (fresh) {
     UI.eventCard({
       title: `You lead ${cname(G.player)}`, kind: 'story',

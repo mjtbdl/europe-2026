@@ -38,7 +38,7 @@ const Capital = {
   const fh = flipHex;
   flipHex = function (h, c) {
     const prev = G.ctrl[h];
-    fh(h, c);
+    fh(h, c); c = G.ctrl[h];   // it may have gone back to an ally
     if (prev === c || !G.capx) return;
     // the seat fell: the government moves (a fallen temporary capital is news too)
     if (prev >= 0 && prev < NC() && M.countries[prev] && M.countries[prev].cap === h) {
@@ -68,6 +68,7 @@ const Peace = {
   /* -------- truces: five years without war after every peace */
   truce(a, b) { this.ensure(); return G.dip.truce.find(t => ((t.a === a && t.b === b) || (t.a === b && t.b === a)) && t.until > G.day) || null; },
   addTruce(a, b, years = 5) { this.ensure(); G.dip.truce = G.dip.truce.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)) && t.until > G.day); G.dip.truce.push({ a, b, until: G.day + Math.round(365 * years) }); },
+  endTruce(a, b) { if (G.dip.truce) G.dip.truce = G.dip.truce.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a))); },
   breakTruce(a, b) {
     G.dip.truce = G.dip.truce.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)));
     G.dip.dmz = G.dip.dmz.filter(z => !((z.c === a && z.by === b) || (z.c === b && z.by === a)));
@@ -156,7 +157,7 @@ const Peace = {
     const hs = rel.hexes.filter(h => G.owner[h] === y); if (hs.length < 2 || NC() >= 118) return -1;
     hs.sort((a, b) => (G.pop[b] || 0) - (G.pop[a] || 0));
     const cols = ['#6f8f6a', '#8a7aa8', '#a8876a', '#6a8fa0', '#9a6a7a', '#7f8f5a'];
-    const i = addCountry({ parent: y, name: rel.name, col: cols[NC() % cols.length], cap: hs[0], cul: rel.cul, gov: 'hyb', kind: 'released', gdpShare: Math.max(0.005, hs.length / Math.max(1, M.countries[y].hexes) * 0.6), leaderTitle: 'President', leader: makeName(y), party: rel.name + ' Front', fam: 'nat' });
+    const i = addCountry({ parent: y, name: rel.name, col: cols[NC() % cols.length], cap: hs[0], pop: Math.round(hs.reduce((a, h) => a + (G.pop[h] || 0), 0)), cul: rel.cul, gov: 'hyb', kind: 'released', gdpShare: Math.max(0.005, hs.length / Math.max(1, M.countries[y].hexes) * 0.6), leaderTitle: 'President', leader: makeName(y), party: rel.name + ' Front', fam: 'nat' });
     if (i < 0) return -1;
     for (const h of hs) { G.owner[h] = i; G.ctrl[h] = i; G.integ[h] = 60; G.unrest[h] = Math.max(0, G.unrest[h] - 25); }
     hexListsDirty(); rebuildIndex();
@@ -323,7 +324,8 @@ const Peace = {
         const foes = []; for (const v of G.wars) { if (v.civil || v.rebel) continue; const f = v.a === L ? v.b : v.b === L ? v.a : -1; if (f >= 0 && !foes.includes(f)) foes.push(f); }
         if (!foes.length) continue;
         const lost = lostShare(L), exh = G.cs[L].exh;
-        if (!(capFallen(L) && lost >= 0.3 && exh >= 55)) continue;
+        // the capital gone, much land lost and the people exhausted; or no land left to fight from
+        if (!(capFallen(L) && lost >= 0.3 && exh >= 55) && lost < 0.97) continue;
         done.add(L);
         if (L === P) {
           if (w.capAsked && w.capAsked > G.day) continue; w.capAsked = G.day + 60;

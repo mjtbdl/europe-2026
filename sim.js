@@ -206,7 +206,7 @@ function tickDay() {
     cs.mp += c.pop * law * (1 + (G.ec ? techFx(ci, 'mp') : 0)) / (20 * 365);
     if (cs.queue.length) {
       const slots = trainingSlots(ci);
-      const speed = 1 + (G.ec ? techFx(ci, 'train') + 0.33 * planRamp(ci, 'military') : 0) + (G.boost && G.boost[ci] && G.boost[ci].train > G.day ? 0.25 : 0);
+      const speed = trainSpeed(ci);
       for (let s = 0; s < Math.min(slots, cs.queue.length); s++) {
         const q = cs.queue[s]; q.left -= speed;
       }
@@ -243,11 +243,14 @@ function tickDay() {
     if (G.day > 5) Save.save({ cloud: dateOf(G.day).getUTCMonth() % 3 === 0 });
   }
   { const hk = DAYHOOKS[dateOf(G.day).getUTCDate()]; if (hk) for (const f of hk) { try { f(); } catch (e) { console.error('hook', e); } } }
+  // ---- countries: size, and those that lost their last land
+  if (typeof Nation !== 'undefined') Nation.daily();
   rebuildIndex();
 }
 
 function isEngagedDefender(u) { const b = battles.get(u.h); return !!(b && b.def.includes(u.id)); }
 function moveUnit(u, h) { u.h = h; }
+function trainSpeed(ci) { return 1 + (G.ec ? techFx(ci, 'train') + 0.33 * planRamp(ci, 'military') : 0) + (G.boost && G.boost[ci] && G.boost[ci].train > G.day ? 0.25 : 0); }
 function trainingSlots(ci) { return 1 + Math.round(Math.sqrt(M.countries[ci].pop / 1e6) / 2); }
 function spawnHex(ci) {
   const cap = M.countries[ci].cap;
@@ -264,8 +267,10 @@ function startOcc(h, c) {
   G.occ[h] = { c, d: days };
 }
 function flipHex(h, c) {
-  const prev = G.ctrl[h];
+  const prev = G.ctrl[h], own = G.owner[h];
   if (prev === c) return;
+  // land taken back for a country on our side in this war goes back to it
+  if (own !== c && own !== prev && own < NC() && G.ec && G.ec[own] && atWar(own, prev) && !atWar(own, c)) c = own;
   G.ctrl[h] = c; dirtyMap = true;
   // a city changing hands is news
   const p = M.placeAt.get(h);
@@ -309,19 +314,23 @@ function resolveBattles() {
     }
     if (!atWar(u.c, G.ctrl[t]) && !uAt(t).some(x => atWar(u.c, x.c))) { u.ord = null; continue; }
     let b = now.get(t); if (!b) now.set(t, b = { att: [], c: u.c });
-    if (b.c !== u.c && !atWar(b.c, u.c)) continue;
+    if (b.c !== u.c && atWar(b.c, u.c)) continue;   // allies attack side by side; enemies of each other do not
     b.att.push(u);
   }
   const next = new Map();
   for (const [t, b] of now) {
-    let defs = uAt(t).filter(x => atWar(x.c, b.c) && !x.sail);
     let att = b.att.filter(u => u.org > typeOf(u).org * 0.12);
     if (!att.length) { for (const u of b.att) u.ord = null; continue; }
+    // several countries on one target: the strongest leads the attack and takes the hex
+    if (att.some(u => u.c !== b.c)) { const p = {}; for (const u of att) p[u.c] = (p[u.c] || 0) + attackPower(u, t); b.c = +Object.keys(p).sort((x, y) => p[y] - p[x])[0]; }
+    let defs = uAt(t).filter(x => atWar(x.c, b.c) && !x.sail);
+    if (defs.length) att = att.filter(u => u.c === b.c || atWar(u.c, defs[0].c));
     if (!defs.length) {
       // empty or abandoned hex: walk in
       for (const u of att) {
         if (u.landing) { u.landing = false; u.ord = null; if (G.ctrl[t] !== u.c) startOcc(t, u.c); continue; }
-        if (uAt(t).filter(x => x.c === u.c).length >= STACK) { u.ord = null; continue; }
+        if (uAt(t).filter(x => x.c === u.c).length >= STACK || uAt(t).some(x => x.c !== u.c && !atWar(x.c, u.c))) { u.ord = null; continue; }
+        if (u.c !== b.c) continue;
         u.prog += typeOf(u).spd * (u.out ? 0.5 : 1) * 0.7 / TERRAIN[M.terrain[t]].cost;
         if (u.prog >= 1) {
           const then = u.ord.then; u.ord = null; u.path = null;
@@ -340,20 +349,20 @@ function resolveBattles() {
     const days = old ? old.days + 1 : 1;
     const rF = () => 0.85 + 0.3 * rnd();
     // modern war favours the defender: attackers bleed more, even when they win
-    const dLoss = 4.5 * Math.pow(R, 0.7), aLoss = 6 * Math.pow(1 / R, 0.8); let casD = 0, casA = 0; const ter = M.terrain[t];
+    const dLoss = 4.5 * Math.pow(R, 0.7), aLoss = 6 * Math.pow(1 / R, 0.8); let casD = 0, casA = 0; const ter = M.terrain[t], foeD = defs[0].c;
     for (const u of engagedD) {
       u.org -= dLoss * rF(); const m = MEN * 0.0045 * Math.pow(R, 0.7) * rF() * (u.men / MEN);
-      u.men -= m; G.cs[u.c].cas += m; u._fought = true; u.exp = Math.min(1, u.exp + 0.004); casD += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
+      u.men -= m; G.cs[u.c].cas += m; warLoss(u.c, b.c, m); u._fought = true; u.exp = Math.min(1, u.exp + 0.004); casD += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
     }
     for (const u of att) {
       u.org -= aLoss * rF(); const m = MEN * 0.008 * Math.pow(1 / R, 0.6) * rF() * (u.men / MEN);
-      u.men -= m; G.cs[u.c].cas += m; u._fought = true; u.exp = Math.min(1, u.exp + 0.004); u.ent = 0; casA += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
+      u.men -= m; G.cs[u.c].cas += m; warLoss(u.c, foeD, m); u._fought = true; u.exp = Math.min(1, u.exp + 0.004); u.ent = 0; casA += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
     }
     // artillery supporting takes light wear
     for (let k = 0; k < 6; k++) { const j = M.nb[t * 6 + k]; if (j < 0) continue; for (const u of uAt(j)) if (u.t === 'artillery' && u.ord && u.ord.k === 'support') { u.org -= 1; u._fought = true; } }
     // defenders broken?
     const broken = engagedD.filter(u => u.org <= 0);
-    for (const u of broken) casD += retreatOrSurrender(u, t, att, R) || 0;
+    for (const u of broken) { const l = retreatOrSurrender(u, t, att, R) || 0; casD += l; warLoss(u.c, b.c, l); }
     defs = uAt(t).filter(x => atWar(x.c, b.c) && x.org > 0 && G.units.includes(x));
     if (!defs.length) {
       // attackers win: advance
@@ -364,6 +373,7 @@ function resolveBattles() {
       for (const u of advancing) {
         const then = u.ord && u.ord.then;
         u.ord = null;
+        if (u.c !== G.ctrl[t]) continue;   // allies who helped, or who took it back for a friend, stay where they are
         if (placed < STACK) { u.h = t; u.ent = 0; u.org -= typeOf(u).org * 0.1; placed++; u.landing = false; if (then && then.length) { u.path = then; u.ord = { k: 'move' }; } }
       }
       if (attC === G.player || G.ctrl[t] === G.player) logMsg(`Battle ${nearPlaceName(t)} won by ${cname(attC)}`, attC === G.player ? 'good' : 'bad', t);
@@ -496,7 +506,10 @@ function breakout(u, from, needSup) {
 
 /* ---------------------------------------------------------------- war score, exhaustion */
 function valueOf(c) { let v = 0; for (const i of M.playable) if (G.owner[i] === c) v += M.value[i]; return v || 1; }
+// men lost by c in its war with foe: each war keeps its own count
+function warLoss(c, foe, n) { const w = n > 0 ? findWar(c, foe) : null; if (!w || w.ca == null) return; if (w.a === c) w.ca += n; else w.cb += n; }
 function updateWar(w) {
+  if (w.ca == null) { w.ca = G.cs[w.a].cas; w.cb = G.cs[w.b].cas; }   // a war from an older save, or one running since the start
   if (G.day % 5 !== 0 && w.ws !== undefined) return;
   let aHoldsB = 0, bHoldsA = 0, vA = 0, vB = 0;
   for (const i of M.playable) {
@@ -505,13 +518,13 @@ function updateWar(w) {
     else if (o === w.b) { vB += v; if (c === w.a) aHoldsB += v; }
   }
   w.occA = aHoldsB / (vB || 1); w.occB = bHoldsA / (vA || 1);   // share of enemy land held
-  const casA = G.cs[w.a].cas, casB = G.cs[w.b].cas;
+  const casA = w.ca, casB = w.cb;
   // battles: losses and routs (brigades driven back) both count
   const battleTerm = 15 * Math.tanh((casB - casA) / 40000) + Math.max(-10, Math.min(10, ((w.routB || 0) - (w.routA || 0)) * 0.3));
   w.ws = Math.max(-100, Math.min(100, 100 * w.occA - 100 * w.occB + battleTerm));   // from a's view
   for (const [c, occ] of [[w.a, w.occB], [w.b, w.occA]]) {
     const cs = G.cs[c], pop = M.countries[c].pop;
-    const target = Math.min(100, 100 * cs.cas / Math.max(20000, pop * 0.01) * 0.5 + occ * 80);
+    const target = Math.min(100, 100 * (cs.cas - (cs.cas0 || 0)) / Math.max(20000, pop * 0.01) * 0.5 + occ * 80);
     cs.exh = Math.max(cs.exh, Math.min(100, cs.exh * 0.98 + target * 0.02 + 0.02)) + 0.1;
     cs.exh = Math.min(100, cs.exh);
   }
@@ -522,7 +535,7 @@ function occupiedShareOf(w, c) { return w.a === c ? w.occB : w.occA; }   // shar
 /* ---------------------------------------------------------------- war and peace actions */
 function declareWar(a, b) {
   if (atWar(a, b) || a === b) return;
-  G.wars.push({ a, b, start: G.day, ws: 0, occA: 0, occB: 0 });
+  G.wars.push({ a, b, start: G.day, ws: 0, occA: 0, occB: 0, ca: 0, cb: 0 });
   logMsg(`${cname(a)} declares war on ${cname(b)}`, a === G.player || b === G.player ? 'bad' : 'info');
   dirtyMap = true;
   AI.onWar(a, b);

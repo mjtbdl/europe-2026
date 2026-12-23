@@ -189,7 +189,7 @@ const World2 = {
         const lost = occupiedShareOf(w, L) || 0;
         if (lost < 0.12 && G.cs[L].exh < 65) continue;
         for (const k of Pol.neighbours(L)) {
-          if (k === P || k >= NC() || k === W || atWar(k, L) || Pol.allied(k, L) || enemiesOf(k).length || !G.ec[k] || M.countries[k].hexes < 8 || M.countries[k].dyn) continue;
+          if (k === P || k >= NC() || k === W || atWar(k, L) || truceOn(k, L) || Pol.allied(k, L) || enemiesOf(k).length || !G.ec[k] || M.countries[k].hexes < 8 || M.countries[k].dyn) continue;
           const want = -Pol.rel(k, L) * 0.4 + this.grudge(k, L) * 0.6 + (Pol.hasCB(k, L) ? 25 : 0) + (d.claims.some(cl => cl.c === k && cl.t === L) ? 20 : 0) + (Ambition.targets(k).includes(L) ? 20 : 0) + lost * 60
             + (G.pol[k].gov === 'dem' ? -30 : G.pol[k].gov === 'aut' ? 8 : 0) - 30;
           if (want > 0 && Pol.power(k) > Pol.power(L) * 0.25 && rnd() < Math.min(0.08, want / 600)) {
@@ -271,6 +271,7 @@ const World2 = {
     }
   },
 };
+const truceOn = (a, b) => typeof Peace !== 'undefined' && !!Peace.truce(a, b);
 const RANKN = ['great power', 'regional power', 'middle power', 'minor power'];
 const RANKB = ['Great powers get +10 on every deal they propose and +1 stability a month while it lasts.', 'Regional powers get +5 on every deal they propose.', 'Middle powers get no bonus.', 'Minor powers get no bonus, but are seldom seen as a threat.'];
 function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
@@ -423,7 +424,7 @@ SPY_DAYS.stir = 50;
     if ((G.day - d.lastAIWar) < Math.max(150, 400 - d.tension * 2.5)) return;
     let best = null;
     for (const t of this.neighbours(c)) {
-      if (t >= NC() || atWar(c, t) || this.allied(c, t)) continue;
+      if (t >= NC() || atWar(c, t) || this.allied(c, t) || truceOn(c, t)) continue;
       const rel = this.rel(c, t);
       const f = World2.flash(c, t), heat = f ? f.heat : 0, gr = World2.grudge(c, t), amb = Ambition.targets(c).includes(t);
       if (rel > -25 && heat < 70 && gr < 30) continue;

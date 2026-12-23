@@ -21,6 +21,8 @@ const SPY_ACTS = {
 };
 const MYSTERY_POOL = ['RUS', 'RUS', 'BLR', 'HUN', 'SRB', 'TUR', 'POL', 'GBR', 'FRA', 'DEU', 'AZE', 'GEO'];
 
+function tense(v) { G.dip.tension = Math.max(0, Math.min(100, G.dip.tension + v)); }
+
 const Pol = {
   init() {
     const n = 128;
@@ -157,9 +159,10 @@ const Pol = {
       if (d === a || atWar(d, a)) continue;
       if (d === G.player) {
         UI.eventCard({ kind: 'war', title: `${cname(b)} calls for help`, text: `${cname(a)} has attacked ${cname(b)}, your ally. Will you honour the alliance and join the war?`,
-          options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: () => { declareWar(d, a); this.addRel(d, b, 15); } },
+          options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: () => { if (typeof Peace !== 'undefined') Peace.endTruce(d, a); declareWar(d, a); this.addRel(d, b, 15); } },
             { label: 'Stay out', effect: `Relations with ${cname(b)} collapse and the alliance ends.`, fn: () => { this.addRel(d, b, -45, -20); this.breakAlliance(d, b); } }], hex: M.countries[b].cap });
       } else if ((this.rel(d, b) >= 20 || this.allied(d, b)) && (M.countries[d].hexes >= 8 || this.allied(d, b))) {
+        if (typeof Peace !== 'undefined') Peace.endTruce(d, a);   // standing by an attacked ally breaks no word
         declareWar(d, a); logMsg(`${cname(d)} joins the war on ${cname(b)}'s side`, d === G.player || a === G.player ? 'bad' : 'info');
       }
     }
@@ -175,10 +178,10 @@ const Pol = {
     const r = this.rel(from, to);
     const commonEnemy = () => { for (let k = 0; k < NC(); k++) if (k !== from && k !== to && this.rel(from, k) < -40 && this.rel(to, k) < -40) return true; return false; };
     if (atWar(from, to)) return { ok: false, why: 'You are at war' };
-    if (kind === 'alliance') { if (this.allied(from, to)) return { ok: false, why: 'Already allies' }; const ok = r >= 70 || (r >= 50 && commonEnemy()); return { ok, why: ok ? '' : `They want relations of 70, or 50 and a common enemy (now ${r})` }; }
-    if (kind === 'nap') { const ok = r >= 0 && !this.nap(from, to); return { ok, why: ok ? '' : `They need relations of 0 or more (now ${r})` }; }
-    if (kind === 'trade') { const ok = r >= 15 && !G.dip.trade.some(x => (x[0] === from && x[1] === to) || (x[0] === to && x[1] === from)) && !G.dip.sanc.some(s => (s[0] === to && s[1] === from) || (s[0] === from && s[1] === to)); return { ok, why: ok ? '' : `They need relations of 15 or more and no sanctions (now ${r})` }; }
-    if (kind === 'join') { const ok = r >= 40; return { ok, why: ok ? '' : `They need relations of 40 or more (now ${r})` }; }
+    if (kind === 'alliance') { if (this.allied(from, to)) return { ok: false, why: 'Already allies' }; const ok = r >= 70 || (r >= 50 && commonEnemy()); return { ok, why: ok ? '' : `They want relations of 70, or 50 and a common enemy (now ${r < 0 ? '−' + -r : r})` }; }
+    if (kind === 'nap') { const ok = r >= 0 && !this.nap(from, to); return { ok, why: ok ? '' : `They need relations of 0 or more (now ${r < 0 ? '−' + -r : r})` }; }
+    if (kind === 'trade') { const ok = r >= 15 && !G.dip.trade.some(x => (x[0] === from && x[1] === to) || (x[0] === to && x[1] === from)) && !G.dip.sanc.some(s => (s[0] === to && s[1] === from) || (s[0] === from && s[1] === to)); return { ok, why: ok ? '' : `They need relations of 15 or more and no sanctions (now ${r < 0 ? '−' + -r : r})` }; }
+    if (kind === 'join') { const ok = r >= 40; return { ok, why: ok ? '' : `They need relations of 40 or more (now ${r < 0 ? '−' + -r : r})` }; }
     return { ok: false, why: '' };
   },
   propose(from, to, kind, bloc) {
@@ -232,7 +235,7 @@ const Pol = {
     const pass = share >= 45 || rnd() < share / 100;
     if (pass) {
       for (const h of M.playable) if (M.region[h] === cl.region && G.ctrl[h] === cl.c) { G.owner[h] = cl.c; G.integ[h] = 20; }
-      this.addRel(cl.c, cl.t, -40, -30); this.allAddRel(cl.c, -15, k => G.pol[k] && G.pol[k].gov === 'dem'); G.dip.tension += 8; dirtyMap = true;
+      this.addRel(cl.c, cl.t, -40, -30); this.allAddRel(cl.c, -15, k => G.pol[k] && G.pol[k].gov === 'dem'); tense(8); dirtyMap = true;
       logMsg(`${cname(cl.c)} annexes the parts of ${M.regions[cl.region].n} it holds after a referendum. Most countries do not recognise it.`, 'info', -1);
     } else { this.addRel(cl.c, cl.t, -10); }
     return { ok: pass, share };
@@ -242,7 +245,7 @@ const Pol = {
   agents(c) { const e = G.ec[c]; return Math.max(0, Math.floor(e.intel * Math.sqrt(Math.max(0.1, e.gdp)) * 2)); },
   spyAssign(c, t, n) { const s = G.dip.spy[c]; s.as = s.as || {}; s.as[t] = Math.max(0, n); },
   spyTick(c) {
-    const s = G.dip.spy[c]; if (!s) return; s.as = s.as || {};
+    const s = G.dip.spy[c]; if (!s || !G.ec[c]) return; s.as = s.as || {};
     let used = 0; for (const t in s.as) used += s.as[t];
     const max = this.agents(c);
     if (used > max) { for (const t in s.as) s.as[t] = Math.floor(s.as[t] * max / used); }

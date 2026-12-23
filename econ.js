@@ -90,6 +90,9 @@ const Econ = {
       merc: 0, mercYear: 0, equip: 1, upk: Math.max(0.01, gdp * mil / 100 * 0.55 / Math.max(1, brig)), trade0: null, eBal: 0, fBal: 0, trade: 0,
       last: {}, aidIn: 0, sanctioned: 0, pacts: 0, rated: 0,
     };
+    // a state born in play works with the land, prices and brigade costs of the one it left
+    const par = M.countries[c].dyn ? G.ec[M.countries[c].parent] : null;
+    if (par) { const e = G.ec[c]; e.cal = par.cal; e.prod = par.prod; e.upk = par.upk; e.equip = Math.min(1, par.equip || 1); e.infl = par.infl; e.fresh = 1; }
   },
   // monthly economy for every country
   monthly(first) {
@@ -126,7 +129,7 @@ const Econ = {
     const eDem = m.eDemand * Math.pow(Math.max(0.2, e.gdp / e.gdp0), 0.85) * (1 + techFx(c, 'eDem'));
     const eDom = m.eDomestic * (1 + techFx(c, 'eDom') + 0.12 * planRamp(c, 'energy'));
     e.eBal = eProd + eDom - eDem;
-    const fDem = m.fDemand * (G.popTotal ? G.popTotal[c] / Math.max(1, M.countries[c].pop) : 1);
+    const fDem = m.fDemand * (G.popTotal && G.popTotal[c] > 0 ? G.popTotal[c] / Math.max(1, M.countries[c].pop) : 1);   // a state born this month has no count yet
     e.fBal = fProd * (1 + techFx(c, 'food') + 0.15 * planRamp(c, 'rural')) - fDem;
     let trade = e.eBal * 0.16 * G.world.ePrice + e.fBal * 0.25 * G.world.fPrice;
     const sanc = G.dip ? Pol.sanctionWeight(c) : 0;
@@ -145,6 +148,7 @@ const Econ = {
     gdp *= e.cal || 1;
     if (e.bankrupt > 0) gdp *= 0.9;
     e.gdp = Math.max(0.01, gdp);
+    if (e.fresh) { e.fresh = 0; e.gdp0 = e.gdp; e.debt = e.gdp * w.debt / 100 * 0.5; }   // its real size is known now
     if (first) return;
     // growth of productivity (monthly)
     let g = e.gro;
@@ -161,7 +165,8 @@ const Econ = {
     // budget ($bn per year)
     const Y = e.gdp;
     const revenue = Y * e.tax / 100 * (1 + techFx(c, 'tax')) * (so && so.ohal > 0 ? 0.95 : 1);
-    const brigs = G.units.filter(u => u.c === c).length;
+    let brigs = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs++; if (u.merc) mercs++; }
+    e.merc = mercs;
     const upkeepNeed = brigs * e.upk * (1 - 0.15 * planRamp(c, 'military')) + e.merc * e.upk * 2;
     const milSpend = Y * e.mil / 100;
     e.equip += ((milSpend >= upkeepNeed ? Math.min(1.1, 0.95 + 0.15 * (milSpend / Math.max(0.001, upkeepNeed) - 1)) : milSpend / Math.max(0.001, upkeepNeed)) - e.equip) * 0.1;

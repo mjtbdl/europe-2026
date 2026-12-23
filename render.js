@@ -178,6 +178,13 @@ function initRender(canvas, ov) {
     data: U('uData'), reg: U('uReg'), pal: U('uPal'), war: U('uWar'), sup: U('uSup'), x: U('uX'), cul: U('uCul'), rel: U('uRel'), coast: U('uCoast') };
   gl.uniform1i(R.u.data, 0); gl.uniform1i(R.u.reg, 1); gl.uniform1i(R.u.pal, 2); gl.uniform1i(R.u.war, 3); gl.uniform1i(R.u.sup, 4); gl.uniform1i(R.u.x, 5); gl.uniform1i(R.u.cul, 6); gl.uniform1i(R.u.rel, 7); gl.uniform1i(R.u.coast, 8);
   buildLabels();
+  R.texInit = R.xInit = R.supInit = false; R.warKey = null;
+  // phones may take the graphics memory away while the game is in the background: build it again when it comes back
+  if (!R.lossHooked) {
+    R.lossHooked = true;
+    canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); R.lost = true; });
+    canvas.addEventListener('webglcontextrestored', () => { initRender(canvas, ov); refreshPalette(); R.lost = false; dirtyMap = true; if (typeof wake === 'function') wake(); });
+  }
 }
 // steps from each water cell to the nearest land (1..15), for the shading of shallow water
 function coastField() {
@@ -200,6 +207,7 @@ function coastField() {
   return out;
 }
 function uploadData() {
+  R._ll = null;   // borders may have moved: country labels are placed anew
   const gl = R.gl, d = R.data;
   for (let i = 0; i < M.N; i++) {
     const o = i * 4;
@@ -217,11 +225,16 @@ function uploadData() {
   // demilitarised zones that involve us stay visible
   if (G.dip && G.dip.dmz && !R.preview) for (const z of G.dip.dmz) if (z.until > G.day && (z.c === G.player || z.by === G.player)) for (const h of z.hexes) d[h * 4 + 3] |= 16;
   gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, R.tex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, M.cols, M.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, d);
+  if (R.texInit) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, M.cols, M.rows, gl.RGBA, gl.UNSIGNED_BYTE, d);
+  else { R.texInit = true; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, M.cols, M.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, d); }
   const w = new Uint8Array(128 * 128);
-  for (const x of G.wars) { if (x.a < 128 && x.b < 128) { w[x.b * 128 + x.a] = 255; w[x.a * 128 + x.b] = 255; } }
-  gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.texWar);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 128, 128, 0, gl.RED, gl.UNSIGNED_BYTE, w);
+  const wk = G.wars.map(x => x.a + ':' + x.b).join();
+  if (wk !== R.warKey) {
+    R.warKey = wk;
+    for (const x of G.wars) { if (x.a < 128 && x.b < 128) { w[x.b * 128 + x.a] = 255; w[x.a * 128 + x.b] = 255; } }
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, R.texWar);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 128, 128, 0, gl.RED, gl.UNSIGNED_BYTE, w);
+  }
   if (View.mode >= 3 || !R.xInit) {
     R.xInit = true; const x = R.xData;
     for (let i = 0; i < M.N; i++) {
@@ -271,6 +284,7 @@ function resize() {
 }
 function draw() {
   const gl = R.gl;
+  if (R.lost) { dirtyMap = R.dirty = R.ovDirty = false; return; }
   if (dirtyMap) { uploadData(); dirtyMap = false; R.dirty = true; }
   if (R.dirty) {
     gl.viewport(0, 0, View.w, View.h);
@@ -287,7 +301,7 @@ function s2w(px, py) { return [px / View.s + View.x, py / View.s + View.y]; }
 function zoomAt(px, py, f) {
   const [wx, wy] = s2w(px, py);
   View.s = Math.max(View.minS, Math.min(View.maxS, View.s * f));
-  View.x = wx - px / View.s; View.y = wy - py / View.s; clampView(); R.dirty = true;
+  View.x = wx - px / View.s; View.y = wy - py / View.s; clampView(); R.dirty = true; if (typeof wake === 'function') wake();
 }
 function clampView() {
   const W = M.cols * M.HEX, H = M.rows * M.DY;
@@ -297,7 +311,7 @@ function clampView() {
 }
 function centerOn(h, s) {
   if (s) View.s = Math.max(View.minS, Math.min(View.maxS, s));
-  View.x = hx(h) - View.w / 2 / View.s; View.y = hy(h) - View.h / 2 / View.s; clampView(); R.dirty = true;
+  View.x = hx(h) - View.w / 2 / View.s; View.y = hy(h) - View.h / 2 / View.s; clampView(); R.dirty = true; if (typeof wake === 'function') wake();
 }
 
 /* ---------------------------------------------------------------- labels */
@@ -309,10 +323,12 @@ function buildLabels() {
   const ru = cidx('RUS'); if (ru >= 0) { const L = R.labels[ru]; L.y -= 80; }
 }
 function liveLabels() {
+  if (R._ll && R._llDay === G.day && R._llG === G && !FX.flips.length) return R._ll.slice();
   // country label at the centre of land it controls
   const acc = M.countries.map(() => ({ x: 0, y: 0, n: 0 }));
   for (const i of M.playable) { const a = acc[G.ctrl[i]]; if (!a) continue; a.x += hx(i); a.y += hy(i); a.n++; }
-  return acc.map((a, ci) => ({ ci, x: a.x / (a.n || 1), y: a.y / (a.n || 1), n: a.n }));
+  R._llDay = G.day; R._llG = G; R._ll = acc.map((a, ci) => ({ ci, x: a.x / (a.n || 1), y: a.y / (a.n || 1), n: a.n }));
+  return R._ll.slice();
 }
 
 /* ---------------------------------------------------------------- overlay: units, battles, labels */
@@ -374,7 +390,7 @@ function drawOverlay() {
     ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * dpr; ctx.lineCap = 'round'; ctx.beginPath();
     ctx.moveTo(x - r * 0.5, yy - r * 0.5); ctx.lineTo(x + r * 0.5, yy + r * 0.5); ctx.moveTo(x + r * 0.5, yy - r * 0.5); ctx.lineTo(x - r * 0.5, yy + r * 0.5); ctx.stroke(); ctx.lineCap = 'butt';
     // progress: share of defenders' organisation left
-    const defs = b.def.map(id => G.units.find(u => u.id === id)).filter(Boolean);
+    const ids = new Set(b.def), defs = uAt(t).filter(u => ids.has(u.id));
     let left = 0, max = 0; for (const u of defs) { left += Math.max(0, u.org); max += TYPES[u.t].org; }
     const p = max ? 1 - left / max : 1;
     ctx.strokeStyle = b.ac === G.player ? '#6fdc7a' : (b.dc === G.player ? '#ff5a45' : '#aab2bb');
@@ -385,7 +401,9 @@ function drawOverlay() {
     rebuildIndex();
     const P = G.player, mine = G.units.filter(u => u.c === P && !u.sail);
     const seeAll = G.ec && G.ec[P] && G.ec[P].tech.includes('rec1');
-    const seen = h => {
+    if (R._seenDay !== G.day || R._seenG !== G || !R._seen) { R._seen = new Map(); R._seenDay = G.day; R._seenG = G; }
+    const seen = h => { let v = R._seen.get(h); if (v === undefined) R._seen.set(h, v = seenNow(h)); return v; };
+    const seenNow = h => {
       if (seeAll || M.terrain[h] === 5 || (G.pop ? G.pop[h] : M.pop[h]) > 25000 || G.ctrl[h] === P) return true;
       for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && G.ctrl[j] === P) return true; }
       for (const u of mine) if (hexDist(u.h, h) <= 2.2) return true;

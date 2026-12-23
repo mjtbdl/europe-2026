@@ -86,7 +86,7 @@ Object.assign(Pol, {
     const pass = share >= 45 || rnd() < share / 100;
     if (pass) {
       for (const h of take) { G.owner[h] = cl.c; G.integ[h] = 20; }
-      this.addRel(cl.c, cl.t, -40, -30); this.allAddRel(cl.c, -15, k => G.pol[k] && G.pol[k].gov === 'dem'); G.dip.tension += 8; dirtyMap = true;
+      this.addRel(cl.c, cl.t, -40, -30); this.allAddRel(cl.c, -15, k => G.pol[k] && G.pol[k].gov === 'dem'); tense(8); dirtyMap = true;
       logMsg(`${cname(cl.c)} annexes the parts of ${claimName(cl)} it holds after a referendum. Most countries do not recognise it.`, 'info', -1);
     } else this.addRel(cl.c, cl.t, -10);
     return { ok: pass, share };
@@ -143,7 +143,7 @@ Object.assign(Pol, {
     const base = claimScope(cl) === 'district' ? (M.districts[cl.dist] || { n: 'Free' }).n : (M.regions[cl.region] || { n: 'Free' }).n;
     const name = `${base.replace(/ (Oblast|Region|Province|County|Krai)$/i, '')} People's Republic`;
     hs.sort((a, b) => G.pop[b] - G.pop[a]);
-    const i = addCountry({ parent: cl.t, name, col: '#7a5f4a', cap: hs[0], cul: natCul(cl.c), gov: 'hyb', kind: 'breakaway', gdpShare: Math.max(0.005, hs.length / Math.max(1, M.countries[cl.t].hexes) * 0.6), leaderTitle: 'Leader', leader: makeName(cl.c), party: name + ' Front', fam: 'nat' });
+    const i = addCountry({ parent: cl.t, name, col: '#7a5f4a', cap: hs[0], pop: Math.round(hs.reduce((a, h) => a + G.pop[h], 0)), cul: natCul(cl.c), gov: 'hyb', kind: 'breakaway', gdpShare: Math.max(0.005, hs.length / Math.max(1, M.countries[cl.t].hexes) * 0.6), leaderTitle: 'Leader', leader: makeName(cl.c), party: name + ' Front', fam: 'nat' });
     if (i < 0) return { ok: false, why: 'The breakaway failed to organise' };
     for (const h of hs) { G.owner[h] = i; G.ctrl[h] = i; G.integ[h] = 60; G.unrest[h] = Math.max(0, G.unrest[h] - 30); }
     rebuildIndex();
@@ -284,5 +284,10 @@ SPY_DAYS.kin = 40;
 const ClaimsMonthly = function () {
   const inv = G.dip.inv || {};
   for (const c in inv) for (const t in inv[c]) inv[c][t] = Math.max(0, inv[c][t] - 0.6);
-  G.dip.frozen = (G.dip.frozen || []).filter(f => f.b < NC() && M.countries[f.b] && M.countries[f.b].hexes > 0);
+  // the size of a new state is known from the day after it is founded
+  G.dip.frozen = (G.dip.frozen || []).filter(f => f.b < NC() && M.countries[f.b] && ownHexes(f.b).length > 0);
+  for (const cl of [...G.dip.claims]) if (!claimHexes(cl).length && !G.ops.some(o => o.cl === cl.id)) {
+    G.dip.claims = G.dip.claims.filter(x => x !== cl);
+    if (cl.c === G.player) UI.notify(`Our claim on ${claimName(cl)} is settled: ${cname(cl.t)} holds nothing there any more`, 'good');
+  }
 };

@@ -84,7 +84,9 @@ async function loadMap(onProgress) {
   for (const p of M.places) { const o = M.placeAt.get(p.i); if (!o || o.p < p.p) M.placeAt.set(p.i, p); }
   M.colRGB = M.countries.map(c => hexRGB(c.col));
   M.baseCount = M.countries.length;
-  for (const c of M.countries) c.cap0 = c.cap;
+  // the map as it starts: play changes ports, reserves and country sizes, a new game or a load puts them back
+  M.flags0 = M.flags.slice();
+  for (const c of M.countries) { c.cap0 = c.cap; c.res0 = c.res; c.hexes0 = c.hexes; }
   return M;
 }
 function hexRGB(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
@@ -117,7 +119,10 @@ function cname(c) { return M.countries[c] ? M.countries[c].n : '—'; }
 let G = null;          // the whole game state (serialisable)
 function resetDynamic() {
   M.countries.length = M.baseCount; M.colRGB.length = M.baseCount; M.tshare.length = M.baseCount;
-  for (const c of M.countries) delete c.dynHex;
+  for (const c of M.countries) { delete c.dynHex; c.res = c.res0; c.hexes = c.hexes0; }
+  M.flags.set(M.flags0);
+  // nothing from the game played before may leak into this one
+  AI.lastAssign = {}; battles = new Map(); supplyAge.clear(); supplyCache = new Map(); unitIndex = null; hexListsDirty();
 }
 function newGame(playerA3, diff) {
   resetDynamic();
@@ -239,22 +244,22 @@ function supplyRange(c) { return Math.round(SUPPLY_RANGE * (1 + (G.ec ? techFx(c
 const supplyBuf = new Map();
 function computeSupply(c) {
   const N = M.N; let dist = supplyBuf.get(c); if (!dist || dist.length !== N) { dist = new Uint8Array(N); supplyBuf.set(c, dist); } dist.fill(255);
-  const open = new Heap();
+  const buckets = []; const put = (d, h) => { (buckets[d] || (buckets[d] = [])).push(h); };
   for (const i of ctrlHexes(c)) {
     if (G.ctrl[i] !== c) continue;
     if (M.terrain[i] === 5 || (M.flags[i] & 4) || i === M.countries[c].cap || ((M.flags[i] & 2) && G.owner[i] === c)) {
-      if (G.owner[i] === c || G.integ[i] > 30 || (G.occ[i] && false)) { dist[i] = 0; open.push(0, i); }
+      if (G.owner[i] === c || G.integ[i] > 30 || (G.occ[i] && false)) { dist[i] = 0; put(0, i); }
     }
   }
-  while (open.size) {
-    const [d, cur] = open.pop(); if (d > dist[cur]) continue;
+  for (let d = 0; d < buckets.length; d++) { const B = buckets[d]; if (B) for (let q = 0; q < B.length; q++) {
+    const cur = B[q]; if (d > dist[cur]) continue;
     for (let k = 0; k < 6; k++) {
       const j = M.nb[cur * 6 + k]; if (j < 0 || G.ctrl[j] !== c) continue;
       const nd = d + (G.owner[j] === c && G.integ[j] >= 50 ? 1 : Math.round(TERRAIN[M.terrain[j]].cost * 4));
       const q = Math.min(254, nd);
-      if (q < dist[j]) { dist[j] = q; open.push(q, j); }
+      if (q < dist[j]) { dist[j] = q; put(q, j); }
     }
-  }
+  } }
   supplyCache.set(c, dist);
   return dist;
 }
@@ -302,7 +307,8 @@ function taReviver(k, v) {
 function serialize() {
   const o = Object.assign({}, G);
   o.units = G.units.map(u => [u.id, u.c, TYPE_KEYS.indexOf(u.t), u.h, Math.round(u.men), +u.org.toFixed(2), +u.exp.toFixed(3), +u.ent.toFixed(3),
-    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null]);
+    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null]);
+  o.bat = [...battles];
   o.v = 2;
   // large per-hex float arrays are stored for playable hexes only
   const pk = a => { const out = new Float32Array(M.playable.length); for (let k = 0; k < M.playable.length; k++) out[k] = a[M.playable[k]]; return out; };
@@ -315,7 +321,7 @@ function deserialize(s) {
   if (typeof o.owner === 'string') { o.owner = dec(o.owner); o.ctrl = dec(o.ctrl); o.integ = dec(o.integ); }
   if (o.pk) { const un = a => { const out = new Float32Array(M.N); for (let k = 0; k < M.playable.length; k++) out[M.playable[k]] = a[k]; return out; }; if (o.hm) o.hm = un(o.hm); if (o.pop) o.pop = un(o.pop); delete o.pk; }
   o.units = o.units.map(a => ({ id: a[0], c: a[1], t: TYPE_KEYS[a[2]], h: a[3], men: a[4], org: a[5], exp: a[6], ent: a[7], sup: a[8], out: a[9],
-    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null }));
+    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined }));
   return o;
 }
 // after loading a save: rebuild dynamic countries and fill in systems missing from older saves
@@ -327,6 +333,11 @@ function afterLoad() {
   if (!G.so) Soc.init();
   if (!G.ev) Events.init();
   if (!G.pop) G.pop = Float32Array.from(M.pop);
+  // ports built and reserves called up in this game
+  for (const p of G.projects || []) if (p.kind === 'port') M.flags[p.h] |= 2;
+  for (const c in G.resUsed || {}) if (M.countries[+c]) M.countries[+c].res = Math.max(0, M.countries[+c].res0 - G.resUsed[c]);
+  if (typeof Nation !== 'undefined') Nation.heal();
+  if (G.bat) { battles = new Map(G.bat); delete G.bat; }
   Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load(); if (typeof Peace !== 'undefined') Peace.load();
   // older saves: party leaders with names
   for (let c = 0; c < NC(); c++) {
@@ -371,18 +382,20 @@ const Save = {
   },
   readLocal() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
   async save(opts = {}) {
-    if (!G || this.busy) return;
+    if (!G) return;
+    // a save asked for while another is still on its way runs right after it, so the newest state is never lost
+    if (this.busy) { this.again = opts; return; }
     this.busy = true;
     try {
       const data = await packString(serialize());
       const rec = { t: Date.now(), day: G.day, player: G.player, data };
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(rec)); this.lastLocal = rec.t; } catch (e) { }
-      lastSnapshot = rec;
+      lastSnapshot = rec; this.savedDay = G.day;
       if (this.db && (opts.cloud !== false)) {
         try { await withTimeout(this.docRef().set(rec), 15000); this.lastCloud = rec.t; this.cloudState = 'ready'; }
         catch (e) { this.cloudState = navigator.onLine === false ? 'offline' : 'error'; }
       }
-    } finally { this.busy = false; UI.refreshSaveState(); }
+    } finally { this.busy = false; UI.refreshSaveState(); if (this.again) { const o = this.again; this.again = null; this.save(o); } }
   },
   async clear() {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) { }

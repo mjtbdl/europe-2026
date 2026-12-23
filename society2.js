@@ -19,7 +19,7 @@ const Society2 = {
   },
   sponsorRebels(s, i, c) {
     G.dip.allies.push([s, i]); Pol.setBase(i, s, 70);
-    for (const u of G.units) if (u.c === i) { u.org = Math.min(1, u.org + 0.15); u.exp = Math.min(1, u.exp + 0.15); }
+    for (const u of G.units) if (u.c === i) { u.org = Math.min(typeOf(u).org, u.org + typeOf(u).org * 0.15); u.exp = Math.min(1, u.exp + 0.15); }
     const exposed = rnd() < 0.5;
     if (exposed) { Pol.addRel(c, s, -20, -10); World2.addGrudge(c, s, 25); }
     logMsg(`${cname(i)} rise up${exposed ? `; ${cname(s)} armed them` : ' with foreign weapons'}`, c === G.player || s === G.player ? 'bad' : 'info', M.countries[i].cap);
@@ -46,7 +46,7 @@ const Society2 = {
     for (const u of G.units) {
       const C = M.countries[u.c]; if (C.kind !== 'rebel' || u.sail) continue;
       const foe = C.parent; if (foe == null || !atWar(u.c, foe)) continue;
-      for (let q = 0; q < 6; q++) { const j = M.nb[u.h * 6 + q]; if (j < 0 || G.ctrl[j] !== foe) continue; G.hm[j] *= 0.996; for (const v of uAt(j)) if (v.c === foe) v.org = Math.max(0.05, v.org - 0.04); }
+      for (let q = 0; q < 6; q++) { const j = M.nb[u.h * 6 + q]; if (j < 0 || G.ctrl[j] !== foe) continue; G.hm[j] *= 0.996; for (const v of uAt(j)) if (v.c === foe) v.org = Math.max(typeOf(v).org * 0.05, v.org - typeOf(v).org * 0.04); }
     }
     // civil wars draw in outsiders
     for (const w of G.wars) {
@@ -55,7 +55,7 @@ const Society2 = {
       for (const k of Pol.neighbours(gov)) {
         if (k === P || k >= NC() || !G.ec[k] || rnd() > 0.05) continue;
         const r = Pol.rel(k, gov);
-        if (r < -25 && !G.dip.aid.some(a => a.f === k && a.t === reb)) { G.dip.aid.push({ f: k, t: reb, amt: Math.round(G.ec[k].gdp * 0.001 * 100) / 100 }); for (const v of G.units) if (v.c === reb) v.org = Math.min(1, v.org + 0.05); logMsg(`${cname(k)} sends money and weapons to ${cname(reb)}`, gov === P ? 'bad' : 'info'); }
+        if (r < -25 && !G.dip.aid.some(a => a.f === k && a.t === reb)) { G.dip.aid.push({ f: k, t: reb, amt: Math.round(G.ec[k].gdp * 0.001 * 100) / 100 }); for (const v of G.units) if (v.c === reb) v.org = Math.min(typeOf(v).org, v.org + typeOf(v).org * 0.05); logMsg(`${cname(k)} sends money and weapons to ${cname(reb)}`, gov === P ? 'bad' : 'info'); }
         if (r > 30 && !G.dip.aid.some(a => a.f === k && a.t === gov)) { G.dip.aid.push({ f: k, t: gov, amt: Math.round(G.ec[k].gdp * 0.001 * 100) / 100 }); logMsg(`${cname(k)} backs the government of ${cname(gov)}`, 'info'); }
       }
       // an opposition that takes the capital takes the state, and changes its regime

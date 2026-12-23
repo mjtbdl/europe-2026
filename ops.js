@@ -8,9 +8,12 @@ const Snd = {
   set(v) { this.on = v; try { localStorage.setItem('eu2026-sound', v ? '1' : '0'); } catch (e) { } },
   ac() {
     if (!this.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; this.ctx = new A(); }
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.ctx.state !== 'running') this.ctx.resume();
+    // the sound system costs battery even when silent: switch it off a few seconds after the last sound
+    clearTimeout(this.off); this.off = setTimeout(() => this.sleep(), 4000);
     return this.ctx;
   },
+  sleep() { clearTimeout(this.off); if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); },
   tone(f, t0, dur, type, vol, f2) {
     const a = this.ctx, now = a.currentTime + t0;
     const o = a.createOscillator(), g = a.createGain();
