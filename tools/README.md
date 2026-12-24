@@ -1,0 +1,64 @@
+# Build tools
+
+These scripts make the map, the world data and the website files.
+They are not part of the game. The game never loads them.
+
+You need Python 3 with `numpy`, `shapely`, `pyproj` and `Pillow`.
+Last checked with Python 3.13, numpy 2.5.3, shapely 2.2.0, pyproj 3.8.0 and Pillow 13.0.0.
+
+## The scripts
+
+| Script | Reads | Makes |
+|---|---|---|
+| `build_map.py [out folder]` | `tools/data/` | `map.json` (hexes, countries, regions, cities, brigades) and two small preview pictures |
+| `build_world.py [map.json] [out folder]` | a `map.json` | `world.json` (economy, politics, cultures, relations) |
+| `build_site.py WORKING_COPY [website folder]` | a working copy of the game | The website files, the phone app lines in `index.html`, and the offline list in `sw.js` |
+
+`build_map.py` and `build_world.py` write to `tools/out/`. That folder is not saved in git. They never write into the game.
+
+**Careful: `build_site.py` overwrites the website files.** Without a second folder it writes into this project, and that is
+the live website after a push. It runs no test. Try it on a copy first.
+
+## Make the map again
+
+    python3 tools/build_map.py
+    python3 tools/build_world.py tools/out/map.json
+
+Then correct the region name (see below), test, and copy the two files into the game by hand.
+
+A new map with other hexes does not fit old saved games, and the game does not warn about it.
+
+## The region name that was corrected by hand
+
+The source data writes "Repuplika Srpska". In the game's `map.json` this was corrected by hand to "Republika Srpska".
+The tools still use the old spelling:
+
+- `build_map.py` makes a map with the wrong spelling. Everything else is equal to the game's `map.json`.
+- `build_world.py` looks for the wrong spelling (in its list of culture regions).
+  - On a fresh map from `build_map.py` it finds the region. The result is equal to the game's `world.json`.
+  - On the game's own corrected `map.json` it does **not** find it. The region then gets the wrong culture, and the
+    result is **not** equal to the game's `world.json`.
+
+So make `world.json` first, and correct the name in `map.json` after that.
+The message `culture regions not found` always lists `Bender` and `KAZ x`. If it also lists `Repuplika Srpska`, the result is wrong.
+
+## Source data in `data/`
+
+| Files | Where from | Licence |
+|---|---|---|
+| `ne_10m_*.geojson.xz` (7 files) | Natural Earth, 1:10m, <https://www.naturalearthdata.com>, as GeoJSON. The release number was not written down | Public domain |
+| `etopo1.jpg`, `bmng.jpg`, `shadedrelief.jpg` | Python package `basemap-data` 2.0.0, <https://pypi.org/project/basemap-data/> | MIT, see `LICENSE.basemap-data-images.txt` |
+
+The `.xz` files are the original files, only compressed. To unpack one: `xz -dk FILE`.
+
+The numbers in `build_world.py` (economy, governments, parties, cultures) are written in the script itself.
+Its first lines name the sources. Many are estimates.
+
+## `old/`
+
+`dialog.js` is an early draft of the country page. The game uses the newer version in `ui2.js`. No tool reads the draft.
+
+## Known gaps
+
+- Hex size is one number in `build_map.py`, but other rules there were chosen for 20 km hexes (district size, ports, terrain).
+- The list of game files is written by hand in `build_site.py`, in `index.html` and in the tests.

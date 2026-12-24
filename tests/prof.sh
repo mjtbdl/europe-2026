@@ -1,0 +1,2 @@
+rm -rf /tmp/prof; mkdir /tmp/prof; node --cpu-prof --cpu-prof-dir=/tmp/prof "$(dirname "$0")/perf2.js" $1 $2; node -e "
+const p=JSON.parse(require('fs').readFileSync('/tmp/prof/'+require('fs').readdirSync('/tmp/prof')[0]));const self={};const dt=p.timeDeltas;const by={};p.nodes.forEach(n=>by[n.id]=n);let tot=0;p.samples.forEach((s,i)=>{const n=by[s];const k=n.callFrame.functionName;self[k]=(self[k]||0)+dt[i];tot+=dt[i]});Object.entries(self).sort((a,b)=>b[1]-a[1]).slice(0,14).forEach(([k,v])=>console.log((v/1000).toFixed(0)+' ms',k))"
