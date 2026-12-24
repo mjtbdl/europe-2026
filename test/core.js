@@ -59,7 +59,7 @@ async function loadMap(onProgress) {
     pop: b64(d.pop, Uint32Array), flags: b64(d.flags, Uint8Array), countries: d.countries, regions: d.regions,
     districts: d.districts, places: d.places, units0: d.units, wars0: d.wars,
   });
-  M.N = M.cols * M.rows;
+  M.N = M.cols * M.rows; M.rim = new Uint8Array(M.N);   // rim: hexes next to land outside the map
   // neighbours (only playable)
   const N = M.N, nb = new Int32Array(N * 6).fill(-1);
   for (let i = 0; i < N; i++) {
@@ -71,7 +71,7 @@ async function loadMap(onProgress) {
       const r2 = r + D[k][0], c2 = c + D[k][1];
       if (r2 < 0 || r2 >= M.rows || c2 < 0 || c2 >= M.cols) continue;
       const j = r2 * M.cols + c2;
-      if (M.ctype[j] === 2) nb[i * 6 + k] = j;
+      if (M.ctype[j] === 2) nb[i * 6 + k] = j; else if (M.ctype[j] === 1) M.rim[i] = 1;
     }
   }
   M.nb = nb;
@@ -146,9 +146,10 @@ function newGame(playerA3, diff, seed) {
     })),
     seed, seed0: seed, created: Date.now(), msgSeen: {}, autoResearch: true, tv: 1, rv: SAVE_STEPS.map(s => s.name),
   };
-  Timed.load(); Dmg.load(); News.load(); Res.load();
+  Timed.load(); Dmg.load(); News.load(); Res.load(); oldFronts();
   for (let i = 0; i < M.N; i++) G.integ[i] = M.ctype[i] === 2 ? 100 : 0;
   for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: -1027 });
+  rebuildIndex();   // no more than six brigades in a hex from the first day on
   for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(TYPES[u.t].men * u.s), org: 1, exp: 0.25, ent: 0.4 });
   // Russia and Ukraine have fought since 2022: veterans, worn, dug in
   for (const u of G.units) {
@@ -176,10 +177,10 @@ function newGame(playerA3, diff, seed) {
 const money = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return a >= 1000 ? s + '$' + (a / 1000).toFixed(2) + ' tn' : a >= 1 ? s + '$' + a.toFixed(a >= 100 ? 0 : 1) + ' bn' : s + '$' + Math.round(a * 1000) + ' m'; };
 function cidx(a3) { return M.countries.findIndex(c => c.a3 === a3); }
 function addUnit(c, t, h, o = {}) {
-  const T = TYPES[t];
+  const T = TYPES[t]; if (room(c, h) <= 0) { const n = nearestOwn(c, h); if (n >= 0) h = n; }
   const u = { id: G.nextId++, c, t, h, men: Math.min(o.men ?? T.men, T.men), org: (o.org ?? 1) * T.org, exp: o.exp ?? 0, ent: o.ent ?? 0,
     sup: 10, out: 0, ord: null, path: null, prog: 0, army: o.army ?? 0, sail: null, land: 0 };
-  G.units.push(u); return u;
+  G.units.push(u); indexUnit(u); return u;
 }
 function unitsAt(h) { return G.units.filter(u => u.h === h && !u.sail); }
 let unitIndex = null;   // hex -> [units], rebuilt each tick
@@ -189,6 +190,12 @@ function rebuildIndex() {
 }
 const NOUNITS = [];     // the answer for every empty hex: read only
 function uAt(h) { return (unitIndex && unitIndex.get(h)) || NOUNITS; }
+// the index follows a brigade at once, so that nobody counts it twice, or not at all, on the same day
+function unindexUnit(u) { const a = unitIndex && unitIndex.get(u.h); if (a && a.includes(u)) unitIndex.set(u.h, a.filter(x => x !== u)); }
+function indexUnit(u) { if (!unitIndex || u.sail) return; const a = unitIndex.get(u.h); if (!a) unitIndex.set(u.h, [u]); else if (!a.includes(u)) a.push(u); }
+function moveUnit(u, h) { unindexUnit(u); u.h = h; indexUnit(u); }
+// places left for brigades of c in a hex
+function room(c, h) { let n = STACK; for (const u of uAt(h)) if (u.c === c) n--; return n; }
 // hexes by controller ('ctrl') or by owner ('owner'), always up to date. The map is compared with the last look, four hexes
 // at a time, and only the lists of countries whose land changed are made again. The lists are read only.
 const _land = {};
@@ -296,31 +303,83 @@ const SUPPLY_RANGE = 40;   // in quarter terrain-cost units; home land moves sup
 let supplyCache = new Map();   // c -> Uint8Array dist (255 = none)
 function supplyRange(c) { return Math.round(SUPPLY_RANGE * (1 + (G.ec ? techFx(c, 'supply') + 0.1 * planRamp(c, 'infra') : 0))); }
 const supplyBuf = new Map();
-const STEP4 = Uint8Array.from(TERRAIN, t => Math.round(t.cost * 4));   // a step through land that is not really ours, in quarters
+const ENCLAVE = 20;    // how far goods have come when they reach us through a neutral neighbour
 const NOHOSTS = [];
+// Taken land: supply moves slowly at first, then the roads are repaired. G.tk: the day a hex changed hands; without a day its roads are whole
+const ROADS = [14, 40];                        // days until the first and the last repair
+const STEPS = [0, 1, 2, 3, 4].map(r => Uint8Array.from(TERRAIN, t => Math.max(1, Math.round(t.cost * r))));   // a step through land that is not really ours, in quarters: STEPS[roads][terrain]
+function roads(h) { const t = G.tk[h]; if (t === undefined) return 1; const d = G.day - t; return d < ROADS[0] ? 4 : d < ROADS[1] ? 2 : 1; }
+// days until the roads of a hex get better, 0: nothing left to repair
+function roadWait(h) { const t = G.tk[h]; if (t === undefined) return 0; const d = G.day - t; return d < ROADS[0] ? ROADS[0] - d : d < ROADS[1] ? ROADS[1] - d : 0; }
+// land held by somebody else when the game starts, or when an older save is opened, counts as taken a month ago
+function oldFronts() { G.tk = {}; G.sto = {}; G.stoD = {}; for (const h of M.playable) if (G.ctrl[h] !== G.owner[h]) G.tk[h] = G.day - 30; }
+
+// Surrounded: a connected area we hold, smaller than POCKET, without a port, that touches only land of our enemies. A neutral or
+// friendly neighbour, or land outside the map, lets goods through. Its cities live on their stores: G.sto[hex] = [days left, surrounded now]
+const POCKET = 30, STORES = [60, 90];          // days of stores: a city; the seat of government or a city of 500,000
+const isHub = (c, h) => M.terrain[h] === 5 || (M.flags[h] & 4) !== 0 || h === M.countries[c].cap;
+const maxStores = (c, h) => h === M.countries[c].cap || M.pop[h] >= 500000 ? STORES[1] : STORES[0];
+// days of stores left in a surrounded city, or -1 when goods get through
+function stores(h) { const s = G.sto[h]; return s && s[1] ? Math.ceil(s[0]) : -1; }
+let _seen = null;
+// counts the stores of c down, or fills them again two days a day, and returns the cities whose stores are empty
+function pocketStores(c, open, ownPort) {
+  const foes = enemiesOf(c); if (!foes.length) return null;
+  const dt = Math.max(0, Math.min(10, G.day - (G.stoD[c] ?? G.day))); G.stoD[c] = G.day;
+  if (!_seen || _seen.length !== M.N) _seen = new Uint8Array(M.N); const seen = _seen.fill(0);   // 1: open area, 2: surrounded, 3: being looked at
+  const nb = M.nb, ctrl = G.ctrl, foe = new Uint8Array(256); for (const e of foes) foe[e] = 1; let dry = null;
+  for (const s of ctrlHexes(c)) {
+    if (seen[s] || ctrl[s] !== c || !isHub(c, s)) continue;
+    const q = [s], ring = new Set(); seen[s] = 3; let free = false;
+    for (let i = 0; i < q.length && !free; i++) {
+      const h = q[i]; if (q.length >= POCKET || M.rim[h] || ((M.flags[h] & 2) && (G.owner[h] === ctrl[h] || ownPort))) { free = true; break; }
+      for (let k = h * 6, e = k + 6; k < e; k++) {
+        const j = nb[k]; if (j < 0 || seen[j] === 3) continue; const o = ctrl[j];
+        if (!open[o]) { if (!foe[o]) { free = true; break; } ring.add(o); continue; }
+        if (seen[j] === 1) { free = true; break; }
+        seen[j] = 3; q.push(j);
+      }
+    }
+    for (const h of q) seen[h] = free ? 1 : 2;
+    let told = false;
+    for (const h of q) if (ctrl[h] === c && isHub(c, h)) {
+      const max = maxStores(c, h), was = G.sto[h];
+      if (free) { if (was) { was[0] += 2 * dt; was[1] = 0; if (was[0] >= max) delete G.sto[h]; } continue; }
+      const now = G.sto[h] = [Math.max(0, (was ? was[0] : max) - dt), 1]; if (now[0] <= 0) (dry = dry || new Set()).add(h);
+      if (!told && storesNews(c, h, ring, was, now[0])) told = true;   // one message for the whole area
+    }
+  }
+  return dry;
+}
 function supplyHosts(c) { return typeof Pass !== 'undefined' && G.dip && Pass.abroad(c) ? Pass.roads(c) : NOHOSTS; }
+function hasPort(c) { return ctrlHexes(c).some(h => (M.flags[h] & 2) && G.owner[h] === c && G.ctrl[h] === c); }
 function computeSupply(c) {
   const N = M.N; let dist = supplyBuf.get(c); if (!dist || dist.length !== N) { dist = new Uint8Array(N); supplyBuf.set(c, dist); } dist.fill(255);
   const buckets = []; const put = (d, h) => { (buckets[d] || (buckets[d] = [])).push(h); };
   // friends' cities and roads carry supply too, for a country with brigades abroad
   const road = supplyHosts(c), open = new Uint8Array(256); open[c] = 1; for (const k of road) open[k] = 1;
   for (const k of road) for (const i of ctrlHexes(k)) if (G.ctrl[i] === k && G.owner[i] === k && (M.terrain[i] === 5 || (M.flags[i] & 6))) { dist[i] = 0; put(0, i); }
+  // a captured port brings supply as long as we also hold a port of our own; a surrounded city only while its stores last
+  const ownPort = hasPort(c), dry = pocketStores(c, open, ownPort);
   for (const i of ctrlHexes(c)) {
-    if (G.ctrl[i] !== c) continue;
-    if (M.terrain[i] === 5 || (M.flags[i] & 4) || i === M.countries[c].cap || ((M.flags[i] & 2) && G.owner[i] === c)) {
-      if (G.owner[i] === c || G.integ[i] > 30 || (G.occ[i] && false)) { dist[i] = 0; put(0, i); }
-    }
+    if (G.ctrl[i] !== c || !(isHub(c, i) ? !dry || !dry.has(i) : (M.flags[i] & 2) && (G.owner[i] === c || ownPort))) continue;
+    if (G.owner[i] === c || G.integ[i] > 30) { dist[i] = 0; put(0, i); }
   }
   const nb = M.nb, ctrl = G.ctrl, owner = G.owner, integ = G.integ, ter = M.terrain;
-  for (let d = 0; d < buckets.length; d++) { const B = buckets[d]; if (B) for (let q = 0; q < B.length; q++) {
+  const spread = from => { for (let d = from; d < buckets.length; d++) { const B = buckets[d]; if (B) for (let q = 0; q < B.length; q++) {
     const cur = B[q]; if (d > dist[cur]) continue;
     for (let k = cur * 6, e = k + 6; k < e; k++) {
       const j = nb[k]; if (j < 0 || dist[j] <= d + 1) continue;   // a step costs at least 1
       const w = ctrl[j]; if (!open[w]) continue;
-      const o = owner[j], q = Math.min(254, d + (o === w && (o !== c || integ[j] >= 50) ? 1 : STEP4[ter[j]]));
+      const o = owner[j], q = Math.min(254, d + (o === w && (o !== c || integ[j] >= 50) ? 1 : STEPS[roads(j)][ter[j]]));
       if (q < dist[j]) { dist[j] = q; put(q, j); }
     }
-  } }
+  } } };
+  spread(0);
+  // land of our own that no road of ours reaches (an enclave after a peace) gets its goods through a neighbour that is not at war with us,
+  // or over the outer border of the map
+  { let more = false; for (const i of ctrlHexes(c)) if (dist[i] === 255 && ctrl[i] === c && owner[i] === c && !(dry && dry.has(i))) for (let k = i * 6, e = k + 6; k < e; k++) { const j = nb[k]; if (j < 0 ? M.rim[i] : ctrl[j] !== c && ctrl[j] !== 255 && !atWar(c, ctrl[j])) { dist[i] = ENCLAVE; put(ENCLAVE, i); more = true; break; } }
+    if (more) spread(ENCLAVE); }
   supplyCache.set(c, dist);
   return dist;
 }
@@ -333,6 +392,21 @@ function inSupply(c, h, range = -1) {   // range: supplyRange(c), when the calle
   if (d[h] <= range) return true;
   for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && d[j] <= range - 4) return true; }
   return false;
+}
+
+// would brigades of c be in supply in this enemy hex on the day they take it?
+function wouldSupply(c, h) {
+  const near = k => { const j = M.nb[h * 6 + k]; return j >= 0 && (G.ctrl[j] === c || friendly(c, G.ctrl[j])) ? j : -1; };
+  // a city or a port brings its own supply, as long as the road to it is open
+  if ((isHub(c, h) || ((M.flags[h] & 2) && hasPort(c))) && (G.owner[h] === c || G.integ[h] > 30)) { for (let k = 0; k < 6; k++) { const j = near(k); if (j >= 0 && inSupply(c, j)) return true; } return false; }
+  const d = supplyCache.get(c) || computeSupply(c); let b = 255; for (let k = 0; k < 6; k++) { const j = near(k); if (j >= 0) { if (G.ctrl[j] !== c && d[j] === 255) return true; if (d[j] < b) b = d[j]; } }
+  return b + Math.min(4, G.owner[h] === c && G.integ[h] >= 50 ? 1 : STEPS[4][M.terrain[h]]) <= supplyRange(c);   // the same limits as in inSupply
+}
+// which road holds up the supply for this enemy hex: { h, days until it gets better }, or null
+function supplyWait(c, h) {
+  const d = supplyCache.get(c) || computeSupply(c), next = x => { let b = -1; for (let k = 0; k < 6; k++) { const j = M.nb[x * 6 + k]; if (j >= 0 && d[j] < 255 && (b < 0 || d[j] < d[b])) b = j; } return b; };
+  let best = null, x = next(h); for (let i = 0; i < 80 && x >= 0 && d[x] > 0; i++) { const w = G.owner[x] === c && G.integ[x] >= 50 ? 0 : roadWait(x); if (w > 0 && (!best || w < best.days)) best = { h: x, days: w }; const n = next(x); if (n < 0 || d[n] >= d[x]) break; x = n; }
+  return best;
 }
 
 /* ---------------------------------------------------------------- dates, log */
@@ -371,11 +445,15 @@ function taReviver(k, v) {
   if (v && typeof v === 'object' && v.__m) return new Map(v.__m);
   return v;
 }
+// a programme knows all its hexes, for a big country thousands: in a save each is kept as the step from the one before
+const steps = l => l.map((h, i) => i ? h - l[i - 1] : h), unsteps = l => { let s = 0; return l.map(d => s += d); };
 function serialize() {
   const o = Object.assign({}, G);
   o.units = G.units.map(u => [u.id, u.c, TYPE_KEYS.indexOf(u.t), u.h, Math.round(u.men), +u.org.toFixed(2), +u.exp.toFixed(3), +u.ent.toFixed(3),
-    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null]);
+    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null, u.back ?? null]);
   o.bat = [...battles];
+  o.tk = {}; for (const h in G.tk) if (G.day - G.tk[h] < ROADS[1]) o.tk[h] = G.tk[h];   // land whose roads are whole again needs no day
+  o.ec = G.ec.map(e => e && e.progs && e.progs.length ? Object.assign({}, e, { progs: e.progs.map(p => p.hexes ? Object.assign({}, p, { hexes: undefined, hx: steps(p.hexes) }) : p) }) : e);
   o.v = 2;
   // large per-hex float arrays are stored for playable hexes only
   const pk = a => { const out = new Float32Array(M.playable.length); for (let k = 0; k < M.playable.length; k++) out[k] = a[M.playable[k]]; return out; };
@@ -387,8 +465,9 @@ function deserialize(s) {
   const dec = (x) => { const bin = atob(x); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
   if (typeof o.owner === 'string') { o.owner = dec(o.owner); o.ctrl = dec(o.ctrl); o.integ = dec(o.integ); }
   if (o.pk) { const un = a => { const out = new Float32Array(M.N); for (let k = 0; k < M.playable.length; k++) out[M.playable[k]] = a[k]; return out; }; if (o.hm) o.hm = un(o.hm); if (o.pop) o.pop = un(o.pop); delete o.pk; }
+  for (const e of o.ec || []) for (const p of (e && e.progs) || []) if (p.hx) { p.hexes = unsteps(p.hx); delete p.hx; }
   o.units = o.units.map(a => ({ id: a[0], c: a[1], t: TYPE_KEYS[a[2]], h: a[3], men: a[4], org: a[5], exp: a[6], ent: a[7], sup: a[8], out: a[9],
-    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined }));
+    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined, back: a[23] ?? null }));
   return o;
 }
 // One-time changes to saves from older versions. Each is a step with a name, written in the file it belongs to:
@@ -403,6 +482,7 @@ function updateSave() {
   for (const s of todo) { try { s.run(); } catch (e) { console.error('save step ' + s.name, e); } G.rv.push(s.name); }
   return todo.length;
 }
+saveStep('roads', () => { if (!G.tk) oldFronts(); });
 // after loading a save: rebuild dynamic countries and fill in systems missing from older saves
 function afterLoad() {
   resetDynamic();

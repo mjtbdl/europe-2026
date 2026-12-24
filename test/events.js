@@ -15,7 +15,7 @@ const pickOf = arr => arr[Math.floor(rnd() * arr.length)];
 const realC = k => k >= 0 && k < NC() && G.ec[k] && M.countries[k].hexes > 0;
 const nbs = c => Pol.neighbours(c).filter(realC);
 function spend(c, f) { const v = G.ec[c].gdp * f; G.ec[c].debt += v; return v; }
-function earn(c, f) { const v = G.ec[c].gdp * f; G.ec[c].debt = Math.max(0, G.ec[c].debt - v); return v; }
+function earn(c, f) { const v = G.ec[c].gdp * f; G.ec[c].debt -= v; return v; }
 function demRel(c, v) { Pol.allAddRel(c, v, k => G.pol[k] && G.pol[k].gov === 'dem'); }
 function regionOf(c) { const hs = M.playable.filter(h => G.owner[h] === c); return hs.length ? M.region[hs[Math.floor(rnd() * hs.length)]] : -1; }
 function bigCityOf(c) { let b = -1, bp = -1; for (const h of M.playable) if (G.ctrl[h] === c && M.terrain[h] === 5 && G.pop[h] > bp && rnd() < 0.5) { bp = G.pop[h]; b = h; } return b >= 0 ? b : M.countries[c].cap; }
@@ -62,9 +62,9 @@ const EVENTS = [
       options: [{ label: 'Send the army to help', effect: 'Brigades in the region lose organisation; people approve.', fn: () => { for (const u of G.units) if (u.c === c && M.region[u.h] === r) u.org *= 0.6; grp(c, 0, 5); stab(c, 2); } },
         { label: 'Leave it to the fire service', effect: 'Tourism and farming in the region suffer.', fn: () => { regionMul(c, r, 0.96); } }] }; } },
   { id: 'drought', kind: 'disaster', w: c => isA(c, ['ESP', 'PRT', 'ITA', 'GRC', 'TUR', 'CYP', 'ROU', 'BGR', 'UKR', 'MDA', 'HUN', 'SRB']) && month() >= 5 && month() <= 8 ? 0.5 : 0, cd: 365 * 3,
-    make: c => ({ title: 'Drought', text: 'A hot, dry summer ruins much of the harvest.',
-      options: [{ label: 'Compensate farmers', effect: 'Costs 0.3% of GDP; farmers stay loyal.', fn: () => { spend(c, 0.003); grp(c, 3, 10); } },
-        { label: 'Import food instead', effect: 'Food prices rise; farmers are angry.', fn: () => { G.ec[c].infl += 1; grp(c, 3, -10); } }] }) },
+    make: c => ({ title: 'Drought', text: 'A hot, dry summer ruins much of the harvest. Food gets dearer on the world market.', pre: () => { G.world.fPrice = Math.min(2.5, G.world.fPrice + 0.1); },
+      options: [{ label: 'Compensate farmers', effect: 'Costs 0.3% of GDP; farmers +10.', fn: () => { spend(c, 0.003); grp(c, 3, 10); } },
+        { label: 'Import food instead', effect: 'Inflation +1 point; farmers −10.', fn: () => { G.ec[c].infl += 1; grp(c, 3, -10); } }] }) },
   { id: 'heat', kind: 'disaster', w: c => month() >= 5 && month() <= 7 ? (isA(c, MEDC) ? 0.35 : 0.15) : 0, cd: 365 * 2,
     make: c => ({ title: 'Heatwave', text: 'Temperatures above 40 degrees for a week. Hospitals fill up and the power grid strains.',
       options: [{ label: 'Open cooling centres, cap power prices', effect: 'Costs 0.06% of GDP; stability +1.', fn: () => { spend(c, 0.0006); stab(c, 1); } },
@@ -72,29 +72,29 @@ const EVENTS = [
   { id: 'blackout', kind: 'economy', w: c => G.ec[c].eBal < 0 ? ([11, 0, 1].includes(month()) ? 0.7 : 0.25) : 0, cd: 365 * 2,
     make: c => ({ title: 'The grid is failing', text: 'Gas is short and the grid operator warns of blackouts during the cold nights ahead.',
       options: [{ label: 'Buy emergency power abroad', effect: 'Costs 0.1% of GDP; the lights stay on.', fn: () => { spend(c, 0.001); } },
-        { label: 'Rolling blackouts', effect: 'Stability −4; output −0.5%.', fn: () => { stab(c, -4); G.ec[c].prod *= 0.995; } }] }) },
+        { label: 'Rolling blackouts', effect: 'Stability −4; output −2% for one month.', fn: () => { stab(c, -4); Timed.add('blackout', c, -0.02, 28); } }] }) },
   { id: 'flu', kind: 'disaster', w: () => 0.03, cd: 365 * 10, playerOnly: true,
     make: c => ({ title: 'A new flu spreads', text: 'Doctors report a fast-spreading flu strain. Schools are emptying and hospitals ask for help.',
-      options: [{ label: 'Close schools and large events', effect: 'Output −1%; stability −2; urban professionals −4.', fn: () => { G.ec[c].prod *= 0.99; stab(c, -2); grp(c, 6, -4); } },
+      options: [{ label: 'Close schools and large events', effect: 'Output −1% for three months; stability −2; urban professionals −4.', fn: () => { Timed.add('flu', c, -0.01, 90); stab(c, -2); grp(c, 6, -4); } },
         { label: 'Keep everything open', effect: 'Stability −4; a few more deaths.', fn: () => { stab(c, -4); for (const h of M.playable) if (G.owner[h] === c) G.pop[h] *= 0.9995; } }] }) },
 
   /* ------------------------------------------------ economy */
-  { id: 'crash', kind: 'economy', news: true, w: c => G.ec[c].debt / G.ec[c].gdp > 1.0 || G.ec[c].infl > 20 ? 1.0 : G.ec[c].debt / G.ec[c].gdp > 0.8 || G.ec[c].infl > 8 || (G.ec[c].growth || 0) < 0 ? 0.25 : 0.02, cd: 365 * 4,
+  { id: 'crash', kind: 'economy', news: true, w: c => G.ec[c].debt / G.ec[c].gdp > 1.0 || G.ec[c].infl > 20 ? 1.0 : G.ec[c].debt / G.ec[c].gdp > 0.8 || G.ec[c].infl > 8 || felt(c) < 0 ? 0.25 : 0.02, cd: 365 * 4,
     make: c => ({ title: 'Banking crisis', text: 'A large bank is close to collapse and savers queue outside branches.',
       options: [{ label: 'Bail out the banks', effect: 'Debt rises by 4% of GDP; business is relieved.', fn: () => { spend(c, 0.04); grp(c, 1, 10); grp(c, 2, -6); } },
         { label: 'Let it fail', effect: 'Output −3%; workers and savers are angry.', fn: () => { G.ec[c].prod *= 0.97; grp(c, 2, -12); stab(c, -5); } }] }) },
   { id: 'strike', kind: 'politics', news: true, w: c => G.so[c].grp[2] < -30 ? 1.2 : G.so[c].grp[2] < -15 ? 0.4 : 0, cd: 365,
     make: c => ({ title: 'General strike', text: `Unions call a nationwide strike over pay and prices. Workers' approval of the government is ${Math.round(G.so[c].grp[2])}.`,
       options: [{ label: 'Raise wages and welfare', effect: 'Welfare +1% of GDP; workers satisfied.', fn: () => { G.ec[c].wel += 1; grp(c, 2, 15); } },
-        { label: 'Wait it out', effect: 'A month of lost output; workers stay angry.', fn: () => { G.ec[c].prod *= 0.985; grp(c, 2, -6); } }] }) },
+        { label: 'Wait it out', effect: 'Output −6% for one month; workers −6.', fn: () => { Timed.add('strike', c, -0.06, 28); grp(c, 2, -6); } }] }) },
   { id: 'investor', kind: 'economy', w: c => G.so[c].stab > 50 && G.ec[c].rating !== 'D' ? 0.35 : 0, cd: 365 * 2,
     make: c => { const r = regionOf(c); return { title: 'A big investment offer', text: `A large manufacturer offers to build a factory in ${M.regions[r].n} if we cut its taxes.`,
       options: [{ label: 'Accept', effect: `Output in ${M.regions[r].n} +8%; taxes −0.2 points.`, fn: () => { regionMul(c, r, 1.08); G.ec[c].tax -= 0.2; grp(c, 1, 6); } },
         { label: 'Decline', effect: 'Nothing changes.', fn: () => { } }] }; } },
   { id: 'harvest', kind: 'good', w: c => isA(c, FARMC) && month() >= 6 && month() <= 8 ? 0.5 : 0, cd: 365 * 2,
-    make: c => ({ title: 'A record harvest', text: 'Good weather and high prices: farmers bring in the best harvest in years.',
+    make: c => ({ title: 'A record harvest', text: 'Good weather: farmers bring in the best harvest in years, and food gets a little cheaper on the world market.', pre: () => { G.world.fPrice = Math.max(0.6, G.world.fPrice - 0.05); },
       options: [{ label: 'Export the surplus', effect: 'Debt falls by 0.08% of GDP; farmers +6.', fn: () => { earn(c, 0.0008); grp(c, 3, 6); } },
-        { label: 'Build up state reserves', effect: 'Stability +2; food prices stay low.', fn: () => { stab(c, 2); G.ec[c].infl = Math.max(0, G.ec[c].infl - 0.3); } }] }) },
+        { label: 'Build up state reserves', effect: 'Stability +2; inflation −0.3 points.', fn: () => { stab(c, 2); G.ec[c].infl = Math.max(0, G.ec[c].infl - 0.3); } }] }) },
   { id: 'tourism', kind: 'good', w: c => isA(c, TOURC) && month() >= 4 && month() <= 7 && !enemiesOf(c).length ? 0.5 : 0, cd: 365 * 2,
     make: c => ({ title: 'Tourists are back', text: 'Hotels and flights are fully booked. The season could beat all records.',
       options: [{ label: 'Spend on promotion abroad', effect: 'Costs 0.05% of GDP; output +0.4%.', fn: () => { spend(c, 0.0005); G.ec[c].prod *= 1.004; } },
@@ -103,7 +103,7 @@ const EVENTS = [
     make: c => ({ title: 'A research breakthrough', text: 'Scientists at one of our universities report a result that could matter for industry and defence.',
       options: [{ label: 'Fund a national programme', effect: 'Costs 0.04% of GDP; a large boost to research.', fn: () => { spend(c, 0.0004); G.ec[c].rpBank = (G.ec[c].rpBank || 0) + 150; } },
         { label: 'Let industry pick it up', effect: 'Business +5; a small boost to research.', fn: () => { grp(c, 1, 5); G.ec[c].rpBank = (G.ec[c].rpBank || 0) + 50; } }] }) },
-  { id: 'braindrain', kind: 'politics', w: c => G.so[c].stab < 50 || (G.ec[c].growth || 0) < 1 ? 0.35 : 0, cd: 365 * 2,
+  { id: 'braindrain', kind: 'politics', w: c => G.so[c].stab < 50 || felt(c) < 1 ? 0.35 : 0, cd: 365 * 2,
     make: c => ({ title: 'The young are leaving', text: 'Graduates are moving abroad for better pay. Hospitals and tech firms cannot fill jobs.',
       options: [{ label: 'Raise education spending', effect: 'Education +0.3% of GDP; urban professionals +6.', fn: () => { G.ec[c].edu += 0.3; grp(c, 6, 6); } },
         { label: 'Do nothing', effect: 'Urban professionals −6; output −0.3%.', fn: () => { grp(c, 6, -6); G.ec[c].prod *= 0.997; } }] }) },
@@ -202,7 +202,7 @@ const EVENTS = [
   { id: 'defector', kind: 'war', w: c => enemiesOf(c).some(e => G.so[e] && G.so[e].stab < 35) ? 0.4 : 0, cd: 365,
     make: c => { const e = enemiesOf(c).find(x => G.so[x] && G.so[x].stab < 35); return { title: `An officer from ${cname(e)} defects`, text: `A senior officer from ${cname(e)} crosses the lines with maps and plans.`,
       options: [{ label: 'Use the plans', effect: 'Your brigades gain experience; their organisation suffers.', fn: () => { for (const u of G.units) { if (u.c === c) u.exp = Math.min(1, u.exp + 0.05); if (u.c === e) u.org *= 0.85; } } },
-        { label: 'Parade him on television', effect: 'War support +8 at home; their stability −4.', fn: () => { G.so[c].warSup += 8; G.so[e].stab -= 4; } }] }; } },
+        { label: 'Parade him on television', effect: 'War support +8 at home; their stability −4.', fn: () => { G.so[c].warSup += 8; stab(e, -4); } }] }; } },
   { id: 'offerTrade', kind: 'diplomacy', playerOnly: true, w: c => { for (let k = 0; k < NC(); k++) if (k !== c && realC(k) && Pol.rel(c, k) >= 20 && !hasTrade(c, k) && !sancEither(c, k) && !atWar(c, k)) return 0.7; return 0; }, cd: 120,
     make: c => { const ks = []; for (let k = 0; k < NC(); k++) if (k !== c && realC(k) && Pol.rel(c, k) >= 20 && !hasTrade(c, k) && !sancEither(c, k) && !atWar(c, k)) ks.push(k); const k = pickOf(ks); return { title: `${cname(k)} proposes a trade agreement`, hex: M.countries[k].cap, text: `${cname(k)}'s government wants lower tariffs and simpler customs between our countries.`,
       options: [{ label: 'Accept', effect: 'Trade with them grows; relations +8.', fn: () => { G.dip.trade.push([k, c]); Pol.addRel(c, k, 8); logMsg(`${cname(c)} and ${cname(k)} sign a trade agreement`, 'good'); } },
@@ -229,7 +229,7 @@ const EVENTS = [
   { id: 'aidPlea', kind: 'diplomacy', playerOnly: true, w: c => { for (let k = 0; k < NC(); k++) if (k !== c && realC(k) && enemiesOf(k).length && !atWar(c, k) && Pol.rel(c, k) >= 15 && !G.dip.aid.some(a => a.f === c && a.t === k) && !enemiesOf(k).includes(c)) return 0.5; return 0; }, cd: 300,
     make: c => { const ks = []; for (let k = 0; k < NC(); k++) if (k !== c && realC(k) && enemiesOf(k).length && !atWar(c, k) && Pol.rel(c, k) >= 15 && !G.dip.aid.some(a => a.f === c && a.t === k) && !enemiesOf(k).includes(c)) ks.push(k); const k = pickOf(ks); const foe = enemiesOf(k)[0];
       return { title: `${cname(k)} asks for help`, hex: M.countries[k].cap, text: `${cname(k)} is at war with ${cname(foe)} and asks us for money and weapons.`,
-        options: [{ label: 'Send aid', effect: `0.1% of GDP a year; relations with ${cname(k)} +12, with ${cname(foe)} −8.`, fn: () => { G.dip.aid.push({ f: c, t: k, amt: G.ec[c].gdp * 0.001 }); Pol.addRel(c, k, 12); for (const e of enemiesOf(k)) Pol.addRel(c, e, -8); Pol.recompute(); } },
+        options: [{ label: 'Send aid', effect: `0.1% of GDP a year; relations with ${cname(k)} +12, with ${cname(foe)} −8.`, fn: () => { G.dip.aid.push({ f: c, t: k, amt: Econ.aid(c) }); Pol.addRel(c, k, 12); for (const e of enemiesOf(k)) Pol.addRel(c, e, -8); Pol.recompute(); } },
           { label: 'Stay out of it', effect: `Relations with ${cname(k)} −6.`, fn: () => Pol.addRel(c, k, -6) }] }; } },
   { id: 'arms', kind: 'war', playerOnly: true, w: c => G.ec[c].equip < 1.25 ? (enemiesOf(c).length ? 0.6 : 0.15) : 0, cd: 365,
     make: c => { const cost = G.ec[c].gdp * 0.0004; return { title: 'An arms dealer calls', text: 'A trading company offers surplus shells and armoured vehicles from an army that is shrinking.',

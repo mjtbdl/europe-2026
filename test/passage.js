@@ -66,7 +66,7 @@ const Pass = {
     const land = search([g]); if (land && !land.ask.length) return { open: true };
     let sea = null; const ports = ctrlHexes(g).filter(h => M.flags[h] & 2);
     if (ports.length) {
-      const near = k => { const co = ctrlHexes(k).filter(h => M.flags[h] & 1); const st = Math.max(1, Math.floor(co.length / 25)); for (let i = 0; i < co.length; i += st) for (const p of ports) if (hexDist(p, co[i]) * M.HEX <= 1450) return true; return false; };
+      const ok = Sea.reach(ports), near = k => ctrlHexes(k).some(h => (M.flags[h] & 1) && ok(h));
       const st = []; for (let k = 0; k < NC(); k++) if (k !== g && !no(k) && ctrlHexes(k).some(h => M.flags[h] & 1) && near(k)) st.push(k);
       sea = st.length ? search(st) : null;
     }
@@ -177,7 +177,7 @@ const Pass = {
     if (G.day % 5 === 0 && this.guests.size) this.walkHome();
   },
   sendHome(u) {
-    const h = nearestOwn(u.c, u.h); u.h = h >= 0 ? h : M.countries[u.c].cap; u.path = null; u.ord = null; u.prog = 0; u.ent = 0; u.landing = false; u.goal = undefined; u.org = Math.min(u.org, typeOf(u).org * 0.4);
+    moveUnit(u, wayHome(u.c, u.h)); u.path = null; u.ord = null; u.prog = 0; u.ent = 0; u.landing = false; u.goal = undefined; u.org = Math.min(u.org, typeOf(u).org * 0.4);
   },
   // AI brigades abroad with nothing left to fight march home
   walkHome() {

@@ -422,11 +422,11 @@ print('Russian-held Ukrainian hexes', ins.sum())
 
 # ---------------------------------------------------------------- countries meta, colours
 COL = {'TUR':'#c9483c','RUS':'#6f8f62','UKR':'#e2c35b','DEU':'#8b8f98','FRA':'#5677b8','GBR':'#c76b93','ITA':'#79b06f',
-       'ESP':'#d9a24a','POL':'#d07a7a','ROU':'#c9b34a','SWE':'#6aa3c9','NOR':'#a3706a','FIN':'#e8eef2','GRC':'#79a9d6',
+       'ESP':'#d9a24a','POL':'#d07a7a','ROU':'#8a6fb8','SWE':'#6aa3c9','NOR':'#a3706a','FIN':'#e8eef2','GRC':'#79a9d6',
        'BLR':'#9c7a5c','AUT':'#e09a8e','HUN':'#7fa88f','CZE':'#7c86b8','NLD':'#e0904a','BEL':'#c9b07a','PRT':'#5f9e7a',
        'CHE':'#c2585d','SRB':'#a66a7a','BGR':'#88b090','AZE':'#5aa0a8','GEO':'#d6d6a0','ARM':'#e0a070','CYN':'#d98a82',
        'CYP':'#c9a86a','IRL':'#8ccf7e','DNK':'#c9746a','ISL':'#9fb8d6','HRV':'#6f8fc0','BIH':'#d8c27a','ALB':'#b05a5a',
-       'MKD':'#e6b06a','MNE':'#9a8ab8','KOS':'#7ab0c9','SVK':'#6aa0b0','SVN':'#a8c27a','LTU':'#c9c26a','LVA':'#9a6a6a',
+       'MKD':'#e6b06a','MNE':'#9a8ab8','KOS':'#7ab0c9','SVK':'#6aa0b0','SVN':'#b58ac9','LTU':'#c9c26a','LVA':'#9a6a6a',
        'EST':'#6a9ac0','MDA':'#c9a0c0','PMR':'#a05a4a','ABK':'#8fae7a','SOS':'#c9c9c9','LUX':'#7ac0c9','MLT':'#d9a0a0',
        'AND':'#c0a0d9','LIE':'#a0d9c0','MCO':'#d9d0a0','SMR':'#a0b0d9'}
 ACTIVE = {'ALB':7500,'ARM':42900,'AUT':22200,'AZE':68200,'BLR':48600,'BEL':23500,'BIH':10650,'BGR':36950,'HRV':16800,'CYP':12000,

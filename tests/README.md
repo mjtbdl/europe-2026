@@ -11,8 +11,8 @@ They are not part of the game. The game never loads them.
 
 ## One command for everything
 
-    tests/check.sh quick [game folder]     after every change, about 2 minutes
-    tests/check.sh full  [game folder]     at the end of a package, about 10 minutes
+    tests/check.sh quick [game folder]     after every change, about 4 minutes
+    tests/check.sh full  [game folder]     at the end of a package, about 25 minutes
 
 The default folder is `/home/claude/dev/game`, the source of the next version. The command ends with code 0 when all passes
 and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
@@ -63,6 +63,10 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `base_t.js [folder]` | Game files, random start, monthly fractions, losses that end, damage that heals, changes to old saves | **checks** (28) |
 | `saves_t.js [folder] [days]` | The three old saves in `saves/` load, nothing jumps, 60 days on | **checks** (30) |
 | `balance.js [folder] [name]` | Three quiet years in 22 games against the old game | **checks** |
+| `r1_country.js [folder]` | Release 1, package 1a, rule by rule: programmes, plans, growth, integration, unrest, call-ups | **checks** (145) |
+| `r1_war.js [folder] [part]` | Release 1, package 1b, rule by rule: supply, sea routes, retreat, will to fight | **checks** (51) |
+| `r1_offensive.js [folder] [country] [months] [brigades] [game numbers]` | A test offensive of the player | report |
+| `joined_t.js FOLDER COUNTRY NUMBER YEARS [first or last] [enemy]` | A whole game: how long wars last, countries that collapse, size of the save, cards and messages a month | report |
 | `same_t.js FOLDER COUNTRY NUMBER DAYS [war]` | Marks of the whole state every 10 days. Two versions with the same rules print the same lines | report |
 | `make_saves.js FOLDER` | Makes the three old saves again with the old game | report |
 | `peace_t.js` | Peace deals, moved capitals, truces, reparations | **checks** (23) |
@@ -109,6 +113,7 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `open_t.py` | Opens the game, plays a month, all panels and map modes, save and load | **checks** (11) |
 | `site_t.py` | The real game and the test version at one address: save and offline copy stay apart, updates, no internet | **checks** (13) |
 | `flow.py` | Start, clock, sound, cards, messages, new game, losing a country | **checks** (17) |
+| `r1_screen.py [upright] [only NAME]` | Release 1, package 1c: top bar, double taps, cards during a drag, fog, failed save, boxes, will to fight | **checks** (84, upright 83) |
 | `guide_t.py [portrait]` | The first-game guide, step by step | **checks** (14) |
 | `port.py` | Phone held upright: touch, tabs, zoom | **checks** (6) |
 | `pui_t.py [portrait]` | Asking for passage on the screen | **checks** (6) |

@@ -13,14 +13,13 @@ function selArea() { const h = R.selHex >= 0 ? R.selHex : M.countries[G.player].
 Object.assign(UI, {
   p_economy() {
     const P = G.player, e = G.ec[P], L = e.last || {};
-    const debtPct = e.debt / e.gdp * 100;
-    let h = `<h3>Overview</h3><div class="row"><div class="grow"><b>GDP ${money(e.gdp)}</b><small>Growth ${(e.growth || 0).toFixed(1)}% a year · inflation ${e.infl.toFixed(1)}% · debt ${debtPct.toFixed(0)}% of GDP · rating ${e.rating}</small></div></div>
-      <div class="row"><div class="grow">Budget ${(L.balance || 0) >= 0 ? 'surplus' : 'deficit'} ${money(Math.abs(L.balance || 0))} a year (${Math.abs((L.balance || 0) / e.gdp * 100).toFixed(1)}% of GDP)<small>Revenue ${money(L.revenue || 0)} · spending ${money(L.spend || 0)} · interest ${money(L.interest || 0)} at ${(L.rate || e.rate).toFixed(1)}%${L.aid ? ' · aid received ' + money(L.aid) : ''}</small></div></div>
+    let h = `<h3>Overview</h3><div class="row"><div class="grow"><b>GDP ${money(e.gdp)}</b><small>Output ${Math.abs(e.growth || 0).toFixed(1)}% ${(e.growth || 0) < 0 ? 'lower' : 'higher'} than a year ago · trend ${(e.trend ?? e.growth ?? 0).toFixed(1)}% a year · inflation ${e.infl.toFixed(1)}% · ${Econ.debtText(P)} · rating ${e.rating}</small></div></div>
+      <div class="row"><div class="grow">Budget ${(L.balance || 0) >= 0 ? 'surplus' : 'deficit'} ${money(Math.abs(L.balance || 0))} a year (${Math.abs((L.balance || 0) / e.gdp * 100).toFixed(1)}% of GDP)<small>Revenue ${money(L.revenue || 0)} · spending ${money(L.spend || 0)} · interest ${money(L.interest || 0)} at ${(L.rate || e.rate).toFixed(1)}%${L.aid ? ' · aid received ' + money(L.aid) : ''}${L.aidOut ? ' · aid paid ' + money(L.aidOut) : ''}</small></div></div>
       <div class="row"><div class="grow">Army upkeep ${money(L.upkeepNeed || 0)} a year, military budget ${money(L.milSpend || 0)}<small>Equipment level ${Math.round(e.equip * 100)}%. Below 100% your brigades fight worse.</small></div></div>`;
     h += `<h3>Budget</h3>` +
       sliderRow('b_tax', 'Taxes', e.tax, Math.max(10, e.tax0 - 10), e.tax0 + 10, 0.5, 'Higher taxes slow growth and anger business') +
       sliderRow('b_mil', 'Military', e.mil, 0.3, Math.max(10, e.mil0 * 2), 0.1, 'Pays brigade upkeep and equipment') +
-      sliderRow('b_wel', 'Welfare', e.wel, 3, e.wel0 + 10, 0.5, 'Workers and stability') +
+      sliderRow('b_wel', 'Welfare', e.wel, 3, e.wel0 + 10, 0.5, `Each point: workers 4. Below ${e.wel0.toFixed(1)}% the first 3 points cost 0.5 stability each, the next 5 cost 1, every further point 1.5. Above it +0.4 each`) +
       sliderRow('b_edu', 'Education', e.edu, 2, 8, 0.1, 'Research speed and urban professionals') +
       sliderRow('b_infra', 'Infrastructure', e.infra, 0.5, 6, 0.1, 'Growth') +
       sliderRow('b_intel', 'Intelligence', e.intel, 0, 1, 0.05, `Spies: ${Pol.agents(P)} agents`);
@@ -28,7 +27,7 @@ Object.assign(UI, {
     h += `<div class="btns"><button data-act="print" class="${e.print ? 'pri' : ''}">${e.print ? 'Printing money: stop' : 'Print money'}</button><button data-act="merc">Hire mercenaries (${money(e.upk * 1.5)}, 3 weeks)</button></div>${mop.map(o => `<div class="row"><div class="grow">Mercenary brigade on its way<small>Arrives in ${Ops.left(o)} days</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`).join('')}
       <div class="muted" style="font-size:12px">Printing money pays bills now but drives inflation. Mercenaries cost money instead of manpower and anger democracies.</div>`;
     // trade
-    h += `<h3>Trade</h3><div class="row"><div class="grow">Energy ${e.eBal >= 0 ? 'surplus' : 'shortfall'} ${Math.abs(e.eBal).toFixed(0)} units · food ${e.fBal >= 0 ? 'surplus' : 'shortfall'} ${Math.abs(e.fBal).toFixed(1)} units<small>World energy price ${Math.round(G.world.ePrice * 100)}% of normal. Net trade ${money(e.trade)} a year.${e.sanctioned > 0 ? ' Sanctions cut your trade by ' + Math.round(e.sanctioned * 60) + '%.' : ''}</small></div></div>`;
+    h += `<h3>Trade</h3><div class="row"><div class="grow">Energy ${e.eBal >= 0 ? 'surplus' : 'shortfall'} ${Math.abs(e.eBal).toFixed(0)} units · food ${e.fBal >= 0 ? 'surplus' : 'shortfall'} ${Math.abs(e.fBal).toFixed(1)} units<small>World energy price ${Math.round(G.world.ePrice * 100)}% of normal, world food price ${Math.round(G.world.fPrice * 100)}%. Net trade ${money(e.trade)} a year.${e.sanctioned > 0 ? ' Sanctions cut your trade by ' + Math.round(e.sanctioned * 60) + '%.' : ''}</small></div></div>`;
     // national plans
     h += `<h3>National plan · ${e.plans.length} of 5 priorities</h3><div class="muted" style="font-size:12px;margin-bottom:5px">Bonuses grow over two years. Dropping a priority early costs stability and angers the groups it helped.</div>`;
     for (const k in PLANS) {
@@ -40,14 +39,16 @@ Object.assign(UI, {
     const ownSel = G.owner[sh] === P;
     h += `<h3>Investment programmes</h3><div class="muted" style="font-size:12px;margin-bottom:5px">Each hex gains by how well it fits. Tap a hex on the map first to target its region or district (now: ${esc(ownSel ? M.regions[reg].n : 'your capital region')}).</div>`;
     for (const t in PROG) {
-      h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${PROG[t].n}</b></div><div class="btns" style="margin:0"><button data-act="prog" data-t="${t}" data-s="national">National</button>${ownSel ? `<button data-act="prog" data-t="${t}" data-s="region" data-a="${reg}">Region</button><button data-act="prog" data-t="${t}" data-s="district" data-a="${dis}">District</button>` : ''}</div></div>`;
+      const can = [['national', 'National'], ...(ownSel ? [['region', 'Region', reg], ['district', 'District', dis]] : [])].map(([s, n, a]) => ({ s, n, a, r: Econ.canProg(P, t, s, a) }));
+      const why = [...new Set(can.filter(x => !x.r.ok).map(x => x.r.why))].join(' · ');
+      h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${PROG[t].n}</b>${why ? `<small>${esc(why)}</small>` : ''}</div><div class="btns" style="margin:0">${can.map(x => `<button data-act="prog" data-t="${t}" data-s="${x.s}" ${x.a !== undefined ? `data-a="${x.a}"` : ''} ${x.r.ok ? '' : 'disabled'}>${x.n}</button>`).join('')}</div></div>`;
     }
     const act = e.progs.filter(p => p.left > 0);
     for (const p of act) h += `<div class="row"><div class="grow">${PROG[p.type].n} · ${p.scope === 'national' ? 'national' : esc(p.scope === 'region' ? M.regions[p.area].n : M.districts[p.area].n)}<small>${p.left} months left · ${money(p.cost)} a year</small><div class="meter"><i style="width:${pct(1 - p.left / p.total)}"></i></div></div></div>`;
     const pops = Ops.mine(o => o.k === 'proj');
     if (ownSel && R.selHex >= 0) {
-      h += `<h3>Projects in ${esc(nearPlaceName(sh))}</h3>` + Object.entries(PROJECTS).map(([k, p]) => { const busy = pops.find(o => o.h === sh && o.p === k); const built = (k === 'fort' && G.fort[sh]) || (k === 'port' && (M.flags[sh] & 2));
-        return `<div class="row"><div class="grow"><b>${p.n}</b><small>${esc(p.d)} · ${money(Econ.projectCost(P, k))} · ${PROJ_DAYS[k]} days to build</small></div><button data-act="proj" data-k="${k}" data-h="${sh}" ${busy || built ? 'disabled' : ''}>${busy ? Ops.left(busy) + ' days' : built ? 'Built' : 'Build'}</button></div>`; }).join('');
+      h += `<h3>Projects in ${esc(nearPlaceName(sh))}</h3>` + Object.entries(PROJECTS).map(([k, p]) => { const busy = pops.find(o => o.h === sh && o.p === k), can = Econ.canProject(P, k, sh);
+        return `<div class="row"><div class="grow"><b>${p.n}</b><small>${esc(Econ.projText(P, k, sh))} · ${money(Econ.projectCost(P, k))} · ${PROJ_DAYS[k]} days to build${busy || can.ok || can.why === 'Built' ? '' : ' · ' + esc(can.why)}</small></div><button data-act="proj" data-k="${k}" data-h="${sh}" ${can.ok ? '' : 'disabled'}>${busy ? Ops.left(busy) + ' days' : can.ok ? 'Build' : can.why === 'Built' ? 'Built' : 'No'}</button></div>`; }).join('');
     } else h += `<div class="muted" style="font-size:12px;margin:6px 0">Tap one of your hexes on the map to build a fort, port, mine or university there.</div>`;
     if (pops.length) h += `<h3>Under construction</h3>` + pops.map(o => `<div class="row" data-act="goHex" data-h="${o.h}"><div class="grow">${PROJECTS[o.p].n} at ${esc(nearPlaceName(o.h))}<small>${Ops.left(o)} days left</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`).join('');
     // research
@@ -58,7 +59,7 @@ Object.assign(UI, {
     for (const t of TECH) {
       const done = e.tech.includes(t.id), av = Econ.available(P, t);
       if (!done && !av) continue;
-      h += `<div class="row"><div class="grow">${t.n}<small>${t.tree === 'mil' ? 'Military' : 'Economy'} · ${t.cost} points${t.doc ? ' · choose one doctrine' : ''}</small></div>${done ? '<span class="tag">Done</span>' : `<button data-act="tech" data-id="${t.id}" class="${e.research === t.id ? 'pri' : ''}">${e.research === t.id ? 'Researching' : 'Research'}</button>`}</div>`;
+      h += `<div class="row"><div class="grow">${t.n}<small>${t.d ? t.d + ' · ' : ''}${t.tree === 'mil' ? 'Military' : 'Economy'} · ${t.cost} points${t.doc ? ' · choose one doctrine' : ''}</small></div>${done ? '<span class="tag">Done</span>' : `<button data-act="tech" data-id="${t.id}" class="${e.research === t.id ? 'pri' : ''}">${e.research === t.id ? 'Researching' : 'Research'}</button>`}</div>`;
     }
     const later = TECH.filter(t => !e.tech.includes(t.id) && !Econ.available(P, t));
     if (later.length) h += `<div class="muted" style="font-size:12px">${later.length} more technologies open later (by year or prerequisite).</div>`;
@@ -75,16 +76,16 @@ Object.assign(UI, {
     }
     const mcool = Ops.cool('media');
     if (p.gov !== 'aut') h += `<div class="btns"><button data-act="media" ${mcool ? 'disabled' : ''}>${mcool ? `Media pressed: wait ${mcool} days` : 'Pressure the media'}</button>${p.gov !== 'dem' || so.ohal ? `<button data-act="rig" ${p.rigNext ? 'disabled' : ''}>${p.rigNext ? 'Next election will be rigged' : 'Rig the next election'}</button>` : ''}</div><div class="muted" style="font-size:12px">A campaign costs money and helps one party for six months. Media pressure and rigging work better but cost legitimacy, and can spark protests.</div>`;
-    h += `<h3>Stability ${Math.round(so.stab)} · war support ${Math.round(so.warSup)} · nationalism ${Math.round(so.nation)}</h3>${bar(so.stab, 0, 100)}`;
+    h += `<h3>Stability ${Math.round(so.stab)} · war support ${Math.round(so.warSup)} · nationalism ${Math.round(so.nation)}</h3>${bar(so.stab, 0, 100)}<div class="muted" style="font-size:12px">It moves toward ${Math.round(Math.max(0, Math.min(100, Soc.stabParts(P).reduce((s, x) => s + x[1], 0))))}: ${Soc.stabParts(P).filter(x => Math.abs(x[1]) >= 0.5).map(x => `${x[0]} ${x[0] === 'Base' ? x[1] : sgn(Math.round(x[1]))}`).join(', ')}.</div>`;
     h += `<h3>Interest groups</h3>`;
     GROUPS.forEach((g, k) => { const m = Math.round((so.grpMod || [])[k] || 0); h += `<div class="row"><div class="grow">${g} <span class="muted">${sgn(Math.round(so.grp[k])).replace('+', '')}</span>${m ? `<small>${sgn(m)} from recent decisions, fading</small>` : ''}${bar(so.grp[k])}</div></div>`; });
     const lop = Ops.find(o => o.k === 'law' && o.c === P);
     h += `<h3>Conscription · ${LAWS[so.law].n}</h3>`;
     if (lop) h += `<div class="row"><div class="grow">Parliament debates: ${LAWS[lop.to].n}<small>Vote in ${Ops.left(lop)} days. It can still fail if support drops.</small><div class="meter"><i style="width:${pct(Ops.frac(lop))}"></i></div></div></div>`;
-    h += `<div class="btns">` + LAWS.map((L, i) => { const ok = Soc.canChangeLaw(P, i); return `<button data-act="law" data-i="${i}" class="${so.law === i ? 'pri' : ''}" ${so.law === i || lop || !ok.ok ? 'disabled' : ''}>${L.n}</button>`; }).join('') + `</div><div class="muted" style="font-size:12px">A change goes to a vote: about a month in a democracy, two weeks otherwise, a few days under a state of emergency.</div>`;
+    h += `<div class="btns">` + LAWS.map((L, i) => { const ok = Soc.canChangeLaw(P, i); return `<button data-act="law" data-i="${i}" class="${so.law === i ? 'pri' : ''}" ${so.law === i || lop || !ok.ok ? 'disabled' : ''}>${L.n}</button>`; }).join('') + `</div><div class="muted" style="font-size:12px">A change goes to a vote: about a month in a democracy, two weeks otherwise, a few days under a state of emergency.${LAWS.map((L, i) => i === so.law ? '' : `<br>${L.n}: ${Soc.lawText(P, i)}`).join('')}</div>`;
     const nextLaw = Math.min(3, so.law + 1); const why = Soc.canChangeLaw(P, nextLaw);
     if (so.law < 3 && !why.ok) h += `<div class="muted" style="font-size:12px">${esc(why.why)}. A state of emergency lets you change it anyway.</div>`;
-    h += `<div class="btns"><button data-act="ohal" class="${so.ohal ? 'pri' : 'warn'}">${so.ohal ? `End state of emergency (${so.ohal} months left)` : 'Declare a state of emergency'}</button><button data-act="mobilise">Mobilise reserves</button></div>
+    h += `<div class="btns"><button data-act="ohal" class="${so.ohal ? 'pri' : 'warn'}">${so.ohal ? `End state of emergency (${so.ohal} months left)` : 'Declare a state of emergency'}</button><button data-act="mobilise" ${so.mobil > 0 || Soc.reserves(P) < 1 ? 'disabled' : ''}>Mobilise reserves</button></div><div class="muted" style="font-size:12px">${so.mobil > 0 ? `Reserves were called up. Possible again in ${so.mobil} ${so.mobil === 1 ? 'month' : 'months'}.` : `Calling up reserves: ${Soc.reserves(P)} infantry brigades on ${dateStr(G.day + 30)}. Stability −3, output −3% for a year.`}</div>
       <div class="muted" style="font-size:12px">A state of emergency suppresses unrest and allows any conscription law, but costs about 3% of GDP, halves tourism, angers urban professionals and business, and lowers legitimacy every month.</div>`;
     // unrest hotspots
     const byR = new Map(); for (const hh of M.playable) if (G.owner[hh] === P) { const r = M.region[hh]; const o = byR.get(r) || { s: 0, n: 0 }; o.s += G.unrest[hh]; o.n++; byR.set(r, o); }
@@ -96,10 +97,10 @@ Object.assign(UI, {
     const P = G.player, d = G.dip;
     let h = `<div class="row"><div class="grow"><b>World tension ${Math.round(d.tension)}</b><small>High tension makes everyone quicker to fight.</small>${bar(d.tension, 0, 100, true)}</div></div>`;
     const wars = G.wars.filter(w => w.a === P || w.b === P);
-    if (wars.length) h += `<h3>Your wars</h3>`;
+    if (wars.length) h += `<h3>Your wars</h3>${WillUI.on(P) ? WillUI.html(P) : ''}${Will.giveUp() ? `<div class="row"><div class="grow"><b class="bad">We have lost too much to go on</b><small>${esc(Will.giveUp())}</small></div><button class="warn" data-act="giveup">Give up</button></div>` : ''}`;
     for (const w of wars) {
       const e = w.a === P ? w.b : w.a; const ws = Math.round(wsFor(w, P) || 0);
-      h += `<div class="row" style="flex-wrap:wrap"><div class="grow">${flag(e)} <b>${esc(cname(e))}</b><small>War score ${ws > 0 ? '+' : ''}${ws} · you hold ${pct(occupiedShareOf(w, e) || 0)} of their land · they hold ${pct(occupiedShareOf(w, P) || 0)} of yours · exhaustion you ${Math.round(G.cs[P].exh)}, them ${Math.round(G.cs[e].exh)}<br>Brigades destroyed: theirs ${(w.a === P ? w.kB : w.kA) || 0} · ours ${(w.a === P ? w.kA : w.kB) || 0}</small></div>
+      h += `<div class="row" style="flex-wrap:wrap"><div class="grow">${flag(e)} <b>${esc(cname(e))}</b><small>War score ${ws > 0 ? '+' : ''}${ws} · you hold ${pct(occupiedShareOf(w, e) || 0)} of their land · they hold ${pct(occupiedShareOf(w, P) || 0)} of yours · ${WillUI.on(e) ? WillUI.brief(e) : `exhaustion you ${Math.round(G.cs[P].exh)}, them ${Math.round(G.cs[e].exh)}`}<br>Brigades destroyed: theirs ${(w.a === P ? w.kB : w.kA) || 0} · ours ${(w.a === P ? w.kA : w.kB) || 0}${(w.a === P ? w.hA : w.hB) ? ` (${w.a === P ? w.hA : w.hB} by hunger)` : ''}</small></div>
         <div class="btns" style="width:100%;margin:2px 0 0"><button class="pri" data-act="peace" data-c="${e}">Negotiate peace</button></div></div>`;
     }
     // my claims
@@ -171,7 +172,7 @@ function reachRow(c) {
   return `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>How our brigades can reach them</b>${t.length ? t.map(x => `<small>${esc(x)}</small>`).join('') : '<small>There is no way there now. Aid and volunteers still help them.</small>'}</div>${go.length ? `<div class="btns" style="width:100%;margin:2px 0 0">${go.map(k => `<button data-a="goto" data-t="${k}">${esc(cname(k))}</button>`).join('')}</div>` : ''}</div>`;
 }
 // the long page about a country, split into tabs by its headings; what is under way stays on top
-function countryTabs(h) {
+function countryTabs(h, note = '') {
   const parts = h.split('<h3 class="dh">'); let head = parts[0]; const tabs = new Map();
   for (const s of parts.slice(1)) {
     const i = s.indexOf('</h3>'), t = s.slice(0, i), body = s.slice(i + 5);
@@ -181,9 +182,9 @@ function countryTabs(h) {
     tabs.set(k, (tabs.get(k) || '') + (k === t || k === 'Spies' || (k === 'Politics' && t === 'Their politics') ? '' : `<h3 class="dh">${t}</h3>`) + body);
   }
   const keys = [...tabs.keys()]; const on = keys.includes(UI.cdTab) ? UI.cdTab : keys[0];
-  return head + `<div class="ctabs">${keys.map(k => `<button data-a="tab" data-t="${k}" class="${k === on ? 'on' : ''}">${k}</button>`).join('')}</div>` + (tabs.get(on) || '');
+  return head + `<div class="ctabs">${keys.map(k => `<button data-a="tab" data-t="${k}" class="${k === on ? 'on' : ''}">${k}</button>`).join('')}</div>` + note + (tabs.get(on) || '');
 }
-// flash = { t: text, k: 'good' | 'bad' | 'info' } shows the result of the last action at the top
+// flash = { t: text, k: 'good' | 'bad' | 'info' } shows the result of the last action below the tabs
 function countryDialog(c, flash) {
   const P = G.player, d = G.dip, r = Pol.rel(P, c), p = G.pol[c], e = G.ec[c], so = G.so[c];
   const war = atWar(P, c);
@@ -209,7 +210,6 @@ function countryDialog(c, flash) {
   if (UI.showWhy === c) h += `<div class="why">${relReasons(P, c).map(([t, v]) => `<div><span>${esc(t)}</span><b style="color:${v > 0 ? 'var(--good)' : v < 0 ? 'var(--bad)' : 'var(--ink)'}">${sgn(Math.round(v))}</b></div>`).join('')}<div class="muted" style="font-size:11.5px;margin-top:3px">Recent actions push relations away from the base; they drift back over months. Grudges slow that down.</div></div>`;
   { const fl = World2.flash(P, c); const op = World2.pub(P, c); const tier = G.rank[c] ? `${RANKN[rankTier(G.rank[c])]}, rank ${G.rank[c]}` : '';
     h += `<p class="muted" style="font-size:12.5px;margin:4px 0 6px">Our public's view of them ${sgn(op)}${fl ? ` · tension over ${esc(fl.place)} ${Math.round(fl.heat)} of 100` : ''}${tier ? ' · ' + tier : ''}${G.aiPlan && G.aiPlan[c] && intel ? ` · <b style="color:var(--bad)">preparing war on ${esc(cname(G.aiPlan[c].t))}</b>` : ''}</p>`; }
-  if (flash) h += `<div class="flash ${flash.k || 'info'}">${esc(flash.t)}</div>`;
   if (intel) h += `<div class="row"><div class="grow">Intelligence<small>${esc(Pol.intentOf(c))}</small></div></div>`;
   const under = ops.filter(o => o.k !== 'spy');
   if (under.length || imp) {
@@ -220,22 +220,24 @@ function countryDialog(c, flash) {
   if (!war) {
     h += `<h3 class="dh">Diplomacy</h3>`;
     if (ally) h += reachRow(c);
-    h += imp ? '' : opt('improve', 'Improve relations', '+2 a month for six months, for a small cost.');
-    if (envoy) h += '';
-    else for (const k of ['trade', 'nap', 'alliance']) {
+    // while something runs, its row stays in its place and says so: nothing moves under the finger
+    h += imp ? opt('improve', 'Improving relations', `${imp.left} of 6 months left, +2 a month.`, { off: true }) : opt('improve', 'Improve relations', '+2 a month for six months, for a small cost.');
+    const busy = envoy ? `Our envoy is there ${envoy.deal ? 'with ' + DEAL[envoy.deal][0] : 'now'}. Answer in ${daysTxt(Ops.left(envoy))}.` : '';
+    for (const k of ['trade', 'nap', 'alliance']) {
       const have = k === 'trade' ? trade : k === 'nap' ? nap : ally;
       const a = Pol.wouldAccept(P, c, k);
       const name = { trade: 'Propose a trade agreement', nap: 'Propose a non-aggression pact', alliance: 'Propose an alliance' }[k];
       if (have || (k === 'nap' && ally)) continue;   // allies need no promise not to attack
       const what = k === 'alliance' ? 'Only between us two: we defend each other and open our land to each other. ' : '';
-      h += opt(k, name, `${what}An envoy takes about ${DEAL[k][1]} days. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`);
+      h += envoy ? opt(k, name, busy, { off: true }) : opt(k, name, `${what}An envoy takes about ${DEAL[k][1]} days. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`);
     }
     if (Pass.ok(P, c)) h += `<div class="row"><div class="grow">Our brigades may cross their land<small>${esc(Pass.term(P, c))[0].toUpperCase() + esc(Pass.term(P, c)).slice(1)} · they supply us there</small></div></div>`;
-    else if (!envoy) { const a = Pol.wouldAccept(P, c, 'pass'); h += opt('pass', 'Ask for passage', `Our brigades may cross their land and are supplied there, for a year. Attacking a third country from it drags them in. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`); }
+    else if (envoy) h += opt('pass', 'Ask for passage', busy, { off: true });
+    else { const a = Pol.wouldAccept(P, c, 'pass'); h += opt('pass', 'Ask for passage', `Our brigades may cross their land and are supplied there, for a year. Attacking a third country from it drags them in. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`); }
     if (Pass.list().some(x => x.h === P && x.g === c && !x.grace)) h += opt('passout', 'Close our land to their brigades', 'Relations −10. They get a month to leave.');
-    if (!envoy) for (const B of d.blocs.filter(b => b.members.includes(P) && !b.members.includes(c))) { const a = Pol.wouldAccept(P, c, 'join'); h += opt('invite', `Invite them to ${esc(B.name)}`, `${B.kind === 'defence' ? `The whole group (${B.members.length} ${B.members.length === 1 ? 'member' : 'members'}): an attack on one is an attack on all.` : 'An economic union: trade and growth for all members.'} An envoy takes about two weeks. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`, { data: `data-b="${B.id}"` }); }
+    for (const B of d.blocs.filter(b => b.members.includes(P) && !b.members.includes(c))) { const a = Pol.wouldAccept(P, c, 'join'); h += envoy ? opt('invite', `Invite them to ${esc(B.name)}`, busy, { off: true, data: `data-b="${B.id}"` }) : opt('invite', `Invite them to ${esc(B.name)}`, `${B.kind === 'defence' ? `The whole group (${B.members.length} ${B.members.length === 1 ? 'member' : 'members'}): an attack on one is an attack on all.` : 'An economic union: trade and growth for all members.'} An envoy takes about two weeks. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`, { data: `data-b="${B.id}"` }); }
     h += guar ? opt('guarantee', 'Withdraw your guarantee', 'Relations −15. You no longer have to defend them.') : opt('guarantee', 'Guarantee their independence', 'Relations +10. If they are attacked, you will be asked to join the war.');
-    h += aid ? opt('aid', `Stop aid (${money(aid.amt)} a year)`, 'Relations −10.') : opt('aid', 'Send aid', `${money(G.ec[P].gdp * 0.001)} a year. Relations +8 now and they stay grateful.`);
+    h += aid ? opt('aid', `Stop aid (${money(aid.amt)} a year)`, 'Relations −10.') : opt('aid', 'Send aid', `${money(Econ.aid(P))} a year. Relations +8 now and they stay grateful.`);
     if (M.countries[c].dyn || ['ABK', 'SOS', 'PMR', 'CYN', 'KOS'].includes(M.countries[c].a3)) h += recog ? opt('recog', 'Recognised', 'You recognise their independence.', { off: true }) : opt('recog', 'Recognise their independence', 'They love it (+30). The country they broke from does not (−30).');
     { const inv = ops.find(o => o.k === 'finvest'); const infl = Math.round(Pol.influence(P, c)); const blocked = sanc || d.sanc.some(s2 => s2[0] === c && s2[1] === P);
       h += inv ? opt('finvest', `Investing in ${esc(cname(c))}`, `Done in ${Ops.left(inv)} days.`, { off: true }) : opt('finvest', `Invest in their economy${infl ? ` (influence ${infl})` : ''}`, blocked ? 'Not while sanctions are in force.' : `Our companies put ${money(G.ec[P].gdp * 0.001)} into their economy over three months. Influence +15, relations +4. Influence helps referendums, deals and claims.`, { off: !!blocked }); }
@@ -243,7 +245,7 @@ function countryDialog(c, flash) {
       h += un ? opt('union', 'Union vote under way', `Result in ${Ops.left(un)} days.`, { off: true }) : opt('union', 'Hold a union vote: they join us', wait > 0 ? `They declared independence recently. Possible in ${wait} days.` : `Takes a month. They become part of ${esc(cname(P))}. ${esc(cname(fz.p))} and most of Europe will be angry.`, { off: wait > 0 }); } }
     if (M.countries[P].a3 === 'TUR') h += d.straits.includes(c) ? opt('straits', 'Reopen the straits to them', 'Their ships may pass again. Relations +10.') : opt('straits', 'Close the Bosporus and Dardanelles to them', 'Hurts Black Sea trade. Relations −30, tension +3.');
     h += `<h3 class="dh">Pressure</h3>`;
-    h += sancOp ? '' : sanc ? opt('sanction', 'Lift sanctions', 'Relations +5. Trade resumes.') : opt('sanction', 'Impose sanctions', 'Takes effect in about three weeks. Relations −20 in all, cuts their trade. They may answer in kind.');
+    h += sancOp ? opt('sanction', 'Sanctions on the way', `They take effect in ${daysTxt(Ops.left(sancOp))}.`, { off: true }) : sanc ? opt('sanction', 'Lift sanctions', 'Relations +5. Trade resumes.') : opt('sanction', 'Impose sanctions', 'Takes effect in about three weeks. Relations −20 in all, cuts their trade. They may answer in kind.');
     h += ins ? opt('insult', 'Insult and provoke', `You did this recently. You can do it again in ${ins} days.`, { off: true }) : opt('insult', 'Insult and provoke', 'Relations −25, world tension +3, nationalists approve. Expect an answer.');
     h += `<h3 class="dh">Claims</h3>`;
     const hasCl = (sc, r, ds) => d.claims.some(x => x.c === P && x.t === c && (x.scope || 'region') === sc && (sc === 'country' || (sc === 'district' ? x.dist === ds : x.region === r)));
@@ -263,8 +265,8 @@ function countryDialog(c, flash) {
     h += opt('war', cb && cb.ally != null ? `Join ${esc(cname(cb.ally))}'s war` : 'Declare war', cb ? (cb.ally != null ? `You stand by your ally ${esc(cname(cb.ally))}, which is already at war with them: the world accepts this as a reason.` : `Reason for war: ${esc(cbText(cb))}. The world will mostly accept it.`) : 'No reason for war: relations with everyone fall sharply, sanctions likely, tension rises.', { cls: 'warn' });
   } else {
     const talks = ops.find(o => o.k === 'peace');
-    h += `<h3 class="dh">War</h3>`;
-    h += talks ? '' : opt('peace', 'Negotiate peace', 'Talks take about a week. Fighting goes on meanwhile.', { cls: 'pri' });
+    h += `<h3 class="dh">War</h3>${WillUI.on(c) ? WillUI.html(c) : ''}${hasPort(c) ? '<div class="muted" style="font-size:12.5px;margin-bottom:6px">Supplied by sea: their port cities never run out.</div>' : ''}`;
+    h += talks ? opt('peace', 'Peace talks under way', `An answer in ${daysTxt(Ops.left(talks))}. Fighting goes on meanwhile.`, { off: true }) : opt('peace', 'Negotiate peace', 'Talks take about a week. Fighting goes on meanwhile.', { cls: 'pri' });
   }
   // their politics: back a party openly or in secret
   if (p.gov !== 'aut') {
@@ -280,13 +282,15 @@ function countryDialog(c, flash) {
   const free = Pol.agents(P) - Object.values(spy.as).reduce((x, y) => x + y, 0);
   const rate = assigned * 1.5 * (1 - (G.dip.spy[c] ? G.dip.spy[c].ci : 0.3) * 0.5);
   h += `<h3 class="dh">Espionage</h3><div class="row"><div class="grow">Network ${net} of 100<small>${assigned} agent${assigned === 1 ? '' : 's'} here · ${free} free · ${assigned ? `grows about ${rate.toFixed(1)} a month` : 'assign agents to build a network'}</small><div class="meter"><i style="width:${net}%"></i></div></div><button data-a="spy-" ${assigned ? '' : 'disabled'}>−</button><button data-a="spy+" ${free > 0 ? '' : 'disabled'}>+1</button><button data-a="spy5" ${free > 0 ? '' : 'disabled'}>+5</button></div>`;
-  if (spyOp) h += `<div class="row"><div class="grow"><b>${esc(SPY_ACTS[spyOp.a].n)}</b> under way<small>${Ops.left(spyOp)} days left · chance ${pct(spyOp.ch)} · risk of exposure ${pct(spyOp.risk)}</small><div class="meter"><i style="width:${pct(Ops.frac(spyOp))}"></i></div></div></div>`;
-  else for (const k in SPY_ACTS) {
+  const runs = o => `Under way: ${daysTxt(Ops.left(o))} left · chance ${pct(o.ch)} · risk of exposure ${pct(o.risk)}`;
+  if (spyOp && spyOp.a === 'vote') h += opt('act', esc(SPY_ACTS.vote.n), runs(spyOp), { data: 'data-k="vote"', off: true, meter: Ops.frac(spyOp) });
+  for (const k in SPY_ACTS) {
     const A = SPY_ACTS[k]; if (A.self || k === 'vote') continue;
+    if (spyOp) { h += opt('act', A.n, spyOp.a === k ? runs(spyOp) : `Our agents are busy with another operation for ${daysTxt(Ops.left(spyOp))}.`, { data: `data-k="${k}"`, off: true, meter: spyOp.a === k ? Ops.frac(spyOp) : null }); continue; }
     const pl = Pol.spyPlan(P, c, k);
     h += opt('act', A.n, `${esc(A.d)} ${pl.ok ? `About ${SPY_DAYS[k]} days · chance ${pct(pl.ch)} · risk ${pct(pl.risk)} · ${money(pl.cost)}` : esc(pl.why)}.`, { data: `data-k="${k}"`, off: !pl.ok });
   }
-  h = countryTabs(h);
+  h = countryTabs(h, flash ? `<div class="flash ${flash.k || 'info'}">${esc(flash.t)}</div>` : '');
   const bind = box => {
     box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       const a = b.dataset.a; let f = null;
@@ -295,6 +299,7 @@ function countryDialog(c, flash) {
       const relTxt = () => { const r1 = Pol.rel(P, c); return r1 !== r0 ? ` Relations ${sgn(r0)} → ${sgn(r1)}.` : ''; };
       if (a === 'close') { UI.closeDialog(); return; }
       if (a === 'goto') { UI.cdTab = 'Diplomacy'; countryDialog(+b.dataset.t); box.scrollTop = 0; return; }
+      if (a === 'will') { UI.showWill = UI.showWill === c ? -1 : c; countryDialog(c); return; }
       if (a === 'why') { UI.showWhy = UI.showWhy === c ? -1 : c; countryDialog(c); return; }
       if (a === 'improve') {
         if (d.improve.filter(x => x.a === P).length >= 3) f = { t: 'You already run three improvement efforts. Wait for one to finish.', k: 'info' };
@@ -316,7 +321,7 @@ function countryDialog(c, flash) {
       }
       if (a === 'aid') {
         if (aid) { d.aid = d.aid.filter(x => x !== aid); Pol.addRel(P, c, -10); f = { t: 'Aid stopped.' + relTxt(), k: 'bad' }; }
-        else { d.aid.push({ f: P, t: c, amt: G.ec[P].gdp * 0.001 }); Pol.addRel(P, c, 8); f = { t: `Aid to ${cname(c)} starts: ${money(G.ec[P].gdp * 0.001)} a year.` + relTxt(), k: 'good' }; }
+        else { d.aid.push({ f: P, t: c, amt: Econ.aid(P) }); Pol.addRel(P, c, 8); f = { t: `Aid to ${cname(c)} starts: ${money(Econ.aid(P))} a year.` + relTxt(), k: 'good' }; }
         Pol.recompute();
       }
       if (a === 'insult') {
@@ -372,10 +377,10 @@ Object.assign(ACT, {
     UI.notify(`Contract signed: a mercenary brigade arrives in about ${Math.round(days)} days`, 'good'); UI.render();
   },
   plan(d) { const e = G.ec[G.player]; const cur = e.plans.map(p => p.t); const k = d.k; const on = cur.includes(k); Econ.setPlans(G.player, on ? cur.filter(x => x !== k) : cur.concat([k]).slice(0, 5)); UI.notify(on ? `${PLANS[k].n} dropped from the national plan` : `${PLANS[k].n} added: its bonus builds up over two years`, on ? 'bad' : 'good'); UI.render(); },
-  prog(d) { const p = Econ.startProg(G.player, d.t, d.s, d.a !== undefined ? +d.a : undefined); UI.notify(p ? `${PROG[d.t].n} programme started: ${money(p.cost)} a year for ${p.total} months` : 'Nothing to invest in there', p ? 'good' : 'info'); UI.render(); },
+  prog(d) { const p = Econ.startProg(G.player, d.t, d.s, d.a !== undefined ? +d.a : undefined); UI.notify(p ? `${PROG[d.t].n} programme started: ${money(p.cost)} a year for ${p.total} months` : Econ.canProg(G.player, d.t, d.s, d.a !== undefined ? +d.a : undefined).why || 'Nothing to invest in there', p ? 'good' : 'info'); UI.render(); },
   proj(d) {
     const P = G.player, k = d.k, h = +d.h;
-    if (Ops.find(o => o.k === 'proj' && o.h === h && o.p === k)) return;
+    const can = Econ.canProject(P, k, h); if (!can.ok) { UI.notify(can.why, 'info'); return; }
     const cost = Econ.projectCost(P, k); G.ec[P].debt += cost;
     Ops.start({ k: 'proj', c: P, p: k, h, days: PROJ_DAYS[k] });
     UI.notify(`${PROJECTS[k].n} at ${nearPlaceName(h)}: work starts, ${PROJ_DAYS[k]} days, ${money(cost)}`, 'good', h); dirtyMap = true; UI.render();
@@ -383,7 +388,7 @@ Object.assign(ACT, {
   tech(d) { const e = G.ec[G.player]; if (e.research !== d.id) { e.rpBank = (e.rpBank || 0) + e.rp * 0.5; e.rp = 0; } e.research = d.id; UI.notify(`Researching ${TECHI[d.id].n}`, 'info'); UI.render(); },
   autores() { G.autoResearch = !G.autoResearch; UI.render(); },
   campaign(d) { const P = G.player, e = G.ec[P], p = G.pol[P]; if (p.campaign && p.campaign.left > 0) return; e.debt += e.gdp * 0.0005; p.campaign = { p: +d.i, left: 6 }; UI.notify(`Campaign for ${p.parties[+d.i].n}: six months, ${money(e.gdp * 0.0005)}`, 'good'); UI.render(); },
-  media() { if (Ops.cool('media')) return; const p = G.pol[G.player]; for (const x of p.parties) x.s += x.g ? 1.5 : -1; Pol.normalise(G.player); p.legit -= 6; G.so[G.player].grp[6] -= 6; Ops.setCool('media', 120); UI.notify('Editors are told to back the government: governing parties +1.5 points, legitimacy −6', 'bad'); UI.render(); },
+  media() { if (Ops.cool('media')) return; const p = G.pol[G.player]; for (const x of p.parties) x.s += x.g ? 1.5 : -1; Pol.normalise(G.player); const cost = Regime.of(G.player) === 'hybrid' ? 3 : 6; p.legit -= cost; G.so[G.player].grp[6] -= 6; Ops.setCool('media', 120); UI.notify(`Editors are told to back the government: governing parties +1.5 points, legitimacy −${cost}`, 'bad'); UI.render(); },
   rig() { const p = G.pol[G.player]; p.rigNext = true; UI.notify('Officials will rig the next election. If it leaks, protests follow.', 'bad'); UI.render(); },
   law(d) {
     const P = G.player, to = +d.i; const ok = Soc.canChangeLaw(P, to); if (!ok.ok) { UI.notify(ok.why, 'info'); return; }
@@ -393,7 +398,7 @@ Object.assign(ACT, {
     UI.notify(`${LAWS[to].n} goes to a vote in ${days} days`, 'info'); UI.render();
   },
   ohal() { const so = G.so[G.player]; const on = !so.ohal; Soc.setOhal(G.player, on); UI.notify(on ? 'State of emergency declared for six months' : 'State of emergency ended', on ? 'bad' : 'good'); UI.render(); },
-  mobilise() { const m = Soc.mobilise(G.player); UI.notify(m || 'Reserves are being called up: brigades will be ready in about a month', m ? 'info' : 'good'); UI.render(); },
+  mobilise() { const m = Soc.mobilise(G.player); UI.notify(m || `${G.cs[G.player].queue.filter(q => q.r).length} brigades of reservists arrive on ${dateStr(G.day + 30)}. Stability −3, output −3% for a year`, m ? 'info' : 'good'); UI.render(); },
   goRegion(d) { const r = +d.r; const h = M.playable.find(x => M.region[x] === r); if (h !== undefined) { centerOn(h, Math.max(View.s, 0.9 * View.dpr)); R.selHex = h; dirtyMap = true; showHex(h); } },
   country(d) { countryDialog(+d.c); },
   rush(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (cl) { cl.rush = !cl.rush; UI.notify(cl.rush ? 'Rushing: the ladder climbs twice as fast, but everyone notices' : 'Back to a normal pace', 'info'); } UI.render(); },
@@ -407,6 +412,7 @@ Object.assign(ACT, {
   cwar(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (!cl) return; cl.path = 'war'; cl.prog = 0; UI.notify(`Preparing to intervene in ${claimName(cl)}: a reason for war in about a month`, 'info'); UI.render(); },
   dropClaim(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (cl) G.dip.cb = G.dip.cb.filter(x => !(x.c === cl.c && x.t === cl.t && x.region === (claimScope(cl) === 'country' ? -1 : cl.region) && x.dist === cl.dist && (x.scope || 'region') === claimScope(cl))); G.dip.claims = G.dip.claims.filter(x => x.id !== +d.id); UI.notify('Claim dropped', 'info'); UI.render(); },
   counter(d) { const cl = G.dip.claims.find(x => x.id === +d.id); if (cl && !Ops.cool('counter:' + cl.id)) { Pol.counterClaim(G.player, cl); Ops.setCool('counter:' + cl.id, 180); UI.notify('Minority rights granted: their claim slips back a step', 'good'); } UI.render(); },
+  giveup() { giveUpDialog(); },
   probe() { const r = Pol.spyStart(G.player, G.player, 'probe'); UI.notify(r.ok ? `Investigators get to work: findings in about ${Ops.left(r.op)} days` : r.why, 'info'); UI.render(); },
   joinBloc(d) { const B = G.dip.blocs.find(b => b.id === +d.id); if (!B || Ops.find(o => o.k === 'askJoin' && o.b === B.id)) return; const days = 12 + rnd() * 6; Ops.start({ k: 'askJoin', c: G.player, b: B.id, days }); UI.notify(`Members of ${B.name} will decide in about ${Math.round(days)} days`, 'info'); UI.render(); },
   // everyone who could join, the willing first

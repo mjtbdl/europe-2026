@@ -21,7 +21,8 @@ const Nation = {
       }
       if (so) { for (const [k, v] of [['stab', 50], ['warSup', 40], ['nation', 50]]) if (!ok(so[k])) { so[k] = v; n++; } for (let k = 0; k < 8; k++) { if (!ok(so.grp[k])) { so.grp[k] = 0; n++; } if (so.grpMod && so.grpMod[k] != null && !ok(so.grpMod[k])) so.grpMod[k] = 0; } }
       if (p) { if (!ok(p.legit)) { p.legit = 50; n++; } for (const x of p.parties) if (!ok(x.s)) { x.s = 10; n++; } }
-      if (cs) for (const [k, v] of [['mp', 5000], ['exh', 30], ['cas', 0], ['cas0', 0]]) if (cs[k] !== undefined && !ok(cs[k])) { cs[k] = v; n++; }
+      if (cs && cs.w0 && Object.values(cs.w0).some(v => !ok(v))) { delete cs.w0; n++; }
+      if (cs) for (const [k, v] of [['mp', 5000], ['exh', 30], ['cas', 0], ['cas0', 0], ['will', 50]]) if (cs[k] !== undefined && !ok(cs[k])) { cs[k] = v; n++; }
     }
     for (const u of G.units) { const T = TYPES[u.t]; for (const [k, v] of [['men', 2000], ['org', T.org * 0.5], ['exp', 0.2], ['ent', 0], ['prog', 0], ['sup', 5]]) if (!ok(u[k])) { u[k] = v; n++; } }
     for (const w of G.wars) for (const k of ['ws', 'occA', 'occB', 'ca', 'cb', 'routA', 'routB']) if (w[k] !== undefined && !ok(w[k])) { delete w[k]; n++; }
@@ -30,6 +31,7 @@ const Nation = {
     return n;
   },
   daily() {
+    if (G.so) Soc.limits();
     if (!G.gone) G.gone = {};
     const own = hexLists().own, ctrl = hexLists().ctrl;
     for (let c = 0; c < NC(); c++) M.countries[c].hexes = own[c] ? own[c].length : 0;

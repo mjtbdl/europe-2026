@@ -29,8 +29,9 @@ if TEST:
         if f.endswith('.js') and f!='core.js': assert "'eu2026" not in read(S,f) and '"eu2026' not in read(S,f), f+' keeps something on the phone without STORE'
     p=swap(p,'<title>Europe 2026</title>','<title>Europe TEST</title>')
     p=swap(p,'<h1>Europe <span>2026</span></h1>','<h1>Europe <span>TEST</span></h1>')
-    p=swap(p,'<span id="pname"></span></div>','<span id="pname"></span><b id="tmark">TEST</b></div>')
-    p=p.replace('</style>','#tmark{margin-left:7px;padding:1px 5px;border-radius:3px;background:#ff7a00;color:#0a141d;font:700 11px/1.35 Barlow Condensed,sans-serif;letter-spacing:.06em;flex:none}\n</style>',1)
+    # one letter: the word TEST pushed numbers out of the top bar
+    p=swap(p,'<span id="pname"></span></div>','<span id="pname"></span><b id="tmark">T</b></div>')
+    p=p.replace('</style>','#tmark{margin-left:5px;padding:1px 4px;border-radius:3px;background:#ff7a00;color:#0a141d;font:700 11px/1.35 Barlow Condensed,sans-serif;flex:none}\n</style>',1)
     for n in (180,192,512): shutil.copy(os.path.join(T,'test_icons',f'icon-{n}.png'), os.path.join(S,f'icon-{n}.png'))
     m=json.loads(read(ROOT,'manifest.webmanifest')); m['name']=m['short_name']=NAME; write('manifest.webmanifest',json.dumps(m,indent=1))
 p=swap(p,'<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">','''<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">

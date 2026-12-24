@@ -53,7 +53,8 @@ const ok=(c,m)=>console.log((c?'PASS ':'FAIL ')+m);
  Peace.monthly(); ok(G.ec[ar].debt>debt0 && G.ec[ar].repOut>0,'Armenia pays');
  // release a nation from Russia
  const rus=A.cidx('RUS'); const rel=Peace.releasable(rus); console.log('releasable from Russia:', rel.map(x=>x.name+' '+x.hexes.length).join(', '));
- Pol.declare(P,rus); const d2=Peace.build(P,rus,{preset:'white',rel:rel[0]?rel[0].cul:null,cap:true}); const nc=NC(); Peace.apply(d2);
+ Pol.declare(P,rus); for(const h of ownHexes(rus).slice(0,120)) G.ctrl[h]=P; hexListsDirty(); // only a winner that holds land may ask for this
+ const d2=Peace.build(P,rus,{preset:'white',rel:rel[0]?rel[0].cul:null,cap:true}); const nc=NC(); Peace.apply(d2);
  ok(NC()===nc+1 && M.countries[nc].n===rel[0].name,'released '+M.countries[nc].n+' with '+ownHexes(nc).length+' hexes, allied: '+Pol.allied(P,nc));
  // coalition capitulation: Georgia attacked by Russia and Armenia; Georgia gives up to both
  const ge=A.cidx('GEO'); Pol.declare(rus, ge); declareWar(ar, ge);

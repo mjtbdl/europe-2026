@@ -7,11 +7,11 @@ const SCREEN = /^(render|ui\d*|guide|signs)\.js$/;
 const scripts = dir => [...fs.readFileSync(path.join(dir, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 const files = dir => scripts(dir).filter(f => !SCREEN.test(f));
 
-// every line that says FAIL or CRASH, or counts errors, makes the script end with code 1
+// every line that says FAIL, CRASH or ERR, or counts errors, makes the script end with code 1
 const say = console.log.bind(console);
 console.log = (...a) => {
   const t = a.map(String).join(' ');
-  if (/^\s*(FAIL|CRASH)\b/.test(t) || /^errors [1-9]/.test(t)) process.exitCode = 1;
+  if (/^\s*(FAIL|CRASH|ERR)\b/.test(t) || /^errors [1-9]/.test(t)) process.exitCode = 1;
   say(...a);
 };
 process.on('unhandledRejection', e => { say('CRASH', e && e.stack || e); process.exit(1); });

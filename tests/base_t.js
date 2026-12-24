@@ -20,11 +20,11 @@ const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t), near = (a, b, d =
   const T = cidx('TUR'), GR = cidx('GRC'), first = () => { do tickDay(); while (dateOf(G.day).getUTCDate() !== 1); };
   const gdp = (setup, months) => { start('TUR', 3); if (setup) setup(); const l = []; for (let m = 0; m < months; m++) { first(); l.push(G.ec[T].gdp); } return l; };
   { const plain = gdp(null, 3), strike = gdp(() => Timed.add('strike', T, -0.06, 10), 3), q = strike.map((x, i) => x / plain[i]);
-    ok(near(q[0], 0.94, 0.002) && near(q[2], 1, 0.004), `a loss of 6% for 10 days counts on one 1st and ends: output ${q.map(x => (x * 100).toFixed(1) + '%').join(', ')}`); ok(!G.timed.length, 'and its entry is gone'); }
+    ok(near(q[0], 0.94, 0.002) && near(q[2], 1, 0.004), `a loss of 6% for 10 days counts on one 1st and ends: output ${q.map(x => (x * 100).toFixed(1) + '%').join(', ')}`); ok(!G.timed.some(x => x.c === T), 'and its entry is gone'); }
   { start('TUR', 3); const r = M.region[M.countries[T].cap], h = M.countries[T].cap; Timed.add('sabotage', T, -0.15, 182, { r }); run(20); Timed.add('sabotage', T, -0.15, 182, { r });
-    ok(G.timed.length === 1 && G.timed[0].until === G.day + 182, 'the same loss again starts its time again, it does not add up'); const m = lossMap();
+    const mine = () => G.timed.filter(x => x.c === T); ok(mine().length === 1 && mine()[0].until === G.day + 182, 'the same loss again starts its time again, it does not add up'); const m = lossMap();
     ok(near(m[h], 0.85, 1e-6) && near(m[M.countries[GR].cap], 1), 'it counts only in its region'); ok(Timed.at(h).length === 1 && !Timed.at(M.countries[GR].cap).length, 'the hex card can ask for it');
-    Dmg.add(h, 3, 30); ok(near(lossMap()[h], 0.85 * 0.97, 1e-6), 'damage in the same hex comes on top'); ok(Timed.end('sabotage', T, { r }) && !G.timed.length, 'it can be ended early'); }
+    Dmg.add(h, 3, 30); ok(near(lossMap()[h], 0.85 * 0.97, 1e-6), 'damage in the same hex comes on top'); ok(Timed.end('sabotage', T, { r }) && !mine().length, 'it can be ended early'); }
   // ---- damage that heals
   { start('TUR', 3); const h = M.countries[T].cap; for (let i = 0; i < 20; i++) Dmg.add(h, 3, 30); ok(Dmg.at(h) === 30, 'battles stop at 30%'); Dmg.add(h, 50); ok(Dmg.at(h) === 60, 'nothing goes above 60%'); Dmg.add(h, 5, 30); ok(Dmg.at(h) === 60, 'a smaller limit never repairs');
     const v0 = Dmg.at(h); first(); const v1 = Dmg.at(h); first(); first(); const v3 = Dmg.at(h); ok(v1 === v0 && v3 === v0 - 4, `it rests a month, then heals 2 points a month: ${v0}, ${v1}, ${v3}`); G.dmg[h] = [1.5, -60]; first(); ok(!(h in G.dmg), 'healed damage leaves the list'); }

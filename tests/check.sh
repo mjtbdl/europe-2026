@@ -9,13 +9,13 @@ T=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$T"); MODE=${1:-quick}; GAME=$
 case $MODE in quick|full) ;; *) echo "usage: tests/check.sh quick|full [game folder]"; exit 2;; esac
 [ -f "$GAME/index.html" ] || { echo "no game in ${2:-/home/claude/dev/game}"; exit 2; }
 export GAME_DIR=$GAME; OUT="$T/out/check/$(echo "${GAME#/}" | tr / _)"; rm -rf "$OUT"; mkdir -p "$OUT"; T0=$SECONDS
-# part NAME COMMAND...   runs in the background. It fails with a fail code, a line FAIL or CRASH, errors at the end, or no result at all
+# part NAME COMMAND...   runs in the background. It fails with a fail code, a line FAIL, CRASH or ERR, errors at the end, or no result at all
 part() {
   local n=$1; shift
   ( t=$SECONDS; "$T/slot.sh" "$@" > "$OUT/$n.txt" 2>&1; code=$?; f="$OUT/$n.txt"
-    if [ $code = 0 ] && ! grep -qE "^ *(FAIL|CRASH)|^errors [1-9]|^errors \[[^]]|Traceback" "$f" && [ -s "$f" ]; then r=ok; else r=FAILED; fi
+    if [ $code = 0 ] && ! grep -qE "^ *(FAIL|CRASH|ERR)|^errors [1-9]|^errors \[[^]]|Traceback" "$f" && [ -s "$f" ]; then r=ok; else r=FAILED; fi
     printf '%-7s %-10s %4ss  %s checks passed%s\n' "$r" "$n" "$((SECONDS-t))" "$(grep -cE '^ *(PASS|ok  )' "$f")" "$(o=$(grep -cE '^ *OPEN' "$f"); [ "$o" != 0 ] && echo ", $o limits not reached yet")" > "$OUT/$n.result"
-    cat "$OUT/$n.result"; [ $r = ok ] || grep -E "^ *(FAIL|CRASH)|^errors|Error|Traceback" "$f" | head -12 | cut -c1-260 | sed 's/^/        /' ) &
+    cat "$OUT/$n.result"; [ $r = ok ] || grep -E "^ *(FAIL|CRASH|ERR)|^errors|Error|Traceback" "$f" | head -12 | cut -c1-260 | sed 's/^/        /' ) &
 }
 all() { while [ "$(jobs -rp | wc -l)" -gt 0 ]; do wait -n; done; }
 echo "$MODE checks of $GAME"
@@ -25,11 +25,13 @@ part peace  node "$T/peace_t.js"
 part review node "$T/review_t.js"
 part pass   node "$T/pass_t.js" "$GAME"
 part five   node "$T/five_t.js" short
+part r1_country node "$T/r1_country.js" "$GAME"
+part r1_war node "$T/r1_war.js" "$GAME"
 part open   python3 "$T/open_t.py"
 all
 if [ $MODE = full ]; then
   # one after another: some of them measure time
-  for p in "flow" "guide_t" "guide_t portrait" "port" "pui_t" "ui5_t" "ui5_t upright"; do set -- $p; part "$(echo "$p" | tr ' ' _)" python3 "$T/$1.py" $2; all; done
+  for p in "flow" "guide_t" "guide_t portrait" "port" "pui_t" "ui5_t" "ui5_t upright" "r1_screen" "r1_screen upright"; do set -- $p; part "$(echo "$p" | tr ' ' _)" python3 "$T/$1.py" $2; all; done
   [ -f "$ROOT/test/index.html" ] && { part site python3 "$T/site_t.py"; all; }
   # speed: today's game against this one, alone on the machine (both places)
   OLD=/tmp/europe-release-0; rm -rf $OLD; mkdir -p $OLD; git -C "$ROOT" archive release-0 | tar x -C $OLD

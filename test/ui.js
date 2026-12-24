@@ -26,6 +26,54 @@ const ICON = {
   k_info: svgI('<circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.2v.3"/>', 1.6),
 };
 
+/* ---------------------------------------------------------------- fingers and quick taps */
+// Two rules. After a tap that changes the game, a second tap counts only if the finger goes down 0.4 s later, so it never presses what
+// has moved under it. And a card opens only when no finger is on the screen.
+const Tap = {
+  HOLD: 400, FREE: 300,
+  down: new Set(), t0: -1e9, up: -1e9, seen: -1e9,        // fingers on the screen; when the last one went down, went up, moved
+  lock: -1e9, wide: false, at: [0, 0], last: null, btn: -1e9,
+  WIN: '#panel,#modal,#card,#deal,#pvbar',
+  LOOK: '#pnav button,.ctabs button,[data-act=legend],[data-act=armySel],[data-a=why],[data-act=will],[data-a=will]',          // these only change what we see
+  SHUT: '.mx,#pclose,#card .x,.toast,.rs',
+  // ms until a card may open. A finger that is not on the map and gives no sign for four seconds is a lost one. After a tap on a button
+  // there is nothing to wait for: the card may be the answer to it, and the second tap is caught anyway
+  wait() { const now = performance.now(); if (this.down.size && (ptrs.size || now - this.seen < 4000)) return 100; return this.btn >= this.up ? 0 : Math.max(0, this.up + this.FREE - now); },
+  early(x, y, win) { return this.t0 < this.lock + this.HOLD && ((win && this.wide) || Math.hypot(x - this.at[0], y - this.at[1]) < 40); },
+  key: b => b.id + JSON.stringify(b.dataset),
+  same(box, k) { return [...box.querySelectorAll('button')].find(b => this.key(b) === k); },
+  stays(box) { const l = this.last; return l && performance.now() - l.t < 250 && !l.k.endsWith('{}') ? this.same(box, l.k) : null; },
+  // after a redraw the page scrolls so that the button we pressed stays where it was. A page too short for that gets room below
+  scroll(box, st) {
+    const b = this.stays(box); if (!b) { box.scrollTop = st; return; }
+    for (let i = 0; i < 4; i++) {   // the room makes a small window higher, and that moves it once more
+      const to = Math.max(0, st + b.offsetTop - this.last.y); box.scrollTop = to; const miss = to - box.scrollTop; if (miss < 1) return;
+      const d = document.createElement('div'); d.style.height = Math.ceil(miss) + 'px'; box.appendChild(d);
+    }
+  },
+  // the tap that opened a page, or one meant for the map when a card pops up, must not press or close anything on it
+  opening: e => performance.now() - UI.openedAt < 350 || (e.isTrusted && Tap.t0 < UI.openedAt + 350),
+  click(e) {
+    const el = e.target; if (!el.closest || el.closest('#start') || (el.closest('#modal') && this.opening(e))) return;
+    for (let n = el; n; n = n.parentElement) if (n._swallow && performance.now() - n._swallow < 350) return;   // the end of a scroll by hand (rotScroll)
+    const win = el.closest(this.WIN);
+    if (e.isTrusted && this.early(e.clientX, e.clientY, win)) { e.stopPropagation(); e.preventDefault(); return; }
+    const b = el.closest('button,.toast.go,.rs') || (el.id === 'modal' ? el : null); if (!b || b.disabled) return;
+    const now = performance.now(); this.btn = now; if (el.closest('#top') || b.matches(this.LOOK)) return;
+    this.lock = now; this.at = [e.clientX, e.clientY]; this.wide = !!win && b !== el.closest('#modal') && !b.matches(this.SHUT);
+    if (!this.wide) return;
+    const k = this.key(b), id = win.id; this.last = { k, y: b.offsetTop, t: now };
+    setTimeout(() => { const n = b.isConnected ? b : this.same($(id), k); if (n) { n.classList.add('hit'); setTimeout(() => n.classList.remove('hit'), this.HOLD); } }, 0);
+  },
+};
+{
+  const on = (ev, fn) => addEventListener(ev, fn, { capture: true, passive: true });
+  on('pointerdown', e => { if (e.isPrimary) Tap.down.clear(); Tap.down.add(e.pointerId); Tap.t0 = Tap.seen = performance.now(); });
+  on('pointermove', e => { if (Tap.down.has(e.pointerId)) Tap.seen = performance.now(); });
+  for (const ev of ['pointerup', 'pointercancel']) on(ev, e => { Tap.down.delete(e.pointerId); Tap.up = Tap.seen = performance.now(); });
+  addEventListener('click', e => Tap.click(e), true);
+}
+
 const UI = {
   tab: null, seaMode: false, arrowArmy: 0, paused: true, lastToast: {},
   held: [],
@@ -50,12 +98,19 @@ const UI = {
     if (!this.paused) { setSpeed(0); this.notify('Paused: ' + ({ encircled: 'a brigade is cut off', capital: 'a capital has fallen', war: 'war declared' }[reason] || reason), 'info'); }
   },
   onLog() { if (this.tab === 'events') this.render(); },
-  refreshSaveState() { if (this.tab === 'menu') this.render(); },
+  refreshSaveState() { SaveWatch.look(); if (this.tab === 'menu') this.render(); },
   // decision cards wait in a queue, so two at once never overwrite each other
   cards: [], cardOpen: false, openedAt: -1e9,
   eventCard(ev) {
     this.cards.push(ev); this.autoPause(ev.kind === 'war' && /declares war/.test(ev.title) ? 'war' : 'event');
-    if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard();
+    this.cardSoon();
+  },
+  // The clock stops at once, but the card waits until the screen is free. So an order goes where the finger is, and the map does not jump
+  // under it
+  cardSoon() {
+    clearTimeout(this.cardT); if (this.cardOpen || $('modal').classList.contains('show')) return;
+    const w = this.cards.length ? Tap.wait() : 0;
+    if (w) this.cardT = setTimeout(() => this.cardSoon(), w); else this.nextCard();
   },
   nextCard() {
     const ev = this.cards.shift();
@@ -77,17 +132,17 @@ const UI = {
       const ch = moodChange(was); if (ch) this.notify(ch, 'info');
       logMsg(`${ev.title}: ${ev.options[+b.dataset.i].label}`, 'info', ev.hex ?? -1);
       dirtyMap = true; UI.opsChanged = true; UI.render(); updateTop();
-      setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 180);
+      setTimeout(() => this.cardSoon(), 180);
     });
     $('modal').classList.add('show'); box.scrollTop = 0; if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
     if (ev.hex >= 0) centerOn(ev.hex);
   },
   dialog(html, bind) { if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; }   // a decision card that was open comes back after the dialog
-    const box = $('mbox'); const same = $('modal').classList.contains('show'); if (!same) this.openedAt = performance.now(); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
-  closeDialog() { $('modal').classList.remove('show'); setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 150); },
+    const box = $('mbox'); const same = $('modal').classList.contains('show'); if (!same) this.openedAt = performance.now(); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && ((bind && bind.keep) || Tap.stays(box))) Tap.scroll(box, st); else box.scrollTop = 0; bind && bind(box); },
+  closeDialog() { $('modal').classList.remove('show'); setTimeout(() => this.cardSoon(), 150); },
   // a clean desk for another game
   reset() {
-    this.cards.length = 0; this.held.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null; this._tray = null;
+    clearTimeout(this.cardT); clearTimeout(PeaceUI.late); PeaceUI.held = 0; this.cards.length = 0; this.held.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null; this._tray = null;
     $('modal').classList.remove('show'); $('toasts').innerHTML = '';
     if (this.boxSel) setBoxSel(false); if (this.deal) PeaceUI.closeDeal();
     $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
@@ -106,7 +161,7 @@ const UI = {
     $('ptitle').textContent = T[this.tab];
     const body = $('pbody'); const st = body.scrollTop;
     body.innerHTML = this['p_' + this.tab]();
-    body.scrollTop = st; this.nav(body);
+    Tap.scroll(body, st); this.nav(body);
     body.querySelectorAll('[data-act]').forEach(el => el.onclick = (e) => { e.stopPropagation(); ACT[el.dataset.act](el.dataset, el); });
   },
 
@@ -133,7 +188,7 @@ const UI = {
       const n = G.units.filter(u => u.army === a.id).length;
       const mode = a.mode === 'front' ? `Holding ${a.zone ? 'a drawn front' : 'the front'} against ${esc(cname(a.enemy))}` : a.mode === 'offensive' ? `Offensive toward ${esc(nearPlaceName(a.target))}` : 'No orders';
       const gen = a.gen ? `General ${esc(a.gen.n)} (${esc(a.gen.t)}, ${['', 'one star', 'two stars', 'three stars', 'four stars'][a.gen.rank] || 'one star'}, ${Math.round(a.gen.xp)} xp)` : 'No general';
-      h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigades · ${mode}</small><small>${gen}${a.gen ? ' · ' + esc(GENTRAIT[a.gen.t]) : ''}</small></div>
+      h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigades · ${mode}</small>${AI.waitText(a) ? `<small class="bad">${esc(AI.waitText(a))}</small>` : ''}<small>${gen}${a.gen ? ' · ' + esc(GENTRAIT[a.gen.t]) : ''}</small></div>
         <div class="btns" style="width:100%;margin:2px 0 0">
           <button data-act="armySel" data-id="${a.id}">Select</button>
           <button data-act="armyFront" data-id="${a.id}">Hold front</button>
@@ -143,15 +198,17 @@ const UI = {
           <button data-act="armyDel" data-id="${a.id}">Disband</button></div></div>`;
     }
     if (R.sel.size) h += `<div class="btns"><button class="pri" data-act="armyNew">New army from ${R.sel.size} selected</button></div>`;
-    h += `<h3>Training · ${Math.min(cs.queue.length, slots)} of ${slots} slots busy</h3>`;
+    h += `<h3>Training · ${Math.min(cs.queue.filter(q => !q.r).length, slots)} of ${slots} slots busy</h3>`;
     { const ownPlace = G.rally != null && !canTrainAt(P, G.rally); if (G.rally != null && !ownPlace && G.owner[G.rally] !== P) G.rally = null;
       h += `<div class="row"><div class="grow">New brigades are trained <b>${esc(atPlace(ownPlace ? G.rally : M.countries[P].cap))}</b><small>Applies to brigades you order from now on.</small></div>${ownPlace ? '<button data-act="trainCap">Capital</button>' : ''}<button data-act="trainPick">Change</button></div>`; }
     for (const k of TYPE_KEYS) {
       const T = TYPES[k];
       h += `<div class="row"><div class="grow"><b>${T.n}</b><small>${T.days} days · ${T.men.toLocaleString('en')} men · ${money(trainCost(P, k))}, then ${money(G.ec[P].upk * T.upk)}/year</small><small>Attack ${T.atk}, defence ${T.def}, speed ${T.spd}</small></div><button data-act="train" data-t="${k}" ${cs.mp < T.men ? 'disabled' : ''}>Train</button></div>`;
     }
+    let place = 0;
     cs.queue.forEach((q, i) => {
-      const run = i < slots;
+      if (q.r) { h += `<div class="row"><div class="grow">${TYPES[q.t].n}, reservists<small>${daysTxt(q.left)} left · ${esc(atPlace(M.countries[P].cap))}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div></div>`; return; }
+      const run = place++ < slots;
       h += `<div class="row"><div class="grow">${TYPES[q.t].n}<small>${run ? daysTxt(q.left / trainSpeed(P)) + ' left' : 'waiting for a slot'} · ${esc(atPlace(q.at ?? M.countries[P].cap))}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div><button data-act="untrain" data-i="${i}">Cancel</button></div>`;
     });
     { const open = Pass.hosts(P), guests = {}; for (const u of G.units) if (u.c !== P && !u.sail && G.ctrl[u.h] === P && !atWar(P, u.c)) guests[u.c] = (guests[u.c] || 0) + 1;
@@ -180,7 +237,7 @@ const UI = {
     for (const w of wars) {
       const e = w.a === P ? w.b : w.a;
       const ws = Math.round(wsFor(w, P) || 0);
-      h += `<div class="row" style="flex-wrap:wrap"><div class="grow">${flag(e)} <b>${esc(cname(e))}</b><small>War score ${ws > 0 ? '+' : ''}${ws} · you hold ${pct(occupiedShareOf(w, e) || 0)} of their land · they hold ${pct(occupiedShareOf(w, P) || 0)} of yours<br>Exhaustion: you ${Math.round(G.cs[P].exh)} · them ${Math.round(G.cs[e].exh)}</small></div>
+      h += `<div class="row" style="flex-wrap:wrap"><div class="grow">${flag(e)} <b>${esc(cname(e))}</b><small>War score ${ws > 0 ? '+' : ''}${ws} · you hold ${pct(occupiedShareOf(w, e) || 0)} of their land · they hold ${pct(occupiedShareOf(w, P) || 0)} of yours</small></div>
         <div class="btns" style="width:100%;margin:2px 0 0"><button class="pri" data-act="peace" data-c="${e}">Negotiate peace</button></div></div>`;
     }
     const others = G.wars.filter(w => w.a !== P && w.b !== P);
@@ -212,7 +269,7 @@ const UI = {
     for (const o of ops) h += `<div class="row"><div class="grow">${esc(Ops.label(o))}<small>${Ops.left(o)} days left · done ${dateStr(o.e)}</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`;
     for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${x.left} months left · relations now ${sgn(Pol.rel(P, x.b))}</small><div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
     if (prog.length) h += `<div class="row"><div class="grow">${prog.length} investment programme${prog.length > 1 ? 's' : ''}<small>See Economy</small></div></div>`;
-    if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.slice(0, trainingSlots(P)).map(x => x.left)) / trainSpeed(P))}</small></div></div>`;
+    if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.filter(x => x.r).map(x => x.left), ...q.filter(x => !x.r).slice(0, trainingSlots(P)).map(x => x.left / trainSpeed(P))))}</small></div></div>`;
     Goals.ensure(); World2.ensure();
     { const aim = G.aim || {}; const A = AIMS[aim.k]; const am = G.amb[P]; const rk = G.rank[P];
       h += `<h3>Our place in the world</h3>`;
@@ -234,7 +291,7 @@ const UI = {
   p_menu() {
     const cl = Save.cloudState;
     const cloudTxt = cl === 'ready' ? (Save.lastCloud ? 'Saved to your account ' + timeAgo(Save.lastCloud) : 'Connected to your account') : cl === 'offline' ? 'Offline: saving on this phone, will sync when back online' : cl === 'connecting' ? 'Connecting…' : cl === 'error' ? 'Cloud save failed; saved on this phone' : 'Cloud save unavailable here; saving on this phone';
-    return `${window.__newVersion ? `<div class="row"><div class="grow"><b>A new version is ready</b><small>Your game is saved first.</small></div><button class="pri" data-act="update">Update now</button></div>` : ''}<h3>Save</h3><div class="row"><div class="grow">${esc(cloudTxt)}<small>${Save.lastLocal ? 'On this phone ' + timeAgo(Save.lastLocal) : 'Not saved yet'} · autosaves every month in game</small></div><button class="pri" data-act="save">Save now</button></div>
+    return SaveWatch.row() + `${window.__newVersion ? `<div class="row"><div class="grow"><b>A new version is ready</b><small>Your game is saved first.</small></div><button class="pri" data-act="update">Update now</button></div>` : ''}<h3>Save</h3><div class="row"><div class="grow">${esc(cloudTxt)}<small>${Save.lastLocal ? 'On this phone ' + timeAgo(Save.lastLocal) : 'Not saved yet'} · autosaves every month in game</small></div><button class="pri" data-act="save">Save now</button></div>
       <h3>Sound</h3><div class="btns"><button data-act="sound" class="${Snd.on ? 'pri' : ''}">${Snd.on ? 'Sound on' : 'Sound off'}</button></div>
       <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
       <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button class="pri" data-act="guide">Start the guide</button></div><div class="row"><div class="grow" style="font-size:13px">
@@ -252,6 +309,32 @@ function moodChange(a) {
   return b.v.map((v, i) => [n[i], Math.round(v) - Math.round(a.v[i]), Math.round(v)]).filter(x => x[1]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 4).map(([t, d, v]) => `${t} ${sgn(d)} (now ${v < 0 ? '−' + -v : v})`).join(' · ');
 }
 const daysTxt = d => { const n = Math.max(1, Math.ceil(d - 1e-6)); return n + (n === 1 ? ' day' : ' days'); };
+// what stands at the top left pushes the messages and the hex card down
+function resRoom() { const h = $('res').offsetHeight; document.documentElement.style.setProperty('--rh', h ? h + 6 + 'px' : '0px'); }
+// Did the last save reach the phone? Save.save (core.js) runs UI.refreshSaveState at its end: then the newest save (lastSnapshot) must be the
+// one that was written (Save.lastLocal). A failed cloud save is only a line on the Game page.
+const SaveWatch = {
+  why: '', t: 0, timer: 0, slip: null,
+  look() { if (!lastSnapshot) return; if (lastSnapshot.t !== Save.lastLocal) this.bad(); else if (this.why && lastSnapshot.t > this.t) this.good(); },
+  // a short text still fits when the phone is only full
+  reason() { try { localStorage.setItem(STORE + '-try', '1'); localStorage.removeItem(STORE + '-try'); return 'The phone has no room for the save.'; } catch (e) { return 'The browser does not allow saving.'; } },
+  last() { const r = Save.readLocal(); return r ? `Last save: ${timeAgo(r.t)}` : 'Nothing is saved yet'; },
+  bad(why) {
+    const first = !this.why; this.why = why || this.reason(); this.t = lastSnapshot ? lastSnapshot.t : 0; Save.savedDay = null;   // so the next pause tries again
+    clearTimeout(this.timer); this.timer = setTimeout(() => { if (G && $('start').style.display === 'none') Save.save({ cloud: false }); }, 60000);
+    this.mark(); if (!first) return; Snd.play('bad');
+    const t = this.slip = document.createElement('div'); t.className = 'rs save'; t.innerHTML = `${ICON.k_bad}<span><b>The game could not be saved.</b> ${this.last()}.</span>`;
+    t.onclick = () => { this.shut(); if (UI.cardOpen) return; UI.closeDialog(); if (UI.tab !== 'menu') UI.open('menu'); $('pbody').scrollTop = 0; }; $('res').prepend(t); resRoom();
+  },
+  shut() { if (this.slip) this.slip.remove(); this.slip = null; resRoom(); },
+  good() { this.why = ''; clearTimeout(this.timer); this.shut(); this.mark(); UI.notify('Saved again.', 'good'); },
+  mark() { document.querySelector('#tabs [data-tab=menu]').classList.toggle('alarm', !!this.why); },
+  row() {
+    if (!this.why) return ''; const r = Save.readLocal(), d = r && new Date(r.t), two = n => String(n).padStart(2, '0');
+    return `<h3>Saving does not work</h3><div class="row"><div class="grow"><b>${this.why}</b><small>${r ? `Last save: ${dateStr(r.day)} in the game, made ${d.toDateString() === new Date().toDateString() ? 'today' : `on ${d.getDate()} ${MONTHS[d.getMonth()]}`} at ${two(d.getHours())}:${two(d.getMinutes())}.` : 'Nothing is saved yet.'} It stays as it is. The game tries again every minute.</small></div><button class="pri" data-act="save">Try again</button></div>`;
+  },
+};
+{ const sv = Save.save; Save.save = function (o) { return sv.call(this, o).catch(e => { console.error(e); SaveWatch.bad('The save could not be made.'); }); }; }
 function timeAgo(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; }
 
 /* ---------------------------------------------------------------- actions */
@@ -307,7 +390,7 @@ const ACT = {
     const talks = Ops.find(o => o.k === 'peace' && o.c === P && o.t === c);
     if (talks) { UI.notify(`Peace talks with ${cname(c)} are under way: ${Ops.left(talks)} days left`, 'info'); return; }
     const opts = [['keep', 'Each keeps what it holds', 'Hexes you occupy become yours (integration starts at 0%). Hexes they occupy become theirs.'], ['white', 'White peace', 'Everyone goes back to the borders before the war.']];
-    UI.dialog(`<h2>Peace with ${esc(cname(c))}</h2><p class="muted" style="font-size:13px">War score ${Math.round(wsFor(w, P) || 0)}. Their exhaustion ${Math.round(G.cs[c].exh)}.</p>` +
+    UI.dialog(`<h2>Peace with ${esc(cname(c))}</h2><p class="muted" style="font-size:13px">War score ${Math.round(wsFor(w, P) || 0)}.</p>` +
       opts.map(([k, t, e]) => { const r = peaceAcceptance(P, c, k); return `<button class="opt" data-k="${k}"><b>${t}</b><span>${e}<br>${r.ok ? 'They would likely accept.' : 'They would refuse for now.'}</span></button>`; }).join('') +
       `<button class="opt" id="no"><b>Keep fighting</b></button>`, box => {
       box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
@@ -319,12 +402,12 @@ const ACT = {
       box.querySelector('#no').onclick = () => UI.closeDialog();
     });
   },
-  save() { Save.save(); UI.notify('Saving…'); },
-  async update() { setSpeed(0); await Save.save(); location.reload(); },
+  save() { Save.save(); if (!SaveWatch.why) UI.notify('Saving…'); },
+  async update() { setSpeed(0); await Save.save(); if (!SaveWatch.why) location.reload(); },   // not without a save: the warning says why
   sound() { Snd.set(!Snd.on); if (Snd.on) Snd.play('good'); UI.render(); },
   diff(d) { G.diff = d.d; UI.render(); },
   newgame() {
-    UI.dialog(`<h2>Start a new game?</h2><p>You go back to the start screen to choose a country and a difficulty. Your current game is saved and you can still continue it, until a new one starts.</p><button class="opt warn" id="yes"><b>Go to the start screen</b></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
+    UI.dialog(`<h2>Start a new game?</h2><p>You go back to the start screen to choose a country and a difficulty. ${SaveWatch.why ? 'Saving does not work now: what you played since the last save will be lost.' : 'Your current game is saved and you can still continue it, until a new one starts.'}</p><button class="opt warn" id="yes"><b>Go to the start screen</b></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
       box.querySelector('#yes').onclick = () => { UI.closeDialog(); toStart(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();
     });
@@ -373,7 +456,7 @@ function showSel() {
     const on = R.sel.has(u.id);
     const sk = unitState(u); const st = `<b style="color:${USTATE[sk][1]}">●</b> ${USTATE[sk][0].toLowerCase()}`;
     const arm = u.army ? (G.armies.find(a => a.id === u.army) || {}).name : '';
-    h += `<div class="urow ${on ? '' : 'off'}" data-u="${u.id}"><span class="nm">${TYPES[u.t].n}<br><small class="muted">${st}${arm ? ' · ' + esc(arm) : ''}</small></span>
+    h += `<div class="urow ${on ? '' : 'off'}" data-u="${u.id}"><span class="nm">${TYPES[u.t].n}<br><small class="muted">${st}${arm ? ' · ' + esc(arm) : ''}${overrunRisk(u) != null ? `<br><span class="bad">If beaten again now: ${pct(overrunRisk(u))} destroyed</span>` : ''}${sk === 'defend' ? `<br>${esc(pullOut(u).text)}` : ''}</small></span>
       <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(u.men / fullMen(u))};background:#2f9e44"></i></div></span>
       <span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(Math.max(0, u.org) / TYPES[u.t].org)};background:#e8a317"></i></div></span></div>`;
   }
@@ -412,11 +495,14 @@ function showHex(h) {
     <span>Output</span><span>${money((M.out[h] * G.hm[h] + M.tour[h]) * (G.ec[own] ? G.ec[own].cal || 1 : 1))} a year</span>
     ${(() => { const rs = M.resNames.map((n, k) => M.res[h * M.resNames.length + k] ? n : null).filter(Boolean); return rs.length ? `<span>Resources</span><span>${rs.join(', ')}</span>` : ''; })()}
     ${G.fort && G.fort[h] ? '<span>Defences</span><span>Fortified</span>' : ''}`;
-  if (ctl === P) h2 += `<span>Supply</span><span>${inSupply(P, h) ? 'In supply' : 'No supply'}</span>`;
-  if (G.occ[h]) { const o = G.occ[h], dl = Math.max(1, Math.ceil(o.d)); h2 += `<span>Taking it</span><span>${esc(cname(o.c))}, ${dl} day${dl > 1 ? 's' : ''} left${o.st === 2 ? `<br><small class="bad">Stopped: ${esc(cname(ctl))} brigades next to it outnumber ours. Push them back or bring more brigades.</small>` : o.st === 1 ? `<br><small class="muted">Slowed: ${esc(cname(ctl))} brigades next to it</small>` : ''}</span>`; }
+  // a surrounded city lives on its stores: ours, and those of an enemy
+  const left = stores(h); if (ctl === P || (left >= 0 && atWar(P, ctl))) h2 += `<span>Supply</span><span>${left >= 0 ? `Surrounded: stores for ${daysTxt(left)}` : inSupply(P, h) ? 'In supply' : 'No supply'}</span>`;
+  // in fog nothing of it: who takes a hex, and who stands next to it, are brigades too
+  if (G.occ[h] && (seesHex(h) || spiesIn(G.occ[h].c))) { const o = G.occ[h], dl = Math.max(1, Math.ceil(o.d)); if (o.st && !seesAround(h) && !spiesIn(ctl)) h2 += `<span>Taking it</span><span>${esc(cname(o.c))}</span>`; else h2 += `<span>Taking it</span><span>${esc(cname(o.c))}, ${dl} day${dl > 1 ? 's' : ''} left${o.st === 2 ? `<br><small class="bad">Stopped: ${esc(cname(ctl))} has ${o.n} brigade${o.n > 1 ? 's' : ''} next to it, more than ${o.c === P ? 'we have there. Push them back or bring more.' : `${esc(cname(o.c))} has there.`}</small>` : o.st === 1 ? `<br><small class="muted">Slowed by ${o.n} ${esc(cname(ctl))} brigade${o.n > 1 ? 's' : ''} next to it: takes twice as long</small>` : ''}</span>`; }
   h2 += `</div>`;
-  const b = battles.get(h);
-  if (b) {
+  const b = battles.get(h), known = seesHex(h);
+  if (b && !known) h2 += `<div class="sub" style="margin-top:8px"><b>Battle, day ${b.days}</b> · ${esc(cname(b.ac))} attacks ${esc(cname(b.dc))}. Their strength is not known.</div>`;
+  else if (b) {
     const A = b.att.map(id => G.units.find(u => u.id === id)).filter(Boolean), D = b.def.map(id => G.units.find(u => u.id === id)).filter(Boolean);
     const gname = us => { for (const u of us) { const a = u.army && u.c === G.player ? G.armies.find(x => x.id === u.army) : null; const g = a ? a.gen : G.chief && G.chief[u.c]; if (g) return `General ${g.n} (${g.t})`; } return 'no general'; };
     const sup = us => us.length ? (us.every(u => inSupply(u.c, u.h)) ? 'supplied' : 'short of supply') : '';
@@ -424,7 +510,9 @@ function showHex(h) {
     h2 += `<div class="sub" style="margin-top:8px"><b>Battle, day ${b.days}</b> · odds ${b.R.toFixed(2)} : 1 for ${esc(cname(b.ac))} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div><div class="meter" style="margin:4px 0"><i style="width:${pct(pr)};background:var(--bad)"></i></div>
       <div class="kv"><span>Attacking</span><span>${esc([b.ac, ...new Set(A.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${A.length} brigade${A.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc([b.dc, ...new Set(D.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${D.length} brigade${D.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
   }
-  const us = uAt(h);
+  // the same rule as the map. In fog the text is the same with and without brigades
+  const us = seenUnits(h);
+  if (!known && !us.length && !spiesIn(ctl)) h2 += `<div class="sub" style="margin-top:8px">Brigades: not known. Spies or our brigades nearby would show them.</div>`;
   if (us.length) {
     const by = {}; for (const u of us) (by[u.c] = by[u.c] || []).push(u);
     h2 += `<div class="sub" style="margin-top:8px">${Object.entries(by).map(([c, l]) => { const sc = {}; for (const u of l) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; } return `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''} · ${Object.entries(sc).map(([k, n]) => `<b style="color:${USTATE[k][1]}">●</b> ${n > 1 || l.length > 1 ? n + ' ' : ''}${USTATE[k][0].toLowerCase()}`).join(', ')}`; }).join('<br>')}</div>`;
@@ -496,15 +584,10 @@ function sailTo(us, t) {
   if (!(M.flags[t] & 1)) { UI.notify('Pick a coastal hex', 'info'); return null; }
   const k = G.ctrl[t];
   if (k !== P && !atWar(P, k) && !friendly(P, k)) { UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => { UI.cdTab = 'Diplomacy'; countryDialog(k); }); return null; }
-  let n = 0;
-  for (const u of us) {
-    if (!(M.flags[u.h] & 2)) continue;
-    const d = hexDist(u.h, t) * M.HEX;
-    if (d > 1500) { UI.notify('Too far: sea transport reaches about 1,500 km', 'info'); return null; }
-    u.sail = { to: t, d: Math.ceil(d / 400) + 1, d0: Math.ceil(d / 400) + 1 }; u.path = null; u.ord = null; detach(u); n++;
-  }
-  UI.seaMode = false;
-  UI.notify(`${n} brigade(s) sailing to ${nearPlaceName(t)}`, 'info', t);
+  const plan = Sea.plan(us, t); if (!plan.go.length) { UI.notify(plan.why, 'info'); return null; }
+  for (const x of plan.go) detach(x.u);
+  const n = Sea.send(plan); UI.seaMode = false;
+  UI.notify(`${n} brigade${n > 1 ? 's' : ''} sailing to ${nearPlaceName(t)}: ${plan.km.toLocaleString('en')} km, ${plan.days} days, ${money(plan.cost)}${plan.men ? `, about ${plan.men.toLocaleString('en')} men lost on the way out of the battle` : ''}${plan.stay ? `. ${plan.why}` : ''}`, 'info', t);
   R.sel.clear(); dirtyMap = true; hideCard();
   return true;
 }
@@ -556,6 +639,23 @@ function hexAtScreen(cx, cy) {
   const [wx, wy] = s2w(lx * View.dpr, ly * View.dpr);
   return worldToHex(wx, wy);
 }
+// the brigade box at a place on the screen (below 44 px hex width a box can stand for several hexes)
+function boxAt(cx, cy) {
+  if (!R.boxHits || UI.deal || UI.pickTrain) return null; const [lx, ly] = loc(cx, cy), x = lx * View.dpr, y = ly * View.dpr, m = 4 * View.dpr;
+  const l = R.boxHits.filter(b => x >= b.x0 - m && x <= b.x1 + m && y >= b.y0 - m && y <= b.y1 + m); if (!l.length) return null;
+  const d = b => Math.hypot(x - (b.x0 + b.x1) / 2, y - (b.y0 + b.y1) / 2); return l.reduce((a, b) => d(b) < d(a) ? b : a).b;
+}
+// a tap on a box. True: it was for the box, not for the hex under the finger
+function tapBox(b) {
+  if (!b) return false; const mine = b.c === G.player;
+  if (R.sel.size && !mine) return false;               // with brigades selected the tap is an order to that very hex
+  if (b.hexes.length === 1) { tap(b.h); return true; }
+  if (mine && UI.boxSel) { const all = b.list.every(u => R.sel.has(u.id)); for (const u of b.list) all ? R.sel.delete(u.id) : R.sel.add(u.id); R.selHex = -1; dirtyMap = true; showSel(); return true; }
+  // several stacks: closer, until each has its own box. That is so from 20 px hex width
+  const s = View.s; centerOn(b.h, Math.max(View.s * 1.3, 22 * View.dpr / M.HEX));
+  View.x += b.hexes.reduce((a, h) => a + hx(h) - hx(b.h), 0) / b.hexes.length; View.y += b.hexes.reduce((a, h) => a + hy(h) - hy(b.h), 0) / b.hexes.length; clampView();
+  return View.s > s;
+}
 function setupInput() {
   const c = $('map');
   c.addEventListener('pointerdown', e => {
@@ -564,8 +664,8 @@ function setupInput() {
     ptrs.set(e.pointerId, { x: EX, y: EY });
     if (ptrs.size === 1) {
       const h = hexAtScreen(e.clientX, e.clientY);
-      const onSel = R.sel.size && selUnits().some(u => u.h === h);
-      gesture = { kind: UI.frontArmy ? 'fline' : UI.arrowArmy ? 'arrow' : UI.boxSel ? 'box' : onSel ? 'order' : 'pan', x0: EX, y0: EY, t0: performance.now(), moved: 0, h0: h };
+      const bx = R.sel.size ? boxAt(e.clientX, e.clientY) : null, onSel = R.sel.size && (selUnits().some(u => u.h === h) || !!(bx && bx.list.some(u => R.sel.has(u.id))));
+      gesture = { kind: UI.frontArmy ? 'fline' : UI.arrowArmy ? 'arrow' : UI.boxSel ? 'box' : onSel ? 'order' : 'pan', x0: EX, y0: EY, t0: performance.now(), moved: 0, h0: h, early: Tap.early(e.clientX, e.clientY, true) };
       if (gesture.kind === 'box') R.box = { x0: EX * View.dpr, y0: EY * View.dpr, x1: EX * View.dpr, y1: EY * View.dpr };
       if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); R.fline = [[wx, wy]]; }
       if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow = { x0: wx, y0: wy, x1: wx, y1: wy }; }
@@ -600,6 +700,7 @@ function setupInput() {
     if (!gesture) return;
     if (gesture.kind === 'pinch') { if (ptrs.size === 0) gesture = null; else { const q = [...ptrs.values()][0]; gesture = { kind: 'pan', x0: q.x, y0: q.y, t0: 0, moved: 99 }; } return; }
     const g = gesture; gesture = null;
+    if (g.early && g.moved < 9) { R.box = R.fline = R.arrow = null; R.ovDirty = true; return; }   // a quick second tap after a button
     if (g.kind === 'box') { const b = R.box; R.box = null; R.ovDirty = true; if (g.moved >= 9 && b) { boxSelect(b); return; } }
     if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); UI.frontArmy = 0; if (a) drawnFront(a, pts); return; }
     if (g.kind === 'arrow') {
@@ -612,7 +713,7 @@ function setupInput() {
       UI.notify(`${a.name}: offensive toward ${nearPlaceName(h)}`, 'good', h); R.ovDirty = true; return;
     }
     if (g.kind === 'order' && g.moved > 8) { const h = hexAtScreen(e.clientX, e.clientY); orderTo(h, false); return; }
-    if (g.moved < 9 && performance.now() - g.t0 < 500) { if (!tapLabel(e.clientX, e.clientY)) tap(hexAtScreen(e.clientX, e.clientY)); }
+    if (g.moved < 9 && performance.now() - g.t0 < 500) { if (!tapBox(boxAt(e.clientX, e.clientY)) && !tapLabel(e.clientX, e.clientY)) tap(hexAtScreen(e.clientX, e.clientY)); }
   };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); gesture = null; R.arrow = null; R.path = null; dirtyMap = true; });
   c.addEventListener('wheel', e => { e.preventDefault(); const [lx, ly] = loc(e.clientX, e.clientY); zoomAt(lx * View.dpr, ly * View.dpr, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
@@ -656,15 +757,24 @@ function setSpeed(s) {
   if (UI.paused && Save.savedDay !== G.day && Date.now() - Save.lastLocal > 15000) Save.save({ cloud: false });
   updateTop(); wake();
 }
+// The numbers in the top bar; a tap opens their page. If they do not fit, the brigades go first, then the reserves.
+const STATS = [['brig', 'military', 'Brigades'], ['men', 'military', 'Reserves'], ['stab', 'society', 'Stability'], ['money', 'economy', 'Budget balance a year'], ['war', 'diplomacy', 'Wars']];
+const moneyTop = v => { const a = Math.abs(v), t = a >= 995 ? (a / 1000).toFixed(1) + ' tn' : a >= 9.95 ? Math.round(a) + ' bn' : a >= 0.995 ? a.toFixed(1) + ' bn' : Math.round(a * 1000) + ' m'; return (v < 0 && !/^0 /.test(t) ? '−' : '+') + '$' + t; };
+function topStats(v, col) {
+  const box = $('stats'), s = STATS.map(x => v[x[0]]).join('|') + col + innerWidth; if (s === UI._stats) return; UI._stats = s;
+  // the buttons stay, only their words change: a number that changes under the finger must not swallow the tap
+  if (!box.children.length) { box.innerHTML = STATS.map(([k, go, t]) => `<button class="st ${k}" data-go="${go}" title="${t}">${ICON[k]}<span></span></button>`).join(''); box.onclick = ev => { const b = ev.target.closest('[data-go]'); if (!b) return; if (UI.tab !== b.dataset.go) UI.open(b.dataset.go); $('pbody').scrollTop = 0; }; }
+  STATS.forEach(([k, , t], i) => { const b = box.children[i]; b.style.display = v[k] === '' ? 'none' : ''; b.lastChild.textContent = v[k]; b.setAttribute('aria-label', t + ' ' + v[k]); });
+  box.querySelector('.money').style.color = col;
+  box.className = ''; for (const c of ['nobrig', 'nomen']) if (box.scrollWidth > box.clientWidth) box.classList.add(c);
+}
 function updateTop() {
   if (!G) return;
   $('date').textContent = dateStr(G.day); $('date').classList.toggle('paused', UI.paused);
   const P = G.player, cs = G.cs[P];
-  const n = G.units.filter(u => u.c === P).length, wars = enemiesOf(P).length;
-  const e = G.ec && G.ec[P], so = G.so && G.so[P];
-  const bal = e ? (e.last.balance || 0) / e.gdp * 100 : 0;
-  const s = `<span class="st" title="Brigades">${ICON.brig}${n}</span><span class="st" title="Manpower">${ICON.men}${fmt(cs.mp)}</span>${so ? `<span class="st" title="Stability">${ICON.stab}${Math.round(so.stab)}</span>` : ''}${e ? `<span class="st wide" title="Budget balance" style="color:${bal < -3 ? 'var(--bad)' : bal >= 0 ? 'var(--good)' : 'var(--ink)'}">${ICON.money}${bal >= 0 ? '+' : ''}${bal.toFixed(1)}%</span>` : ''}${wars ? `<span class="st war" title="Wars">${ICON.war}${wars}</span>` : ''}`;
-  if (s !== UI._stats) { UI._stats = s; $('stats').innerHTML = s; }
+  const e = G.ec && G.ec[P], so = G.so && G.so[P], wars = enemiesOf(P).length, bal = e ? e.last.balance || 0 : 0;
+  topStats({ brig: G.units.filter(u => u.c === P).length, men: cs.mp >= 1e6 ? (cs.mp / 1e6).toFixed(1) + 'M' : fmt(cs.mp), stab: so ? Math.round(so.stab) : '', money: e ? moneyTop(bal) : '', war: wars || '' },
+    e && bal / e.gdp < -0.03 ? 'var(--bad)' : bal >= 0 ? 'var(--good)' : '');
   if (UI._pl !== P) { UI._pl = P; $('pflag').style.background = M.countries[P].col; $('pname').textContent = cname(P); }
   drawTray();
 }
@@ -765,7 +875,7 @@ async function boot(hotData) {
   $('load').textContent = '';
   let pick = -1;
   drawStartArt(pick); addEventListener('resize', () => { if ($('start').style.display !== 'none') drawStartArt(pick); });
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawStartArt(pick); R.ovDirty = true; });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawStartArt(pick); R.ovDirty = true; UI._stats = null; updateTop(); });
   let diff = 'normal';
   $('diff').querySelectorAll('button').forEach(b => b.onclick = () => { diff = b.dataset.d; $('diff').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
   setupPicker(i => { pick = i; $('newgame').disabled = false; $('newgame').textContent = `Start as ${M.countries[i].n}`; drawStartArt(pick); });
@@ -790,7 +900,7 @@ function offerSave(best) {
 // back to the start screen: another country, another difficulty, or on with the saved game
 async function toStart() {
   setSpeed(0); UI.close(); hideCard();
-  if (!G.over) await Save.save();
+  const known = SaveWatch.why; if (!G.over) await Save.save(); if (SaveWatch.why && !known) return;   // stay in the game with the warning
   $('start').style.display = ''; drawStartArt(-1); foundSave = null; findSave();
 }
 // our country is gone: lead another one, or start over
@@ -812,8 +922,7 @@ function enterGame(fresh) {
     resize(); addEventListener('resize', () => { resize(); });
     setupInput();
     document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => UI.open(b.dataset.tab));
-    // the tap that opened a page, or one meant for the map when a card pops up, must not press or close anything on it
-    $('modal').addEventListener('click', e => { if (performance.now() - UI.openedAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+    $('modal').addEventListener('click', e => { if (Tap.opening(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
     $('modal').addEventListener('click', e => { if (e.target === $('modal') && !UI.cardOpen) UI.closeDialog(); });
     document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) Snd.play('tap'); }, true);
     $('pclose').onclick = () => UI.close();
@@ -849,7 +958,7 @@ function enterGame(fresh) {
     });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G) Save.save(); Snd.sleep(); } else { lastT = performance.now(); dirtyMap = true; wake(); } });
     for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'input', 'click']) addEventListener(ev, wake, { capture: true, passive: true });
-    addEventListener('resize', wake);
+    addEventListener('resize', () => { updateTop(); wake(); });
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });   // ask the phone not to clear the save
     lastT = performance.now(); wake();
     if (window.claude && window.claude.hot) { try { window.claude.hot.snapshot(() => G ? { raw: serialize() } : {}); } catch (e) { } }
@@ -871,8 +980,8 @@ function enterGame(fresh) {
   } else if (!G.over && /^\d$/.test(Guide.mem() || '')) setTimeout(() => Guide.start(+Guide.mem()), 400);   // the guide was still open when the game was closed
 }
 function openSearch() {
-  UI.dialog(`<h2>Find a place</h2><input id="q" placeholder="City, region or country" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)" autocomplete="off"><div id="res" style="margin-top:8px"></div>`, box => {
-    const q = box.querySelector('#q'), res = box.querySelector('#res');
+  UI.dialog(`<h2>Find a place</h2><input id="q" placeholder="City, region or country" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)" autocomplete="off"><div id="found" style="margin-top:8px"></div>`, box => {
+    const q = box.querySelector('#q'), res = box.querySelector('#found');
     const items = [];
     for (const p of M.places) items.push({ n: p.n, sub: cname(M.country[p.i]), h: p.i, w: p.p });
     M.regions.forEach((r, i) => { let h = -1; for (const j of M.playable) if (M.region[j] === i) { h = j; break; } if (h >= 0) items.push({ n: r.n, sub: 'Region · ' + cname(r.c), h, w: 5e5 }); });

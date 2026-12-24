@@ -103,7 +103,7 @@ const CountryExtra = {
   };
   document.addEventListener('change', ev => {
     const el = ev.target; if (!el.dataset || !el.dataset.line || !G) return;
-    const e = Econ2.ensure(G.player); const l = Object.assign({}, e.lines); l[el.dataset.line] = +el.value; Econ2.setLines(G.player, l); UI.render();
+    Econ2.setLine(G.player, el.dataset.line, +el.value); UI.render();
   });
 })();
 
@@ -116,3 +116,20 @@ const CountryExtra = {
     return h;
   };
 })();
+
+/* ---------------------------------------------------------------- the will to fight: ours and theirs (rules and words: Will in peace.js) */
+const WillUI = {
+  on: c => Will.atWar(c),
+  now: c => Math.round(Will.sum(Will.lines(c))),
+  brief: e => `Will to fight: we ${WillUI.now(G.player)}, they ${WillUI.now(e)}`,
+  html(c) {
+    const own = c === G.player, w = Will.report(c), col = w.will >= WILL.weak ? 'var(--good)' : w.will > WILL.worn ? 'var(--acc)' : 'var(--bad)', open = UI.showWill === c, many = w.start.parts.length > 1;
+    const row = (t, v, c2 = '') => `<div><span>${esc(t)}</span><b style="${c2 && `color:var(--${c2})`}">${c2 || v < 0 ? sgn(v) : v}</b></div>`;
+    return `<div class="will"><div class="wt"><b>${own ? 'Our' : 'Their'} will to fight</b><b style="color:${col}">${w.will}</b></div><div class="meter"><i style="width:${w.will}%;background:${col}"></i></div>
+      <div class="wl"><div><span>${esc(w.start.text)}${many ? ` <button class="link" data-${own ? 'act' : 'a'}="will" data-c="${c}">${open ? 'Hide' : 'Why?'}</button>` : ''}</span><b>${w.start.v}</b></div>
+      ${open && many ? `<div class="wp">${w.start.parts.map(([t, v], i) => row(t, i ? sgn(v) : v)).join('')}</div>` : ''}${w.lines.map(x => row(x.text, x.v, x.v > 0 ? 'good' : 'bad') + (x.sub ? `<div class="wp"><div><span>${esc(x.sub)}</span></div></div>` : '')).join('')}</div>
+      ${w.cut ? `<small>It stays between 0 and 100.</small>` : ''}<small>${own ? 'We are asked to give up when' : 'They give up when'} ${w.line}% of ${own ? 'the' : 'their'} country is lost (now ${w.lost}%).${w.will < WILL.weak ? ` ${own ? 'Our' : 'Their'} brigades fight worse.` : ''}</small>
+      ${w.sign ? `<small><b>${esc(w.sign)}.</b></small>` : ''}</div>`;
+  },
+};
+ACT.will = d => { UI.showWill = UI.showWill === +d.c ? -1 : +d.c; UI.render(); };

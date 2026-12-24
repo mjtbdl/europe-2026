@@ -293,7 +293,7 @@ const World2 = {
 };
 const truceOn = (a, b) => typeof Peace !== 'undefined' && !!Peace.truce(a, b);
 const RANKN = ['great power', 'regional power', 'middle power', 'minor power'];
-const RANKB = ['Great powers get +10 on every deal they propose and +1 stability a month while it lasts.', 'Regional powers get +5 on every deal they propose.', 'Middle powers get no bonus.', 'Minor powers get no bonus, but are seldom seen as a threat.'];
+const RANKB = ['Great powers get +10 on every deal they propose, but not on alliances, and +5 stability while it lasts.', 'Regional powers get +5 on every deal they propose.', 'Middle powers get no bonus.', 'Minor powers get no bonus, but are seldom seen as a threat.'];
 function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
 function aimCard() {
   const P = G.player;
@@ -406,7 +406,7 @@ SPY_DAYS.stir = 50;
   Pol.declare = function (a, b, opts) {
     const cb = Pol.hasCB(a, b);
     // the public does not like a war on a country it likes
-    if (G.pol[a] && G.pol[a].gov !== 'aut' && World2.pub(a, b) > 20) { G.pol[a].legit -= 8; if (G.so[a]) { G.so[a].stab -= 4; G.so[a].warSup -= 10; } }
+    if (G.pol[a] && G.pol[a].gov !== 'aut' && World2.pub(a, b) > 20) { G.pol[a].legit -= 8; if (G.so[a]) { stab(a, -4); G.so[a].warSup = Math.max(0, G.so[a].warSup - 10); } }
     decl(a, b, opts);
     World2.ensure();
     World2.addGrudge(b, a, cb ? 25 : 40); for (const k of Pol.defenders(b)) World2.addGrudge(k, a, 10);

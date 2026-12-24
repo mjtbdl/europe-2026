@@ -107,7 +107,7 @@ const Pol = {
   unionBonus(c) {
     let b = 0;
     for (const B of G.dip.blocs) if (B.kind === 'union' && B.members.includes(c)) { let g = 0; for (const m of B.members) g += G.ec[m] ? G.ec[m].gdp : 0; b = Math.max(b, 0.01 + 0.015 * Math.min(1, g / (this.europeGDP || 1) * 2)); }
-    for (const [a, x] of G.dip.trade) if (a === c || x === c) b += 0.004;
+    const dem = k => G.pol[k] && G.pol[k].gov === 'dem'; for (const [a, x] of G.dip.trade) if (a === c || x === c) b += dem(a) && dem(x) ? 0.006 : 0.004;
     return Math.min(0.04, b);
   },
   recompute() {
@@ -284,7 +284,7 @@ const Pol = {
       if (kind === 'intel') { (G.intel = G.intel || {})[t] = G.day + 120; msg = `Intelligence on ${cname(t)}: ${this.intentOf(t)}. Their army is visible for four months.`; }
       if (kind === 'tech') { const theirs = G.ec[t].tech.filter(x => !e.tech.includes(x) && Econ.available(c, TECHI[x])); if (theirs.length) { const id = theirs[0]; if (e.research === id) e.rp += TECHI[id].cost * 0.5; else e.rpBank = (e.rpBank || 0) + TECHI[id].cost * 0.5; msg = `Agents stole half the research for ${TECHI[id].n} from ${cname(t)}`; } else msg = `${cname(t)} had no technology worth stealing`; }
       if (kind === 'sabotage') { const r = arg ?? M.region[M.countries[t].cap]; for (const h of M.playable) if (M.region[h] === r) { G.hm[h] *= 0.85; if (hex < 0) hex = h; } msg = `Sabotage in ${M.regions[r].n} (${cname(t)}): factories and rail yards burned, output there falls 15%`; }
-      if (kind === 'opp') { const p = G.pol[t]; for (const x of p.parties) x.s += x.g ? -2.5 : 1.5; this.normalise(t); if (G.so) G.so[t].stab -= 5; msg = `${cname(t)}'s opposition gains ground and its stability falls`; }
+      if (kind === 'opp') { const p = G.pol[t]; for (const x of p.parties) x.s += x.g ? -2.5 : 1.5; this.normalise(t); if (G.so) stab(t, -5); msg = `${cname(t)}'s opposition gains ground and its stability falls`; }
       if (kind === 'rebels') { const r = arg ?? M.region[M.countries[t].cap]; if (G.so[t]) (G.so[t].funded = G.so[t].funded || {})[r] = { by: c, until: G.day + 540 }; for (const h of M.playable) if (M.region[h] === r && G.unrest) { G.unrest[h] = Math.min(100, G.unrest[h] + 25); if (hex < 0) hex = h; } msg = `Armed groups we fund are active in ${M.regions[r].n} (${cname(t)}): unrest rises sharply`; }
       if (kind === 'vote') { const p = G.pol[t]; const k = arg ?? 0; if (p.parties[k]) { p.parties[k].s += 5; this.normalise(t); } msg = `Votes in ${cname(t)} shift toward ${p.parties[k] ? p.parties[k].n : 'your choice'} (+5 points)`; }
       if (kind === 'frame') { const m = G.dip.mystery; m.framed.push({ by: c, t, d: G.day }); this.allAddRel(t, -20, k => k !== c); G.dip.cb.push({ c, t, region: -1, until: G.day + 365 }); msg = `The fake evidence worked: Europe now suspects ${cname(t)} of the 2025 sabotage, and you have a reason for war on them for a year`; }
@@ -346,7 +346,7 @@ const Pol = {
     const p = G.pol[c], e = G.ec[c], so = G.so[c]; if (!p || !e || !so) return;
     const lost = enemiesOf(c).some(o => { const w = findWar(c, o); return w && wsFor(w, c) < -20; });
     const won = enemiesOf(c).some(o => { const w = findWar(c, o); return w && wsFor(w, c) > 20; });
-    const drift = (so.stab - 50) / 150 + (e.growth || 0) / 8 - Math.max(0, e.infl - 4) / 30 - (lost ? 0.6 : 0) + (won ? 0.4 : 0);
+    const drift = (so.stab - 50) / 150 + felt(c) / 10 - Math.max(0, e.infl - 4) / 30 - (lost ? 0.6 : 0) + (won ? 0.4 : 0);
     for (const x of p.parties) {
       if (x.g) x.s += drift * (x.s / 30);
       else x.s += -drift * 0.3;
@@ -445,12 +445,6 @@ const Pol = {
       // target countering a ladder against it
       for (const cl of d.claims) if (cl.t === c && cl.step >= 2 && rnd() < 0.15) this.counterClaim(c, cl);
       this.aiWarDecision(c, D);
-    }
-    // AI peace between AIs after long stalemates
-    for (const w of [...G.wars]) {
-      if (w.a === P || w.b === P) continue;
-      const ea = G.cs[w.a].exh, eb = G.cs[w.b].exh;
-      if (G.day - w.start > 365 && Math.min(ea, eb) > 50 && Math.max(ea, eb) > 72 && rnd() < 0.08) { makePeace(w.a, w.b, 'keep'); logMsg(`Ceasefire: ${cname(w.a)} and ${cname(w.b)} freeze the front where it stands`, 'info'); }
     }
   },
   aiWarDecision(c, D) {

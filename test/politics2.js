@@ -17,9 +17,9 @@ const VOTERS = {
 const TRAITS = {
   Hardliner:  'War support rises a little each month; a state of emergency costs less legitimacy.',
   Populist:   'The governing parties gain a little support each month; business is wary.',
-  Technocrat: 'Output and research run a little better.',
+  Technocrat: 'Research +5%; output grows about 0.4 points a year faster.',
   Dealmaker:  'Other governments accept deals at 5 points lower relations.',
-  Reformer:   'Investment programmes cost 10% less; urban professionals approve.',
+  Reformer:   'Investment programmes cost 10% less; urban professionals approve a little more each month, up to +15.',
   Idealist:   'Democracies warm to us a little each month; dictatorships cool.',
 };
 const FAMTRAITS = { nat: ['Hardliner', 'Populist'], cr: ['Dealmaker', 'Technocrat'], lib: ['Technocrat', 'Reformer'], cl: ['Dealmaker', 'Reformer'], left: ['Populist', 'Reformer'], green: ['Idealist', 'Reformer'], reg: ['Dealmaker', 'Idealist'] };
@@ -41,7 +41,7 @@ const FAMACT = {
   rally:   { f: 'nat', n: 'Patriotic rally', d: 'Stability +4, nationalists +8, war support +10; minorities −4.', cool: 240, fn(c, m) { stab(c, 4 * m); grp(c, 5, 8 * m); G.so[c].warSup = Math.min(100, G.so[c].warSup + 10); grp(c, 7, -4); } },
   defence: { f: 'nat', n: 'Defence drive', d: 'Armed forces +8, military budget +0.2 points, brigades train 25% faster for six months.', cool: 365, fn(c, m) { grp(c, 0, 8 * m); G.ec[c].mil += 0.2; Boost.add(c, 'train', 180 * m); } },
   deal:    { f: 'cr', n: 'Business deal', d: 'Business +8, output +0.4%; workers −2.', cool: 300, fn(c, m) { grp(c, 1, 8 * m); G.ec[c].prod *= 1 + 0.004 * m; grp(c, 2, -2); } },
-  order:   { f: 'cr', n: 'Law and order', d: 'Unrest −8 everywhere now; religious conservatives +4; urban professionals −2.', cool: 300, fn(c, m) { for (const h of M.playable) if (G.owner[h] === c) G.unrest[h] = Math.max(0, G.unrest[h] - 8 * m); grp(c, 4, 4); grp(c, 6, -2); } },
+  order:   { f: 'cr', n: 'Law and order', d: 'Unrest −8 everywhere now, fading within two months; religious conservatives +4; urban professionals −2.', cool: 300, fn(c, m) { for (const h of M.playable) if (G.owner[h] === c) G.unrest[h] = Math.max(0, G.unrest[h] - 8 * m); grp(c, 4, 4); grp(c, 6, -2); } },
   summit:  { f: 'lib', n: 'Trade summit', d: 'Relations +6 with every trade partner and +3 with neighbours; business +4.', cool: 300, fn(c, m) { for (const t of G.dip.trade) { const o = t[0] === c ? t[1] : t[1] === c ? t[0] : -1; if (o >= 0) Pol.addRel(c, o, Math.round(6 * m)); } for (const n of Pol.neighbours(c)) Pol.addRel(c, n, 3); grp(c, 1, 4); } },
   open:    { f: 'lib', n: 'Open doors', d: 'Urban professionals +8 and research boosted for a year; nationalists −4.', cool: 365, fn(c, m) { grp(c, 6, 8 * m); Boost.add(c, 'res', 365 * m); grp(c, 5, -4); } },
   pact:    { f: 'cl', n: 'Social pact', d: 'Workers +10, business +3, inflation −0.5 points.', cool: 365, fn(c, m) { grp(c, 2, 10 * m); grp(c, 1, 3); G.ec[c].infl = Math.max(0, G.ec[c].infl - 0.5 * m); } },
@@ -49,7 +49,7 @@ const FAMACT = {
   nation:  { f: 'left', n: 'Nationalise a sector', d: 'Debt −0.5% of GDP from state profits, workers +12; business −15, output −0.5%.', cool: 540, fn(c, m) { earn(c, 0.005 * m); grp(c, 2, 12 * m); grp(c, 1, -15); G.ec[c].prod *= 0.995; } },
   prices:  { f: 'left', n: 'Price controls', d: 'Inflation −2 points, workers +4; business −6, farmers −3.', cool: 365, fn(c, m) { G.ec[c].infl = Math.max(0, G.ec[c].infl - 2 * m); grp(c, 2, 4); grp(c, 1, -6); grp(c, 3, -3); } },
   greenx:  { f: 'green', n: 'Green transition', d: 'Costs 0.3% of GDP; domestic energy +4% of demand for good, urban professionals +6; business −4.', cool: 540, fn(c, m) { spend(c, 0.003); G.ec[c].eBoost = (G.ec[c].eBoost || 0) + 0.04 * m; grp(c, 6, 6); grp(c, 1, -4); } },
-  devo:    { f: 'reg', n: 'Devolution', d: 'Unrest −10 in regions with minorities, minorities +10; nationalists −6.', cool: 540, fn(c, m) { const nat = natCul(c); for (const h of M.playable) if (G.owner[h] === c && M.cul1[h] !== nat) G.unrest[h] = Math.max(0, G.unrest[h] - 10 * m); grp(c, 7, 10 * m); grp(c, 5, -6); } },
+  devo:    { f: 'reg', n: 'Devolution', d: 'Unrest −10 where minorities live, fading within two months; minorities +10; nationalists −6.', cool: 540, fn(c, m) { const nat = natCul(c); for (const h of M.playable) if (G.owner[h] === c && M.cul1[h] !== nat) G.unrest[h] = Math.max(0, G.unrest[h] - 10 * m); grp(c, 7, 10 * m); grp(c, 5, -6); } },
 };
 
 const Boost = {
@@ -121,6 +121,7 @@ const Parties = {
       if (this.has(c, 'Hardliner')) { so.warSup = Math.min(80, so.warSup + 0.3); if (so.ohal > 0) p.legit = Math.min(100, p.legit + 0.5); }
       if (this.has(c, 'Populist') && p.gov !== 'aut') { for (const x of p.parties) if (x.g) x.s += 0.15; Pol.normalise(c); if (so.grp[1] > -30) grp(c, 1, -0.2); }
       if (this.has(c, 'Technocrat')) e.prod *= 1.0003;
+      if (this.has(c, 'Reformer') && so.grp[6] < 15) grp(c, 6, 0.2);
       if (this.has(c, 'Idealist') && rnd() < 0.3) { demRel(c, 1); Pol.allAddRel(c, -1, k => G.pol[k] && G.pol[k].gov === 'aut'); }
       // a big majority makes the government more confident
       if (this.majority(c)) p.legit = Math.min(100, p.legit + 0.3);
@@ -138,7 +139,7 @@ const Parties = {
   },
   crisis(c) {
     const e = G.ec[c], so = G.so[c]; let x = 0;
-    if (e.infl > 6) x += (e.infl - 6) / 5; if ((e.growth || 0) < 0) x += -(e.growth || 0) / 2;
+    if (e.infl > 6) x += (e.infl - 6) / 5; if (felt(c) < 0) x += -felt(c) / 2;
     if (so.peaceShame > G.day) x += 0.8; if (G.dip.tension > 70) x += (G.dip.tension - 70) / 30;
     if (so.refugees > G.day) x += 0.5; if (so.stab < 35) x += 0.5;
     return x;
@@ -242,7 +243,7 @@ const GOALSRC = {
   group: [['army', 'milspend'], ['taxcut', 'market', 'growth'], ['welfare', 'invest'], ['market', 'invest'], ['calm', 'order'], ['army', 'claim', 'take'], ['science', 'friend'], ['rights']],
   sit: ['calm', 'order', 'budget', 'eyes', 'truth', 'bloc', 'election', 'hold', 'take', 'friend', 'growth'],
 };
-const GROUPBONUS = ['brigades train 25% faster for a year', 'output +0.5%', 'stability +3', 'stability +2', 'legitimacy +4', 'war support +8', 'research faster for a year', 'unrest −5 everywhere'];
+const GROUPBONUS = ['brigades train 25% faster for a year', 'output +0.5%', 'stability +3', 'stability +2', 'legitimacy +4', 'war support +8', 'research faster for a year', 'unrest −5 everywhere, fading within a month'];
 (function () {
   const tick = Goals.tick.bind(Goals);
   Goals.pick = function (src, grpK) {

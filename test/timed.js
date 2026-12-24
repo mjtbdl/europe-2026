@@ -4,6 +4,14 @@
    Neither touches G.hm or prod: when the loss is over, output is what it would have been. */
 'use strict';
 
+// what the Journal says when a loss of ours is over
+const LOSSEND = {
+  reserves: () => 'A year after the reserves were called up, output is back to normal',
+  sabotage: x => `The damage of the sabotage in ${M.regions[x.r].n} is repaired: output there is back to normal`,
+  strike: () => 'The general strike is over: output is back to normal',
+  blackout: () => 'The blackouts are over: output is back to normal',
+  flu: () => 'Schools and large events are open again: output is back to normal',
+};
 const Timed = {
   load() { if (!Array.isArray(G.timed)) G.timed = []; },
   // k: what ('sabotage'), c: the country that loses, v: size (-0.15 is output -15%), days: how long.
@@ -16,14 +24,19 @@ const Timed = {
   find(k, c, where = {}) { return G.timed.find(x => x.k === k && x.c === c && (x.r ?? -1) === (where.r ?? -1) && (x.d ?? -1) === (where.d ?? -1)); },
   // over before its time
   end(k, c, where = {}) { const x = this.find(k, c, where); if (x) G.timed = G.timed.filter(y => y !== x); return !!x; },
+  // a loss counts until its date, but at least on one 1st of a month
+  live(x) { return x.until > G.day || !x.n; },
   covers(x, h) { return G.ctrl[h] === x.c && (x.r != null ? M.region[h] === x.r : x.d != null ? M.district[h] === x.d : true); },
   // the losses with a date in one hex, for the hex card. Losses of the whole country are not in it
-  at(h) { return G.timed.filter(x => (x.r != null || x.d != null) && this.covers(x, h)); },
+  at(h) { return G.timed.filter(x => (x.r != null || x.d != null) && this.live(x) && this.covers(x, h)); },
   // what the whole country keeps of its output, 1 = everything
-  country(c) { let f = 1; for (const x of G.timed) if (x.c === c && x.r == null && x.d == null) f *= 1 + x.v; return f; },
+  country(c) { let f = 1; for (const x of G.timed) if (x.c === c && x.r == null && x.d == null && this.live(x)) f *= 1 + x.v; return f; },
   // right after output was worked out on the 1st: a loss goes when its date is over and it has counted at least once,
   // so a loss of 30 days can never slip through between two months
-  monthly() { for (const x of G.timed) x.n++; G.timed = G.timed.filter(x => G.ec[x.c] && (x.until > G.day || !x.n)); },
+  monthly() {
+    for (const x of G.timed) { x.n++; if (x.c === G.player && !this.live(x) && LOSSEND[x.k]) logMsg(LOSSEND[x.k](x), 'good'); }
+    G.timed = G.timed.filter(x => G.ec[x.c] && this.live(x));
+  },
 };
 
 const Dmg = {
@@ -38,7 +51,7 @@ const Dmg = {
 
 // what each hex keeps of its output after both kinds of loss (1 = everything), or null when nothing is lost anywhere
 function lossMap() {
-  const local = G.timed.filter(x => x.r != null || x.d != null), dmg = Object.keys(G.dmg);
+  const local = G.timed.filter(x => (x.r != null || x.d != null) && Timed.live(x)), dmg = Object.keys(G.dmg);
   if (!local.length && !dmg.length) return null;
   const m = new Float32Array(M.N).fill(1);
   for (const x of local) for (const h of landLists('ctrl').l[x.c] || []) if (x.r != null ? M.region[h] === x.r : M.district[h] === x.d) m[h] *= 1 + x.v;

@@ -113,7 +113,7 @@ Object.assign(Pol, {
       const whole = claimScope(cl) === 'country';
       for (const h of hs) { G.owner[h] = cl.c; G.ctrl[h] = cl.c; G.integ[h] = 45; if (G.unrest) G.unrest[h] = Math.max(0, G.unrest[h] - 20); }
       rebuildIndex();
-      for (const u of G.units) if (u.c === cl.t && G.ctrl[u.h] !== cl.t) { const h = nearestOwn(cl.t, u.h); if (h >= 0) { u.h = h; u.ord = null; u.path = null; } }
+      for (const u of G.units) if (u.c === cl.t && G.ctrl[u.h] !== cl.t) { const h = nearestOwn(cl.t, u.h); if (h >= 0) { moveUnit(u, h); u.ord = null; u.path = null; } }
       this.addRel(cl.c, cl.t, -20, -10); demRel(cl.c, 3); dirtyMap = true;
       if (whole && G.wars) for (const w of [...G.wars]) if (w.a === cl.t || w.b === cl.t) G.wars = G.wars.filter(x => x !== w);
       logMsg(`${claimName(cl)} votes ${Math.round(v)}% to join ${cname(cl.c)}. ${cname(cl.t)} accepts the result and the land changes hands.`, cl.c === G.player ? 'good' : cl.t === G.player ? 'bad' : 'info', hs[0]);
@@ -147,7 +147,7 @@ Object.assign(Pol, {
     if (i < 0) return { ok: false, why: 'The breakaway failed to organise' };
     for (const h of hs) { G.owner[h] = i; G.ctrl[h] = i; G.integ[h] = 60; G.unrest[h] = Math.max(0, G.unrest[h] - 30); }
     rebuildIndex();
-    for (const u of G.units) if (u.c === cl.t && G.ctrl[u.h] === i) { const h = nearestOwn(cl.t, u.h); if (h >= 0) { u.h = h; u.ord = null; u.path = null; } }
+    for (const u of G.units) if (u.c === cl.t && G.ctrl[u.h] === i) { const h = nearestOwn(cl.t, u.h); if (h >= 0) { moveUnit(u, h); u.ord = null; u.path = null; } }
     const n = Math.max(1, Math.min(5, Math.round(hs.length / 4)));
     for (let k = 0; k < n; k++) addUnit(i, 'infantry', hs[k % hs.length], { men: 3500, org: 0.85, exp: 0.15 });
     G.cs[i].mp = 15000;

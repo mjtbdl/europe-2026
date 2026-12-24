@@ -6,17 +6,21 @@ let LOCALMOD = null;   // per-hex change to the unrest target, rebuilt every unr
 
 const LOCAL = {
   police:     { n: 'Police patrols', scope: 'district', days: 90, cost: 0.00004, unrest: -12, d: 'More police on the streets for three months. Unrest target −12 in the district.' },
-  curfew:     { n: 'Curfew', scope: 'district', days: 30, unrest: -24, d: 'A month of curfew. Unrest target −24, but output there falls 3% and urban professionals −3.', start(c, a) { grp(c, 6, -3); for (const h of Local.hexes(c, 'district', a)) G.hm[h] *= 0.97; } },
-  talks:      { n: 'Talks with local leaders', scope: 'region', days: 45, once: true, cool: 180, d: 'Six weeks of talks. When they end, unrest −15 across the region; minorities +4, nationalists −2.',
-    done(c, r) { regionUnrestAdd(c, r, -15); grp(c, 7, 4); grp(c, 5, -2); } },
-  arrests:    { n: 'Arrest the agitators', scope: 'region', days: 10, once: true, cool: 120, d: 'Fast: unrest −12 at once. A third of the time it backfires and anger grows for months. Legitimacy −3; democracies notice.',
-    done(c, r) { regionUnrestAdd(c, r, -12); G.pol[c].legit -= 3; demRel(c, -2); if (rnd() < 0.35) { Local.add(c, 'backlash', 'region', r); if (c === G.player) UI.notify(`The arrests in ${M.regions[r].n} backfired: protests grow`, 'bad'); } } },
+  curfew:     { n: 'Curfew', scope: 'district', days: 30, unrest: -24, d: 'A month of curfew. Unrest −10 at once and its target −24, but output there −10% while it lasts; urban professionals −3.',
+    start(c, a) { grp(c, 6, -3); for (const h of Local.hexes(c, 'district', a)) G.unrest[h] = Math.max(0, G.unrest[h] - 10); Timed.add('curfew', c, -0.1, 30, { d: a }); } },
+  talks:      { n: 'Talks with local leaders', scope: 'region', days: 45, once: true, cool: 180, d: 'Six weeks of talks. When they end, unrest −15 across the region, and its target stays 10 lower for a year; minorities +4, nationalists −2.',
+    done(c, r) { regionUnrestAdd(c, r, -15); Local.hold(c, 'settled', r); grp(c, 7, 4); grp(c, 5, -2); } },
+  arrests:    { n: 'Arrest the agitators', scope: 'region', days: 10, once: true, cool: 120, get d() { return `Fast: unrest −12 at once, and its target 8 lower for four months. A third of the time it backfires: the target is 12 higher instead. Legitimacy −${harsh(G.player) ? 1 : 3}; democracies notice.`; },
+    done(c, r) { regionUnrestAdd(c, r, -12); G.pol[c].legit -= harsh(c) ? 1 : 3; demRel(c, -2); if (rnd() < 0.35) { Local.hold(c, 'backlash', r); if (c === G.player) UI.notify(`The arrests in ${M.regions[r].n} backfired: protests grow`, 'bad'); } else Local.hold(c, 'cowed', r); } },
+  // what stays for a while after talks and arrests
+  settled:    { n: 'Calm after talks', scope: 'region', days: 365, unrest: -10, hidden: true },
+  cowed:      { n: 'Quiet after arrests', scope: 'region', days: 120, unrest: -8, hidden: true },
   backlash:   { n: 'Backlash after arrests', scope: 'region', days: 120, unrest: 12, hidden: true },
-  schools:    { n: 'Minority-language schools', scope: 'region', minority: true, days: 365, cost: 0.0001, unrest: -6, integ: 0.6, d: 'A year of schools in their language. Unrest target −6, integration grows faster; minorities +5, nationalists −3.', start(c) { grp(c, 7, 5); grp(c, 5, -3); } },
+  schools:    { n: 'Minority-language schools', scope: 'region', minority: true, days: 365, cost: 0.0001, unrest: -6, integ: 0.6, d: 'A year of schools in their language. Unrest target −6, integration +7 over the year; minorities +5, nationalists −3.', start(c) { grp(c, 7, 5); grp(c, 5, -3); } },
   autonomy:   { n: 'Regional autonomy', scope: 'region', minority: true, perm: true, unrest: -15, d: 'Their own regional government. Unrest target −15 for good; minorities +10, nationalists −10. Can be revoked, at a price.', start(c) { grp(c, 7, 10); grp(c, 5, -10); } },
-  bilingual:  { n: 'Bilingual integration', scope: 'region', minority: true, days: 730, cost: 0.0001, unrest: 2, shift: 0.6, d: 'Two years of bilingual schools and media. Our culture slowly gains ground; a little unrest; minorities −2.', start(c) { grp(c, 7, -2); } },
-  assimilate: { n: 'Forced assimilation', scope: 'region', minority: true, days: 730, unrest: 16, shift: 2.5, d: 'Ban their language in schools and offices for two years. Our culture gains ground fast, but unrest soars. Minorities −20, nationalists +8, legitimacy −4, democracies −8.', start(c) { grp(c, 7, -20); grp(c, 5, 8); G.pol[c].legit -= 4; demRel(c, -8); } },
-  resettle:   { n: 'Resettlement incentives', scope: 'region', days: 730, cost: 0.0008, unrest: 5, shift: 1.2, d: 'Pay our people to move there for two years. Our culture gains ground; some unrest; minorities −6, nationalists +4.', start(c) { grp(c, 7, -6); grp(c, 5, 4); } },
+  bilingual:  { n: 'Bilingual integration', scope: 'region', minority: true, days: 730, cost: 0.0001, unrest: 2, shift: 0.6, d: 'Two years of bilingual schools and media. Our culture gains about 14 points; unrest target +2, minorities −2. Costs 0.01% of GDP a year.', start(c) { grp(c, 7, -2); } },
+  assimilate: { n: 'Forced assimilation', scope: 'region', minority: true, days: 730, unrest: 16, shift: 2.5, d: 'Ban their language in schools and offices for two years. Our culture gains about 60 points, but unrest target +16. Minorities −20, nationalists +8, legitimacy −4, democracies −8.', start(c) { grp(c, 7, -20); grp(c, 5, 8); G.pol[c].legit -= 4; demRel(c, -8); } },
+  resettle:   { n: 'Resettlement incentives', scope: 'region', days: 730, cost: 0.0004, unrest: 5, shift: 1.8, d: 'Pay our people to move there for two years. Our culture gains about 43 points; unrest target +5, minorities −6, nationalists +4. Costs 0.04% of GDP a year.', start(c) { grp(c, 7, -6); grp(c, 5, 4); } },
 };
 
 const Local = {
@@ -36,6 +40,8 @@ const Local = {
   },
   hexes(c, scope, area) { return ownHexes(c).filter(h => G.owner[h] === c && (scope === 'district' ? M.district[h] === area : M.region[h] === area)); },
   minority(c, r) { const nat = natCul(c); const hs = this.hexes(c, 'region', r); if (!hs.length) return 0; return hs.filter(h => M.cul1[h] !== nat || (M.cul2[h] !== nat && M.csh[h] < 90)).length / hs.length; },
+  // calm or anger that lasts after a measure. The same again in the same place starts its time again
+  hold(c, kind, r) { const m = this.active(c, kind, r); if (m) m.until = G.day + LOCAL[kind].days; else this.add(c, kind, 'region', r); },
   active(c, kind, area) { return (G.local || []).find(m => m.c === c && m.k === kind && m.a === area); },
   add(c, kind, scope, area) {
     this.ensure(); const L = LOCAL[kind];
@@ -63,28 +69,36 @@ const Local = {
   },
   revoke(c, r) {
     G.local = G.local.filter(m => !(m.c === c && m.k === 'autonomy' && m.a === r)); delete G.auton[c + ':' + r];
-    grp(c, 7, -15); grp(c, 5, 8); regionUnrestAdd(c, r, 20); this.add(c, 'backlash', 'region', r);
+    grp(c, 7, -15); grp(c, 5, 8); regionUnrestAdd(c, r, 20); this.hold(c, 'backlash', r);
   },
-  // the change to each hex's unrest target
-  build() {
+  // measures end on their last day
+  expire() {
     this.ensure();
-    const m = LOCALMOD = new Int8Array(M.N);
+    const ended = G.local.filter(x => x.until <= G.day); if (!ended.length) return;
+    G.local = G.local.filter(x => x.until > G.day);
+    for (const x of ended) if (x.c === G.player && !LOCAL[x.k].hidden) UI.notify(`${LOCAL[x.k].n} in ${x.s === 'district' ? (M.districts[x.a] || { n: '' }).n + ' district' : M.regions[x.a].n} has ended`, 'info');
+  },
+  build() { this.expire(); LOCALMOD = this.mods(); },
+  // the change to each hex's unrest target. Only reads and answers
+  mods() {
+    const m = new Int8Array(M.N);
     for (const x of G.local) { const L = LOCAL[x.k]; if (!L.unrest) continue; for (const h of ownHexes(x.c)) if (G.owner[h] === x.c && (x.s === 'district' ? M.district[h] === x.a : M.region[h] === x.a)) m[h] = Math.max(-60, Math.min(60, m[h] + L.unrest)); }
+    // checks at the border
+    for (let c = 0; c < NC(); c++) if (G.ec && G.ec[c] && G.ec[c].bchk > G.day) for (const h of borderHexes(landLists('owner'), c)) m[h] -= 5;
     // brigades standing in a place calm it, a little around it too
     for (const u of G.units) { if (u.sail || G.owner[u.h] !== u.c) continue; m[u.h] -= 10; for (let q = 0; q < 6; q++) { const j = M.nb[u.h * 6 + q]; if (j >= 0 && G.owner[j] === u.c && m[j] > -30) m[j] -= 4; } }
+    return m;
   },
   monthly() {
-    this.ensure();
+    this.expire();
     for (const x of G.local) {
       const L = LOCAL[x.k]; const e = G.ec[x.c]; if (!e) continue;
       if (L.cost) e.debt += e.gdp * L.cost / 12;
       const hs = this.hexes(x.c, x.s, x.a);
-      if (L.shift) { const nat = natCul(x.c); for (const h of hs) if (M.cul1[h] !== nat || M.csh[h] < 100) this.shift(h, nat, L.shift); }
-      if (L.integ) for (const h of hs) G.integ[h] = Math.min(100, G.integ[h] + L.integ);
+      const sh = L.shift ? part(L.shift) : 0;   // shares are whole numbers
+      if (sh) { const nat = natCul(x.c); for (const h of hs) if (M.cul1[h] !== nat || M.csh[h] < 100) this.shift(h, nat, sh); }
+      if (L.integ) for (const h of hs) G.integ[h] = Math.min(100, G.integ[h] + part(L.integ));
     }
-    const ended = G.local.filter(x => x.until <= G.day);
-    G.local = G.local.filter(x => x.until > G.day);
-    for (const x of ended) if (x.c === G.player && !LOCAL[x.k].hidden) UI.notify(`${LOCAL[x.k].n} in ${x.s === 'district' ? (M.districts[x.a] || { n: '' }).n + ' district' : M.regions[x.a].n} has ended`, 'info');
     // AI governments use the same tools where unrest runs high
     for (let c = 0; c < NC(); c++) {
       if (c === G.player || !G.ec[c] || rnd() > 0.25) continue;
@@ -125,9 +139,9 @@ function localDialog(h) {
   const draw = flash => {
     let s = `<h2>Local measures</h2><p class="muted" style="font-size:13px;margin-bottom:6px">${esc(dn)} district: unrest ${avg('district', dd)} · ${esc(rn)}: unrest ${avg('region', r)}, minorities ${Math.round(Local.minority(P, r) * 100)}% of hexes. Brigades standing in a place also calm it.</p>`;
     if (flash) s += `<div class="flash ${flash.k}">${esc(flash.t)}</div>`;
-    const act = G.local.filter(m => m.c === P && !LOCAL[m.k].hidden && ((m.s === 'district' && m.a === dd) || (m.s === 'region' && m.a === r)));
+    const act = G.local.filter(m => m.c === P && m.until > G.day && ((m.s === 'district' && m.a === dd) || (m.s === 'region' && m.a === r)));
     const run = Ops.mine(o => o.k === 'local' && o.a === r);
-    if (act.length || run.length) { s += `<h3 class="dh">In force</h3>`; for (const m of act) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[m.k].n)}</b><small>${LOCAL[m.k].perm ? 'Permanent' : `${m.until - G.day} days left`}</small></div>${m.k === 'autonomy' ? `<button data-l="revoke">Revoke</button>` : ''}</div>`; for (const o of run) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[o.lk].n)}</b><small>${Ops.left(o)} days left</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`; }
+    if (act.length || run.length) { s += `<h3 class="dh">In force</h3>`; for (const m of act) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[m.k].n)}</b><small>Unrest target ${LOCAL[m.k].unrest > 0 ? '+' : '−'}${Math.abs(LOCAL[m.k].unrest)} · ${LOCAL[m.k].perm ? 'permanent' : `${m.until - G.day} days left`}</small></div>${m.k === 'autonomy' ? `<button data-l="revoke">Revoke</button>` : ''}</div>`; for (const o of run) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[o.lk].n)}</b><small>${Ops.left(o)} days left</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`; }
     const sec = (title, list, sc, a) => { s += `<h3 class="dh">${esc(title)}</h3>`; for (const k of list) { const L = LOCAL[k]; const ok = Local.can(P, k, sc, a); if (!ok.ok && ok.why === 'In force') continue; s += `<div class="row"><div class="grow"><b>${esc(L.n)}</b><small>${esc(L.d)}${ok.ok ? '' : ' · ' + esc(ok.why)}${ok.note ? ' · ' + esc(ok.note) : ''}</small></div><button data-l="${k}" data-s="${sc}" ${ok.ok ? '' : 'disabled'}>${ok.ok ? 'Start' : 'No'}</button></div>`; } };
     sec(`${dn} district`, ['police', 'curfew'], 'district', dd);
     sec(`${rn}: calm it`, ['talks', 'arrests', 'schools', 'autonomy'], 'region', r);

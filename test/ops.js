@@ -113,8 +113,8 @@ const Ops = {
     }
     if (o.k === 'law') {
       const ok = Soc.canChangeLaw(c, o.to);
-      if (ok.ok) { Soc.setLaw(c, o.to); this.say(o, `Parliament approved: ${LAWS[o.to].n}`, 'good'); }
-      else { if (G.so[c]) G.so[c].stab -= 2; this.say(o, `Parliament rejected ${LAWS[o.to].n}: ${ok.why}`, 'bad'); }
+      if (ok.ok) { const men = Soc.lawText(c, o.to); Soc.setLaw(c, o.to); this.say(o, `Parliament approved: ${LAWS[o.to].n}${men ? '. ' + men : ''}`, 'good'); }
+      else { if (G.so[c]) stab(c, -2); this.say(o, `Parliament rejected ${LAWS[o.to].n}: ${ok.why}`, 'bad'); }
       return;
     }
     if (o.k === 'merc') {

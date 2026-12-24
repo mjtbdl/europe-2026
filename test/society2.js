@@ -55,8 +55,8 @@ const Society2 = {
       for (const k of Pol.neighbours(gov)) {
         if (k === P || k >= NC() || !G.ec[k] || rnd() > 0.05) continue;
         const r = Pol.rel(k, gov);
-        if (r < -25 && !G.dip.aid.some(a => a.f === k && a.t === reb)) { G.dip.aid.push({ f: k, t: reb, amt: Math.round(G.ec[k].gdp * 0.001 * 100) / 100 }); for (const v of G.units) if (v.c === reb) v.org = Math.min(typeOf(v).org, v.org + typeOf(v).org * 0.05); logMsg(`${cname(k)} sends money and weapons to ${cname(reb)}`, gov === P ? 'bad' : 'info'); }
-        if (r > 30 && !G.dip.aid.some(a => a.f === k && a.t === gov)) { G.dip.aid.push({ f: k, t: gov, amt: Math.round(G.ec[k].gdp * 0.001 * 100) / 100 }); logMsg(`${cname(k)} backs the government of ${cname(gov)}`, 'info'); }
+        if (r < -25 && !G.dip.aid.some(a => a.f === k && a.t === reb)) { G.dip.aid.push({ f: k, t: reb, amt: Econ.aid(k) }); for (const v of G.units) if (v.c === reb) v.org = Math.min(typeOf(v).org, v.org + typeOf(v).org * 0.05); logMsg(`${cname(k)} sends money and weapons to ${cname(reb)}`, gov === P ? 'bad' : 'info'); }
+        if (r > 30 && !G.dip.aid.some(a => a.f === k && a.t === gov)) { G.dip.aid.push({ f: k, t: gov, amt: Econ.aid(k) }); logMsg(`${cname(k)} backs the government of ${cname(gov)}`, 'info'); }
       }
       // an opposition that takes the capital takes the state, and changes its regime
       if (w.civil && gov !== P && G.ctrl[M.countries[gov].cap] === reb) this.oppositionWins(gov, reb);

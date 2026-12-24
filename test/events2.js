@@ -19,7 +19,7 @@ EVENTS.push(
   { id: 'schengen', kind: 'diplomacy', oncePerGame: true, w: c => exEU(c) && G.day > 60 ? 0.5 : 0, cd: 365 * 30,
     make: c => ({ title: 'Border posts return', text: 'Lorries queue at borders that had been open for decades. Our neighbours propose keeping our crossings open by treaty.',
       options: [{ label: 'Keep our borders open', effect: 'Relations +6 with neighbours, business +4; nationalists −5.', fn: () => { for (const n of nbs(c)) Pol.addRel(c, n, 6); grp(c, 1, 4); grp(c, 5, -5); } },
-        { label: 'Bring back checks', effect: 'Nationalists +6, unrest falls a little near borders; output −0.3%.', fn: () => { grp(c, 5, 6); G.ec[c].prod *= 0.997; } }] }) },
+        { label: 'Bring back checks', effect: 'Nationalists +6; unrest target −5 along our borders for two years; output −0.3%.', fn: () => { grp(c, 5, 6); G.ec[c].bchk = G.day + 730; G.ec[c].prod *= 0.997; } }] }) },
   { id: 'eulaw', kind: 'politics', oncePerGame: true, w: c => exEU(c) && G.day > 90 ? 0.4 : 0, cd: 365 * 30,
     make: c => ({ title: 'Thousands of laws without a union', text: 'Most of our rules were written in Brussels. Parliament must decide what to do with them.',
       options: [{ label: 'Keep the old union rules', effect: 'Business +6, urban professionals +4; nationalists −6.', fn: () => { grp(c, 1, 6); grp(c, 6, 4); grp(c, 5, -6); } },
@@ -30,7 +30,7 @@ EVENTS.push(
         { label: 'Refuse to pay', effect: 'Interest rates +1 point; former members −6.', fn: () => { G.ec[c].rate += 1; for (let k = 0; k < NC(); k++) if (k !== c && exEU(k)) Pol.addRel(c, k, -6); } }] }) },
   { id: 'natobase', kind: 'war', oncePerGame: true, w: c => exNATO(c) && !isA(c, ['USA']) && G.day > 30 ? 0.5 : 0, cd: 365 * 30,
     make: c => ({ title: 'An empty alliance base', text: 'The old alliance headquarters and depots on our soil stand empty, full of fuel, spare parts and radar equipment.',
-      options: [{ label: 'Take it over for our army', effect: 'Equipment +5%, armed forces +5; costs 0.1% of GDP a year in upkeep for a while.', fn: () => { G.ec[c].equip = Math.min(1.3, G.ec[c].equip + 0.05); grp(c, 0, 5); spend(c, 0.001); } },
+      options: [{ label: 'Take it over for our army', effect: 'Equipment +5% for five years, armed forces +5; costs 0.1% of GDP a year.', fn: () => { const e = G.ec[c]; e.base = 60; e.equip = Math.max(e.equip, Math.min(1.15 + (e.lineEq || 0), e.equip + 0.05)); grp(c, 0, 5); } },
         { label: 'Lease it to a great power', effect: 'Debt −0.2% of GDP; relations +10 with the strongest country that wants it.', fn: () => { earn(c, 0.002); let best = -1, bp = -1; for (let k = 0; k < NC(); k++) if (k !== c && G.ec[k] && Pol.rel(c, k) > 0 && Pol.power(k) > bp) { bp = Pol.power(k); best = k; } if (best >= 0) Pol.addRel(c, best, 10); } }] }) },
   { id: 'article5', kind: 'diplomacy', oncePerGame: true, w: c => exNATO(c) && G.day > 120 && enemiesOf(c).length === 0 ? 0.35 : 0, cd: 365 * 30,
     make: c => { let best = -1, br = 20; for (let k = 0; k < NC(); k++) if (k !== c && exNATO(k) && G.ec[k] && !Pol.allied(c, k) && Pol.rel(c, k) > br) { br = Pol.rel(c, k); best = k; } if (best < 0) return null;
