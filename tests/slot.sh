@@ -2,6 +2,10 @@
 # slot.sh COMMAND...   waits for one of the two places for heavy work on this machine, then runs the command.
 # With NOLOCK=1 it runs at once.
 if [ -z "$NOLOCK" ]; then
-  while :; do for n in 1 2; do exec 9>"/tmp/heavy.lock$n"; flock -n 9 && break 2; done; sleep 0.5; done
+  while :; do
+    for n in 1 2; do exec 9>"/tmp/heavy.lock$n"; flock -n 9 && break 2; done
+    # both taken: stand in the queue of one of them for a moment, otherwise a waiting flock always comes first
+    exec 9>"/tmp/heavy.lock$((RANDOM % 2 + 1))"; flock -w 3 9 && break
+  done
 fi
 exec "$@"
