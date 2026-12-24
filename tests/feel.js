@@ -5,12 +5,12 @@ const cards=[], toasts=[];
 global.UI={notify(t,k){toasts.push([A.G().day,k,t])},autoPause(){},eventCard(ev){cards.push([A.G().day,ev.kind,ev.title,ev.options.map(o=>o.label).join(' / ')]); try{ev.options[Math.floor(Math.random()*ev.options.length)].fn()}catch(e){console.log('evfail',ev.title,e.stack)}},onLog(){},refreshSaveState(){}};
 global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 global.fetch=async(u)=>({ok:true,text:async()=>fs.readFileSync(GAME+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(GAME+'/'+u,'utf8'))});
-const files=['core.js','world.js','names.js','sim.js','ai.js','econ.js','politics.js','society.js','events.js','ops.js','claims.js','local.js','world2.js','politics2.js','regimes.js','society2.js','military2.js','economy2.js','events2.js','peace.js','nation.js','passage.js'];
+const files=require('./lib.js').files(GAME);
 vm.runInThisContext(files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join('\n')+';global.A={loadMap,loadWorld,newGame,tickDay,cidx,G:()=>G,M,serialize,deserialize,afterLoad,Pol,Econ,Soc,Ops,Goals,GOALS,SPY_ACTS};');
 (async()=>{
   await A.loadMap(); await A.loadWorld();
   const a3=process.argv[2]||'DEU', days=+(process.argv[3]||365);
-  A.newGame(a3,'normal'); const G=A.G(), P=G.player, cidx=A.cidx;
+  A.newGame(a3,'normal',2026); const G=A.G(), P=G.player, cidx=A.cidx;
   const t0=Date.now();
   for(let d=1; d<=days; d++){
     A.tickDay();

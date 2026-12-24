@@ -1,3 +1,4 @@
+from screen import PORT, SEED  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 import asyncio, subprocess, time
@@ -8,14 +9,14 @@ async def swipe(cdp, x0, y0, x1, y1, steps=12):
         await cdp.send('Input.dispatchTouchEvent', {'type':'touchMove','touchPoints':[{'x':x0+(x1-x0)*i/steps,'y':y0+(y1-y0)*i/steps}]}); await asyncio.sleep(0.016)
     await cdp.send('Input.dispatchTouchEvent', {'type':'touchEnd','touchPoints':[]})
 async def main():
-    srv = subprocess.Popen(['python3','-m','http.server','8784'], cwd=GAME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+    srv = subprocess.Popen(['python3','-m','http.server',PORT], cwd=GAME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         for vw,vh,tag in [(750,312,'land'),(390,844,'port')]:
             ctx = await b.new_context(viewport={'width':vw,'height':vh}, device_scale_factor=2, has_touch=True, is_mobile=True)
-            pg = await ctx.new_page(); cdp = await ctx.new_cdp_session(pg); errs=[]
+            pg = await ctx.new_page(); await pg.add_init_script(SEED); cdp = await ctx.new_cdp_session(pg); errs=[]
             pg.on('pageerror', lambda e: errs.append(str(e)))
-            await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:8784/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
+            await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
             await pg.evaluate("[...document.querySelectorAll('#picker .pk')].find(x=>/Türkiye/.test(x.textContent)).click()"); await pg.click('#newgame'); await pg.wait_for_timeout(500)
             await pg.evaluate("UI.eventCard=function(ev){try{ev.options[0].fn()}catch(e){}}; document.getElementById('modal').classList.remove('show'); for(let i=0;i<40;i++) tickDay(); setSpeed(5)")
             await pg.evaluate("document.querySelector('#tabs button[data-tab=\"events\"]').click()"); await pg.wait_for_timeout(400)

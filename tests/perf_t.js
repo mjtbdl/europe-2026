@@ -4,9 +4,9 @@ global.window={};global.atob=s=>Buffer.from(s,'base64').toString('binary');globa
 global.UI={notify(){},autoPause(){},eventCard(ev){try{ev.options[0].fn()}catch(e){}},onLog(){},refreshSaveState(){},render(){}};global.Snd={play(){}};
 global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 global.fetch=async(u)=>({ok:true,text:async()=>fs.readFileSync(GAME+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(GAME+'/'+u,'utf8'))});
-const files=['core.js','world.js','names.js','sim.js','ai.js','econ.js','politics.js','society.js','events.js','ops.js','claims.js','local.js','world2.js','politics2.js','regimes.js','society2.js','military2.js','economy2.js','events2.js','peace.js','nation.js','passage.js'];
+const files=require('./lib.js').files(GAME);
 vm.runInThisContext(files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join('\n')+';global.A={loadMap,loadWorld,newGame,tickDay,G:()=>G,M,Pol,Soc,Econ,World2,Parties,Regime,Society2,Mil2,Econ2,Local,Ambition,Events,Ops,Goals,AI};');
-(async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('TUR','normal');
+(async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('TUR','normal',2026);
  // wrap object methods to time them
  const T={}; const wrap=(o,name,k)=>{const f=o[k]; o[k]=function(...a){const t=process.hrtime.bigint(); const r=f.apply(this,a); T[name]=(T[name]||0)+Number(process.hrtime.bigint()-t)/1e6; return r;};};
  for (const [o,n] of [[A.World2,'World2'],[A.Parties,'Parties'],[A.Regime,'Regime'],[A.Society2,'Society2'],[A.Mil2,'Mil2'],[A.Econ2,'Econ2'],[A.Local,'Local'],[A.Ambition,'Ambition']]) for (const k of ['monthly','build','flashTick','coalitions','jackals','aiSpies','ranking','aimTick']) if (typeof o[k]==='function') wrap(o,n+'.'+k,k);

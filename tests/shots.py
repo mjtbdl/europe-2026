@@ -1,14 +1,15 @@
+from screen import PORT, SEED  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 import asyncio, subprocess, time, sys, os
 from playwright.async_api import async_playwright
-OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True); PORT=sys.argv[2] if len(sys.argv)>2 else '8802'
+OUT=sys.argv[1]; os.makedirs(OUT,exist_ok=True); PORT=sys.argv[2] if len(sys.argv)>2 else PORT
 async def main():
     srv = subprocess.Popen(['python3','-m','http.server',PORT], cwd=GAME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         ctx = await b.new_context(viewport={'width':844,'height':390}, device_scale_factor=2, has_touch=True)
-        pg = await ctx.new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append('console: '+m.text) if m.type=='error' and 'ERR_' not in m.text else None)
+        pg = await ctx.new_page(); await pg.add_init_script(SEED); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e))); pg.on('console', lambda m: errs.append('console: '+m.text) if m.type=='error' and 'ERR_' not in m.text else None)
         # iPhone 13 Pro safe areas in landscape
         await pg.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=':root{--sl:47px;--sr:47px;--sb:21px;--st:0px}';document.head.appendChild(s)})")
         async def shot(n): await pg.wait_for_timeout(250); await pg.screenshot(path=f'{OUT}/{n}.png')

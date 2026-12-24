@@ -1,17 +1,18 @@
+from screen import PORT, SEED  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)  # pictures go here, not into git
 import asyncio, subprocess, time
 from playwright.async_api import async_playwright
 async def main():
-    srv = subprocess.Popen(['python3','-m','http.server','8811'], cwd=GAME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+    srv = subprocess.Popen(['python3','-m','http.server',PORT], cwd=GAME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     ok=lambda c,m: print(('PASS ' if c else 'FAIL ')+m)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required'])
-        pg = await (await b.new_context(viewport={'width':844,'height':390}, device_scale_factor=2)).new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg = await (await b.new_context(viewport={'width':844,'height':390}, device_scale_factor=2)).new_page(); await pg.add_init_script(SEED); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append('console '+m.text) if m.type=='error' and 'ERR_' not in m.text else None)
         E=pg.evaluate; W=pg.wait_for_timeout
-        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:8811/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
+        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
         await pg.fill('#pq','turkiye'); ok(await E("document.querySelectorAll('#picker .pk').length")==1,'search finds Türkiye without the ü')
         await pg.click('#picker .pk'); await pg.click('#newgame'); await W(600)
         await pg.click('#mbox .opt'); await W(400)

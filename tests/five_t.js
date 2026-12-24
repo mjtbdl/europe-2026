@@ -3,12 +3,12 @@ const fs=require('fs'),vm=require('vm'); const dir=GAME; const notes=[],cards=[]
 global.window={};global.atob=s=>Buffer.from(s,'base64').toString('binary');global.btoa=s=>Buffer.from(s,'binary').toString('base64');
 global.UI={notify(t){notes.push(t)},autoPause(){},eventCard(ev){cards.push(ev)},onLog(){},refreshSaveState(){},render(){},dialog(){},closeDialog(){},gameOver(){}};global.localStorage={getItem(){return null},setItem(){}};
 global.fetch=async u=>({ok:true,text:async()=>fs.readFileSync(dir+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(dir+'/'+u,'utf8'))});
-const files='core world names sim ai econ politics society events ops claims local world2 politics2 regimes society2 military2 economy2 events2 peace nation passage'.split(' ').map(f=>f+'.js');
+const files=require('./lib.js').files(dir);
 const errs=[]; console.error=(...a)=>errs.push(a.map(x=>x&&x.stack?x.stack.split('\n').slice(0,3).join(' '):String(x)).join(' '));
 global.esc=s=>String(s);vm.runInThisContext(files.map(f=>fs.readFileSync(dir+'/'+f,'utf8')).join('\n'));
 const ok=(c,t)=>console.log((c?'PASS ':'FAIL ')+t);
 (async()=>{ await loadMap(); await loadWorld(); const T=cidx('TUR'),K=cidx('KOS'),R=cidx('ARM'),Gr=cidx('GRC'),S=cidx('SRB');
- const fresh=p=>{newGame(p,'normal');notes.length=0;cards.length=0;rebuildIndex()};
+ const fresh=p=>{newGame(p,'normal',2026);notes.length=0;cards.length=0;rebuildIndex()};
  fresh('TUR'); const e=G.ec[T]; console.log('   costs', TYPE_KEYS.map(k=>`${k}: ${TYPES[k].men} men, ${money(trainCost(T,k))}, ${money(e.upk*TYPES[k].upk)}/y`).join(' | '), '| army', money(e.last.upkeepNeed), 'budget', money(e.last.milSpend));
  ok(new Set(TYPE_KEYS.map(k=>trainCost(T,k))).size===5&&trainCost(T,'armour')>3*trainCost(T,'infantry'),'each type has its own price');
  ok(Math.abs(e.last.upkeepNeed/(e.gdp*e.mil/100)-0.55)<0.02,'the starting army costs the same share of the budget as before');

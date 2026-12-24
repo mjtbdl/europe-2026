@@ -1,16 +1,17 @@
 # battery proxy: main-thread time, wake-ups, GPU draws, texture uploads over fixed windows
+from screen import PORT, SEED  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 import asyncio, subprocess, time, sys, json
 from playwright.async_api import async_playwright
-DIR = sys.argv[1] if len(sys.argv)>1 else GAME; PORT=sys.argv[2] if len(sys.argv)>2 else '8801'
+DIR = sys.argv[1] if len(sys.argv)>1 else GAME; PORT=sys.argv[2] if len(sys.argv)>2 else PORT
 SEC=6
 async def main():
     srv = subprocess.Popen(['python3','-m','http.server',PORT], cwd=DIR, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required'])
         ctx = await b.new_context(viewport={'width':844,'height':390}, device_scale_factor=2)
-        pg = await ctx.new_page(); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
+        pg = await ctx.new_page(); await pg.add_init_script(SEED); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         await pg.add_init_script("""window.__c={raf:0,to:0,draw:0,up:0};const r=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=f=>r(t=>{__c.raf++;f(t)});
           const st=window.setTimeout.bind(window);window.setTimeout=(f,ms,...a)=>st(()=>{__c.to++;typeof f==='function'?f(...a):0},ms);
           const P=WebGL2RenderingContext.prototype;const d=P.drawArrays;P.drawArrays=function(...a){__c.draw++;return d.apply(this,a)};const t=P.texImage2D;P.texImage2D=function(...a){__c.up++;return t.apply(this,a)};const t2=P.texSubImage2D;P.texSubImage2D=function(...a){__c.up++;return t2.apply(this,a)};""")

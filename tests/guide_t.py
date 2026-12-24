@@ -1,3 +1,4 @@
+from screen import PORT, SEED  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)  # pictures go here, not into git
@@ -5,13 +6,13 @@ import asyncio, subprocess, time, sys
 from playwright.async_api import async_playwright
 port=len(sys.argv)>1 and sys.argv[1]=='portrait'
 async def main():
-    srv=subprocess.Popen(['python3','-m','http.server','8821'],cwd=GAME,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    srv=subprocess.Popen(['python3','-m','http.server',PORT],cwd=GAME,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     ok=lambda c,m: print(('PASS ' if c else 'FAIL ')+m)
     async with async_playwright() as p:
         b=await p.chromium.launch(executable_path=CHROME,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-        ctx=await b.new_context(viewport={'width':390,'height':844} if port else {'width':844,'height':390},device_scale_factor=2,has_touch=True,is_mobile=True); pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text else None)
+        ctx=await b.new_context(viewport={'width':390,'height':844} if port else {'width':844,'height':390},device_scale_factor=2,has_touch=True,is_mobile=True); pg=await ctx.new_page(); await pg.add_init_script(SEED); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text else None)
         E=pg.evaluate; W=pg.wait_for_timeout; T='p' if port else 'l'; SH=lambda n: pg.screenshot(path=SHOTS+f'g_{T}{n}.png')
-        rd="document.getElementById('load').textContent===''"; U='http://localhost:8821/index.html'
+        rd="document.getElementById('load').textContent===''"; U='http://localhost:'+PORT+'/index.html'
         await pg.goto(U); await pg.wait_for_function(rd,timeout=60000); await pg.fill('#pq','turk'); await pg.tap('#picker .pk'); await pg.tap('#newgame'); await W(700); await SH('0'); ok('Show me how to play' in await E("document.getElementById('mbox').innerText"),'first game offers the guide')
         await pg.tap('#mbox .opt'); await W(600); st=lambda: E("Guide.i"); ok(await st()==0,'guide opens'); await SH('1')
         async def taphex(js):

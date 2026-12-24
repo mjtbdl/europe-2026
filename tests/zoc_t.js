@@ -5,12 +5,12 @@ const events=[];
 global.UI={notify(){},autoPause(){},eventCard(ev){events.push(ev.title); try{ev.options[0].fn()}catch(e){console.log('evfail',ev.title,e.message)}},onLog(){},refreshSaveState(){}};
 global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 global.fetch=async(u)=>({ok:true,text:async()=>fs.readFileSync(GAME+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(GAME+'/'+u,'utf8'))});
-const files=['core.js','world.js','names.js','sim.js','ai.js','econ.js','politics.js','society.js','events.js','ops.js','claims.js','local.js','world2.js','politics2.js','regimes.js','society2.js','military2.js','economy2.js','events2.js','peace.js','nation.js','passage.js'];
+const files=require('./lib.js').files(GAME);
 let src=files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join('\n');
 src+=`;global.A={loadMap,loadWorld,newGame,tickDay,G:()=>G,cidx,M,Peace,Capital,makePeace,peaceMap};`;
 UI.dialog=()=>{}; UI.closeDialog=()=>{};
 vm.runInThisContext(src);
-(async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('TUR','normal'); const G=A.G(), M=A.M;
+(async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('TUR','normal',2026); const G=A.G(), M=A.M;
  const P=G.player, ar=A.cidx('ARM'); Pol.declare(P, ar);
  for (const u of G.units) if (u.c===ar) u.ret=null;
  // an empty Armenian hex next to exactly one Armenian brigade

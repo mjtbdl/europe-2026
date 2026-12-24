@@ -1,3 +1,4 @@
+from screen import PORT, SEED  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)  # pictures go here, not into git
@@ -5,14 +6,14 @@ import asyncio, subprocess, time, sys
 from playwright.async_api import async_playwright
 port=len(sys.argv)>1
 async def main():
-    srv=subprocess.Popen(['python3','-m','http.server','8825'],cwd=GAME,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    srv=subprocess.Popen(['python3','-m','http.server',PORT],cwd=GAME,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     ok=lambda c,m: print(('PASS ' if c else 'FAIL ')+m)
     async with async_playwright() as p:
         b=await p.chromium.launch(executable_path=CHROME,args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
-        ctx=await b.new_context(viewport={'width':390,'height':797} if port else {'width':844,'height':390},device_scale_factor=2,has_touch=True,is_mobile=True); pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text else None)
+        ctx=await b.new_context(viewport={'width':390,'height':797} if port else {'width':844,'height':390},device_scale_factor=2,has_touch=True,is_mobile=True); pg=await ctx.new_page(); await pg.add_init_script(SEED); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text else None)
         await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}; Object.defineProperty(navigator,'standalone',{get:()=>true}); Object.defineProperty(screen,'height',{get:()=>844}); Object.defineProperty(screen,'width',{get:()=>390})")
         E=pg.evaluate; W=pg.wait_for_timeout; SH=lambda n: pg.screenshot(path=SHOTS+f'r_{"p" if port else "l"}{n}.png')
-        await pg.goto('http://localhost:8825/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''",timeout=60000); await pg.fill('#pq','turk'); await pg.tap('#picker .pk'); await pg.tap('#newgame'); await W(800); await pg.tap('#mbox .opt'); await W(500)
+        await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''",timeout=60000); await pg.fill('#pq','turk'); await pg.tap('#picker .pk'); await pg.tap('#newgame'); await W(800); await pg.tap('#mbox .opt'); await W(500)
         if port:
             r=await E("(()=>{const r=document.getElementById('root'),t=document.getElementById('tabs').getBoundingClientRect(); return [r.style.width,document.documentElement.classList.contains('strip'),t.bottom,innerHeight]})()"); ok(r[1] and r[0]=='797px' and r[2]<=797,'short iPhone screen: everything stays inside the part that can be drawn '+str(r))
         async def taphex(js):

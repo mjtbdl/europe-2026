@@ -1,0 +1,42 @@
+#!/bin/bash
+# One command for all checks.
+#   tests/check.sh quick [GAME_FOLDER]   after every change
+#   tests/check.sh full  [GAME_FOLDER]   at the end of a package
+# Default folder: /home/claude/dev/game. Ends with code 0 when everything passes, 1 when something fails.
+# Every part waits by itself for one of the two places for heavy work (slot.sh): do not put flock in front of it.
+# The full output of each part is kept in tests/out/check/<folder>/.
+T=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$T"); MODE=${1:-quick}; GAME=$(cd "${2:-/home/claude/dev/game}" 2>/dev/null && pwd)
+case $MODE in quick|full) ;; *) echo "usage: tests/check.sh quick|full [game folder]"; exit 2;; esac
+[ -f "$GAME/index.html" ] || { echo "no game in ${2:-/home/claude/dev/game}"; exit 2; }
+export GAME_DIR=$GAME; OUT="$T/out/check/$(echo "${GAME#/}" | tr / _)"; rm -rf "$OUT"; mkdir -p "$OUT"; T0=$SECONDS
+# part NAME COMMAND...   runs in the background. It fails with a fail code, a line FAIL or CRASH, errors at the end, or no result at all
+part() {
+  local n=$1; shift
+  ( t=$SECONDS; "$T/slot.sh" "$@" > "$OUT/$n.txt" 2>&1; code=$?; f="$OUT/$n.txt"
+    if [ $code = 0 ] && ! grep -qE "^ *(FAIL|CRASH)|^errors [1-9]|^errors \[[^]]|Traceback" "$f" && [ -s "$f" ]; then r=ok; else r=FAILED; fi
+    printf '%-7s %-10s %4ss  %s checks passed%s\n' "$r" "$n" "$((SECONDS-t))" "$(grep -cE '^ *(PASS|ok  )' "$f")" "$(o=$(grep -cE '^ *OPEN' "$f"); [ "$o" != 0 ] && echo ", $o limits not reached yet")" > "$OUT/$n.result"
+    cat "$OUT/$n.result"; [ $r = ok ] || grep -E "^ *(FAIL|CRASH)|^errors|Error|Traceback" "$f" | head -12 | cut -c1-260 | sed 's/^/        /' ) &
+}
+all() { while [ "$(jobs -rp | wc -l)" -gt 0 ]; do wait -n; done; }
+echo "$MODE checks of $GAME"
+part base   node "$T/base_t.js" "$GAME"
+part saves  node "$T/saves_t.js" "$GAME"
+part peace  node "$T/peace_t.js"
+part review node "$T/review_t.js"
+part pass   node "$T/pass_t.js" "$GAME"
+part five   node "$T/five_t.js" short
+part open   python3 "$T/open_t.py"
+all
+if [ $MODE = full ]; then
+  # one after another: some of them measure time
+  for p in "flow" "guide_t" "guide_t portrait" "port" "pui_t" "ui5_t" "ui5_t upright"; do set -- $p; part "$(echo "$p" | tr ' ' _)" python3 "$T/$1.py" $2; all; done
+  [ -f "$ROOT/test/index.html" ] && { part site python3 "$T/site_t.py"; all; }
+  # speed: today's game against this one, alone on the machine (both places)
+  OLD=/tmp/europe-release-0; rm -rf $OLD; mkdir -p $OLD; git -C "$ROOT" archive release-0 | tar x -C $OLD
+  n=speed; ( t=$SECONDS; flock /tmp/heavy.lock1 flock /tmp/heavy.lock2 node "$T/speed.js" "$GAME" $OLD "${SPEED_LIMIT:-1}" > "$OUT/$n.txt" 2>&1 && r=ok || r=FAILED; printf '%-7s %-10s %4ss  %s\n' $r $n $((SECONDS-t)) "$(tail -1 "$OUT/$n.txt")" | tee "$OUT/$n.result" )
+  # the balance check starts its own games, two at a time, and waits for the places itself
+  n=balance; ( t=$SECONDS; node "$T/balance.js" "$GAME" > "$OUT/$n.txt" 2>&1 && r=ok || r=FAILED; printf '%-7s %-10s %4ss  %s\n' $r $n $((SECONDS-t)) "$(tail -1 "$OUT/$n.txt")" | tee "$OUT/$n.result"; grep -E "^FAIL" "$OUT/$n.txt" | head -20 | cut -c1-200 | sed 's/^/        /' )
+fi
+bad=$(cat "$OUT"/*.result | grep -c "^FAILED"); parts=$(ls "$OUT"/*.result | wc -l)
+if [ "$bad" = 0 ] && [ "$parts" -ge 7 ]; then echo "PASS all $parts parts in $((SECONDS-T0)) s"; exit 0; fi
+echo "FAIL $bad of $parts parts in $((SECONDS-T0)) s. Details: $OUT"; exit 1

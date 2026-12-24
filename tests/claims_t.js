@@ -6,11 +6,11 @@ global.UI={notify(t){},autoPause(){},eventCard(ev){cards.push(ev.title+' :: '+ev
 global.Snd={play(){}};
 global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 global.fetch=async(u)=>({ok:true,text:async()=>fs.readFileSync(GAME+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(GAME+'/'+u,'utf8'))});
-const files=['core.js','world.js','names.js','sim.js','ai.js','econ.js','politics.js','society.js','events.js','ops.js','claims.js','local.js','world2.js','politics2.js','regimes.js','society2.js','military2.js','economy2.js','events2.js','peace.js','nation.js','passage.js'];
+const files=require('./lib.js').files(GAME);
 vm.runInThisContext(files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join('\n')+';global.A={loadMap,loadWorld,newGame,tickDay,cidx,G:()=>G,M,serialize,deserialize,afterLoad,Pol,Ops,Local,claimVote,claimName,claimHexes};');
 (async()=>{
   await A.loadMap(); await A.loadWorld();
-  A.newGame('HUN','normal'); const G=A.G(), M=A.M, P=G.player;
+  A.newGame('HUN','normal',2026); const G=A.G(), M=A.M, P=G.player;
   const ro=A.cidx('ROU'), sk=A.cidx('SVK');
   const kr=A.Pol.kinRegions(P,ro); console.log('kin regions in ROU', kr.slice(0,3).map(k=>M.regions[k.r].n+' '+k.share.toFixed(0)));
   const cl=A.Pol.startClaim(P,ro,kr[0].r); cl.rush=true;

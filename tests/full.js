@@ -5,12 +5,12 @@ const events=[];
 global.UI={notify(){},autoPause(){},eventCard(ev){events.push(ev.title); try{ev.options[0].fn()}catch(e){console.log('evfail',ev.title,e.message)}},onLog(){},refreshSaveState(){}};
 global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 global.fetch=async(u)=>({ok:true,text:async()=>fs.readFileSync(GAME+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(GAME+'/'+u,'utf8'))});
-const files=['core.js','world.js','names.js','sim.js','ai.js','econ.js','politics.js','society.js','events.js','ops.js','claims.js','local.js','world2.js','politics2.js','regimes.js','society2.js','military2.js','economy2.js','events2.js','peace.js','nation.js','passage.js'];
+const files=require('./lib.js').files(GAME);
 vm.runInThisContext(files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join('\n')+';global.A={loadMap,loadWorld,newGame,tickDay,cidx,G:()=>G,M,serialize,deserialize,afterLoad,Pol,Econ,Soc};');
 (async()=>{
   await A.loadMap(); await A.loadWorld();
   const player = process.argv[2]||'TUR';
-  A.newGame(player,'normal'); const G=A.G(), M=A.M;
+  A.newGame(player,'normal',2026); const G=A.G(), M=A.M;
   const P=G.player; const e=G.ec[P];
   const show=(c)=>{const e=G.ec[c],so=G.so[c],p=G.pol[c];return `${M.countries[c].n}: GDP ${e.gdp.toFixed(0)} debt ${(e.debt/e.gdp*100).toFixed(0)}% bal ${(e.last.balance||0).toFixed(1)} infl ${e.infl.toFixed(1)} gro ${(e.growth||0).toFixed(2)} rating ${e.rating} equip ${e.equip.toFixed(2)} stab ${so.stab.toFixed(0)} war ${so.warSup.toFixed(0)} lead ${p.parties[p.lead].n} ${p.leader.n} tech ${e.tech.length}`;};
   console.log(show(P)); console.log(show(A.cidx('RUS'))); console.log(show(A.cidx('UKR'))); console.log(show(A.cidx('DEU')));

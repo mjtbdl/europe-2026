@@ -9,7 +9,31 @@ They are not part of the game. The game never loads them.
 - Python 3 with `playwright`, and Google Chrome, for the `.py` scripts.
   Chrome is expected at `/usr/bin/google-chrome`. Set `CHROME` to use another path.
 
-## How to run
+## One command for everything
+
+    tests/check.sh quick [game folder]     after every change, about 2 minutes
+    tests/check.sh full  [game folder]     at the end of a package, about 10 minutes
+
+The default folder is `/home/claude/dev/game`, the source of the next version. The command ends with code 0 when all passes
+and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
+
+- **quick:** the ground (`base_t.js`), the three old saves (`saves_t.js`), the 76 rule checks, and opening the game in a browser (`open_t.py`).
+- **full:** quick, the screen tests, the real game next to the test version (`site_t.py`), speed against the game before release 1, and the balance check.
+
+Every part waits by itself for one of the two places for heavy work on the machine (`/tmp/heavy.lock1` and `2`, see `slot.sh`).
+So do not put `flock` in front of `check.sh`.
+
+**The balance check** (`balance.js`) plays 22 quiet games of three years: Türkiye with five game numbers, Germany, Greece and Estonia with
+two, each once with the first and once with the last answer on every card. It compares them with the game before release 1. The results of
+that game are kept in `baseline/balance.json`, so it does not run again. A line `OPEN` is a limit that the old game breaks too: it is still to
+be reached and does not count as a fault. With `STRICT=1` it does.
+One game alone: `node tests/balance.js FOLDER TUR-7-last`.
+
+**A new check for a rule** is a script `tests/<name>_t.js` that prints lines `PASS text` or `FAIL text`. Start it with `require('./lib.js')`:
+it reads the list of game files from `index.html`, loads the game (`boot`), starts a game with a fixed number (`start('TUR', 2026)`)
+and makes the script end with code 1 after a `FAIL`. `base_t.js` is a good example. Then add one line `part` to `check.sh`.
+
+## How to run one script
 
 Run from the project folder:
 
@@ -22,20 +46,25 @@ The scripts test the game in the folder above `tests/`. To test another copy, se
 
 Where a table shows `.` after the script name, that argument is the game folder. Use it instead of `GAME_DIR`.
 
-Pictures go to `tests/out/shots/`. That folder is not saved in git.
+Pictures go to `tests/out/shots/`. That folder is not saved in git. Every test plays game number 2026, and each screen test takes a free port.
 Run the screen tests one after another. Some measure time, and a busy computer can make them fail.
 
 ## Pass or fail: read this first
 
-- **9 scripts print `PASS` or `FAIL` for each check** (marked **checks** below). They still end with exit code 0
-  when a check fails. So read the lines, or search the output for `FAIL`. The `errors` line at the end should be empty.
+- **The scripts marked "checks" below print `PASS` or `FAIL` for each check.** The `.js` scripts, `open_t.py` and `site_t.py` end with
+  code 1 when a check fails. The other `.py` scripts still end with 0: `check.sh` reads their lines.
 - **All other scripts only report.** They print numbers or save pictures, and a person must judge them.
-- A crash ends with exit code 1. Exceptions: `world_t.js`, `pass_t.js` and `five_t.js` print `CRASH` and end with 0.
+- A crash ends with exit code 1.
 
 ## Rules of the game (no screen, `node tests/...`)
 
 | Script | What it does | Result |
 |---|---|---|
+| `base_t.js [folder]` | Game files, random start, monthly fractions, losses that end, damage that heals, changes to old saves | **checks** (28) |
+| `saves_t.js [folder] [days]` | The three old saves in `saves/` load, nothing jumps, 60 days on | **checks** (30) |
+| `balance.js [folder] [name]` | Three quiet years in 22 games against the old game | **checks** |
+| `same_t.js FOLDER COUNTRY NUMBER DAYS [war]` | Marks of the whole state every 10 days. Two versions with the same rules print the same lines | report |
+| `make_saves.js FOLDER` | Makes the three old saves again with the old game | report |
 | `peace_t.js` | Peace deals, moved capitals, truces, reparations | **checks** (23) |
 | `review_t.js` | Faults that were repaired earlier: second game, joint attacks, ports, losing everything | **checks** (17) |
 | `pass_t.js` | Passage through other countries, help between allies | **checks** (23) |
@@ -66,8 +95,9 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | Script | What it does |
 |---|---|
 | `perf_t.js` | Time for a game day, and which monthly part is slow |
-| `perf2.js . FILES` | Typical and worst day. FILES is the list of game files with commas, in the order of `full.js` |
-| `prof.sh . FILES` | The slowest functions |
+| `speed.js FOLDER OLD_FOLDER [limit]` | The average day of two versions, played in turns. Take both places for heavy work first |
+| `perf2.js FOLDER` | Typical and worst day |
+| `prof.sh FOLDER` | The slowest functions |
 | `size_t.js` | What makes a save big |
 | `bat.py [folder] [port]` | Work for the phone in 6 second windows (battery) |
 | `b11.py` | Time to draw each panel |
@@ -76,6 +106,8 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 
 | Script | What it does | Result |
 |---|---|---|
+| `open_t.py` | Opens the game, plays a month, all panels and map modes, save and load | **checks** (11) |
+| `site_t.py` | The real game and the test version at one address: save and offline copy stay apart, updates, no internet | **checks** (13) |
 | `flow.py` | Start, clock, sound, cards, messages, new game, losing a country | **checks** (17) |
 | `guide_t.py [portrait]` | The first-game guide, step by step | **checks** (14) |
 | `port.py` | Phone held upright: touch, tabs, zoom | **checks** (6) |
@@ -105,8 +137,5 @@ no longer there. With `#mbox .opt` in place of `#mbox .opt:nth-of-type(2)` it ra
 
 ## Known gaps
 
-- No single command runs everything.
-- No test compares a whole game with a stored result, so a small change in the balance is not noticed.
 - Nothing tests a save on a different map.
 - Chrome is not an iPhone. Speed and touch on a real phone are not tested here.
-- The list of game files is written by hand in most `.js` tests. A new game file must be added to each.

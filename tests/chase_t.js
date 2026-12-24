@@ -4,14 +4,14 @@ global.window={};global.atob=s=>Buffer.from(s,'base64').toString('binary');globa
 global.UI={notify(){},autoPause(){},eventCard(ev){try{ev.options[ev.title.includes('asks for help')?2:0].fn()}catch(e){}},onLog(){},refreshSaveState(){},render(){}};global.Snd={play(){}};
 global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 global.fetch=async(u)=>({ok:true,text:async()=>fs.readFileSync(GAME+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(GAME+'/'+u,'utf8'))});
-const files=['core.js','world.js','names.js','sim.js','ai.js','econ.js','politics.js','society.js','events.js','ops.js','claims.js','local.js','world2.js','politics2.js','regimes.js','society2.js','military2.js','economy2.js','events2.js','peace.js','nation.js','passage.js'];
+const files=require('./lib.js').files(GAME);
 let src=files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join('\n');
 src+=`;const __rs=retreatOrSurrender; retreatOrSurrender=function(u,f,a){ STATS[M.countries[u.c].a3]=(STATS[M.countries[u.c].a3]||0)+1; if(STATS.log.length<12 && u.c!==cidx('ARM')) STATS.log.push([G.day, M.countries[u.c].a3, u.t, u.org.toFixed(1), uAt(f).map(x=>M.countries[x.c].a3).join('+'), a.map(x=>M.countries[x.c].a3+':'+x.t).join(',')]); const r=__rs(u,f,a); if(u._dead) STATS.surr++; return r; };
 const __bl=brigadeLost; brigadeLost=function(u,f,a,how){ const k=M.countries[u.c].a3+'<'+(a[0]?M.countries[a[0].c].a3:'-'); (global.H=global.H||{})[k+':'+how]=((global.H||{})[k+':'+how]||0)+1; return __bl(u,f,a,how); };
 global.A={loadMap,loadWorld,newGame,tickDay,G:()=>G,cidx,Pol,atWar,uAt,frontHexes,M,findPath,hexDist,STATS:null};`;
 global.STATS={surr:0,log:[]};
 vm.runInThisContext(src);
-(async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('TUR','normal'); const G=A.G(), M=A.M; const P=G.player, az=A.cidx('AZE'), ar=A.cidx('ARM');
+(async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('TUR','normal',2026); const G=A.G(), M=A.M; const P=G.player, az=A.cidx('AZE'), ar=A.cidx('ARM');
  for(let d=0;d<10;d++) A.tickDay();
  if(!A.Pol.allied(P,az)) G.dip.allies.push([P,az]);
  A.Pol.declare(az, ar); A.Pol.declare(P, ar);

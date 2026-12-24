@@ -3,7 +3,7 @@ const fs=require('fs'),vm=require('vm'); const dir=process.argv[2]||GAME; const 
 global.window={};global.atob=s=>Buffer.from(s,'base64').toString('binary');global.btoa=s=>Buffer.from(s,'binary').toString('base64');
 global.UI={notify(t){notes.push(t)},autoPause(){},eventCard(ev){cards.push(ev)},onLog(){},refreshSaveState(){},render(){},dialog(){},closeDialog(){}};global.localStorage={getItem(){return null},setItem(){}};
 global.fetch=async u=>({ok:true,text:async()=>fs.readFileSync(dir+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(dir+'/'+u,'utf8'))});
-const files='core world names sim ai econ politics society events ops claims local world2 politics2 regimes society2 military2 economy2 events2 peace nation passage'.split(' ').map(f=>f+'.js');
+const files=require('./lib.js').files(dir);
 const errs=[]; const ce=console.error; console.error=(...a)=>errs.push(a.map(x=>x&&x.stack?x.stack.split('\n').slice(0,3).join(' '):String(x)).join(' '));
 vm.runInThisContext(files.map(f=>fs.readFileSync(dir+'/'+f,'utf8')).join('\n'));
 const ok=(c,t)=>console.log((c?'PASS ':'FAIL ')+t);
@@ -11,7 +11,7 @@ const ok=(c,t)=>console.log((c?'PASS ':'FAIL ')+t);
  const T=cidx('TUR'),A=cidx('AZE'),R=cidx('ARM'),Ge=cidx('GEO'),NK=()=>M.playable.filter(h=>G.owner[h]===A&&hexDist(h,M.placeAt.size?h:h)>=0);
  const border=(x,y)=>M.playable.find(h=>G.ctrl[h]===x&&[0,1,2,3,4,5].some(k=>{const j=M.nb[h*6+k];return j>=0&&G.ctrl[j]===y}));
  const adj=(h,y,free)=>{for(let k=0;k<6;k++){const j=M.nb[h*6+k];if(j>=0&&G.ctrl[j]===y&&(!free||!uAt(j).some(u=>u.c===y)))return j} return -1};
- const fresh=(p)=>{newGame(p,'normal');notes.length=0;cards.length=0;rebuildIndex()};
+ const fresh=(p)=>{newGame(p,'normal',2026);notes.length=0;cards.length=0;rebuildIndex()};
  // 1 marching into an ally
  fresh('TUR'); ok(!canEnter(T,border(Ge,T)),'closed before'); const ally=()=>{G.dip.allies.push([T,Ge]);Pass.dirty()}; ally(); const t0=border(T,Ge), n0=adj(t0,Ge); ok(canEnter(T,n0)&&!canEnter(T,border(cidx('BGR'),T))&&!!findPath(T,t0,border(A,Ge)),'allied land is open, a neighbour without an agreement is not');
  const u=addUnit(T,'infantry',t0); u.path=findPath(T,t0,n0); u.ord={k:'move'}; for(let i=0;i<12;i++)tickDay(); ok(u.h===n0&&G.ctrl[n0]===Ge&&!G.occ[n0]&&inSupply(T,u.h),'a brigade walks in, takes nothing and is supplied');

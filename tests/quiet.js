@@ -4,10 +4,10 @@ global.window={};global.atob=s=>Buffer.from(s,'base64').toString('binary');globa
 global.UI={notify(){},autoPause(){},eventCard(ev){try{ev.options[0].fn()}catch(e){}},onLog(){},refreshSaveState(){}};
 global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 global.fetch=async(u)=>({ok:true,text:async()=>fs.readFileSync(GAME+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(GAME+'/'+u,'utf8'))});
-const files=['core.js','world.js','names.js','sim.js','ai.js','econ.js','politics.js','society.js','events.js','ops.js','claims.js','local.js','world2.js','politics2.js','regimes.js','society2.js','military2.js','economy2.js','events2.js','peace.js','nation.js','passage.js'];
+const files=require('./lib.js').files(GAME);
 vm.runInThisContext(files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join('\n')+';global.A={loadMap,loadWorld,newGame,tickDay,G:()=>G,M,Pol,NC};');
 (async()=>{
-  await A.loadMap(); await A.loadWorld(); A.newGame(process.argv[2]||'DEU','normal'); const G=A.G();
+  await A.loadMap(); await A.loadWorld(); A.newGame(process.argv[2]||'DEU','normal',2026); const G=A.G();
   const yrs=+(process.argv[3]||3); let minStab=[], seen=new Set();
   for(let d=1; d<=365*yrs; d++){ A.tickDay();
     if(d%365===0){ const st=[]; for(let c=0;c<A.NC();c++) if(G.so[c]&&G.ec[c]) st.push([A.M.countries[c].a3, Math.round(G.so[c].stab)]); st.sort((a,b)=>a[1]-b[1]);

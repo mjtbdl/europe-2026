@@ -1,3 +1,4 @@
+from screen import PORT, SEED  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)  # pictures go here, not into git
@@ -5,13 +6,13 @@ import asyncio, subprocess, time, sys
 from playwright.async_api import async_playwright
 PORTRAIT = len(sys.argv) > 1
 async def main():
-    srv = subprocess.Popen(['python3','-m','http.server','8788'], cwd=GAME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
+    srv = subprocess.Popen(['python3','-m','http.server',PORT], cwd=GAME, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL); time.sleep(1)
     async with async_playwright() as p:
         b = await p.chromium.launch(executable_path=CHROME, args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         vp = {'width':312,'height':750} if PORTRAIT else {'width':750,'height':312}
-        pg = await (await b.new_context(viewport=vp, device_scale_factor=2, has_touch=True)).new_page(); errs=[]
+        pg = await (await b.new_context(viewport=vp, device_scale_factor=2, has_touch=True)).new_page(); await pg.add_init_script(SEED); errs=[]
         pg.on('pageerror', lambda e: errs.append(str(e)))
-        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:8788/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
+        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
         await pg.evaluate("[...document.querySelectorAll('#picker .pk')].find(x=>/Türkiye/.test(x.textContent)).click()"); await pg.click('#newgame'); await pg.wait_for_timeout(500)
         # war with Armenia: occupy a band of Armenian hexes (some districts fully, some partly) and let Armenia take a few Turkish hexes
         await pg.evaluate("""(()=>{UI.eventCard=function(ev){try{ev.options[0].fn()}catch(e){}}; document.getElementById('modal').classList.remove('show');

@@ -4,13 +4,13 @@ global.window={};global.atob=s=>Buffer.from(s,'base64').toString('binary');globa
 global.UI={notify(){},autoPause(){},eventCard(ev){try{ev.options[0].fn()}catch(e){}},onLog(){},refreshSaveState(){},render(){}};global.Snd={play(){}};
 global.localStorage={getItem(){return null},setItem(){},removeItem(){}};
 global.fetch=async(u)=>({ok:true,text:async()=>fs.readFileSync(GAME+'/'+u,'utf8'),json:async()=>JSON.parse(fs.readFileSync(GAME+'/'+u,'utf8'))});
-const files=['core.js','world.js','names.js','sim.js','ai.js','econ.js','politics.js','society.js','events.js','ops.js','claims.js','local.js','world2.js','politics2.js','regimes.js','society2.js','military2.js','economy2.js','events2.js','peace.js','nation.js','passage.js'];
+const files=require('./lib.js').files(GAME);
 let src=files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join('\n');
 src+=`;const __rs=retreatOrSurrender; retreatOrSurrender=function(u,f,a){ const m0=u.men; const r=__rs(u,f,a); const k=M.countries[u.c].a3; const s=S[k]=S[k]||{retreats:0,menAtRetreat:0,shattered:0,surrendered:0,breakout:0}; if(u._dead){ if(r==null) s.surrendered++; else s.shattered++; } else if(r==null) s.breakout++; else { s.retreats++; s.menAtRetreat+=m0; } return r; };
 const __bl=brigadeLost; brigadeLost=function(u,f,a,how){ const k=M.countries[u.c].a3; H[k]=H[k]||{}; H[k][how]=(H[k][how]||0)+1; return __bl(u,f,a,how); };
 global.A={loadMap,loadWorld,newGame,tickDay,G:()=>G,cidx,M,MEN};`;
 global.S={}; global.H={}; vm.runInThisContext(src);
-(async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('DEU','normal'); const G=A.G(); const M=A.M;
+(async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('DEU','normal',2026); const G=A.G(); const M=A.M;
  const ukr=A.cidx('UKR'), rus=A.cidx('RUS');
  const n0={RUS:G.units.filter(u=>u.c===rus).length, UKR:G.units.filter(u=>u.c===ukr).length};
  let low=0, lowDays=0; const seen=new Map();
