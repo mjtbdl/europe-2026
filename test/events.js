@@ -20,6 +20,8 @@ function demRel(c, v) { Pol.allAddRel(c, v, k => G.pol[k] && G.pol[k].gov === 'd
 function regionOf(c) { const hs = M.playable.filter(h => G.owner[h] === c); return hs.length ? M.region[hs[Math.floor(rnd() * hs.length)]] : -1; }
 function bigCityOf(c) { let b = -1, bp = -1; for (const h of M.playable) if (G.ctrl[h] === c && M.terrain[h] === 5 && G.pop[h] > bp && rnd() < 0.5) { bp = G.pop[h]; b = h; } return b >= 0 ? b : M.countries[c].cap; }
 function regionNamed(c, re) { for (let r = 0; r < M.regions.length; r++) if (re.test(M.regions[r].n) && M.playable.some(h => M.region[h] === r && G.owner[h] === c)) return r; return -1; }
+// regions of c in which most hexes belong to one culture: Scotland is four regions on the map
+function regionsOfCulture(c, name) { const n = {}; for (const h of ownHexes(c)) { const o = n[M.region[h]] = n[M.region[h]] || [0, 0]; o[0]++; if (culName(M.cul1[h]) === name) o[1]++; } return Object.keys(n).filter(r => n[r][1] * 2 > n[r][0]).map(Number); }
 function regionUnrestAdd(c, r, v) { for (const h of M.playable) if (M.region[h] === r && G.owner[h] === c) G.unrest[h] = Math.max(0, Math.min(100, G.unrest[h] + v)); }
 function minorityRegion(c) {
   const nat = natCul(c); const byR = new Map();
@@ -147,8 +149,8 @@ const EVENTS = [
         { label: 'Let it go', effect: 'Governing parties −2 points.', fn: () => { govSupport(c, -2); } }] }) },
   { id: 'minority', kind: 'politics', w: c => minorityRegion(c) >= 0 && G.so[c].grp[7] < 10 ? 0.4 : 0, cd: 365 * 2,
     make: c => { const r = minorityRegion(c); const h = M.playable.find(x => M.region[x] === r); const cul = culName(M.cul1[h]); return { title: `${cul} leaders want language rights`, hex: h, text: `Leaders of the ${cul} community in ${M.regions[r].n} ask for schools and courts in their own language.`,
-      options: [{ label: 'Grant the rights', effect: `Minorities +12; nationalists −8; unrest in ${M.regions[r].n} −10.`, fn: () => { grp(c, 7, 12); grp(c, 5, -8); regionUnrestAdd(c, r, -10); } },
-        { label: 'Refuse', effect: `Minorities −10; nationalists +4; unrest in ${M.regions[r].n} +12.`, fn: () => { grp(c, 7, -10); grp(c, 5, 4); regionUnrestAdd(c, r, 12); } }] }; } },
+      options: [{ label: 'Grant the rights', effect: `Minorities +12; nationalists −8; unrest in ${M.regions[r].n} −10 for a year.`, fn: () => { grp(c, 7, 12); grp(c, 5, -8); Local.answer(c, r, -10); } },
+        { label: 'Refuse', effect: `Minorities −10; nationalists +4; unrest in ${M.regions[r].n} +12 for a year.`, fn: () => { grp(c, 7, -10); grp(c, 5, 4); Local.answer(c, r, 12); } }] }; } },
   { id: 'generals', kind: 'war', w: c => G.so[c].grp[0] < -10 ? 0.8 : G.so[c].grp[0] < 5 ? 0.15 : 0, cd: 365 * 2,
     make: c => ({ title: 'The generals want more', text: 'The chief of staff warns that the army is short of ammunition, spare parts and pay.',
       options: [{ label: 'Raise military spending', effect: 'Military budget +0.3% of GDP; armed forces +12.', fn: () => { G.ec[c].mil += 0.3; grp(c, 0, 12); } },
@@ -169,14 +171,14 @@ const EVENTS = [
     make: c => ({ title: 'Families of soldiers protest', text: 'Wives and mothers of soldiers demand that their men come home after years at the front.',
       options: [{ label: 'Rotate units home', effect: 'War support +4; brigades lose 5% organisation.', fn: () => { G.so[c].warSup += 4; for (const u of G.units) if (u.c === c) u.org *= 0.95; } },
         { label: 'Ignore them', effect: 'War support −6; stability −2.', fn: () => { G.so[c].warSup -= 6; stab(c, -2); } }] }) },
-  { id: 'scotland', kind: 'politics', w: c => a3(c) === 'GBR' && regionNamed(c, /scotland/i) >= 0 ? 0.25 : 0, cd: 365 * 4,
-    make: c => { const r = regionNamed(c, /scotland/i); return { title: 'Scotland wants another vote', text: 'The Scottish government asks for a new independence referendum.',
-      options: [{ label: 'Offer more powers instead', effect: 'Unrest in Scotland −15; governing parties −1 point.', fn: () => { regionUnrestAdd(c, r, -15); govSupport(c, -1); } },
-        { label: 'Refuse', effect: 'Unrest in Scotland +15; minorities −8.', fn: () => { regionUnrestAdd(c, r, 15); grp(c, 7, -8); } }] }; } },
+  { id: 'scotland', kind: 'politics', w: c => a3(c) === 'GBR' && regionsOfCulture(c, 'Scottish').length ? 0.25 : 0, cd: 365 * 4,
+    make: c => { const rs = regionsOfCulture(c, 'Scottish'); return { title: 'Scotland wants another vote', text: 'The Scottish government asks for a new independence referendum.',
+      options: [{ label: 'Offer more powers instead', effect: 'Unrest in Scotland −15 for a year; governing parties −1 point.', fn: () => { for (const r of rs) Local.answer(c, r, -15); govSupport(c, -1); } },
+        { label: 'Refuse', effect: 'Unrest in Scotland +15 for a year; minorities −8.', fn: () => { for (const r of rs) Local.answer(c, r, 15); grp(c, 7, -8); } }] }; } },
   { id: 'catalonia', kind: 'politics', w: c => a3(c) === 'ESP' && regionNamed(c, /catalu/i) >= 0 ? 0.25 : 0, cd: 365 * 4,
     make: c => { const r = regionNamed(c, /catalu/i); return { title: 'Catalonia pushes again', text: 'The Catalan government demands talks on independence.',
-      options: [{ label: 'Open talks on more self-rule', effect: 'Unrest in Catalonia −15; nationalists −6.', fn: () => { regionUnrestAdd(c, r, -15); grp(c, 5, -6); } },
-        { label: 'Refuse', effect: 'Unrest in Catalonia +15; minorities −8.', fn: () => { regionUnrestAdd(c, r, 15); grp(c, 7, -8); } }] }; } },
+      options: [{ label: 'Open talks on more self-rule', effect: 'Unrest in Catalonia −15 for a year; nationalists −6.', fn: () => { Local.answer(c, r, -15); grp(c, 5, -6); } },
+        { label: 'Refuse', effect: 'Unrest in Catalonia +15 for a year; minorities −8.', fn: () => { Local.answer(c, r, 15); grp(c, 7, -8); } }] }; } },
 
   /* ------------------------------------------------ neighbours and diplomacy */
   { id: 'refugees', kind: 'diplomacy', w: c => nbs(c).some(n => enemiesOf(n).length) ? 0.6 : 0, cd: 365,
@@ -301,12 +303,24 @@ const Events = {
     return out;
   },
   pick(list) { let t = 0; for (const x of list) t += x[1]; let r = rnd() * t; for (const x of list) { r -= x[1]; if (r <= 0) return x; } return list[list.length - 1]; },
+  // A card from this list can be made again from its event, the country and the random number just before it was made: ev.src.
+  // Both functions change nothing in the game. again: the same card with working buttons, or null
+  again(src) {
+    const [id, c, seed] = src, E = EVENTS.find(x => x.id === id), keep = G.seed; let ev = null; if (!E) return null;
+    G.seed = seed; try { ev = E.make(c); } catch (e) { } G.seed = keep;
+    if (ev) { ev.kind = ev.kind || E.kind; ev.src = src; } return ev || null;
+  },
+  // for a save while the card is open or waiting: its source, or null when it would not come out the same from the game as it is now
+  source(ev) {
+    const face = e => JSON.stringify([e.title, e.text, e.html, e.hex, e.list, e.options.map(o => [o.label, o.effect])]), x = ev.src ? this.again(ev.src) : null;
+    return x && face(x) === face(ev) ? ev.src : null;
+  },
   fire(c, E, key) {
-    let ev; try { ev = E.make(c); } catch (e) { console.error('event', E.id, e); return false; }
+    const src = [E.id, c, G.seed]; let ev; try { ev = E.make(c); } catch (e) { console.error('event', E.id, e); return false; }
     if (!ev) return false;
     G.ev.cd[key] = G.day + E.cd; if (E.oncePerGame) G.ev.once[E.id] = 1;
     if (ev.pre) ev.pre();
-    ev.kind = ev.kind || E.kind;
+    ev.kind = ev.kind || E.kind; ev.src = src;
     if (c === G.player) { UI.eventCard(ev); return true; }
     const k = E.ai ? E.ai(c) : rnd() < 0.6 ? 0 : 1;
     try { ev.options[Math.min(k, ev.options.length - 1)].fn(); } catch (e) { }

@@ -72,7 +72,7 @@ const Ops = {
     }
   },
   tick() {
-    this.ensure();
+    this.ensure(); Parties.votes();
     if (!G.ops.length) return;
     const due = G.ops.filter(o => o.e <= G.day);
     if (!due.length) return;
@@ -100,14 +100,13 @@ const Ops = {
       const B = G.dip.blocs.find(b => b.id === o.b); if (!B) return;
       const need = B.kind === 'union' ? 30 : 45;
       const no = B.members.filter(m => Pol.rel(c, m) < need);
-      if (!no.length && !B.members.some(m => atWar(c, m))) { B.members.push(c); for (const m of B.members) if (m !== c) Pol.addRel(c, m, 5); this.say(o, `You joined ${B.name}`, 'good'); }
+      if (!no.length && !B.members.some(m => atWar(c, m))) { B.members.push(c); const fresh = B.members.filter(m => m !== c && Pol.newPartner(c, m)); for (const m of fresh) Pol.addRel(c, m, 5, 0, 'Partners in ' + B.name); this.say(o, `You joined ${B.name}${fresh.length ? '. Relations +5 with ' + fresh.map(cname).join(', ') : '. No new relations: you were partners less than five years ago'}`, 'good'); }
       else this.say(o, `${B.name} said no: ${no.map(cname).join(', ')} want relations of ${need} or more`, 'bad');
       return;
     }
     if (o.k === 'sanc') {
-      if (!G.dip.sanc.some(s => s[0] === c && s[1] === t)) G.dip.sanc.push([c, t]);
-      Pol.addRel(c, t, -15);
-      this.say(o, `Sanctions on ${cname(t)} are now in force. Their trade with you falls.`, 'good');
+      const text = Pol.sanction(c, t) || `Sanctions on ${cname(t)} are in force`; Pol.addRel(c, t, -15, 0, 'Sanctions');
+      this.say(o, text, 'good', M.countries[t].cap);
       if (c === G.player) Ops.start({ k: 'retort', c, t, why: 'sanc', days: 4 + rnd() * 8 });
       return;
     }
@@ -156,6 +155,7 @@ const Ops = {
 /* ---------------------------------------------------------------- goals: short missions with rewards */
 function myHexCount(c) { let n = 0; for (const h of M.playable) if (G.ctrl[h] === c) n++; return n; }
 function regionUnrest(c, r) { let s = 0, n = 0; for (const h of M.playable) if (M.region[h] === r && G.owner[h] === c) { s += G.unrest[h]; n++; } return n ? s / n : 0; }
+const deficitNow = (c = G.player) => -(G.ec[c].last.balance || 0) / G.ec[c].gdp * 100;   // in percent of GDP
 const GOALS = {
   friend: { n: 'Win a friend', days: 300,
     setup(c) { const ns = Pol.neighbours(c).filter(k => !atWar(c, k) && Pol.rel(c, k) > -15 && Pol.rel(c, k) < 55 && M.countries[k].hexes > 20); if (!ns.length) return null; const t = ns[Math.floor(rnd() * ns.length)]; const r = Pol.rel(c, t); return { t, from: r, to: Math.min(85, r + 25) }; },
@@ -167,10 +167,10 @@ const GOALS = {
     text: () => 'Sign a trade agreement with any country', hint: 'Countries need relations of 15 or more',
     prog: (c, d) => G.dip.trade.filter(x => x[0] === c || x[1] === c).length > d.from ? 1 : 0,
     reward: 'Industry and business +6, output +0.5%', win(c) { grp(c, 1, 6); G.ec[c].prod *= 1.005; } },
-  budget: { n: 'Fix the budget', days: 365,
-    setup(c) { const e = G.ec[c]; const b = (e.last.balance || 0) / e.gdp * 100; return b < -3 ? { from: b } : null; },
-    text: () => `Bring the deficit under 3% of GDP (now ${(-(G.ec[G.player].last.balance || 0) / G.ec[G.player].gdp * 100).toFixed(1)}%)`, hint: 'Taxes, welfare and military sliders in Economy',
-    prog: (c, d) => { const e = G.ec[c]; const b = (e.last.balance || 0) / e.gdp * 100; return (b - d.from) / (-3 - d.from); },
+  budget: { n: 'Fix the budget', days: 365, hold: 180, val: () => `the deficit is ${deficitNow().toFixed(1)}% of GDP`,
+    setup(c) { const b = -deficitNow(c); return b < -3 ? { from: b } : null; },
+    text: () => `Bring the deficit under 3% of GDP and hold it there for six months (now ${deficitNow().toFixed(1)}%)`, hint: 'Taxes, welfare and military sliders in Economy',
+    prog: (c, d) => (-deficitNow(c) - d.from) / (-3 - d.from),
     reward: 'Stability +3, legitimacy +3, business +5', win(c) { stab(c, 3); G.pol[c].legit += 3; grp(c, 1, 5); } },
   calm: { n: 'Calm the country', days: 300,
     setup(c) { const s = G.so[c].stab; return s < 66 ? { from: s, to: Math.min(75, Math.round(s + 10)) } : null; },
@@ -211,10 +211,15 @@ const GOALS = {
     text: d => `Capture ${nearPlaceName(d.h)}`, hint: 'Select brigades and attack, or draw an offensive',
     prog: (c, d) => G.ctrl[d.h] === c ? 1 : 0,
     reward: 'War support +8, legitimacy +4, nationalists +5', win(c) { G.so[c].warSup = Math.min(100, G.so[c].warSup + 8); G.pol[c].legit += 4; grp(c, 5, 5); } },
-  election: { n: 'Win the election', atEnd: true,
-    setup(c) { const p = G.pol[c]; if (p.gov === 'aut' || p.susp || p.next < 0 || p.next - G.day < 60 || p.next - G.day > 420) return null; return { party: p.parties[p.lead].n, end: p.next + 2 }; },
-    text: d => `Keep ${d.party} in power at the election on ${dateStr(d.end - 2)}`, hint: 'Growth, stability, campaigns in Politics',
-    prog: () => 0, ok: (c, d) => { const p = G.pol[c]; return p.parties[p.lead] && p.parties[p.lead].n === d.party; },
+  election: { n: 'Win the election', atEnd: true,   // judged by the vote itself, on whatever day it is held
+    setup(c) { const p = G.pol[c]; if (p.gov === 'aut' || p.susp || p.next < 0 || p.next - G.day < 60 || p.next - G.day > 420) return null; return { party: p.parties[p.lead].n, end: p.next }; },
+    text: d => `Keep ${d.party} in power at the election on ${dateStr(G.pol[G.player].next)}`, hint: 'Growth, stability, campaigns in Politics',
+    prog: () => 0,
+    judge(c, d, g) {
+      const p = G.pol[c]; if (p.last && p.last.d > g.s) return p.parties[p.lead] && p.parties[p.lead].n === d.party ? 'won' : 'missed';
+      if (p.gov === 'aut' || p.susp || p.next < 0) return 'gone'; g.e = p.next; return null;
+    },
+    said: (c, d, how, l) => { const p = G.pol[c], r = p.last && p.last.res.find(x => x.n === d.party), v = r ? ` with ${r.v}%` : ''; return how === 'gone' ? 'there is no election any more' : how === 'won' ? `${d.party} stays in government${v}. Legitimacy ${l} to ${Math.round(p.legit)}` : `${d.party} lost the election${v}`; },
     reward: 'Legitimacy +6', win(c) { G.pol[c].legit += 6; } },
   growth: { n: 'Grow the economy', days: 365,
     setup(c) { return { from: G.ec[c].gdp }; },
@@ -252,24 +257,44 @@ const Goals = {
     }
     return null;
   },
-  progress(g) { if (GOALS[g.k].atEnd) return Ops.frac({ s: g.s, e: g.e }); try { return Math.max(0, Math.min(1, GOALS[g.k].prog(G.player, g.d))); } catch (e) { return 0; } },
+  // how far a goal is, 0 to 1. A goal that must be held shows the days held
+  progress(g) {
+    const D = GOALS[g.k]; if (D.atEnd) return Ops.frac({ s: g.s, e: g.e });
+    if (D.hold) return Math.min(1, this.held(g) / D.hold);
+    try { return Math.max(0, Math.min(1, D.prog(G.player, g.d))); } catch (e) { return 0; }
+  },
+  met(g) { try { return GOALS[g.k].prog(G.player, g.d) >= 1 - 1e-9; } catch (e) { return false; } },
+  held(g) { return g.d.since == null ? 0 : Math.max(0, G.day - g.d.since); },   // days without a break
+  // the line about time in the Journal
+  due(g) {
+    const D = GOALS[g.k]; if (!D.hold) return `By ${dateStr(g.e)}`;
+    return g.d.since == null ? `Reach it by ${dateStr(g.e)}, then hold it for six months` : `Held for ${this.held(g)} of ${D.hold} days. Hold it until ${dateStr(g.d.since + D.hold)}`;
+  },
+  // how it stands: 'won', 'missed', 'gone' (no reward, no price) or null. A goal that is being held is not missed at its date
+  verdict(g) {
+    const D = GOALS[g.k], P = G.player, over = G.day >= g.e;
+    try {
+      if (D.judge) return D.judge(P, g.d, g);
+      if (D.atEnd) return over ? D.ok(P, g.d) ? 'won' : 'missed' : null;
+      if (!D.hold) return this.met(g) ? 'won' : over ? 'missed' : null;
+    } catch (e) { return 'gone'; }
+    const met = this.met(g), d = g.d;
+    if (met && d.since == null) { d.since = G.day; UI.notify(`Target reached: ${D.val(d)}. Hold it until ${dateStr(G.day + D.hold)}`, 'good'); UI.opsChanged = true; }
+    if (!met && d.since != null) { d.since = null; UI.notify(`‘${D.n}’ starts again: ${D.val(d, true)}`, 'bad'); UI.opsChanged = true; }
+    return met ? G.day - d.since >= D.hold ? 'won' : null : over ? 'missed' : null;
+  },
+  end(g, how) {
+    const D = GOALS[g.k], P = G.player, legit = Math.round(G.pol[P].legit), won = how === 'won';
+    G.goals = G.goals.filter(x => x !== g); G.goalCd[g.k] = G.day + (won ? 365 : 240); G.goalNext = G.day + 15 + Math.floor(rnd() * 20);
+    if (won) { try { D.win(P, g.d); } catch (e) { } G.goalsWon = (G.goalsWon || 0) + 1; Snd.play('goal'); }
+    if (how === 'missed') G.pol[P].legit -= 1;
+    const said = D.said ? D.said(P, g.d, how, legit) : '', kind = won ? 'good' : how === 'missed' ? 'bad' : 'info';
+    const text = (how === 'gone' ? `The goal ‘${D.n}’ is gone` : `Goal ${won ? 'achieved' : 'missed'}: ${D.n}`) + (said ? (how === 'gone' ? ': ' : '. ') + said : '');
+    UI.notify(won && !said ? `${text}. ${D.reward}` : text, kind); logMsg(text, kind); UI.opsChanged = true;
+  },
   tick() {
-    this.ensure(); const P = G.player;
-    if (G.day % 3 !== 0 && G.goals.length >= 3) return;
-    for (const g of [...G.goals]) {
-      const D = GOALS[g.k]; let win = false, over = G.day >= g.e;
-      try { win = D.atEnd ? (over && D.ok(P, g.d)) : D.prog(P, g.d) >= 1; } catch (e) { over = true; }
-      if (win) {
-        G.goals = G.goals.filter(x => x !== g); G.goalCd[g.k] = G.day + 365; G.goalNext = G.day + 15 + Math.floor(rnd() * 20);
-        try { D.win(P, g.d); } catch (e) { }
-        UI.notify(`Goal achieved: ${D.n}. ${D.reward}`, 'good'); logMsg(`Goal achieved: ${D.n}`, 'good'); Snd.play('goal');
-        G.goalsWon = (G.goalsWon || 0) + 1; UI.opsChanged = true;
-      } else if (over) {
-        G.goals = G.goals.filter(x => x !== g); G.goalCd[g.k] = G.day + 240; G.goalNext = G.day + 15 + Math.floor(rnd() * 20);
-        if (G.pol[P]) G.pol[P].legit -= 1;
-        UI.notify(`Goal missed: ${D.n}`, 'bad'); logMsg(`Goal missed: ${D.n}`, 'bad'); UI.opsChanged = true;
-      }
-    }
+    this.ensure();
+    for (const g of [...G.goals]) { const how = this.verdict(g); if (how) this.end(g, how); }
     if (!G.goalFirst && G.day >= 2) {
       G.goalFirst = 1; const got = []; for (let i = 0; i < 3; i++) { const g = this.add(true); if (g) got.push(g); }
       if (got.length) UI.eventCard({ title: 'Your cabinet sets priorities', kind: 'goal', text: 'Ministers agree on what to deliver first. Each goal has a deadline and a reward. You can follow them in the Journal.',

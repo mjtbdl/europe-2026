@@ -503,22 +503,46 @@ function drawOverlay() {
     const pad = 8 * dpr; R.labelHits.push([l.ci, x - tw / 2 - pad, y - fs / 2 - pad, x + tw / 2 + pad, y + fs / 2 + pad]);
   }
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
-  boxes.push(...R.marks); for (const b of R.boxHits) boxes.push([b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0]);   // place names keep clear of battles and boxes
+  boxes.push(...R.marks); for (const b of R.boxHits) boxes.push([b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0]);   // signs and place names keep clear of battles and boxes
+  drawWarnings(ctx, boxes); Signs.draw(ctx, hexPx, boxes, shown); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   if (hexPx >= 11 * dpr) {
     const minPop = hexPx > 40 * dpr ? 40000 : hexPx > 22 * dpr ? 150000 : 600000;
     ctx.font = `600 ${Math.round(12 * dpr)}px Barlow, system-ui, -apple-system, sans-serif`;
     for (const p of M.places) {
-      if (p.p < minPop) continue;
+      if (p.p < minPop || Signs.named.has(p.i)) continue;
       const [x, y] = w2s(hx(p.i), hy(p.i)); if (!vis(x, y, 60)) continue;
       const busy = shown.has(p.i) || R.boxHits.some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1), yy = y + (hexPx >= 44 * dpr ? hexPx * 0.44 : busy ? BOX.H / 2 * dpr + 8 * dpr : 10 * dpr);
       const tw = ctx.measureText(p.n).width;
       if (!free(x - tw / 2, yy - 6 * dpr, tw, 12 * dpr)) continue;
-      if (!busy) { ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(4,8,12,.8)'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); ctx.arc(x, y, 2.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      if (!busy && !Signs.on()) { ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(4,8,12,.8)'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); ctx.arc(x, y, 2.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       ctx.lineWidth = 3 * dpr; ctx.strokeStyle = 'rgba(4,8,12,.65)';
       ctx.strokeText(p.n, x, yy); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText(p.n, x, yy);
     }
   }
   drawRouteLabels(ctx);
+}
+// A country that gathers brigades at our border: a small triangle at its name, or where its brigades stand when the name is not on the screen.
+// A tap on it opens its page. Worked out once a day
+function warnings() {
+  if (R._wn && R._wnDay === G.day && R._wnG === G) return R._wn;
+  const S = new Map(); for (const u of G.units) S.set(u.c * 1e6 + u.h, (S.get(u.c * 1e6 + u.h) || 0) + 1);
+  R._wnDay = G.day; R._wnG = G;
+  return R._wn = Mass.warnings().map(x => ({ x, h: facing(x.c, [G.player]).reduce((a, h) => ((S.get(x.c * 1e6 + h) || 0) > (S.get(x.c * 1e6 + a) || 0) ? h : a), facing(x.c, [G.player])[0]) })).filter(w => w.h != null);
+}
+function drawWarnings(ctx, boxes) {
+  const dpr = View.dpr, r = 9 * dpr, on = (x, y) => x > 60 * dpr && y > 50 * dpr && x < View.w - 60 * dpr && y < View.h - 24 * dpr;
+  for (const { x: wn, h } of warnings()) {
+    const l = R.labelHits.find(b => b[0] === wn.c), red = warnRed(wn); let x, y;
+    if (l) { x = l[1] - 4 * dpr; y = (l[2] + l[4]) / 2; }
+    if (!l || !on(x, y)) {   // beside the brigades, on no number
+      const [a, b] = w2s(hx(h), hy(h)), free = (p, q) => !boxes.some(z => p - r < z[0] + z[2] && p + r > z[0] && q - r < z[1] + z[3] && q + r > z[1]);
+      [x, y] = [[0, -20], [-24, 0], [24, 0], [0, 20], [-24, -18], [24, -18], [-44, 0], [44, 0], [0, -40], [-44, -20], [-64, 0]].map(q => [a + q[0] * dpr, b + q[1] * dpr]).find(q => free(...q)) || [a, b - 20 * dpr]; if (!on(x, y)) continue;
+    }
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.75); ctx.lineTo(x - r, y + r * 0.75); ctx.closePath(); ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(8,11,15,.95)'; ctx.lineWidth = 4 * dpr; ctx.stroke(); ctx.fillStyle = red ? '#e5402f' : '#ff9a4a'; ctx.fill();
+    ctx.fillStyle = red ? '#fff' : '#14181e'; ctx.font = `700 ${12 * dpr}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y + dpr);
+    boxes.push([x - r, y - r, 2 * r, 2 * r]); R.labelHits.push([wn.c, x - 20 * dpr, y - 20 * dpr, x + 20 * dpr, y + 20 * dpr]);
+  }
 }
 /* ---------------------------------------------------------------- where brigades are going */
 // hexes still ahead of a brigade, next first

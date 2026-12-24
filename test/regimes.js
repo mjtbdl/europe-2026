@@ -50,7 +50,7 @@ const Regime = {
     if (r === 'hybrid' && oldGov === 'aut') p.next = G.day + 365;
     // the world reacts
     if (R.gov === 'dem' && oldGov !== 'dem') demRel(c, 15);
-    if (R.gov !== 'dem' && oldGov === 'dem') { demRel(c, -20); for (let k = 0; k < NC(); k++) if (k !== c && G.pol[k] && G.pol[k].gov === 'dem' && Pol.rel(k, c) < 0 && rnd() < 0.2 && !G.dip.sanc.some(s => s[0] === k && s[1] === c)) G.dip.sanc.push([k, c]); }
+    if (R.gov !== 'dem' && oldGov === 'dem') { demRel(c, -20); for (let k = 0; k < NC(); k++) if (k !== c && G.pol[k] && G.pol[k].gov === 'dem' && Pol.rel(k, c) < 0 && rnd() < 0.2) Pol.sanction(k, c); }
     if (r === 'theocracy') for (let k = 0; k < NC(); k++) if (k !== c && G.ec[k]) Pol.addRel(c, k, this.faith(k) === this.faith(c) ? 10 : -8);
     stab(c, R.gov === oldGov ? -3 : -8);
     const text = `${cname(c)} becomes a ${R.n.toLowerCase()}${why ? ': ' + why : ''}`;

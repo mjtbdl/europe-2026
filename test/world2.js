@@ -43,17 +43,17 @@ const AMB = {
   ARM: { k: 'land', r: [['AZE', 'Yukhari Garabakh Economic Region'], ['AZE', 'Kalbajar-Lachin Economic Region']], text: 'Take back Karabakh.' },
   GEO: { k: 'take', t: ['ABK', 'SOS'], text: 'Restore Georgia\'s borders: Abkhazia and South Ossetia.' },
   CYP: { k: 'take', t: ['CYN'], text: 'Reunite Cyprus.' },
-  CYN: { k: 'hold', text: 'Keep Northern Cyprus free of Greek Cypriot rule.' },
+  CYN: { k: 'hold', text: 'Keep Northern Cyprus free of Greek Cypriot rule for five years, with stability of 60 or more.' },
   MDA: { k: 'take', t: ['PMR'], text: 'Bring Transnistria back.' },
   ROU: { k: 'take', t: ['MDA'], text: 'Unite with Moldova.' },
   UKR: { k: 'free', text: 'Liberate every occupied town, Crimea included.' },
   GRC: { k: 'dominate', t: ['TUR', 'CYN', 'ALB'], text: 'Hold the Aegean: Türkiye, Northern Cyprus and Albania allied with us, ruled by friends, or beaten.' },
   ITA: { k: 'dominate', t: ['ALB', 'MLT', 'SVN'], text: 'Lead the Adriatic: Albania, Malta and Slovenia in our camp.' },
   BGR: { k: 'dominate', t: ['MKD'], text: 'Bring North Macedonia into our camp.' },
-  KOS: { k: 'hold', text: 'Secure Kosovo\'s independence for good.' },
-  ESP: { k: 'hold', text: 'Keep Spain whole for five years.' },
-  BLR: { k: 'hold', text: 'Keep the regime and its borders safe for five years.' },
-  FIN: { k: 'hold', text: 'Never again: keep every Finnish town for five years.' },
+  KOS: { k: 'hold', text: 'Secure Kosovo\'s independence: keep all our land for five years, with stability of 60 or more.' },
+  ESP: { k: 'hold', text: 'Keep Spain whole for five years, with stability of 60 or more.' },
+  BLR: { k: 'hold', text: 'Keep the regime and its borders safe for five years, with stability of 60 or more.' },
+  FIN: { k: 'hold', text: 'Never again: keep every Finnish town for five years, with stability of 60 or more.' },
   POL: { k: 'bloc', text: 'Lead Central and Eastern Europe in a defence pact of eight or more.' },
   FRA: { k: 'bloc', text: 'Lead Europe: a union of eight or more around Paris.' },
   SWE: { k: 'bloc', text: 'Lead the Nordic and Baltic countries in a pact of eight or more.' },
@@ -61,12 +61,21 @@ const AMB = {
   GBR: { k: 'economy', text: 'Global Britain: grow the economy by 25%.' },
   NLD: { k: 'economy', text: 'Trade with all of Europe: grow the economy by 25%.' },
 };
+// An aim asks for more than a country has on the first day. The start comes from the map data, so older saves know it too.
+const First = {
+  share(c) { let n = 0; for (const h of M.playable) if (M.controller0[h] === c) n++; return n / M.playable.length; },   // land held on the first day
+  land(c) { const s = this.share(c); return s > 0.15 ? s + 0.1 : 0.25; },                                                 // land to hold for the aim: whoever began big needs 10 points more
+  top(c) { const g = k => (M.countries[k].w || { gdp: 0 }).gdp; if (c >= M.baseCount) return false; for (let k = 0; k < M.baseCount; k++) if (k !== c && g(k) >= g(c)) return false; return true; },   // the largest economy of the first day
+  lead(c) { let b = 0; for (let k = 0; k < NC(); k++) if (k !== c && G.ec[k]) b = Math.max(b, G.ec[k].gdp); return G.ec[c] && b ? G.ec[c].gdp / b : 0; },   // our economy against the largest other one
+};
+const blocSize = c => Math.max(0, ...G.dip.blocs.filter(b => b.members[0] === c || b.founder === c).map(b => b.members.length));
+// d: what it asks, prog: 0 to 1, now: where we stand, in words
 const AIMS = {
-  conquest: { n: 'Conquer', d: 'Control a quarter of all land on the map.', prog: c => ctrlHexes(c).length / Math.max(1, M.playable.length) / 0.25 },
-  bloc: { n: 'Lead a bloc', d: 'Found or lead a bloc with 8 or more members.', prog: c => Math.max(0, ...G.dip.blocs.filter(b => b.members[0] === c || b.founder === c).map(b => b.members.length / 8)) },
-  economy: { n: 'Top economy', d: 'Have Europe\'s largest economy for two years in a row.', prog: c => Math.min(1, (G.aim.topDays || 0) / 730) },
-  ambition: { n: 'National ambition', d: 'Fulfil your national ambition.', prog: c => Ambition.progress(c) },
-  sandbox: { n: 'No aim', d: 'Play freely without a win condition.', prog: () => 0 },
+  conquest: { n: 'Conquer', get d() { return `Hold ${Math.round(First.land(G.player) * 100)}% of all land on the map.`; }, prog: c => ctrlHexes(c).length / Math.max(1, M.playable.length) / First.land(c), now: c => `Now ${Math.round(100 * ctrlHexes(c).length / M.playable.length)}%.` },
+  bloc: { n: 'Lead a bloc', d: 'Found or lead a bloc with 8 or more members.', prog: c => blocSize(c) / 8, now: c => `Now ${blocSize(c)}.` },
+  economy: { n: 'Top economy', get d() { return First.top(G.player) ? 'Have an economy 1.5 times as large as the second for two years in a row.' : 'Have Europe\'s largest economy for two years in a row.'; }, prog: c => Math.min(1, (G.aim.topDays || 0) / 730), now: c => (First.top(c) ? `Now ${First.lead(c).toFixed(2)} times.` : `Now ${Math.round(Math.min(1, First.lead(c)) * 100)}% of the largest.`) + (G.aim.topDays ? ` ${G.aim.topDays} of 730 days done.` : '') },
+  ambition: { n: 'National ambition', d: 'Fulfil your national ambition.', prog: c => Ambition.progress(c), now: c => `Now ${Math.floor(100 * Ambition.progress(c))}%.` },
+  sandbox: { n: 'No aim', d: 'Play freely without a win condition.', prog: () => 0, now: () => '' },
 };
 
 const World2 = {
@@ -75,7 +84,7 @@ const World2 = {
     const fix = k => { if (d[k] && !(d[k] instanceof Int8Array)) { const a = new Int8Array(128 * 128); for (const i in d[k]) a[+i] = d[k][i]; d[k] = a; } };
     fix('gr'); fix('pub');
     if (!d.gr) d.gr = new Int8Array(128 * 128);
-    if (!d.pub) { d.pub = new Int8Array(128 * 128); for (let a = 0; a < NC(); a++) for (let b = 0; b < NC(); b++) if (a !== b) d.pub[a * 128 + b] = Math.max(-100, Math.min(100, Math.round(d.base[a * 128 + b] * 0.9))); }
+    if (!d.pub) { d.pub = new Int8Array(128 * 128); for (let a = 0; a < NC(); a++) for (let b = 0; b < NC(); b++) if (a !== b) d.pub[a * 128 + b] = Math.max(-100, Math.min(100, Math.round(d.rel[a * 128 + b] * 0.9))); }
     if (!d.aggr) d.aggr = {};
     if (!d.fp) {
       d.fp = [];
@@ -178,7 +187,7 @@ const World2 = {
         continue;
       }
       if (B) this.strike(B, c);
-      if (B) for (const k of cand) if (!B.members.includes(k) && rnd() < 0.15 + (d.aggr[c] - 45) / 300) { B.members.push(k); logMsg(`${cname(k)} joins the ${B.name}`, c === P ? 'bad' : 'info'); if (G.pol[k].gov === 'dem' && !d.sanc.some(s => s[0] === k && s[1] === c) && rnd() < 0.3) d.sanc.push([k, c]); }
+      if (B) for (const k of cand) if (!B.members.includes(k) && rnd() < 0.15 + (d.aggr[c] - 45) / 300) { B.members.push(k); logMsg(`${cname(k)} joins the ${B.name}`, c === P ? 'bad' : 'info'); if (G.pol[k].gov === 'dem' && !Pol.sanctions(k, c) && rnd() < 0.3) Pol.sanction(k, c); }
     }
   },
 
@@ -186,7 +195,7 @@ const World2 = {
   strike(B, c) {
     const d = G.dip, P = G.player; if (B.members.includes(P) && B.members.length < 3) return;
     const ready = B.members.filter(k => k !== P && G.ec[k] && !enemiesOf(k).length && !truceOn(k, c) && G.cs[k].exh < 40 && Pol.rel(k, c) < -20);
-    let us = 0; for (const k of ready) us += Pol.power(k); let them = Pol.power(c); for (const k of Pol.defenders(c)) them += Pol.power(k) * 0.4;
+    let us = 0; for (const k of ready) us += Pol.power(k); const eye = ready[0] ?? B.members[0]; let them = Pol.seenPower(eye, c); for (const k of Pol.defenders(c)) them += Pol.seenPower(eye, k) * 0.4;
     if (ready.length < 2 || us < them * 1.1) { B.plan = null; return; }
     if (B.plan) {
       if (G.day < B.plan) return; B.plan = null;
@@ -202,23 +211,17 @@ const World2 = {
   },
 
   /* ------------------------------------------------ opportunists pile on a country that is losing */
+  // how much k wants to fall on L, which is losing a war. 0: it does not, or it cannot
+  prey(k, L) {
+    const w = G.wars.filter(x => x.a === L || x.b === L).sort((x, y) => occupiedShareOf(y, L) - occupiedShareOf(x, L))[0], lost = w ? occupiedShareOf(w, L) || 0 : 0; if (!w || (lost < 0.12 && G.cs[L].exh < 65)) return 0;
+    if (k === G.player || k >= NC() || atWar(k, L) || truceOn(k, L) || Pol.allied(k, L) || enemiesOf(k).length || !G.ec[k] || M.countries[k].hexes < 8 || M.countries[k].dyn || Pol.power(k) <= Pol.seenPower(k, L) * 0.25) return 0;
+    return Math.max(0, -Pol.rel(k, L) * 0.4 + this.grudge(k, L) * 0.6 + (Pol.hasCB(k, L) ? 25 : 0) + (G.dip.claims.some(cl => cl.c === k && cl.t === L) ? 20 : 0) + (Ambition.targets(k).includes(L) ? 20 : 0) + lost * 60
+      + (G.pol[k].gov === 'dem' ? -30 : G.pol[k].gov === 'aut' ? 8 : 0) - 30);
+  },
   jackals() {
-    const d = G.dip, P = G.player;
-    for (const w of [...G.wars]) {
-      for (const [L, W] of [[w.a, w.b], [w.b, w.a]]) {
-        const lost = occupiedShareOf(w, L) || 0;
-        if (lost < 0.12 && G.cs[L].exh < 65) continue;
-        for (const k of Pol.neighbours(L)) {
-          if (k === P || k >= NC() || k === W || atWar(k, L) || truceOn(k, L) || Pol.allied(k, L) || enemiesOf(k).length || !G.ec[k] || M.countries[k].hexes < 8 || M.countries[k].dyn) continue;
-          const want = -Pol.rel(k, L) * 0.4 + this.grudge(k, L) * 0.6 + (Pol.hasCB(k, L) ? 25 : 0) + (d.claims.some(cl => cl.c === k && cl.t === L) ? 20 : 0) + (Ambition.targets(k).includes(L) ? 20 : 0) + lost * 60
-            + (G.pol[k].gov === 'dem' ? -30 : G.pol[k].gov === 'aut' ? 8 : 0) - 30;
-          if (want > 0 && Pol.power(k) > Pol.power(L) * 0.25 && rnd() < Math.min(0.08, want / 600)) {
-            Pol.declare(k, L);
-            logMsg(`${cname(k)} sees its chance and attacks a weakened ${cname(L)}`, L === P ? 'bad' : 'info', M.countries[L].cap);
-            return;
-          }
-        }
-      }
+    for (const L of new Set(G.wars.flatMap(w => [w.a, w.b]))) for (const k of Pol.neighbours(L)) {
+      if (G.aiPlan && G.aiPlan[k]) continue; const want = this.prey(k, L);
+      if (want > 0 && rnd() < Math.min(0.08, want / 600)) return AI.plan(k, L, 20 + Math.floor(rnd() * 20), true);
     }
   },
 
@@ -277,7 +280,7 @@ const World2 = {
       UI.eventCard({ kind: up ? 'good' : 'bad', title: up ? `We are now a ${RANKN[rankTier(nw)]}` : `We have fallen to ${RANKN[rankTier(nw)]}`, text: `${cname(P)} ranks ${nw} of ${G.rankN} in power. ${up ? 'Other governments listen more closely, and our people are proud.' : 'Our voice abroad carries less weight.'} ${RANKB[rankTier(nw)]}`, options: [{ label: 'Understood', effect: up ? 'Stability +4, nationalists +8, legitimacy +4.' : 'Stability −3, nationalists −8.', fn: () => { } }] });
     }
     // top economy streak for the aim
-    if (sc.length) { let top = -1, best = -1; for (const [c] of sc) if (G.ec[c].gdp > best) { best = G.ec[c].gdp; top = c; } G.aim.topDays = top === P ? (G.aim.topDays || 0) + 30 : 0; }
+    if (sc.length) G.aim.topDays = First.lead(P) >= (First.top(P) ? 1.5 : 1) ? (G.aim.topDays || 0) + 30 : 0;
   },
 
   /* ------------------------------------------------ the player's aim */
@@ -298,7 +301,7 @@ function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
 function aimCard() {
   const P = G.player;
   UI.eventCard({ kind: 'story', title: 'What is our aim?', text: `Every government needs a goal for the long run. Our national ambition: ${Ambition.text(P)} You can change this later in the Journal.`,
-    options: Object.keys(AIMS).map(k => ({ label: AIMS[k].n, effect: AIMS[k].d, fn: () => { G.aim.k = k; G.aim.since = G.day; } })) });
+    options: Object.keys(AIMS).map(k => { const A = AIMS[k], done = A.prog(P) >= 1; return { label: A.n, effect: done ? 'Already true. Choose another aim.' : `${A.d} ${A.now(P)}`.trim(), off: done, fn: () => { if (done) return UI.notify('This is already true. Choose another aim in the Journal', 'info'); G.aim.k = k; G.aim.since = G.day; } }; }) });
 }
 
 /* ---------------------------------------------------------------- ambitions */
@@ -323,7 +326,7 @@ const Ambition = {
     switch (a.k) {
       case 'bloc': return Math.min(1, AIMS.bloc.prog(c));
       case 'economy': return Math.max(0, Math.min(1, (G.ec[c].gdp / Math.max(0.1, a.gdp0) - 1) / 0.25));
-      case 'hold': return M.playable.filter(h => G.owner[h] === c).length >= a.n0 * 0.98 ? Math.min(1, G.day / 1825) : 0;
+      case 'hold': return Math.min(1, (a.days || 0) / 1825);
       case 'land': { let n = 0, have = 0; for (const h of M.playable) if (a.rr.includes(M.region[h])) { n++; if (G.owner[h] === c) have++; } return n ? have / n : 0; }
       case 'take': { let n = 0, have = 0; for (const h of M.playable) if (a.t.includes(M.country[h])) { n++; if (G.owner[h] === c) have++; } return n ? have / n : 0; }
       case 'free': { let n = 0, have = 0; for (const h of M.playable) if (M.country[h] === c && M.controller0[h] !== c) { n++; if (G.ctrl[h] === c) have++; } return n ? have / n : 1; }
@@ -336,6 +339,8 @@ const Ambition = {
     }
     return 0;
   },
+  // "keep our land for five years": a day counts when we hold 98% of it and stability is 60 or more. The days need not be in a row
+  daily() { for (const k in G.amb || {}) { const a = G.amb[k], c = +k; if (a.k === 'hold' && !a.done && G.so[c] && G.ec[c] && G.so[c].stab >= 60 && ownHexes(c).length >= a.n0 * 0.98) a.days = (a.days || 0) + 1; } },
   monthly() {
     this.ensure(); const P = G.player;
     for (const k in G.amb) {
@@ -363,6 +368,9 @@ const Ambition = {
     if (a && !a.done && ['kin', 'take', 'land', 'free', 'restore', 'dominate'].includes(a.k) && G.day > 730 && this.progress(P) < 0.05 && !G.dip.claims.some(x => x.c === P) && !enemiesOf(P).length && rnd() < 0.1) { grp(P, 5, -2); if (rnd() < 0.3) UI.notify('Nationalists ask why the government has given up on our national ambition', 'info'); }
   },
 };
+
+// older saves: the days that the bar of a "keep our land" ambition showed stay, the text says the new rule
+saveStep('ambitions', () => { for (const k in G.amb || {}) { const a = G.amb[k], c = +k; if (a.k !== 'hold') continue; if (a.days == null) a.days = ownHexes(c).length >= a.n0 * 0.98 ? Math.min(1825, G.day) : 0; const t = AMB[M.countries[c].a3]; if (t) a.text = t.text; } });
 
 /* ---------------------------------------------------------------- stirring trouble between others */
 SPY_ACTS.stir = { n: 'Stir up trouble', d: 'Turn them against their worst neighbour: border incidents, leaks and fake news. Relations between them fall and tension rises.', net: 30, cost: 0.0002 };
@@ -433,40 +441,26 @@ SPY_DAYS.stir = 50;
     if (r.ok && kind === 'alliance' && World2.pub(to, from) < -30) return { ok: false, why: `Their public would not accept an alliance with us (opinion ${World2.pub(to, from)})` };
     return r;
   };
-  // the AI's choice of war now weighs grudges, flashpoints, ambitions and a weakened target
-  Pol.aiWarDecision = function (c, D) {
-    const d = G.dip;
-    if (enemiesOf(c).length || G.cs[c].exh > 40) return;
-    const fam = this.fam(c), gov = G.pol[c].gov;
-    const myP = this.power(c); if (myP < 2 || M.countries[c].hexes < 8) return;
+  // How much a war on t is worth to c: grudges, disputes, ambitions, a weakened target. Above 0 it would plan one; null: not allowed, no
+  // reason, or an army with its helpers that is more than twice as strong. Foreign armies are judged by what can be seen of them
+  Pol.warWish = function (c, t) {
+    const d = G.dip; if (t >= NC() || !G.ec[t] || atWar(c, t) || this.allied(c, t) || truceOn(c, t)) return null;
+    const fam = this.fam(c), gov = G.pol[c].gov, rel = this.rel(c, t), f = World2.flash(c, t), heat = f ? f.heat : 0, gr = World2.grudge(c, t); if (rel > -25 && heat < 70 && gr < 30) return null;
+    const cb = this.hasCB(c, t), so = G.so[t]; let theirP = this.seenPower(c, t); for (const k of this.defenders(t)) theirP += this.seenPower(c, k) * 0.6;
+    const ratio = this.power(c) / Math.max(1, theirP); if (ratio < 0.5) return null;
+    return -rel * 0.45 + (cb ? 30 : 0) + (ratio < 1 ? -Math.min(60, (1 / ratio - 1) * 25) : Math.min(20, (ratio - 1) * 15)) + (enemiesOf(t).length ? 15 : 0) + (so && so.civil ? 25 : 0) + d.tension * 0.3
+      + (IDEO[fam] || IDEO.cr).aggr + (gov === 'aut' ? 10 : gov === 'hyb' ? 3 : -35) - 55
+      + (gov === 'dem' && G.pol[t] && G.pol[t].gov === 'dem' ? (cb ? -25 : -40) : 0) + (gov === 'dem' && fam !== 'nat' && heat < 85 ? -20 : 0)
+      + heat * 0.45 + gr * 0.35 + (Ambition.targets(c).includes(t) ? 14 : 0)
+      + (so && so.stab < 30 ? 12 : 0) + (G.cs[t].exh > 50 ? 10 : 0) - (World2.pub(c, t) > 20 ? 15 : 0) - (this.nap(c, t) ? 40 : 0) + (t === G.player ? { easy: -15, normal: 0, hard: 8 }[G.diff] || 0 : 0);
+  };
+  // once a month: does c plan a war? What happens to the plan: AI.plans
+  Pol.aiWarDecision = function (c) {
+    const d = G.dip; if (enemiesOf(c).length || G.cs[c].exh > 40 || (G.aiPlan && G.aiPlan[c]) || M.countries[c].hexes < 8 || this.power(c) < 2) return;
     const hotFlash = d.fp.some(f => (f.a === c || f.b === c) && f.heat >= 85);
-    if ((G.day - (d.decl[c] ?? -9999)) < 365 * (hotFlash ? 1 : 3)) return;
-    if ((G.day - d.lastAIWar) < Math.max(150, 400 - d.tension * 2.5)) return;
-    let best = null;
-    for (const t of this.neighbours(c)) {
-      if (t >= NC() || atWar(c, t) || this.allied(c, t) || truceOn(c, t)) continue;
-      const rel = this.rel(c, t);
-      const f = World2.flash(c, t), heat = f ? f.heat : 0, gr = World2.grudge(c, t), amb = Ambition.targets(c).includes(t);
-      if (rel > -25 && heat < 70 && gr < 30) continue;
-      const cb = this.hasCB(c, t);
-      let theirP = this.power(t); for (const k of this.defenders(t)) theirP += this.power(k) * 0.6;
-      const ratio = myP / Math.max(1, theirP);
-      const so = G.so[t];
-      let s = -rel * 0.45 + (cb ? 30 : 0) + (ratio < 1 ? -Math.min(60, (1 / Math.max(0.05, ratio) - 1) * 25) : Math.min(20, (ratio - 1) * 15)) + (enemiesOf(t).length ? 15 : 0) + (so && so.civil ? 25 : 0) + d.tension * 0.3
-        + (IDEO[fam] || IDEO.cr).aggr + (gov === 'aut' ? 10 : gov === 'hyb' ? 3 : -35) - 55
-        + (gov === 'dem' && G.pol[t] && G.pol[t].gov === 'dem' ? (cb ? -25 : -40) : 0) + (gov === 'dem' && fam !== 'nat' && heat < 85 ? -20 : 0)
-        + heat * 0.45 + gr * 0.35 + (amb ? 14 : 0)
-        + (so && so.stab < 30 ? 12 : 0) + (G.cs[t].exh > 50 ? 10 : 0) - (World2.pub(c, t) > 20 ? 15 : 0);
-      if (this.nap(c, t)) s -= 40;
-      if (t === G.player) s += { easy: -15, normal: 0, hard: 8 }[G.diff] || 0;
-      if (s > 0 && (!best || s > best.s)) best = { t, s, cb };
-    }
-    if (best && rnd() < 0.12 + Math.min(0.2, best.s / 300)) {
-      G.aiPlan = G.aiPlan || {};
-      const plan = G.aiPlan[c];
-      if (!plan) { G.aiPlan[c] = { t: best.t, d: G.day + 40 + Math.floor(rnd() * 50) }; logMsg(`Reports say ${cname(c)} is massing troops`, best.t === G.player ? 'bad' : 'info', M.countries[c].cap); if (best.t === G.player) UI.notify(`${cname(c)} is massing troops near our border`, 'bad'); return; }
-      if (plan.t === best.t && G.day >= plan.d) { delete G.aiPlan[c]; d.lastAIWar = G.day; this.declare(c, best.t); }
-    }
+    if ((G.day - (d.decl[c] ?? -9999)) < 365 * (hotFlash ? 1 : 3) || (G.day - d.lastAIWar) < Math.max(150, 400 - d.tension * 2.5)) return;
+    let best = null; for (const t of this.neighbours(c)) { const s = this.warWish(c, t); if (s > 0 && (!best || s > best.s)) best = { t, s }; }
+    if (best && rnd() < 0.12 + Math.min(0.2, best.s / 300)) AI.plan(c, best.t, 40 + Math.floor(rnd() * 50));
   };
   // monthly diplomacy runs the world's new layers too
   const mon = Pol.monthly.bind(Pol);
@@ -474,21 +468,21 @@ SPY_DAYS.stir = 50;
   onDay(11, () => { if (G.dip) { World2.ensure(); World2.monthly(); } });
 })();
 
-// how relations got where they are, for the diplomacy window
+// How relations got where they are, for the diplomacy window: [[text, points]]. The points add up to the relations exactly:
+// history, one line for each tie that lasts, and what recent actions left, which fades
 function relReasons(a, b) {
-  const d = G.dip, out = [];
-  const base = d.base[a * 128 + b]; out.push([`History, culture and old disputes`, base]);
-  const gr = World2.grudge(a, b), gr2 = World2.grudge(b, a);
-  if (gr2 >= 5) out.push([`They hold a grudge against us`, -Math.round(gr2 / 2)]);
-  if (gr >= 5) out.push([`We hold a grudge against them`, -Math.round(gr / 2)]);
-  if (d.trade.some(x => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a))) out.push(['Trade agreement', 8]);
-  if (Pol.allied(a, b)) out.push(['Allies', 10]);
-  if (d.sanc.some(s => (s[0] === a && s[1] === b) || (s[0] === b && s[1] === a))) out.push(['Sanctions', -15]);
-  const cl = d.claims.filter(x => (x.c === a && x.t === b) || (x.c === b && x.t === a)); if (cl.length) out.push([`Claims: ${cl.map(claimName).join(', ')}`, -10 * cl.length]);
-  if (Pol.fam(a) === Pol.fam(b)) out.push(['Governments of the same family', 5]);
-  const f = World2.flash(a, b); if (f && f.heat >= 30) out.push([`Tension over ${f.place}: ${Math.round(f.heat)} of 100`, -Math.round(f.heat / 6)]);
-  if (natCul(a) === natCul(b)) out.push(['The same people', 10]);
-  if (atWar(a, b)) out.push(['At war', -60]);
-  out.push([`Their public's view of us`, World2.pub(b, a)]);
+  const base = G.dip.base[a * 128 + b], out = [['History, culture and old disputes', base]]; let rest = Pol.rel(a, b) - base;
+  for (const k of ties(a, b)) { out.push([k === 'pact' && G.dip.allies.some(x => x.includes(a) && x.includes(b)) ? 'Alliance' : k === 'pact' ? 'Common defence pact' : TIES[k][0], TIES[k][1]]); rest -= TIES[k][1]; }
+  const k = a === G.player ? b : b === G.player ? a : -1, L = ((G.dip.why || {})[k] || []).filter(x => G.day - x[0] < 365), num = v => (v < 0 ? '−' + -v : '+' + v);
+  if (rest) out.push([L.length ? `Recent actions, fading (${L.map(x => `${x[1]} ${num(x[2])}`).join(', ')})` : 'Recent changes, still settling', rest]);
   return out;
+}
+// without points: what else shapes how they act toward each other
+function relAlso(a, b) {
+  const d = G.dip, out = [], us = a === G.player, A = us ? 'We' : cname(a), B = us ? 'They' : cname(b); if (atWar(a, b)) out.push('we are at war');
+  if (World2.grudge(b, a) >= 5) out.push(`${B} hold a grudge against ${us ? 'us' : cname(a)}`); if (World2.grudge(a, b) >= 5) out.push(`${A} hold a grudge against ${us ? 'them' : cname(b)}`);
+  const f = World2.flash(a, b); if (f && f.heat >= 30) out.push(`Tension over ${f.place}: ${Math.round(f.heat)} of 100`); if (natCul(a) === natCul(b)) out.push('The same people');
+  const p = World2.pub(b, a); if (Math.abs(p) >= 15) out.push(`Their public ${p > 0 ? 'likes' : 'dislikes'} ${us ? 'us' : cname(a)} (${p < 0 ? '−' + -p : '+' + p})`);
+  const cl = d.claims.filter(x => (x.c === a && x.t === b) || (x.c === b && x.t === a)); if (cl.length) out.push(`Claims: ${cl.map(claimName).join(', ')}`);
+  if (Pol.fam(a) === Pol.fam(b)) out.push('Governments of the same family'); return out;
 }

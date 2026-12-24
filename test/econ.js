@@ -230,7 +230,8 @@ const Econ = {
     const ideoTrade = so ? (IDEO[Pol.fam(c)] || IDEO.cr).trade : 0;
     const unionB = G.dip ? Pol.unionBonus(c) : 0;
     const mul = e.prod * (1 + techFx(c, 'out')) * (1 + 0.03 * planRamp(c, 'infra')) * (1 - lawPen - ohalPen + ideoTrade * 0.3 + unionB);
-    const total = (o, t) => (o + t * tourMul) * mul + (trade - e.trade0) * 0.5;
+    const hit = 1 - 0.1 * sanc;   // sanctions cost output at once
+    const total = (o, t) => ((o + t * tourMul) * mul + (trade - e.trade0) * 0.5) * hit;
     if (first) e.cal = e.gdp0 / Math.max(0.001, total(out, tour));
     const f = (e.cal || 1) * (e.bankrupt > 0 ? 0.9 : 1), clean = Math.max(0.01, total(out0, tour0) * f);   // clean: without short losses
     e.gdp = Math.max(0.01, total(out, tour) * f * (first ? 1 : Timed.country(c)));

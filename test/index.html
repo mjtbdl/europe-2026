@@ -103,7 +103,7 @@ input[type=range]{accent-color:var(--acc)}
 #modes{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 50px);display:none;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px;z-index:7;box-shadow:0 8px 24px #000a;max-height:calc(100% - 110px);overflow-y:auto}
 #modes.show{display:flex}
 #modes button{background:transparent;text-align:left;min-height:32px;font:600 14px/1 var(--head);letter-spacing:.04em;text-transform:uppercase}
-#modes button.on{background:var(--acc);color:var(--accInk)}
+#modes button.on{background:var(--acc);color:var(--accInk)}#modes [data-sg]{min-height:44px;color:var(--mute)}
 /* selection card */
 #card{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 52px);width:min(320px,calc(44 * var(--vw)));max-height:max(120px,calc(100% - var(--st) - var(--sb) - 104px - var(--rh,0px)));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px #000a;padding:10px 12px;display:none;z-index:5;overflow-y:auto;touch-action:pan-y}
 #card.show{display:block}
@@ -127,7 +127,7 @@ input[type=range]{accent-color:var(--acc)}
 .toast{background:#141b23f5;border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:9px;padding:6px 11px;box-shadow:0 6px 18px #0008;font-size:13px;line-height:1.35;pointer-events:none;animation:tin .2s ease;transition:opacity .3s}
 .toast.go{pointer-events:auto}
 #tabs .alarm{position:relative}#tabs .alarm::after{content:"!";position:absolute;right:1px;top:1px;width:14px;height:13px;background:#ff8a4c;clip-path:polygon(50% 0,100% 100%,0 100%);color:#1b0d04;font:700 10px/14px var(--head);text-align:center}
-.kv small{display:block;font-size:11.5px;line-height:1.3;margin-top:1px}small.bad{color:#ff8a70}.toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--bad)}.toast.go{cursor:pointer}.toast.out{opacity:0}
+.kv small{display:block;font-size:11.5px;line-height:1.3;margin-top:1px}small.bad,span.bad,.row b.bad{color:#ff8a70}.wm{flex:none;display:inline-flex;color:#ff9a4a}.wm svg{width:18px;height:18px}.wm.red{color:#ff5a45}.why .sum{border-top:1px solid #ffffff22;margin-top:3px;padding-top:4px}.toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--bad)}.toast.go{cursor:pointer}.toast.out{opacity:0}
 body:has(#deal.on) #toasts,body:has(#panel.open) #toasts{left:calc(var(--sl) + 8px);transform:none;align-items:flex-start;width:min(360px,calc(100 * var(--vw) - 400px))}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
 #optray{position:fixed;top:calc(var(--st) + 47px);right:calc(var(--sr) + 6px);display:flex;flex-direction:column;align-items:flex-end;gap:4px;z-index:4;pointer-events:none}
@@ -167,7 +167,7 @@ body:has(#guide.on):not(:has(#panel.open)) #optray{top:calc(var(--st) + 53px + v
 .opt.warn{background:#3a1311;border-color:#b3261e88}.opt.warn span{color:#e8a49b}
 .relbox{background:var(--chip);border-radius:10px;padding:7px 10px;margin-bottom:6px;font-size:13px}.relbox b{font:700 20px/1 var(--head)}.relbox .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.relbox .tags:empty{display:none}
 .flash{position:sticky;top:-14px;z-index:2;border-radius:10px;padding:8px 11px;margin:0 0 6px;font-size:13px;background:#1b232d;border:1px solid var(--line);border-left:4px solid var(--mute);box-shadow:0 4px 14px #0009;animation:flash .6s ease}
-#mbox .ctabs~.flash{top:33px;z-index:1}.opt:disabled{opacity:.6}
+#mbox .ctabs~.flash{top:33px;z-index:1}.opt:disabled{opacity:1;background:#161d25}.opt:disabled b{opacity:.5}.sgw{display:flex;align-items:center;gap:7px;font-size:12.5px;line-height:1.3;margin-top:5px}.sgw svg{width:16px;height:16px;flex:none}#key{position:fixed;right:calc(var(--sr) + 6px);bottom:calc(var(--sb) + 6px);width:158px;background:#0f161e;border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px #000a;padding:8px 12px 9px;z-index:6;display:none}#key.on{display:block}#key h4{margin:0 0 3px;font:700 15px/1.1 var(--head);letter-spacing:.05em;text-transform:uppercase;color:var(--acc)}#key span{display:flex;align-items:center;gap:7px;font-size:13px;line-height:18px;white-space:nowrap}#key canvas{width:19.8px;height:18px;flex:none}
 .flash.good{border-left-color:var(--good)}.flash.bad{border-left-color:var(--bad)}
 @keyframes flash{0%{background:#4a3c16}100%{background:#1b232d}}
 .opt .meter{margin-top:5px}
@@ -236,7 +236,7 @@ html.nh340 #start .side{gap:6px;padding-top:calc(var(--st) + 10px)}html.nh340 #s
   </div>
   <div class="bar" id="selbar"><button data-s="screen">All on screen</button><button data-s="idle">All idle</button><button data-s="none">Clear</button><button data-s="done" class="pri">Done</button></div>
 </div>
-<div id="modes"></div>
+<div id="key"></div><div id="modes"></div>
 <div id="card"></div>
 <div id="res"></div>
 <div id="toasts"></div>

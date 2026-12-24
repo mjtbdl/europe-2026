@@ -73,7 +73,7 @@ const Mil2 = {
 const PEACE = {
   keep: ['Each keeps what it holds', 'Hexes you occupy become yours (integration starts at 0%). Hexes they occupy become theirs.'],
   districts: ['Take whole districts', 'Every district where you hold half or more of its hexes becomes yours entirely; you give back the rest.'],
-  puppet: ['Install a friendly government', 'Borders go back to before the war, but a government friendly to us takes over for ten years: it sides with us in wars and deals.'],
+  puppet: ['Install a friendly government', 'Borders go back to before the war, but a government friendly to us takes over for ten years: it helps us when we are attacked and accepts deals more easily.'],
   regime: ['Impose a new regime', 'Borders go back to before the war, and they must adopt a regime like ours.'],
   white: ['White peace', 'Everyone goes back to the borders before the war.'],
 };

@@ -505,7 +505,7 @@ function afterLoad() {
   // older saves: party leaders with names
   for (let c = 0; c < NC(); c++) {
     const p = G.pol && G.pol[c]; if (!p) continue; const real = PARTY_LEADERS[M.countries[c].w.a3] || {};
-    p.parties.forEach((x, i) => { if (x.n === 'Others' || x.ln) return; x.ln = i === p.lead && !/^Leader of /.test(p.leader.n) ? p.leader.n : (real[x.n] || makeName(c)); });
+    p.parties.forEach((x, i) => { if (x.n === 'Others' || x.ln) return; x.ln = i === p.lead && !/^Leader of /.test(p.leader.n) ? p.leader.n : (real[x.n] ?? makeName(c)); });
     if (/^Leader of /.test(p.leader.n)) p.leader.n = (p.parties[p.lead] || {}).ln || makeName(c);
   }
   updateSave();

@@ -2,6 +2,10 @@
 // node tests/balance.js [FOLDER] [part of a name]     all games, or only those with this text in the name, for example TUR or DEU-7
 // node tests/balance.js FOLDER write [part of a name]  makes the baseline again (only with the old game)
 // STRICT=1: a limit that the old game breaks too also counts as a fault.
+// OUT=FILE: all numbers of the run into this file.
+// The player gives no orders. When a computer country attacks him and he loses land, his own stability from then on is not judged
+// (decision of the CPO, 24 Dec 2026: to lose by doing nothing is right). These games are counted apart. The limits for the world still count.
+// The same when the answer on a card starts the war ("Retake it by force") and nobody leads it.
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path');
 const L = {   // the limits of release1/tech_check.md, part 4
   drop: 8,          // stability at the end of a year: at most this much under the old game with the same number
@@ -14,6 +18,7 @@ const L = {   // the limits of release1/tech_check.md, part 4
   starved: 0,       // brigades lost to hunger
   overfull: 1,      // hexes with more than six brigades of one country, at one look
   save: 15,         // the save grows by at most this many KB
+  lostLand: 0.03,   // attacked, and at some time this share of the land gone: the game is counted apart
 };
 const YEARS = 3, GAMES = [];
 for (const [a3, seeds] of [['TUR', [7, 991, 2026, 31, 512]], ['DEU', [7, 991]], ['GRC', [7, 991]], ['EST', [7, 991]]]) for (const s of seeds) for (const k of ['first', 'last']) GAMES.push([a3, s, k]);
@@ -22,11 +27,23 @@ const base = path.join(__dirname, 'baseline', 'balance.json');
 async function one(dir, a3, seed, cards) {
   const { boot, start, seen, badNumbers, listsRight } = require('./lib.js'); await boot(dir, { cards }); start(a3, seed);
   const P = G.player, rebel = c => ['rebel', 'civil'].includes(M.countries[c].kind); let wars = 0, atOnce = [0, ''], noHelp = [0, ''], starved = 0, overfull = 0; const dec = Pol.declare, attacks = new Set();   // attacks: country and day
-  Pol.declare = function (a, b, o) { attacks.add(a + ' ' + G.day); if (a !== P && !rebel(a) && !rebel(b) && !atWar(a, b)) wars++; return dec.call(this, a, b, o); };
+  // the war of a player without orders, wars by choice, the war in Ukraine, countries under sanctions: numbers for the report
+  const land = c => landLists('ctrl').l[c].length, new3 = typeof landLists === 'function', ru = cidx('RUS'), ua = cidx('UKR'), more = { hits: [], choice: [], sanc: [] };
+  const own0 = new3 ? new Set(landLists('ctrl').l[P]) : null, ukr = () => G.wars.find(w => (w.a === ru && w.b === ua) || (w.a === ua && w.b === ru)); let lost = 0, ruMost = 0, uw = null, gdp0 = G.ec.map(e => e ? e.gdp : 0);
+  // a declaration against a truce does nothing for a computer country (peace.js): only a war that really began counts
+  Pol.declare = function (a, b, o) {
+    attacks.add(a + ' ' + G.day); const was = atWar(a, b), r = dec.call(this, a, b, o); if (was || !atWar(a, b) || rebel(a) || rebel(b)) return r;
+    if (a === P) more.hits.push([M.countries[b].a3, G.day, 'card']); else { wars++; more.choice.push([M.countries[a].a3, M.countries[b].a3, G.day]); if (b === P) more.hits.push([M.countries[a].a3, G.day]); }
+    return r;
+  };
   const years = [];
   for (let d = 1; d <= 365 * YEARS; d++) {
     const hungry = G.units.filter(u => u.out > 14 && u.men < fullMen(u) * 0.06 && !rebel(u.c)); tickDay();
     if (hungry.length) { const now = new Set(G.units.map(u => u.id)); for (const u of hungry) if (!now.has(u.id) && !u._dead) starved++; }
+    if (new3) {
+      const w = uw && !uw.on ? null : ukr(), v = c => typeof Will !== 'undefined' ? Math.round(Will.of(c)) : null; if (w) uw = { days: d, ua: land(ua), ru: land(ru), willUA: v(ua), willRU: v(ru), on: 1 }; else if (uw && uw.on) { uw.on = 0; uw.days = d; uw.ua = land(ua); uw.ru = land(ru); }
+      if (d % 10 === 0) { if (more.hits.length) { let k = 0; for (const h of own0) if (G.ctrl[h] !== P) k++; lost = Math.max(lost, k / own0.size); } ruMost = Math.max(ruMost, enemiesOf(ru).filter(x => !rebel(x)).length); }
+    }
     if (d % 10 === 0) {
       const n = new Map(); for (const u of G.units) if (!u.sail) { const k = u.h * 256 + u.c; n.set(k, (n.get(k) || 0) + 1); } let o = 0; for (const v of n.values()) if (v > 6) o++; overfull = Math.max(overfull, o);
       for (let c = 0; c < NC(); c++) if (!rebel(c)) { const e = enemiesOf(c).filter(x => !rebel(x)); if (e.length > atOnce[0]) atOnce = [e.length, cname(c)];
@@ -38,11 +55,12 @@ async function one(dir, a3, seed, cards) {
       const e = G.ec[P], so = G.so[P]; if (!e) { years.push(null); continue; } let st = 0, k = 0, pr = 0, un = 0, un2 = 0;
       for (let c = 0; c < NC(); c++) if (G.ec[c] && !rebel(c)) { st += G.so[c].stab; k++; }
       for (const h of M.playable) { if (G.unrest[h] >= 40) pr++; if (G.owner[h] === P) { un += G.unrest[h]; un2++; } }
+      if (typeof Pol.sanctionWeight === 'function') for (let c = 0; c < NC(); c++) if (G.ec[c] && !rebel(c) && gdp0[c]) more.sanc.push([d / 365, M.countries[c].a3, +Pol.sanctionWeight(c).toFixed(3), +(G.ec[c].gdp / gdp0[c]).toFixed(3), +G.so[c].stab.toFixed(1), Math.round(G.cs[c].exh || 0)]);
       years.push({ stab: +so.stab.toFixed(1), growth: +(e.growth || 0).toFixed(2), gdp: +e.gdp.toFixed(1), unrest: +(un / (un2 || 1)).toFixed(1), all: +(st / k).toFixed(1), protest: pr });
     }
   }
   const bad = badNumbers(G), pack = (await packString(serialize())).length / 1024;
-  process.stdout.write('\n' + JSON.stringify({ years, wars, atOnce, noHelp, starved, overfull, save: +pack.toFixed(1), errors: seen.errors.length + seen.cardErrors.length + bad.length, first: [...new Set(seen.errors.concat(seen.cardErrors, bad))].slice(0, 2) }) + '\n');
+  process.stdout.write('\n' + JSON.stringify({ years, wars, atOnce, noHelp, starved, overfull, save: +pack.toFixed(1), lost: +lost.toFixed(3), more: { ...more, uw, ruMost }, errors: seen.errors.length + seen.cardErrors.length + bad.length, first: [...new Set(seen.errors.concat(seen.cardErrors, bad))].slice(0, 2) }) + '\n');
 }
 if (process.argv[2] === '--one') { const [, , , dir, a3, seed, cards] = process.argv; one(dir, a3, +seed, cards); }
 else (async () => {
@@ -51,17 +69,18 @@ else (async () => {
   const run = x => new Promise(done => { let s = ''; const p = spawn(path.join(__dirname, 'slot.sh'), [process.execPath, __filename, '--one', dir, ...x.g.map(String)], { stdio: ['ignore', 'pipe', 'inherit'] }); p.stdout.on('data', d => { s += d; }); p.on('close', () => { try { now[x.name] = JSON.parse(s.trim().split('\n').pop()); } catch (e) { now[x.name] = null; } done(); }); });
   const todo = [...list]; await Promise.all([0, 1].map(async () => { while (todo.length) await run(todo.shift()); }));
   if (write) { const o = only && fs.existsSync(base) ? JSON.parse(fs.readFileSync(base, 'utf8')) : {}; for (const x of list) o[x.name] = now[x.name]; fs.mkdirSync(path.dirname(base), { recursive: true }); fs.writeFileSync(base, '{\n' + Object.entries(o).map(([k, v]) => JSON.stringify(k) + ': ' + JSON.stringify(v)).join(',\n') + '\n}\n'); console.log('baseline written: ' + list.length + ' games'); return; }
-  fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true }); fs.writeFileSync(path.join(__dirname, 'out', 'balance_last.json'), JSON.stringify(now));   // all numbers of this run
-  const old = JSON.parse(fs.readFileSync(base, 'utf8')); let open = 0;
+  fs.mkdirSync(path.join(__dirname, 'out'), { recursive: true }); fs.writeFileSync(process.env.OUT || path.join(__dirname, 'out', 'balance_last.json'), JSON.stringify(now));   // all numbers of this run
+  const old = JSON.parse(fs.readFileSync(base, 'utf8')); let open = 0, apart = [];
   // a limit that the old game breaks as badly is no fault of this version: it is still to be reached
   const say = (good, text, was) => { if (!good && was && !process.env.STRICT) { open++; console.log('  OPEN ' + text + ' (the old game breaks this limit too)'); } else console.log((good ? '  ' : '') + (good ? 'ok   ' : 'FAIL ') + text); return good; };
   for (const x of list) {
     const a = now[x.name], b = old[x.name]; console.log(`${x.name}   now / old game`); if (!a || !b) { console.log('FAIL no result'); continue; }
     a.years.forEach((y, i) => { const o = b.years[i]; console.log(`  year ${i + 1}: ` + (y && o ? `stability ${y.stab} / ${o.stab}, growth ${y.growth} / ${o.growth}, output ${y.gdp} / ${o.gdp}, unrest ${y.unrest} / ${o.unrest}, all countries ${y.all} / ${o.all}, protests ${y.protest} / ${o.protest}` : 'the country is gone')); });
-    const Y = a.years.map((y, i) => [y, b.years[i]]).filter(p => p[0] && p[1]), m = f => Math.max(...Y.map(f));
-    say(Y.length === YEARS || Y.length === b.years.filter(Boolean).length, 'the country lives as long as in the old game');
-    say(m(([y, o]) => o.stab - y.stab) <= L.drop, `stability at most ${L.drop} under the old game: ${m(([y, o]) => o.stab - y.stab).toFixed(1)}`);
-    say(Math.min(...Y.map(p => p[0].stab)) >= L.floor, `stability never under ${L.floor}: ${Math.min(...Y.map(p => p[0].stab))}`, Math.min(...Y.map(p => p[1].stab)) < L.floor);
+    const hit = a.more && a.more.hits.length && a.lost >= L.lostLand ? a.more.hits[0] : null, calm = hit ? Math.floor(hit[1] / 365) : YEARS;   // whole years before the attack
+    const Y = a.years.map((y, i) => [y, b.years[i]]).filter(p => p[0] && p[1]), m = f => Math.max(...Y.map(f)), Q = a.years.map((y, i) => [y, b.years[i]]).slice(0, calm).filter(p => p[0] && p[1]);
+    if (hit) { apart.push(x.name); console.log(`  APART ${hit[2] ? `the answer on a card starts a war with ${hit[0]}` : `${hit[0]} attacks`} on day ${hit[1]}, the player gives no orders: ${Math.round(a.lost * 100)}% of the land lost. Own stability is judged for ${calm} year${calm === 1 ? '' : 's'}`); }
+    else say(Y.length === YEARS || Y.length === b.years.filter(Boolean).length, 'the country lives as long as in the old game');
+    if (Q.length) { const q = Math.max(...Q.map(([y, o]) => o.stab - y.stab)), low = Math.min(...Q.map(p => p[0].stab)); say(q <= L.drop, `stability at most ${L.drop} under the old game: ${q.toFixed(1)}`); say(low >= L.floor, `stability never under ${L.floor}: ${low}`, Math.min(...Q.map(p => p[1].stab)) < L.floor); }
     say(m(([y, o]) => Math.abs(y.all - o.all)) <= L.all, `average of all countries within ${L.all}: ${m(([y, o]) => Math.abs(y.all - o.all)).toFixed(1)}`);
     say(m(p => p[0].protest) <= L.protest, `hexes with protests at most ${L.protest}: ${m(p => p[0].protest)}`, m(p => p[1].protest) > L.protest);
     const w = n => n >= L.wars[0] && n <= L.wars[1]; say(w(a.wars), `wars started by computer countries ${L.wars.join(' to ')}: ${a.wars}`, !w(b.wars));
@@ -71,5 +90,5 @@ else (async () => {
     say(a.save - b.save <= L.save, `save ${a.save} KB, before ${b.save} KB`);
     say(!a.errors, `errors and broken numbers: ${a.errors} ${a.first.join(' | ')}`);
   }
-  console.log(`${process.exitCode ? 'FAIL' : 'PASS'} balance, ${list.length} games of ${YEARS} years` + (open ? `, ${open} limits not reached yet` : ''));
+  console.log(`${process.exitCode ? 'FAIL' : 'PASS'} balance, ${list.length} games of ${YEARS} years` + (apart.length ? `, ${apart.length} in a war without orders and counted apart: ${apart.join(', ')}` : '') + (open ? `, ${open} limits not reached yet` : ''));
 })();

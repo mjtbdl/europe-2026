@@ -11,23 +11,26 @@ They are not part of the game. The game never loads them.
 
 ## One command for everything
 
-    tests/check.sh quick [game folder]     after every change, about 4 minutes
+    tests/check.sh quick [game folder]     after every change, about 5 minutes
     tests/check.sh full  [game folder]     at the end of a package, about 25 minutes
 
 The default folder is `/home/claude/dev/game`, the source of the next version. The command ends with code 0 when all passes
 and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
 
-- **quick:** the ground (`base_t.js`), the three old saves (`saves_t.js`), the 76 rule checks, and opening the game in a browser (`open_t.py`).
+- **quick:** the ground (`base_t.js`), the three old saves (`saves_t.js`), the rule checks (76 older ones and `r1_country`, `r1_war`, `r1_goals`, `r1_politics`), and opening the game in a browser (`open_t.py`).
 - **full:** quick, the screen tests, the real game next to the test version (`site_t.py`), speed against the game before release 1, and the balance check.
 
 Every part waits by itself for one of the two places for heavy work on the machine (`/tmp/heavy.lock1` and `2`, see `slot.sh`).
-So do not put `flock` in front of `check.sh`.
+So do not put `flock` in front of `check.sh`. With `PLACE=2` in front it uses only the second place and leaves the first one to others.
 
 **The balance check** (`balance.js`) plays 22 quiet games of three years: Türkiye with five game numbers, Germany, Greece and Estonia with
 two, each once with the first and once with the last answer on every card. It compares them with the game before release 1. The results of
 that game are kept in `baseline/balance.json`, so it does not run again. A line `OPEN` is a limit that the old game breaks too: it is still to
 be reached and does not count as a fault. With `STRICT=1` it does.
-One game alone: `node tests/balance.js FOLDER TUR-7-last`.
+The player gives no orders in these games. When a computer country attacks him, or the answer on a card starts a war, and he loses land, the
+game is marked `APART`: his own stability is judged only for the years before that war. The limits for the world still count.
+One game alone: `node tests/balance.js FOLDER TUR-7-last`. `OUT=FILE` keeps all numbers of a run: wars by choice, the war in Ukraine,
+countries under sanctions. Without it they are in `out/balance_last.json`.
 
 **A new check for a rule** is a script `tests/<name>_t.js` that prints lines `PASS text` or `FAIL text`. Start it with `require('./lib.js')`:
 it reads the list of game files from `index.html`, loads the game (`boot`), starts a game with a fixed number (`start('TUR', 2026)`)
@@ -65,7 +68,10 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `balance.js [folder] [name]` | Three quiet years in 22 games against the old game | **checks** |
 | `r1_country.js [folder]` | Release 1, package 1a, rule by rule: programmes, plans, growth, integration, unrest, call-ups | **checks** (145) |
 | `r1_war.js [folder] [part]` | Release 1, package 1b, rule by rule: supply, sea routes, retreat, will to fight | **checks** (51) |
+| `r1_goals.js [folder] [part]` | Release 1, package 2 (Country): votes, goals, friendly governments, sanctions and blocs, cards that last a year, functions for a forecast, open cards made again. part: votes, hold, friends, sanctions, year, forecast, cards | **checks** (55) |
+| `r1_politics.js [folder] [part]` | Release 1, package 2 (War) and the repairs of package 1: relations, sanctions, war preparation, the 2025 race, aims, sabotage | **checks** (68) |
 | `r1_offensive.js [folder] [country] [months] [brigades] [game numbers]` | A test offensive of the player | report |
+| `r1_world.js [folder] [country] [days] [game numbers]` | How computer countries prepare their wars | report |
 | `joined_t.js FOLDER COUNTRY NUMBER YEARS [first or last] [enemy]` | A whole game: how long wars last, countries that collapse, size of the save, cards and messages a month | report |
 | `same_t.js FOLDER COUNTRY NUMBER DAYS [war]` | Marks of the whole state every 10 days. Two versions with the same rules print the same lines | report |
 | `make_saves.js FOLDER` | Makes the three old saves again with the old game | report |
@@ -114,6 +120,7 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `site_t.py` | The real game and the test version at one address: save and offline copy stay apart, updates, no internet | **checks** (13) |
 | `flow.py` | Start, clock, sound, cards, messages, new game, losing a country | **checks** (17) |
 | `r1_screen.py [upright] [only NAME]` | Release 1, package 1c: top bar, double taps, cards during a drag, fog, failed save, boxes, will to fight | **checks** (84, upright 83) |
+| `r1_screen2.py [upright] [only NAME ...]` | Release 1, package 2 on the screen: giving up, fog, the question before sailing, a reason on every grey button, "Why?", war warnings, open cards in the save, goals, signs. names: giveup fog sail reasons why warn cards goals signs | **checks** (85) |
 | `guide_t.py [portrait]` | The first-game guide, step by step | **checks** (14) |
 | `port.py` | Phone held upright: touch, tabs, zoom | **checks** (6) |
 | `pui_t.py [portrait]` | Asking for passage on the screen | **checks** (6) |

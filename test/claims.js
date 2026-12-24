@@ -65,7 +65,7 @@ Object.assign(Pol, {
     const L = LADDER[cl.step]; const m = SCOPE[claimScope(cl)].rel;
     cl.prog += this.claimSpeed(cl.c, cl) / L.days;
     if (cl.prog < 1) return;
-    cl.prog = 0; this.addRel(cl.c, cl.t, Math.round(L.rel * m)); G.dip.tension = Math.min(100, G.dip.tension + L.ten * m * (cl.c === G.player ? 1 : 0.4));
+    cl.prog = 0; this.addRel(cl.c, cl.t, Math.round(L.rel * m), 0, `Claim on ${claimName(cl)}`); G.dip.tension = Math.min(100, G.dip.tension + L.ten * m * (cl.c === G.player ? 1 : 0.4));
     if (claimScope(cl) === 'country') this.allAddRel(cl.c, -2, k => k !== cl.t);
     if (cl.rush) { this.allAddRel(cl.c, -4); G.dip.tension = Math.min(100, G.dip.tension + 2); }
     if (L.unrest && G.unrest) for (const h of claimHexes(cl)) if (kinShare(cl.c, h) >= 15) G.unrest[h] = Math.min(100, G.unrest[h] + L.unrest);
@@ -97,7 +97,7 @@ Object.assign(Pol, {
     let p = 0.12 + (r + 100) / 500 + (Pol.influence(c, t) || 0) / 400;
     if (G.pol[t].gov === 'dem') p += 0.12; if (G.pol[t].gov === 'aut') p -= 0.15;
     if (this.fam(t) === 'nat') p -= 0.2; if (this.fam(t) === 'lib' || this.fam(t) === 'green') p += 0.06;
-    if (this.power(c) > this.power(t) * 2) p += 0.15;   // better a vote than a war
+    if (this.seenPower(t, c) > this.power(t) * 2) p += 0.15;   // better a vote than a war
     if (v > 65) p -= 0.15;                               // they would lose it
     if (claimScope(cl) === 'country') p -= 0.3; if (claimScope(cl) === 'district') p += 0.08;
     return Math.max(0.02, Math.min(0.85, p));
@@ -156,7 +156,7 @@ Object.assign(Pol, {
     G.dip.recog = G.dip.recog || []; G.dip.recog.push([cl.c, i]);
     G.dip.frozen = G.dip.frozen || []; G.dip.frozen.push({ b: i, p: cl.t, s: cl.c, d: G.day });
     G.dip.cb.push({ c: cl.t, t: i, region: -1, scope: 'country', until: G.day + 3650 });
-    this.addRel(cl.c, cl.t, -30, -15); demRel(cl.c, -6); G.dip.tension = Math.min(100, G.dip.tension + 5);
+    this.addRel(cl.c, cl.t, -30, -15, 'Breakaway'); demRel(cl.c, -6); G.dip.tension = Math.min(100, G.dip.tension + 5);
     G.dip.claims = G.dip.claims.filter(x => x !== cl);
     dirtyMap = true;
     logMsg(`${name} declares independence from ${cname(cl.t)} with ${cname(cl.c)}'s backing. The front is frozen.`, cl.c === G.player || cl.t === G.player ? 'bad' : 'info', hs[0]);
@@ -181,7 +181,7 @@ Object.assign(Pol, {
   },
   // AI claimants choose their path at the crossroads
   aiCrossroads(cl) {
-    const c = cl.c, t = cl.t; const strong = this.power(c) > this.power(t) * 1.6; const fam = this.fam(c);
+    const c = cl.c, t = cl.t; const strong = this.power(c) > this.seenPower(c, t) * 1.6; const fam = this.fam(c);
     const unrest = (() => { const hs = claimHexes(cl).filter(h => kinShare(c, h) >= 35); return hs.length ? hs.reduce((a, h) => a + G.unrest[h], 0) / hs.length : 0; })();
     let path = 'vote';
     if (strong && (fam === 'nat' || G.pol[c].gov === 'aut') && rnd() < 0.6) path = 'war';
@@ -244,7 +244,7 @@ Object.assign(OPX, {
     label: o => `Investing in ${cname(o.t)}`,
     run(o) {
       if (atWar(o.c, o.t)) return Ops.say(o, `The investment in ${cname(o.t)} was cancelled: you are at war`, 'bad');
-      Pol.addInfluence(o.c, o.t, 15); Pol.addRel(o.c, o.t, 4, 1);
+      Pol.addInfluence(o.c, o.t, 15); Pol.addRel(o.c, o.t, 4, 1, 'Investment');
       if (G.ec[o.t]) G.ec[o.t].prod *= 1.003;
       Ops.say(o, `Our companies have invested in ${cname(o.t)}. Influence there: ${Math.round(Pol.influence(o.c, o.t))}. It helps votes, deals and claims.`, 'good');
     },

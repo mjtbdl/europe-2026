@@ -31,7 +31,7 @@ const Nation = {
     return n;
   },
   daily() {
-    if (G.so) Soc.limits();
+    if (G.so) Soc.limits(); if (G.dip) { Pol.daily(); Ambition.daily(); }
     if (!G.gone) G.gone = {};
     const own = hexLists().own, ctrl = hexLists().ctrl;
     for (let c = 0; c < NC(); c++) M.countries[c].hexes = own[c] ? own[c].length : 0;
@@ -60,7 +60,7 @@ const Nation = {
     d.blocs = d.blocs.filter(B => B.members.length && B.vs !== c);
     for (const s of d.spy) if (s) { delete s.net[c]; if (s.as) delete s.as[c]; }
     G.ops = G.ops.filter(o => o.c !== c && o.t !== c && o.foe !== c);
-    G.backing = (G.backing || []).filter(no('c', 't'));
+    G.backing = (G.backing || []).filter(no('c', 't')); G.secret = (G.secret || []).filter(no('c', 't')); G.mass = (G.mass || []).filter(no('c', 't')); if (d.why) delete d.why[c];
     for (const m of [G.client, G.puppet, G.aiPlan]) if (m) for (const k in m) { const v = m[k]; if (+k === c || v === c || (v && (v.by === c || v.t === c))) delete m[k]; }
     G.ec[c] = null;   // no budget, elections or spies for a state that is gone
     Pol.recompute(); dirtyMap = true;
@@ -70,8 +70,10 @@ const Nation = {
     const old = G.player; G.player = c; G.over = null;
     for (const u of G.units) u.army = 0;
     G.armies = []; G.goals = []; G.goalCd = {}; G.goalFirst = 1; G.goalNext = G.day + 2; G.aim = { k: null, topDays: 0 };
-    if (G.chief) delete G.chief[c];
+    if (G.chief) delete G.chief[c]; if (G.aiPlan) delete G.aiPlan[c]; G.mass = (G.mass || []).filter(x => x.c !== c); G.dip.why = {}; Pol.notUs();
     if (G.gone && G.gone[old] != null) this.clear(old);
     logMsg(`You now lead ${cname(c)}`, 'info', M.countries[c].cap);
   },
 };
+// what secret help brought: looked at after every vote, when the rules for open help are done
+{ const el = Pol.election; Pol.election = function (c, rigged) { const p = G.pol[c], was = (p.parties[p.lead] || {}).n; el.call(this, c, rigged); this.secretVote(c, was); }; }

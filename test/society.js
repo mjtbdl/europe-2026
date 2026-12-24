@@ -39,38 +39,44 @@ const Soc = {
   },
   // the parts that are the same in a whole country
   unrestParts(c, so = G.so[c], e = G.ec && G.ec[c]) { return so ? { nat: natCul(c), stab: (60 - so.stab) * 0.35, infl: e ? Math.max(0, e.infl - 8) * 0.4 : 0, ohal: so.ohal > 0, unity: hasPlan(c, 'unity') ? 8 * planRamp(c, 'unity') : 0, min: so.grp[7] < 0 ? -so.grp[7] / 5 : 0 } : null; },
-  // the target of one hex. k: unrestParts of the country that holds it, calm: from programmes, mod: from local measures and brigades
-  unrestTarget(h, k, calm, mod) {
-    const c = G.ctrl[h], o = G.owner[h], nat = k.nat;
-    let t = 0;
-    const sh = M.csh[h] / 100;
-    if (M.cul1[h] !== nat) t += sh * (1 - closeness(M.cul1[h], nat)) * 45;
-    else if (M.cul2[h] !== nat) t += (1 - sh) * (1 - closeness(M.cul2[h], nat)) * 30;
-    if (c !== o) t += 30 * (1 - closeness(M.cul1[h], nat));
-    t += (100 - G.integ[h]) * 0.12;
-    t += k.stab;
-    t += k.infl;
-    if (battles.size && battles.has(h)) t += 15;
-    if (k.ohal) t -= 15;
-    t -= calm;
-    t += mod;
-    t -= k.unity;
-    if (M.cul1[h] !== nat) t += k.min;
-    return Math.round(Math.max(0, Math.min(100, t)));
+  // the targets of these hexes, in the same order. K: unrestParts of each country, calm: from programmes, mod: from local measures and brigades,
+  // more: a change that a measure would bring. 255: nobody holds the hex
+  unrestTargets(hexes, K, calm, mod, more = 0) {
+    const out = new Uint8Array(hexes.length);
+    for (let i = 0; i < hexes.length; i++) {
+      const h = hexes[i], c = G.ctrl[h], o = G.owner[h], k = K[c]; if (!k) { out[i] = 255; continue; }
+      const nat = k.nat;
+      let t = 0;
+      const sh = M.csh[h] / 100;
+      if (M.cul1[h] !== nat) t += sh * (1 - closeness(M.cul1[h], nat)) * 45;
+      else if (M.cul2[h] !== nat) t += (1 - sh) * (1 - closeness(M.cul2[h], nat)) * 30;
+      if (c !== o) t += 30 * (1 - closeness(M.cul1[h], nat));
+      t += (100 - G.integ[h]) * 0.12;
+      t += k.stab;
+      t += k.infl;
+      if (battles.size && battles.has(h)) t += 15;
+      if (k.ohal) t -= 15;
+      t -= calm[h];
+      if (mod) t += more ? Math.max(-60, Math.min(60, mod[h] + more)) : mod[h];
+      t -= k.unity;
+      if (M.cul1[h] !== nat) t += k.min;
+      out[i] = Math.round(Math.max(0, Math.min(100, t)));
+    }
+    return out;
   },
-  // unrest of these hexes of c now and where it is going, both on average. more: a change of the target, as a measure would bring it
+  // unrest of these hexes, which c holds, now and where it is going, both on average. more: as above
   unrestWay(c, hexes, more = 0) {
-    const k = this.unrestParts(c), calm = this.calmMap(c), mod = Local.mods(); let a = 0, b = 0;
-    for (const h of hexes) { a += G.unrest[h]; b += this.unrestTarget(h, k, calm[h], Math.max(-60, Math.min(60, mod[h] + more))); }
-    const n = Math.max(1, hexes.length); return { now: a / n, target: b / n };
+    const K = []; K[c] = this.unrestParts(c); const go = this.unrestTargets(hexes, K, this.calmMap(c), Local.mods(), more); let a = 0, b = 0, n = 0;
+    hexes.forEach((h, i) => { if (go[i] < 255) { a += G.unrest[h]; b += go[i]; n++; } });
+    return { now: a / Math.max(1, n), target: b / Math.max(1, n) };
   },
   unrestTick(init) {
-    const calm = this.calmMap(), K = []; for (let c = 0; c < NC(); c++) K[c] = this.unrestParts(c);
-    for (const h of M.playable) {
-      const k = K[G.ctrl[h]]; if (!k) continue;
+    const K = []; for (let c = 0; c < NC(); c++) K[c] = this.unrestParts(c);
+    const l = M.playable, go = this.unrestTargets(l, K, this.calmMap(), LOCALMOD), u = G.unrest;
+    for (let i = 0; i < l.length; i++) {
       // 6% of the way every five days, at least one point, until it is there
-      const goal = this.unrestTarget(h, k, calm[h], LOCALMOD ? LOCALMOD[h] : 0), d = goal - G.unrest[h];
-      if (init) G.unrest[h] = goal; else if (d) G.unrest[h] += Math.sign(d) * Math.min(Math.abs(d), Math.max(1, Math.round(Math.abs(d) * 0.06)));
+      const h = l[i], goal = go[i], d = goal - u[h]; if (goal === 255) continue;
+      if (init) u[h] = goal; else if (d) u[h] += Math.sign(d) * Math.min(Math.abs(d), Math.max(1, Math.round(Math.abs(d) * 0.06)));
     }
   },
   // stability from welfare: small cuts below the starting point are cheap, deep cuts are not

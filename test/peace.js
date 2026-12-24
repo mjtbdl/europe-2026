@@ -203,8 +203,8 @@ const Peace = {
     const w = findWar(x, y), l = []; if (!w || !(spec.cap || (Will.counts(w) && Will.broken(y)))) return { l };
     const mine = this.share(x, y); let n = 0; for (const [h, o] of land) if (o === x && G.owner[h] === y && G.ctrl[h] !== x && !mine(h)) { land.delete(h); n++; }
     if (n) l.push(mine.none ? `${cname(y)} gives us no land: we hold none of it` : `${n} hexes of ${cname(y)} are not for us to take: we hold nothing in those districts`);
-    const most = this.top(x, y), rest = most !== x; if (rest && (spec.gov || spec.rep || spec.dmz || spec.rel != null)) l.push(most < 0 ? 'Only the land we hold counts now' : `${cname(most)} holds more of ${cname(y)} than ${x === G.player ? 'we do' : cname(x)}: only the land is ours to settle`);
-    return { l, rest };
+    const most = this.top(x, y), rest = most !== x; if (rest && (spec.gov || spec.rep || spec.dmz || spec.rel != null)) l.push(most < 0 ? 'Only the land we hold counts now' : `${cname(most)} holds more of ${cname(y)} than we do: only the land is ours to settle`);
+    return { l: x === G.player ? l : [], rest };
   },
   // which hexes of y may x take when y gives up?
   share(x, y) {

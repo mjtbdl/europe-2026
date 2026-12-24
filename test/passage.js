@@ -82,7 +82,7 @@ const Pass = {
     const foes = enemiesOf(g), common = foes.some(e => atWar(h, e));
     const friend = foes.find(e => Pol.allied(h, e)); if (friend != null) return { ok: false, why: `They are allied with ${cname(friend)}` };
     if (common) return { ok: r >= -10, why: r >= -10 ? '' : `Even against a common enemy they want relations of −10 or more (now ${num(r)})` };
-    const big = foes.find(e => r < 70 && Pol.power(e) > 2 * Pol.power(h) && Pol.neighbours(h).includes(e));
+    const big = foes.find(e => r < 70 && Pol.seenPower(h, e) > 2 * Pol.power(h) && Pol.neighbours(h).includes(e));
     if (big != null) return { ok: false, why: `They fear how ${cname(big)} would answer` };
     const need = !foes.length ? 30 : foes.some(e => Pol.rel(h, e) <= -40) ? 20 : 40;
     return { ok: r >= need, why: r >= need ? '' : `They want relations of ${need} or more (now ${num(r)})` };
@@ -198,7 +198,7 @@ const Pass = {
     for (const w of [...G.wars]) for (const hs in w.via || {}) {
       const h = +hs, [day, , foe] = w.via[hs];
       if (foe === P || !G.ec[h] || !G.ec[foe] || atWar(foe, h) || Pol.allied(foe, h) || G.day - day > 730) continue;
-      if (Pol.power(foe) > 0.8 * Pol.power(h) && rnd() < 0.1) Pol.declare(foe, h);
+      if (Pol.power(foe) > 0.8 * Pol.seenPower(foe, h) && rnd() < 0.1) Pol.declare(foe, h);
     }
     // AI countries at war that cannot reach their enemy ask a neighbour for the way
     for (let c = 0; c < NC(); c++) {
@@ -229,7 +229,7 @@ const Pass = {
     const r = wa(from, to, kind);
     // a country that fears a stronger neighbour looks for protection sooner
     if (!r.ok && kind === 'join' && !atWar(from, to)) {
-      const rel = Pol.rel(from, to), foe = Pol.neighbours(to).find(k => k !== from && G.ec[k] && Pol.rel(to, k) <= -40 && Pol.power(k) > Pol.power(to));
+      const rel = Pol.rel(from, to), foe = Pol.neighbours(to).find(k => k !== from && G.ec[k] && Pol.rel(to, k) <= -40 && Pol.seenPower(to, k) > Pol.power(to));
       if (foe != null) return rel >= 20 ? { ok: true, why: '' } : { ok: false, why: `They fear ${cname(foe)} and would join at relations of 20 or more (now ${rel < 0 ? '−' + -rel : rel})` };
     }
     return r;

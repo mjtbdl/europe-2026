@@ -315,7 +315,7 @@ function startOcc(h, c) {
   const o = G.occ[h]; if (o && (o.c === c || (!atWar(o.c, c) && uAt(h).some(u => u.c === o.c)))) return;
   const city = M.terrain[h] === 5 ? 4 : 0;
   const days = G.owner[h] === c ? 1 : Math.max(2, Math.round((G.owner[h] === G.ctrl[h] ? 4 : 2) + city + Math.min(4, M.pop[h] / 100000)));
-  G.occ[h] = { c, d: days };
+  G.occ[h] = { c, d: days, d0: days };
 }
 function flipHex(h, c) {
   const prev = G.ctrl[h], own = G.owner[h];

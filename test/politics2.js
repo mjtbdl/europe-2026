@@ -162,6 +162,14 @@ const Parties = {
     if (t === G.player) UI.notify(`${cname(c)} openly funds ${party} in our country`, 'bad');
     return true;
   },
+  // every country votes on its date: a vote that is due is held today
+  votes() {
+    if (!G.pol) return;
+    for (let c = 0; c < NC(); c++) {
+      const p = G.pol[c]; if (!p || !G.ec[c] || !G.so[c] || p.gov === 'aut' || p.susp || p.next < 0 || G.day < p.next) continue;
+      Pol.election(c, p.rigNext || (c !== G.player && p.gov === 'hyb' && rnd() < 0.3)); p.rigNext = false;
+    }
+  },
   // a month before the player's election: who leads and what each would change
   electionWarning() {
     const P = G.player, p = G.pol[P]; if (!p || p.gov === 'aut' || p.susp || p.next < 0) return;
@@ -186,8 +194,16 @@ const Parties = {
     this.quietElection = false;
     Parties.ensure();
     const after = Parties.lead(c); const changed = after !== before;
-    // parties backed from abroad that now govern become friendly governments
-    for (const b of G.backing) if (b.t === c) { const x = p.parties.find(y => y.n === b.p); if (x && x.g && x === after) { G.client[c] = b.c; Pol.addRel(b.c, c, 25, 15); logMsg(`${b.p}, backed by ${cname(b.c)}, now leads ${cname(c)}: a friendly government`, b.c === G.player || c === G.player ? 'good' : 'info'); if (b.c === G.player) UI.notify(`${b.p} won in ${cname(c)}. Their government is friendly to us now.`, 'good'); } }
+    // help from abroad that brought a party to power makes a friendly government. A party that governed before only says thank you.
+    // (secret help: Pol.secretVote in politics.js)
+    for (const b of G.backing) if (b.t === c) {
+      const us = b.c === G.player, r = p.last && p.last.res.find(x => x.n === b.p), v = r ? r.v + '%' : 'no votes', tell = (t, k) => { UI.notify(t, k, M.countries[c].cap); logMsg(t, k, M.countries[c].cap); };
+      if (after.n === b.p && changed) {
+        G.client[c] = b.c; Pol.addRel(b.c, c, 25, 15); if (!us) logMsg(`${b.p}, backed by ${cname(b.c)}, now leads ${cname(c)}: a friendly government`, c === G.player ? 'good' : 'info');
+        else tell(`${b.p} won in ${cname(c)} with ${v} and governs with our help. Their government is friendly to us now`, 'good');
+      } else if (after.n === b.p) { Pol.addRel(b.c, c, 5); if (us) tell(`${b.p} stays in power in ${cname(c)} with ${v}. It governed before our help: relations +5, no friendly government`, 'info'); }
+      else if (us) tell(`${b.p} got ${v} in ${cname(c)} and does not lead the government. Our help did not decide the vote`, 'info');
+    }
     if (changed && G.client[c] != null && !G.backing.some(b => b.t === c && b.c === G.client[c] && b.p === after.n) && !(G.puppet && G.puppet[c])) { const was = G.client[c]; delete G.client[c]; logMsg(`${cname(c)} is no longer a friendly government of ${cname(was)}`, 'info'); }
     if (c === G.player) {
       const actsA = Parties.actsFor(c); const gained = actsA.filter(k => !actsB.includes(k)), lost = actsB.filter(k => !actsA.includes(k));
@@ -231,10 +247,12 @@ const Parties = {
 })();
 
 /* ---------------------------------------------------------------- goals from the government, the groups and the situation */
+const pc = v => v.toFixed(1) + '%', slack = c => deficitNow(c) <= 3 || null;
 Object.assign(GOALS, {
-  taxcut: { n: 'Cut taxes', days: 300, setup(c) { return { from: G.ec[c].tax }; }, text: d => `Lower taxes by 1 point (now ${(G.ec[G.player].tax - d.from).toFixed(1)})`, hint: 'Tax slider in Economy', prog: (c, d) => (d.from - G.ec[c].tax) / 1, reward: 'Business +6, output +0.3%', win(c) { grp(c, 1, 6); G.ec[c].prod *= 1.003; } },
-  welfare: { n: 'Raise welfare', days: 300, setup(c) { return { from: G.ec[c].wel }; }, text: d => `Raise welfare spending by 1 point of GDP (now +${(G.ec[G.player].wel - d.from).toFixed(1)})`, hint: 'Welfare slider in Economy', prog: (c, d) => (G.ec[c].wel - d.from) / 1, reward: 'Workers +6, stability +2', win(c) { grp(c, 2, 6); stab(c, 2); } },
-  milspend: { n: 'Spend more on defence', days: 300, setup(c) { return { from: G.ec[c].mil }; }, text: d => `Raise military spending by 0.5 points of GDP (now +${(G.ec[G.player].mil - d.from).toFixed(1)})`, hint: 'Military slider in Economy', prog: (c, d) => (G.ec[c].mil - d.from) / 0.5, reward: 'Armed forces +6', win(c) { grp(c, 0, 6); } },
+  // three sliders: the target must be held for six months, and nobody asks for them while the deficit is over 3% of GDP
+  taxcut: { n: 'Cut taxes', days: 365, hold: 180, setup: c => slack(c) && { from: G.ec[c].tax }, val: (d, back) => back ? `taxes are back at ${pc(G.ec[G.player].tax)}` : `taxes ${pc(d.from)} to ${pc(G.ec[G.player].tax)}`, text: d => `Lower taxes to ${pc(d.from - 1)} and hold them there for six months (now ${pc(G.ec[G.player].tax)})`, hint: 'Tax slider in Economy', prog: (c, d) => (d.from - G.ec[c].tax) / 1, reward: 'Business +6, output +0.3%', win(c) { grp(c, 1, 6); G.ec[c].prod *= 1.003; } },
+  welfare: { n: 'Raise welfare', days: 365, hold: 180, setup: c => slack(c) && { from: G.ec[c].wel }, val: (d, back) => back ? `welfare is back at ${pc(G.ec[G.player].wel)} of GDP` : `welfare ${pc(d.from)} to ${pc(G.ec[G.player].wel)} of GDP`, text: d => `Raise welfare to ${pc(d.from + 1)} of GDP and hold it there for six months (now ${pc(G.ec[G.player].wel)})`, hint: 'Welfare slider in Economy', prog: (c, d) => (G.ec[c].wel - d.from) / 1, reward: 'Workers +6, stability +2', win(c) { grp(c, 2, 6); stab(c, 2); } },
+  milspend: { n: 'Spend more on defence', days: 365, hold: 180, setup: c => slack(c) && { from: G.ec[c].mil }, val: (d, back) => back ? `military spending is back at ${pc(G.ec[G.player].mil)} of GDP` : `military spending ${pc(d.from)} to ${pc(G.ec[G.player].mil)} of GDP`, text: d => `Raise military spending to ${pc(d.from + 0.5)} of GDP and hold it there for six months (now ${pc(G.ec[G.player].mil)})`, hint: 'Military slider in Economy', prog: (c, d) => (G.ec[c].mil - d.from) / 0.5, reward: 'Armed forces +6', win(c) { grp(c, 0, 6); } },
   claim: { n: 'Stand up for our people', days: 365, setup(c) { const ok = Pol.neighbours(c).some(t => t < NC() && Pol.kinRegions(c, t).length); if (!ok) return null; const top = G.dip.claims.filter(x => x.c === c).reduce((m, x) => Math.max(m, x.step), 0); return top >= 3 ? null : { to: top + 2 }; }, text: d => `Take a claim on our kin abroad to step ${Math.min(5, d.to + 1)} (now ${G.dip.claims.filter(x => x.c === G.player).reduce((m, x) => Math.max(m, x.step), 0)})`, hint: 'Diplomacy: open a neighbour with our people and start a claim', prog: (c, d) => G.dip.claims.filter(x => x.c === c).reduce((m, x) => Math.max(m, x.step), 0) / d.to, reward: 'Nationalists +8, legitimacy +3', win(c) { grp(c, 5, 8); G.pol[c].legit += 3; } },
   rights: { n: 'Rights for minorities', days: 300, setup(c) { const r = minorityRegion(c); return r >= 0 ? { r } : null; }, text: d => `Start minority-language schools or grant autonomy in ${M.regions[d.r].n}`, hint: 'Tap a hex there: Local measures', prog: (c, d) => G.local.some(m => m.c === c && m.a === d.r && (m.k === 'schools' || m.k === 'autonomy')) ? 1 : 0, reward: 'Minorities +8, unrest falls there', win(c, d) { grp(c, 7, 8); regionUnrestAdd(c, d.r, -10); } },
 });
@@ -245,7 +263,7 @@ const GOALSRC = {
 };
 const GROUPBONUS = ['brigades train 25% faster for a year', 'output +0.5%', 'stability +3', 'stability +2', 'legitimacy +4', 'war support +8', 'research faster for a year', 'unrest −5 everywhere, fading within a month'];
 (function () {
-  const tick = Goals.tick.bind(Goals);
+  const end = Goals.end.bind(Goals);
   Goals.pick = function (src, grpK) {
     const P = G.player; const fam = Pol.fam(P);
     let keys = src === 'party' ? (GOALSRC.party[fam] || []) : src === 'group' ? GOALSRC.group[grpK] : GOALSRC.sit;
@@ -269,16 +287,14 @@ const GROUPBONUS = ['brigades train 25% faster for a year', 'output +0.5%', 'sta
   };
   Goals.from = g => g.src === 'party' ? (Parties.lead(G.player) || { n: 'the government' }).n : g.src === 'group' ? GROUPS[g.grp].toLowerCase() : 'the situation';
   Goals.partyGoalSwap = function () { G.goals = G.goals.filter(g => g.src !== 'party'); G.goalNext = G.day; const g = this.pick('party'); if (g) G.goals.push(g); };
-  Goals.tick = function () {
-    this.ensure(); const P = G.player; const before = new Set(G.goals);
-    const snap = G.goals.map(g => ({ g, win: (() => { try { const D = GOALS[g.k]; return D.atEnd ? (G.day >= g.e && D.ok(P, g.d)) : D.prog(P, g.d) >= 1; } catch (e) { return false; } })(), over: G.day >= g.e }));
-    tick();
-    for (const { g, win, over } of snap) {
-      if (G.goals.includes(g)) continue;
-      if (win && g.src === 'group') { grp(P, g.grp, 10); const k = g.grp; if (k === 0) Boost.add(P, 'train', 365); if (k === 1) G.ec[P].prod *= 1.005; if (k === 2) stab(P, 3); if (k === 3) stab(P, 2); if (k === 4) G.pol[P].legit += 4; if (k === 5) G.so[P].warSup = Math.min(100, G.so[P].warSup + 8); if (k === 6) Boost.add(P, 'res', 365); if (k === 7) for (const h of M.playable) if (G.owner[h] === P) G.unrest[h] = Math.max(0, G.unrest[h] - 5); }
-      if (!win && over && g.src === 'group') grp(P, g.grp, -6);
-      if (!win && over && g.src === 'party') G.pol[P].letdown = (G.pol[P].letdown || 0) + 1;
-    }
+  // a goal of a group pays more, and missing it costs more
+  Goals.end = function (g, how) {
+    end(g, how); const P = G.player, k = g.grp;
+    if (g.src === 'group' && how === 'won') { grp(P, k, 10); if (k === 0) Boost.add(P, 'train', 365); if (k === 1) G.ec[P].prod *= 1.005; if (k === 2) stab(P, 3); if (k === 3) stab(P, 2); if (k === 4) G.pol[P].legit += 4; if (k === 5) G.so[P].warSup = Math.min(100, G.so[P].warSup + 8); if (k === 6) Boost.add(P, 'res', 365); if (k === 7) for (const h of M.playable) if (G.owner[h] === P) G.unrest[h] = Math.max(0, G.unrest[h] - 5); }
+    if (g.src === 'group' && how === 'missed') grp(P, k, -6);
+    if (g.src === 'party' && how === 'missed') G.pol[P].letdown = (G.pol[P].letdown || 0) + 1;
   };
 })();
 
+// older saves: goals with a slider must be held now. What is reached counts from today, and nobody loses one for lack of days
+saveStep('goals', () => { for (const g of G.goals || []) if (GOALS[g.k] && GOALS[g.k].hold) { g.d.since = Goals.met(g) ? G.day : null; g.e = Math.max(g.e, G.day + 200); } });

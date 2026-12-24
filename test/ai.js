@@ -23,7 +23,21 @@ const AI = {
       attackStep(c, mine, X ? front.concat(X.front) : front, { thr: D.thr + (POSTURE[M.countries[c].a3] || 0) + (Will.of(c) < WILL.worn ? WILL.careful : 0), miss: D.miss, coordinate: G.diff !== 'easy' });
       this.recruit(c);
     }
+    this.plans(); Mass.tick();
     this.playerArmies();
+  },
+  // c plans a war on t: it moves and trains brigades first, in plain sight, and strikes when they stand ready. j: it wants to use t's defeats
+  plan(c, t, days, j) { (G.aiPlan = G.aiPlan || {})[c] = Object.assign({ t, s: G.day, d: G.day + days }, j ? { j: 1 } : {}); if (!j) G.dip.lastAIWar = G.day; },
+  // every ten days: is the war still worth it, and are the brigades there? It is off when it is not worth it twice in a row, or 90 days late
+  plans() {
+    if (G.day % 10) return;
+    for (const k in G.aiPlan || {}) {
+      const c = +k, p = G.aiPlan[k]; if (!G.ec[c] || !G.ec[p.t] || c === G.player || enemiesOf(c).length) { delete G.aiPlan[k]; continue; }
+      const yes = (p.j ? World2.prey(c, p.t) : Pol.warWish(c, p.t)) > 0; p.no = yes ? 0 : (p.no || 0) + 1; if (p.no >= 2 || G.day > p.d + 90) { delete G.aiPlan[k]; continue; }
+      const m = Mass.find(c, p.t); if (!yes || G.day < p.d || !m || m.r < Mass.READY) continue;
+      delete G.aiPlan[k]; if (!p.j) G.dip.lastAIWar = G.day; Pol.declare(c, p.t);
+      if (p.j) logMsg(`${cname(c)} sees its chance and attacks a weakened ${cname(p.t)}`, p.t === G.player ? 'bad' : 'info', M.countries[p.t].cap);
+    }
   },
   onWar(a, b) { this.lastAssign[a] = -99; this.lastAssign[b] = -99; },
   recruit(c) {
@@ -91,6 +105,75 @@ const AI = {
     }
   },
 };
+
+// Brigades that computer countries bring to a border in peace, and take home again. Everybody can see them there.
+// G.mass: [{ c: whose, t: at whose border, k: why, s: since, home: { brigade: the hex it came from }, n: how many, r: share in place, back: 1 on the way home }]
+const Mass = {
+  SHARE: { plan: 0.6, pact: 0.5, answer: 0.5, flash: 0.3 },   // most of its brigades: before its own war, with an arming coalition, when it is threatened, in a hot dispute
+  READY: 0.6, ANSWER: 10,                                      // share in place before it strikes; days until the threatened country answers
+  find(c, t) { return (G.mass || []).find(x => x.c === c && x.t === t && !x.back); },
+  // who should stand at which border now
+  wanted() {
+    const l = [], add = (c, t, k) => { if (c !== G.player && G.ec[c] && G.ec[t] && !enemiesOf(c).length && !l.some(x => x.c === c && x.t === t)) l.push({ c, t, k }); };
+    for (const k in G.aiPlan || {}) { const p = G.aiPlan[k]; add(+k, p.t, 'plan'); if (G.day - (p.s ?? G.day) >= this.ANSWER) add(p.t, +k, 'answer'); }
+    for (const B of G.dip.blocs) if (B.vs != null && B.plan) for (const m of B.members) if (Pol.neighbours(m).includes(B.vs)) { add(m, B.vs, 'pact'); add(B.vs, m, 'answer'); }
+    for (const f of G.dip.fp || []) if (f.mob && !atWar(f.a, f.b)) { add(f.a, f.b, 'flash'); add(f.b, f.a, 'flash'); }
+    return l;
+  },
+  tick() {
+    if (G.day % 3) return; const L = G.mass || (G.mass = []), W = this.wanted(); if (!L.length && !W.length) return;
+    for (const w of W) { const x = L.find(y => y.c === w.c && y.t === w.t); if (!x) { L.push(Object.assign(w, { s: G.day, home: {}, n: 0, r: 0 })); this.say(w); } else { if (x.back) { delete x.back; x.s = G.day; this.say(w); } x.k = w.k; } }
+    const by = new Map(); for (const u of G.units) { let a = by.get(u.c); if (!a) by.set(u.c, a = []); a.push(u); }
+    G.mass = L.filter(x => {
+      if (!G.ec[x.c] || enemiesOf(x.c).length) return false;   // at war the front takes them over
+      const mine = (by.get(x.c) || []).filter(u => !u.sail && !Pass.isBase(u));
+      if (W.some(w => w.c === x.c && w.t === x.t)) { this.send(x, mine, by); return true; }
+      if (!x.back) { x.back = 1; this.say(x); } return this.walkBack(x, mine);
+    });
+  },
+  // twice as many as they have, with half of their friends' brigades, but only its share and four for each hex of the border. The nearest go
+  send(x, mine, by) {
+    const B = facing(x.c, [x.t]); if (!B.length || !mine.length) { x.r = 0; return; }
+    const n = k => (by.get(k) || []).length; let foes = n(x.t); for (const k of Pol.defenders(x.t)) foes += n(k) * 0.5;
+    const most = Math.max(1, Math.min(Math.ceil(mine.length * this.SHARE[x.k]), Math.ceil(foes * 2) + 2, B.length * 4)), S = new Set(B), mid = B[B.length >> 1], alive = new Set(mine.map(u => u.id));
+    for (const id in x.home) if (!alive.has(+id)) delete x.home[id];
+    const busy = new Set((G.mass || []).filter(y => y !== x && y.c === x.c).flatMap(y => Object.keys(y.home).map(Number))), team = mine.filter(u => x.home[u.id] != null);
+    if (team.length < most) for (const u of mine.filter(u => x.home[u.id] == null && !busy.has(u.id)).map(u => [S.has(u.h) ? 0 : 1 + hexDist(u.h, mid), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).slice(0, most - team.length).map(a => a[1])) { x.home[u.id] = u.h; team.push(u); }
+    assignToFront(x.c, team, B, { paths: 12 }); x.n = team.length; x.r = team.length ? team.filter(u => S.has(u.h)).length / team.length : 0; if (x.k === 'plan') AI.recruit(x.c);
+  },
+  // back to where they stood, some every time. Gives false when everybody is home
+  walkBack(x, mine) {
+    let paths = 12; const at = new Map(mine.map(u => [u.id, u]));
+    for (const id in x.home) {
+      const u = at.get(+id), h = x.home[id]; if (!u || u.h === h || G.ctrl[h] !== x.c) { delete x.home[id]; continue; } if (u.path && u.path.length && u.goal === h) continue; if (paths-- <= 0) break;
+      const p = room(x.c, h) > 0 ? findPath(x.c, u.h, h, 9000, 'home') : null; if (!p || !p.length) { delete x.home[id]; continue; } u.path = p; u.goal = h; u.ord = { k: 'move' }; u.prog = 0;
+    }
+    return Object.keys(x.home).length > 0;
+  },
+  // the news about it. Ours: a message. A neighbour, a friend or a great power: a message too. Far away: the Journal
+  say(x) {
+    const P = G.player, c = cname(x.c), us = x.t === P, where = us ? 'our border' : `the border with ${cname(x.t)}`, near = News.how([x.c, x.t]), hex = (facing(x.c, [x.t])[0]) ?? M.countries[x.c].cap;
+    if (x.k === 'flash' && !x.back) return;   // the dispute has its own message
+    const t = x.back ? `${c} sends its troops home from ${where}` : x.k === 'answer' ? `${c} answers and sends brigades to ${where}` : `${c} moves brigades to ${where}`; logMsg(t, us && !x.back ? 'bad' : us ? 'good' : 'info', hex); News.tell('troops', [x.c, x.t], t, hex);
+    if (us || (near !== 'far' && x.k !== 'answer' && x.k !== 'flash' && !x.back)) UI.notify(t, us ? (x.back ? 'good' : 'bad') : 'info', hex);
+  },
+
+  /* -------- for the screen: what the player can see of it */
+  // brigades of c next to our land: { n, all }
+  atBorder(c) { const S = new Set(facing(c, [G.player])); let n = 0, all = 0; for (const u of G.units) if (u.c === c) { all++; if (!u.sail && S.has(u.h)) n++; } return { n, all }; },
+  // warning signs that c may attack us, or null: { c, n, all, share, since: days, sure: our spies know it, signs: [texts], text }
+  warn(c) {
+    const P = G.player; if (c === P || !G.ec[c] || atWar(c, P) || Pol.allied(c, P) || !Pol.neighbours(P).includes(c)) return null;
+    const x = this.find(c, P), b = this.atBorder(c), spies = !!(G.intel && G.intel[c] > G.day), plan = G.aiPlan && G.aiPlan[c] && G.aiPlan[c].t === P, cb = G.dip.cb.find(k => k.c === c && k.t === P && k.until > G.day), f = World2.flash(c, P); if (!x) return null;
+    const signs = [`${b.n} of ${b.all} brigades at our border`]; if (G.day > x.s) signs.push(`they began to gather ${G.day - x.s} days ago`); if (cb) signs.push(`they have a reason for war until ${dateStr(cb.until)}`); if (f && f.heat >= 60) signs.push(`the dispute over ${f.place} is hot: ${Math.round(f.heat)} of 100`);
+    if (spies) signs.push(plan ? 'our spies say: they prepare a war against us' : 'our spies found no plan for a war against us'); else signs.push('spies could tell us what they plan');
+    return { c, n: b.n, all: b.all, share: b.all ? b.n / b.all : 0, since: G.day - x.s, sure: spies && plan, signs, text: `${cname(c)}: ${signs.join(', ')}` };
+  },
+  // everybody who gathers at our border, the biggest first
+  warnings() { return (G.mass || []).filter(x => x.t === G.player && !x.back).map(x => this.warn(x.c)).filter(Boolean).sort((a, b) => b.n - a.n); },
+};
+// plans of older saves begin today; those that are long overdue are dropped
+saveStep('plans', () => { for (const k in G.aiPlan || {}) { const p = G.aiPlan[k]; if (G.day - p.d > 90) delete G.aiPlan[k]; else if (p.s == null) p.s = G.day; } });
 
 // pull brigades out of hexes that are being surrounded (four or more enemy-held neighbours)
 function enemyNeighbours(c, h) { let n = 0; for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && atWar(c, G.ctrl[j])) n++; } return n; }

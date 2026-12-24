@@ -84,7 +84,7 @@ const region = (c, n) => M.region[M.playable.find(h => G.owner[h] === c && M.reg
   console.log('-- BUG-55 production sliders');
   { start('TUR', 7); Econ2.setLine(T, 'exp', 0.8); const L = E().lines, r = o => ['mil', 'cons', 'exp'].map(k => Math.round(o[k] * 100)).join(' / '); ok(r(L) === '5 / 15 / 80', `15 / 55 / 30, export to 80: ${r(L)}`); let good = true; for (const k in LINES) for (const v of [0.05, 0.3, 0.5, 0.8]) { Econ2.setLine(T, k, v); const l = E().lines, s = l.mil + l.cons + l.exp; if (!near(l[k], v, 1e-9) || !near(s, 1, 1e-9) || Math.min(l.mil, l.cons, l.exp) < 0.05 - 1e-9) good = false; } ok(good, 'every slider stays at 5, 30, 50, 80; the sum is 100, nothing below 5');
     const part1 = () => Soc.stabParts(T).find(x => x[0] === 'Too few consumer goods')[1]; E().lines = { mil: 0.05, cons: 0.15, exp: 0.8 }; is('consumer goods at 15%: stability', -3, part1()); E().lines = { mil: 0.15, cons: 0.55, exp: 0.3 }; is('at 55%', 0, part1() + 0); const g = v => { E().lines = { mil: 0.15, cons: 0.85 - v, exp: v }; return Econ2.growthAdj(T); }; ok(near((g(0.8) - g(0.5)) / (g(0.5) - g(0.3)), 0.45, 0.01), `export above 50%: a point brings 30% of a point below it`); }
-  line('ui3.js', /setLine\(G\.player/, 'the screen uses the new slider rule');
+  line(fs.existsSync(path.join(dir, 'ui5.js')) ? 'ui5.js' : 'ui3.js', /setLine\((G\.player|P)/, 'the screen uses the new slider rule');
 
   console.log('-- welfare, decision 3 of the CEO');
   for (const [d, want] of [[-3, -1.5], [-5, -3.5], [-8, -6.5], [-10, -9.5], [-19, -23], [5, 2], [10, 4]]) is(`${d > 0 ? '+' : ''}${d} points of GDP: stability target`, want, Soc.welStab({ wel0: 22, wel: 22 + d }));
