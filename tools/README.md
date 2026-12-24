@@ -12,12 +12,26 @@ Last checked with Python 3.13, numpy 2.5.3, shapely 2.2.0, pyproj 3.8.0 and Pill
 |---|---|---|
 | `build_map.py [out folder]` | `tools/data/` | `map.json` (hexes, countries, regions, cities, brigades) and two small preview pictures |
 | `build_world.py [map.json] [out folder]` | a `map.json` | `world.json` (economy, politics, cultures, relations) |
-| `build_site.py WORKING_COPY [website folder]` | a working copy of the game | The website files, the phone app lines in `index.html`, and the offline list in `sw.js` |
+| `build_site.py WORKING_COPY [website folder]` | a working copy of the game | The website files, the phone app lines in `index.html`, and `sw.js` |
+| `build_site.py --test [WORKING_COPY]` | the source of the next version | The test version "Europe TEST" in `test/` |
+| `test_icons.py` | the icons of the game | `test_icons/`: the same with an orange edge |
 
 `build_map.py` and `build_world.py` write to `tools/out/`. That folder is not saved in git. They never write into the game.
 
 **Careful: `build_site.py` overwrites the website files.** Without a second folder it writes into this project, and that is
 the live website after a push. It runs no test. Try it on a copy first.
+
+## The test version
+
+`python3 tools/build_site.py --test` builds the next version from `/home/claude/dev/game` into `test/`. It never touches the root of the project.
+The real game and the test live at the same address and share the storage of the browser, so the test gets its own names:
+
+- Everything the game keeps on the phone begins with `STORE` in `core.js`: `eu2026` in the real game, `eu2026-test` in the test.
+  A new name must use `STORE`. The build stops when a file does not.
+- Offline copies begin with `eu2026-test-`. Each of the two deletes only its own old copies. The live version of December 2026 does not know
+  this rule yet: until the next live version, a live update may delete the offline copy of the test. That is harmless.
+
+`python3 tests/site_t.py` checks all of this in a browser.
 
 ## Make the map again
 
@@ -61,4 +75,4 @@ Its first lines name the sources. Many are estimates.
 ## Known gaps
 
 - Hex size is one number in `build_map.py`, but other rules there were chosen for 20 km hexes (district size, ports, terrain).
-- The list of game files is written by hand in `build_site.py`, in `index.html` and in the tests.
+- The list of game files stands only in `index.html`. The build and the tests read it there.
