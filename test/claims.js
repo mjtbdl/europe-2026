@@ -1,0 +1,295 @@
+/* Europe 2026 — claims: scopes (district, region, country), the crossroads after "Push for autonomy"
+   (demand a referendum, back a breakaway, or prepare to intervene), media campaigns, foreign investment
+   and frozen conflicts. Loaded after politics.js and ops.js. */
+'use strict';
+
+const SCOPE = { district: { n: 'district', speed: 1.4, rel: 0.6 }, region: { n: 'region', speed: 1, rel: 1 }, country: { n: 'whole country', speed: 0.35, rel: 1.8 } };
+LADDER[3] = { n: 'Push for autonomy', d: 'Back an autonomy movement. When this step is done you choose: demand a referendum, back a breakaway, or prepare to intervene.', days: 60, rel: -12, ten: 4, unrest: 15 };
+LADDER[4] = { n: 'Prepare to intervene', d: 'Gives you a reason for war over the claim for two years.', days: 30, rel: -15, ten: 6 };
+
+// operations registered by modules outside ops.js
+const OPX = {};
+(function () {
+  const lab = Ops.label.bind(Ops), res = Ops.resolve.bind(Ops);
+  Ops.label = o => OPX[o.k] ? OPX[o.k].label(o) : lab(o);
+  Ops.resolve = o => OPX[o.k] ? OPX[o.k].run(o) : res(o);
+})();
+
+/* ---------------------------------------------------------------- claim areas */
+function claimScope(cl) { return cl.scope || 'region'; }
+function inClaim(cl, h) {
+  const s = claimScope(cl);
+  return s === 'district' ? M.district[h] === cl.dist : s === 'country' ? true : M.region[h] === cl.region;
+}
+function claimHexes(cl, who) { const t = who ?? cl.t; return M.playable.filter(h => G.owner[h] === t && inClaim(cl, h)); }
+function claimName(cl) {
+  const s = claimScope(cl);
+  if (s === 'district') { const d = M.districts[cl.dist]; return d ? `${d.n} district` : 'the district'; }
+  if (s === 'country') return `all of ${cname(cl.t)}`;
+  return M.regions[cl.region] ? M.regions[cl.region].n : 'the region';
+}
+function kinShare(c, h) { const nat = natCul(c); return M.cul1[h] === nat ? M.csh[h] : (M.cul2[h] === nat ? 100 - M.csh[h] : 0); }
+// how a vote in the claimed area would go, in % for joining us
+function claimVote(cl) {
+  const hs = claimHexes(cl); if (!hs.length) return 0;
+  let s = 0, w = 0; for (const h of hs) { const p = Math.max(1, G.pop[h] || 1); s += kinShare(cl.c, h) * p; w += p; }
+  const inf = Math.min(10, (Pol.influence(cl.c, cl.t) || 0) / 10);
+  return Math.max(0, Math.min(100, s / w + (cl.support || 0) + inf));
+}
+// a reason for war carries the claim's area
+function cbHas(cb, h) {
+  if (!cb) return false;
+  if (cb.scope === 'district') return M.district[h] === cb.dist;
+  if (cb.scope === 'country') return true;
+  return cb.region >= 0 && M.region[h] === cb.region;
+}
+
+/* ---------------------------------------------------------------- Pol extensions */
+Object.assign(Pol, {
+  startClaim(c, t, region, historical, scope, dist) {
+    scope = scope || 'region';
+    if (G.dip.claims.some(x => x.c === c && x.t === t && (x.scope || 'region') === scope && (scope === 'country' || (scope === 'district' ? x.dist === dist : x.region === region)))) return null;
+    if (scope === 'district') region = M.region[M.playable.find(h => M.district[h] === dist)];
+    const cl = { id: (G.dip.claims.reduce((m, x) => Math.max(m, x.id), 0) + 1), c, t, region, scope, dist, step: 0, prog: 0, last: G.day, hist: !!historical, support: 0 };
+    G.dip.claims.push(cl); return cl;
+  },
+  claimSpeed(c, cl) {
+    let s = (IDEO[this.fam(c)] || IDEO.cr).claim * (1 + 0.4 * planRamp(c, 'kin') / 0.6) * SCOPE[claimScope(cl)].speed;
+    if (cl.hist) s *= 0.5; if (cl.rush) s *= 2;
+    if (G.pol[c] && G.pol[c].legit > 70) s *= 1.15;   // a strong mandate makes claims more convincing
+    return s;
+  },
+  claimTick(cl) {
+    if (cl.step >= LADDER.length) return;
+    if (cl.step === 4 && cl.path !== 'war') return;   // waiting at the crossroads
+    const L = LADDER[cl.step]; const m = SCOPE[claimScope(cl)].rel;
+    cl.prog += this.claimSpeed(cl.c, cl) / L.days;
+    if (cl.prog < 1) return;
+    cl.prog = 0; this.addRel(cl.c, cl.t, Math.round(L.rel * m)); G.dip.tension = Math.min(100, G.dip.tension + L.ten * m * (cl.c === G.player ? 1 : 0.4));
+    if (claimScope(cl) === 'country') this.allAddRel(cl.c, -2, k => k !== cl.t);
+    if (cl.rush) { this.allAddRel(cl.c, -4); G.dip.tension = Math.min(100, G.dip.tension + 2); }
+    if (L.unrest && G.unrest) for (const h of claimHexes(cl)) if (kinShare(cl.c, h) >= 15) G.unrest[h] = Math.min(100, G.unrest[h] + L.unrest);
+    if (cl.step === 4) G.dip.cb.push({ c: cl.c, t: cl.t, region: claimScope(cl) === 'country' ? -1 : cl.region, scope: claimScope(cl), dist: cl.dist, until: G.day + 730 });
+    cl.step++; cl.last = G.day;
+    const msg = `${cname(cl.c)}: "${LADDER[cl.step - 1].n}" over ${claimName(cl)} (${cname(cl.t)})`;
+    logMsg(msg, cl.c === G.player ? 'good' : cl.t === G.player ? 'bad' : 'info', -1);
+    if (cl.t === G.player && cl.step >= 3) UI.notify(msg, 'bad');
+    if (cl.step === 4 && cl.c === G.player) UI.notify(`The autonomy push in ${claimName(cl)} is done. Choose the next step in Diplomacy.`, 'good');
+    if (cl.step === 4 && cl.c !== G.player) this.aiCrossroads(cl);
+  },
+  // hold a referendum in land we occupy (during or after a war)
+  referendum(cl) {
+    let held = 0, s = 0; const take = [];
+    for (const h of M.playable) if (inClaim(cl, h) && G.owner[h] === cl.t && G.ctrl[h] === cl.c) { held++; s += kinShare(cl.c, h); take.push(h); }
+    if (!held) return { ok: false, why: 'You must hold land in the claimed area first' };
+    const share = s / held + (cl.support || 0);
+    const pass = share >= 45 || rnd() < share / 100;
+    if (pass) {
+      for (const h of take) { G.owner[h] = cl.c; G.integ[h] = 20; }
+      this.addRel(cl.c, cl.t, -40, -30); this.allAddRel(cl.c, -15, k => G.pol[k] && G.pol[k].gov === 'dem'); tense(8); dirtyMap = true;
+      logMsg(`${cname(cl.c)} annexes the parts of ${claimName(cl)} it holds after a referendum. Most countries do not recognise it.`, 'info', -1);
+    } else this.addRel(cl.c, cl.t, -10);
+    return { ok: pass, share };
+  },
+  // would the owner allow a vote on leaving?
+  voteAcceptance(cl) {
+    const c = cl.c, t = cl.t; const r = this.rel(t, c); const v = claimVote(cl);
+    let p = 0.12 + (r + 100) / 500 + (Pol.influence(c, t) || 0) / 400;
+    if (G.pol[t].gov === 'dem') p += 0.12; if (G.pol[t].gov === 'aut') p -= 0.15;
+    if (this.fam(t) === 'nat') p -= 0.2; if (this.fam(t) === 'lib' || this.fam(t) === 'green') p += 0.06;
+    if (this.power(c) > this.power(t) * 2) p += 0.15;   // better a vote than a war
+    if (v > 65) p -= 0.15;                               // they would lose it
+    if (claimScope(cl) === 'country') p -= 0.3; if (claimScope(cl) === 'district') p += 0.08;
+    return Math.max(0.02, Math.min(0.85, p));
+  },
+  // a peaceful transfer after an agreed vote
+  agreedVote(cl, rigged) {
+    let v = claimVote(cl) + (rnd() - 0.5) * 10 + (rigged ? 12 : 0);
+    const exposed = rigged && rnd() < 0.35;
+    if (exposed) v = 0;
+    const hs = claimHexes(cl);
+    const pass = v >= 50 && hs.length > 0;
+    if (pass) {
+      const whole = claimScope(cl) === 'country';
+      for (const h of hs) { G.owner[h] = cl.c; G.ctrl[h] = cl.c; G.integ[h] = 45; if (G.unrest) G.unrest[h] = Math.max(0, G.unrest[h] - 20); }
+      rebuildIndex();
+      for (const u of G.units) if (u.c === cl.t && G.ctrl[u.h] !== cl.t) { const h = nearestOwn(cl.t, u.h); if (h >= 0) { u.h = h; u.ord = null; u.path = null; } }
+      this.addRel(cl.c, cl.t, -20, -10); demRel(cl.c, 3); dirtyMap = true;
+      if (whole && G.wars) for (const w of [...G.wars]) if (w.a === cl.t || w.b === cl.t) G.wars = G.wars.filter(x => x !== w);
+      logMsg(`${claimName(cl)} votes ${Math.round(v)}% to join ${cname(cl.c)}. ${cname(cl.t)} accepts the result and the land changes hands.`, cl.c === G.player ? 'good' : cl.t === G.player ? 'bad' : 'info', hs[0]);
+    } else {
+      this.addRel(cl.c, cl.t, exposed ? -20 : 6);
+      if (exposed) { this.allAddRel(cl.c, -15); if (G.pol[cl.c]) G.pol[cl.c].legit -= 10; }
+      logMsg(exposed ? `Observers expose vote rigging by ${cname(cl.c)} in ${claimName(cl)}; the result is thrown out` : `${claimScope(cl) === 'country' ? cname(cl.t) : claimName(cl)} votes against joining ${cname(cl.c)} (${Math.round(v)}% for)`, cl.c === G.player ? 'bad' : 'info', hs[0] ?? -1);
+    }
+    G.dip.claims = G.dip.claims.filter(x => x !== cl);
+    if (!pass) Ops.setCool('claim:' + cl.c + ':' + cl.t, 540);
+    if (typeof Soc !== 'undefined' && G.so[cl.c]) grp(cl.c, 5, pass ? 10 : -6);
+    return { ok: pass, v: Math.round(v), exposed };
+  },
+  refusedVote(cl) {
+    cl.step = LADDER.length; cl.refused = true; cl.path = 'war';
+    G.dip.cb.push({ c: cl.c, t: cl.t, region: claimScope(cl) === 'country' ? -1 : cl.region, scope: claimScope(cl), dist: cl.dist, until: G.day + 730, refused: true });
+    demRel(cl.c, 2); this.addRel(cl.t, cl.c, -6);
+    logMsg(`${cname(cl.t)} refuses a referendum in ${claimName(cl)}. ${cname(cl.c)} now has a reason for war.`, cl.c === G.player || cl.t === G.player ? 'bad' : 'info', -1);
+  },
+  // a breakaway state that we back but do not annex: a frozen conflict
+  breakaway(cl) {
+    const hs = claimHexes(cl).filter(h => G.ctrl[h] === cl.t && kinShare(cl.c, h) >= 35);
+    if (hs.length < 2) return { ok: false, why: `Too few of our people live in ${claimName(cl)} to hold a breakaway` };
+    const unrest = hs.reduce((a, h) => a + G.unrest[h], 0) / hs.length;
+    if (unrest < 35 && rnd() < 0.6) return { ok: false, why: `Not enough anger in ${claimName(cl)} yet (unrest ${Math.round(unrest)}). Fund groups and media or run a media campaign first.` };
+    if (NC() >= 118) return { ok: false, why: 'The map cannot hold another state' };
+    const base = claimScope(cl) === 'district' ? (M.districts[cl.dist] || { n: 'Free' }).n : (M.regions[cl.region] || { n: 'Free' }).n;
+    const name = `${base.replace(/ (Oblast|Region|Province|County|Krai)$/i, '')} People's Republic`;
+    hs.sort((a, b) => G.pop[b] - G.pop[a]);
+    const i = addCountry({ parent: cl.t, name, col: '#7a5f4a', cap: hs[0], pop: Math.round(hs.reduce((a, h) => a + G.pop[h], 0)), cul: natCul(cl.c), gov: 'hyb', kind: 'breakaway', gdpShare: Math.max(0.005, hs.length / Math.max(1, M.countries[cl.t].hexes) * 0.6), leaderTitle: 'Leader', leader: makeName(cl.c), party: name + ' Front', fam: 'nat' });
+    if (i < 0) return { ok: false, why: 'The breakaway failed to organise' };
+    for (const h of hs) { G.owner[h] = i; G.ctrl[h] = i; G.integ[h] = 60; G.unrest[h] = Math.max(0, G.unrest[h] - 30); }
+    rebuildIndex();
+    for (const u of G.units) if (u.c === cl.t && G.ctrl[u.h] === i) { const h = nearestOwn(cl.t, u.h); if (h >= 0) { u.h = h; u.ord = null; u.path = null; } }
+    const n = Math.max(1, Math.min(5, Math.round(hs.length / 4)));
+    for (let k = 0; k < n; k++) addUnit(i, 'infantry', hs[k % hs.length], { men: 3500, org: 0.85, exp: 0.15 });
+    G.cs[i].mp = 15000;
+    this.setBase(i, cl.t, -75); this.setBase(i, cl.c, 85);
+    G.dip.allies.push([cl.c, i]);
+    G.dip.recog = G.dip.recog || []; G.dip.recog.push([cl.c, i]);
+    G.dip.frozen = G.dip.frozen || []; G.dip.frozen.push({ b: i, p: cl.t, s: cl.c, d: G.day });
+    G.dip.cb.push({ c: cl.t, t: i, region: -1, scope: 'country', until: G.day + 3650 });
+    this.addRel(cl.c, cl.t, -30, -15); demRel(cl.c, -6); G.dip.tension = Math.min(100, G.dip.tension + 5);
+    G.dip.claims = G.dip.claims.filter(x => x !== cl);
+    dirtyMap = true;
+    logMsg(`${name} declares independence from ${cname(cl.t)} with ${cname(cl.c)}'s backing. The front is frozen.`, cl.c === G.player || cl.t === G.player ? 'bad' : 'info', hs[0]);
+    if (cl.t === G.player) UI.eventCard({ kind: 'war', title: `${name} breaks away`, hex: hs[0], text: `Backed by ${cname(cl.c)}, ${hs.length} of our hexes have declared independence as ${name}. ${cname(cl.c)} guarantees it. Nobody is shooting yet.`,
+      options: [{ label: 'Accept the frozen front for now', effect: 'No war. We keep a reason for war to take it back for ten years.', fn: () => { } },
+        { label: 'Retake it by force', effect: `War with ${name}, and most likely with ${cname(cl.c)}, which guarantees it.`, fn: () => Pol.declare(G.player, i) }] });
+    return { ok: true, i, n: hs.length };
+  },
+  // a breakaway we back can vote to join us after a year
+  unionVote(s, b) {
+    const f = (G.dip.frozen || []).find(x => x.b === b && x.s === s); if (!f) return { ok: false, why: 'Not a breakaway we back' };
+    const hs = M.playable.filter(h => G.owner[h] === b);
+    for (const h of hs) { G.owner[h] = s; if (G.ctrl[h] === b) G.ctrl[h] = s; G.integ[h] = 40; }
+    for (const u of G.units) if (u.c === b) u.c = s;
+    for (const w of G.wars) { if (w.a === b) w.a = s; if (w.b === b) w.b = s; }
+    G.dip.frozen = G.dip.frozen.filter(x => x !== f);
+    G.dip.cb.push({ c: f.p, t: s, region: -1, scope: 'country', until: G.day + 3650 });
+    this.addRel(s, f.p, -25, -15); this.allAddRel(s, -10, k => k !== b); G.dip.tension = Math.min(100, G.dip.tension + 6);
+    rebuildIndex(); dirtyMap = true;
+    logMsg(`${cname(b)} votes to join ${cname(s)}. ${cname(f.p)} and most of Europe call it an annexation.`, s === G.player || f.p === G.player ? 'bad' : 'info', hs[0] ?? -1);
+    return { ok: true, n: hs.length };
+  },
+  // AI claimants choose their path at the crossroads
+  aiCrossroads(cl) {
+    const c = cl.c, t = cl.t; const strong = this.power(c) > this.power(t) * 1.6; const fam = this.fam(c);
+    const unrest = (() => { const hs = claimHexes(cl).filter(h => kinShare(c, h) >= 35); return hs.length ? hs.reduce((a, h) => a + G.unrest[h], 0) / hs.length : 0; })();
+    let path = 'vote';
+    if (strong && (fam === 'nat' || G.pol[c].gov === 'aut') && rnd() < 0.6) path = 'war';
+    else if (unrest > 45 && rnd() < 0.5 && (G.pol[c].gov !== 'dem' || (typeof World2 !== 'undefined' && World2.flash(c, t)))) path = 'break';
+    cl.path = path;
+    if (path === 'vote') Ops.start({ k: 'askvote', c, t, cl: cl.id, days: 25 + rnd() * 15 });
+    if (path === 'break') Ops.start({ k: 'breakaway', c, t, cl: cl.id, days: 50 + rnd() * 30 });
+  },
+  /* ------------------------------------------------ foreign investment buys influence */
+  influence(c, t) { return (G.dip.inv && G.dip.inv[c] && G.dip.inv[c][t]) || 0; },
+  addInfluence(c, t, v) { G.dip.inv = G.dip.inv || {}; const o = G.dip.inv[c] = G.dip.inv[c] || {}; o[t] = Math.max(0, Math.min(100, (o[t] || 0) + v)); },
+});
+
+/* ---------------------------------------------------------------- operations for claims */
+Object.assign(OPX, {
+  askvote: {
+    label: o => { const cl = G.dip.claims.find(x => x.id === o.cl); return `Asking ${cname(o.t)} for a referendum in ${cl ? claimName(cl) : 'the claimed area'}`; },
+    run(o) {
+      const cl = G.dip.claims.find(x => x.id === o.cl); if (!cl) return;
+      if (atWar(o.c, o.t)) return Ops.say(o, 'Talks about a referendum ended: you are at war', 'bad');
+      if (o.t === G.player) {
+        const v = Math.round(claimVote(cl));
+        return UI.eventCard({ kind: 'diplomacy', title: `${cname(o.c)} demands a referendum`, text: `${cname(o.c)} wants a vote in ${claimName(cl)} on joining it. Polls give about ${v}% for leaving.`,
+          options: [{ label: 'Allow the vote', effect: v >= 50 ? 'We will probably lose the area, but peacefully and with credit abroad.' : 'We will probably win it, and the claim ends.', fn: () => { Ops.start({ k: 'vote2', c: o.c, t: o.t, cl: cl.id, days: 30 }); } },
+            { label: 'Refuse', effect: `${cname(o.c)} gets a reason for war over ${claimName(cl)}.`, fn: () => Pol.refusedVote(cl) }], hex: claimHexes(cl)[0] ?? -1 });
+      }
+      if (rnd() < Pol.voteAcceptance(cl)) {
+        Ops.say(o, `${cname(o.t)} agrees to a referendum in ${claimName(cl)}. The vote is in 30 days.`, 'good');
+        Ops.start({ k: 'vote2', c: o.c, t: o.t, cl: cl.id, days: 30 });
+        if (o.c !== G.player) logMsg(`${cname(o.t)} agrees to a referendum in ${claimName(cl)} demanded by ${cname(o.c)}`, 'info', -1);
+      } else {
+        Pol.refusedVote(cl);
+        Ops.say(o, `${cname(o.t)} refuses a referendum in ${claimName(cl)}. You now have a reason for war over it for two years.`, 'bad');
+      }
+    },
+  },
+  vote2: {
+    label: o => { const cl = G.dip.claims.find(x => x.id === o.cl); return `Referendum in ${cl ? claimName(cl) : 'the claimed area'}`; },
+    run(o) {
+      const cl = G.dip.claims.find(x => x.id === o.cl); if (!cl) return;
+      const r = Pol.agreedVote(cl, o.rig);
+      if (o.c === G.player || o.t === G.player) {
+        const mine = o.c === G.player;
+        UI.eventCard({ kind: r.ok === mine ? 'good' : 'bad', title: r.exposed ? 'Vote rigging exposed' : r.ok ? `${claimName(cl)} votes to leave` : `${claimName(cl)} votes to stay`,
+          text: r.exposed ? 'International observers caught our people stuffing ballots. The result is void, and the world is angry.' : `${r.v}% voted to join ${cname(o.c)}. ${r.ok ? `The area passes peacefully to ${cname(o.c)}.` : `It stays in ${cname(o.t)} and the claim ends.`}`,
+          options: [{ label: 'Understood', effect: '', fn: () => { } }], hex: -1 });
+      }
+    },
+  },
+  breakaway: {
+    label: o => { const cl = G.dip.claims.find(x => x.id === o.cl); return `Organising a breakaway in ${cl ? claimName(cl) : 'the claimed area'}`; },
+    run(o) {
+      const cl = G.dip.claims.find(x => x.id === o.cl); if (!cl) return;
+      const r = Pol.breakaway(cl);
+      if (!r.ok) { cl.path = null; return Ops.say(o, r.why, 'bad'); }
+      Ops.say(o, `${cname(r.i)} has declared independence with our backing (${r.n} hexes). We guarantee it; the front is frozen.`, 'good', M.countries[r.i].cap);
+    },
+  },
+  finvest: {
+    label: o => `Investing in ${cname(o.t)}`,
+    run(o) {
+      if (atWar(o.c, o.t)) return Ops.say(o, `The investment in ${cname(o.t)} was cancelled: you are at war`, 'bad');
+      Pol.addInfluence(o.c, o.t, 15); Pol.addRel(o.c, o.t, 4, 1);
+      if (G.ec[o.t]) G.ec[o.t].prod *= 1.003;
+      Ops.say(o, `Our companies have invested in ${cname(o.t)}. Influence there: ${Math.round(Pol.influence(o.c, o.t))}. It helps votes, deals and claims.`, 'good');
+    },
+  },
+  union: {
+    label: o => `Union vote in ${cname(o.t)}`,
+    run(o) { const r = Pol.unionVote(o.c, o.t); if (r.ok) Ops.say(o, `${cname(o.t)} has joined us (${r.n} hexes). Expect anger abroad.`, 'good'); },
+  },
+});
+
+// a media campaign for our kin: a spy operation that only works where we press a claim
+SPY_ACTS.kin = { n: 'Media campaign for our people', d: 'Raises support for joining us in an area you claim, and speeds up the claim. Unrest rises there.', net: 20, cost: 0.0002 };
+SPY_DAYS.kin = 40;
+(function () {
+  const plan = Pol.spyPlan.bind(Pol), resolve = Pol.spyResolve.bind(Pol);
+  Pol.spyPlan = function (c, t, kind) {
+    const p = plan(c, t, kind);
+    if (kind === 'kin' && p.ok && !G.dip.claims.some(x => x.c === c && x.t === t)) { p.ok = false; p.why = 'You need a claim on them first'; }
+    return p;
+  };
+  Pol.spyResolve = function (o, quiet) {
+    if (o.a !== 'kin') return resolve(o, quiet);
+    const ok = rnd() < o.ch; const caught = rnd() < o.risk;
+    const cls = G.dip.claims.filter(x => x.c === o.c && x.t === o.t);
+    let msg;
+    if (ok && cls.length) {
+      for (const cl of cls) { cl.support = Math.min(25, (cl.support || 0) + 6); if (cl.step < LADDER.length && !(cl.step === 4 && cl.path !== 'war')) cl.prog = Math.min(0.99, cl.prog + 0.3); for (const h of claimHexes(cl)) if (kinShare(o.c, h) >= 15) G.unrest[h] = Math.min(100, G.unrest[h] + 6); }
+      msg = `Our media campaign in ${cname(o.t)} works: support for joining us in ${cls.map(claimName).join(', ')} rises`;
+    } else msg = `The media campaign in ${cname(o.t)} fell flat`;
+    if (caught) { Pol.addRel(o.c, o.t, -12); if (o.c === G.player) G.dip.spy[o.c].net[o.t] = Math.max(0, (G.dip.spy[o.c].net[o.t] || 0) - 25); msg += `. ${cname(o.t)} exposed the people behind it`; }
+    if (o.c === G.player && !quiet) { UI.notify(msg, ok ? 'good' : 'bad'); logMsg(msg, ok ? 'good' : 'bad'); }
+    return { ok, caught, msg };
+  };
+})();
+
+// influence fades slowly; frozen conflicts wake up now and then
+const ClaimsMonthly = function () {
+  const inv = G.dip.inv || {};
+  for (const c in inv) for (const t in inv[c]) inv[c][t] = Math.max(0, inv[c][t] - 0.6);
+  // a finished claim stays a reason for war as long as it is pressed
+  for (const cl of G.dip.claims) if (cl.c === G.player && cl.step >= LADDER.length) { const cb = G.dip.cb.find(x => x.c === cl.c && x.t === cl.t && x.region === (claimScope(cl) === 'country' ? -1 : cl.region) && x.dist === cl.dist); if (cb) cb.until = Math.max(cb.until, G.day + 60); else G.dip.cb.push({ c: cl.c, t: cl.t, region: claimScope(cl) === 'country' ? -1 : cl.region, scope: claimScope(cl), dist: cl.dist, until: G.day + 60 }); }
+  // the size of a new state is known from the day after it is founded
+  G.dip.frozen = (G.dip.frozen || []).filter(f => f.b < NC() && M.countries[f.b] && ownHexes(f.b).length > 0);
+  for (const cl of [...G.dip.claims]) if (!claimHexes(cl).length && !G.ops.some(o => o.cl === cl.id)) {
+    G.dip.claims = G.dip.claims.filter(x => x !== cl);
+    if (cl.c === G.player) UI.notify(`Our claim on ${claimName(cl)} is settled: ${cname(cl.t)} holds nothing there any more`, 'good');
+  }
+};

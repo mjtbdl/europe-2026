@@ -1,0 +1,896 @@
+/* Europe 2026 — interface, input, game loop, boot */
+'use strict';
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
+const pct = x => Math.round(x * 100) + '%';
+const flag = c => `<span class="flag" style="background:${esc(M.countries[c].col)}"></span>`;
+const MODES = ['Political', 'Terrain', 'Supply', 'Culture', 'Unrest', 'Relations', 'Resources', 'Spies'];
+const svgI = (d, w = 1.7) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICON = {
+  brig: svgI('<path d="M10 2.5l6 2.5v4.5c0 4-2.7 6.6-6 8-3.3-1.4-6-4-6-8V5z"/>'),
+  men: svgI('<circle cx="7" cy="7" r="2.6"/><circle cx="13.5" cy="8" r="2.2"/><path d="M2.5 16c.5-3 2.5-4.5 4.5-4.5s4 1.5 4.5 4.5M11 12.2c2.6-.6 5 .8 5.5 3.8"/>'),
+  stab: svgI('<path d="M10 3v14M5 17h10M4 6h12M4 6l-2 5a2.5 2.5 0 0 0 5 0zM16 6l-2 5a2.5 2.5 0 0 0 5 0z"/>'),
+  money: svgI('<circle cx="10" cy="10" r="7"/><path d="M12.5 7.2c-.6-.8-1.5-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.4-2.6-1.2M10 4.5v11"/>'),
+  war: svgI('<path d="M4 4l9 9M13 13l2.5-.5L16 16l-3.5-.5zM16 4l-9 9M7 13l-2.5-.5L4 16l3.5-.5z"/>'),
+  k_war: svgI('<path d="M3 3l10 10M13 13l3-.5.5 3.5-3.5-.5zM17 3L7 13M7 13l-3-.5L3.5 16l3.5-.5z"/>', 1.6),
+  k_bad: svgI('<path d="M10 3l8 14H2z"/><path d="M10 8v4M10 14.5v.5"/>', 1.6),
+  k_disaster: svgI('<path d="M10 2c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7.5z"/>', 1.6),
+  k_economy: svgI('<path d="M3 16h14M4 12l4-4 3 3 5-6M13 5h3v3"/>', 1.6),
+  k_politics: svgI('<path d="M3 8l7-4.5L17 8M4.5 8v7M8 8v7M12 8v7M15.5 8v7M3 16.5h14"/>', 1.6),
+  k_diplomacy: svgI('<circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c3 3 3 11 0 14M10 3c-3 3-3 11 0 14"/>', 1.5),
+  k_story: svgI('<circle cx="8.5" cy="8.5" r="5"/><path d="M12.5 12.5L17 17"/>', 1.7),
+  k_good: svgI('<circle cx="10" cy="10" r="3.5"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/>', 1.6),
+  k_goal: svgI('<path d="M5 17V3M5 4h10l-2 3.5L15 11H5"/>', 1.6),
+  k_info: svgI('<circle cx="10" cy="10" r="7"/><path d="M10 9v5M10 6.2v.3"/>', 1.6),
+};
+
+const UI = {
+  tab: null, seaMode: false, arrowArmy: 0, paused: true, lastToast: {},
+  held: [],
+  notify(text, kind = 'info', hex = -1, go = null) {
+    // while a decision card is open, messages wait so they never cover it
+    if (this.cardOpen || $('modal').classList.contains('show')) { this.held.push([text, kind, hex, go]); if (this.held.length > 4) this.held.shift(); return; }
+    const key = text; const now = performance.now();
+    if (this.lastToast[key] && now - this.lastToast[key] < 4000) return;
+    this.lastToast[key] = now;
+    const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text;
+    t._d = [text, kind, hex, go];
+    if (go) { t.classList.add('go'); t.onclick = () => { t.remove(); go(); }; } else
+    if (hex >= 0) { t.classList.add('go'); t.onclick = () => { centerOn(hex, Math.max(View.s, 1.2 * View.dpr)); }; }
+    const box = $('toasts'); box.prepend(t);
+    while (box.children.length > 3) box.lastChild.remove();
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 4200 + Math.min(3000, text.length * 25));
+    if (kind === 'good') Snd.play('good'); else if (kind === 'bad') Snd.play('bad');
+  },
+  autoPause(reason) {
+    if (reason === 'event') { if (!this.paused) { this.resumeTo = G.speed || 2; setSpeed(0); } return; }
+    this.resumeTo = 0;
+    if (!this.paused) { setSpeed(0); this.notify('Paused: ' + ({ encircled: 'a brigade is cut off', capital: 'a capital has fallen', war: 'war declared' }[reason] || reason), 'info'); }
+  },
+  onLog() { if (this.tab === 'events') this.render(); },
+  refreshSaveState() { if (this.tab === 'menu') this.render(); },
+  // decision cards wait in a queue, so two at once never overwrite each other
+  cards: [], cardOpen: false, openedAt: -1e9,
+  eventCard(ev) {
+    this.cards.push(ev); this.autoPause(ev.kind === 'war' && /declares war/.test(ev.title) ? 'war' : 'event');
+    if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard();
+  },
+  nextCard() {
+    const ev = this.cards.shift();
+    if (!ev) {
+      const held = this.held.splice(0); held.slice(-Math.max(1, 3 - $('toasts').children.length)).forEach((x, i) => setTimeout(() => this.notify(...x), 120 * i));
+      if (this.resumeTo && !$('modal').classList.contains('show')) { const s = this.resumeTo; this.resumeTo = 0; setSpeed(s); }
+      return;
+    }
+    this.cardOpen = true; this.cur = ev; this.openedAt = performance.now(); Snd.play(ev.kind === 'war' ? 'war' : 'card');
+    for (const t of [...$('toasts').children]) { if (t._d) { this.held.push(t._d); this.lastToast[t._d[0]] = 0; } t.remove(); }
+    const box = $('mbox'); const kind = ICON['k_' + ev.kind] ? ev.kind : 'info';
+    const head = `<div class="evart k-${kind}">${ICON['k_' + kind]}<div><div class="evhead">${flag(G.player)} ${esc(cname(G.player))} · ${dateStr(G.day)}${this.cards.length ? ` · ${this.cards.length} more waiting` : ''}</div><h2>${esc(ev.title)}</h2></div></div>`;
+    const list = ev.list ? `<div class="evlist">${ev.list.map(r => `<div class="row"><div class="grow"><b>${esc(r[0])}</b><small>${esc(r[1])}</small><small>${esc(r[2] || '')}</small></div></div>`).join('')}</div>` : '';
+    box.innerHTML = head + `<p>${esc(ev.text)}</p>` + list + (ev.html || '') + ev.options.map((o, i) =>
+      `<button class="opt ${ev.options.length === 1 ? 'pri' : ''}" data-i="${i}"><b>${esc(o.label)}</b><span>${esc(o.effect || '')}</span></button>`).join('');
+    box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+      $('modal').classList.remove('show'); this.cardOpen = false;
+      const was = mood(); try { ev.options[+b.dataset.i].fn(); } catch (e) { console.error(e); }
+      const ch = moodChange(was); if (ch) this.notify(ch, 'info');
+      logMsg(`${ev.title}: ${ev.options[+b.dataset.i].label}`, 'info', ev.hex ?? -1);
+      dirtyMap = true; UI.opsChanged = true; UI.render(); updateTop();
+      setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 180);
+    });
+    $('modal').classList.add('show'); box.scrollTop = 0; if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
+    if (ev.hex >= 0) centerOn(ev.hex);
+  },
+  dialog(html, bind) { if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; }   // a decision card that was open comes back after the dialog
+    const box = $('mbox'); const same = $('modal').classList.contains('show'); if (!same) this.openedAt = performance.now(); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && bind && bind.keep) box.scrollTop = st; else box.scrollTop = 0; bind && bind(box); },
+  closeDialog() { $('modal').classList.remove('show'); setTimeout(() => { if (!this.cardOpen && !$('modal').classList.contains('show')) this.nextCard(); }, 150); },
+  // a clean desk for another game
+  reset() {
+    this.cards.length = 0; this.held.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null; this._tray = null;
+    $('modal').classList.remove('show'); $('toasts').innerHTML = '';
+    if (this.boxSel) setBoxSel(false); if (this.deal) PeaceUI.closeDeal();
+    $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
+    R.preview = R.chg = R.hi = R.dmzv = R.path = R.arrow = R.fline = R.box = null;
+  },
+  open(tab) {
+    if (this.tab === tab) { this.close(); return; }
+    this.tab = tab; $('panel').classList.add('open'); $('pbody').scrollTop = 0; drawTray();
+    document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+    this.render();
+  },
+  close() { this.tab = null; $('panel').classList.remove('open'); document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on')); drawTray(); },
+  render() {
+    if (!this.tab || !G) return;
+    const T = { military: 'Military', diplomacy: 'Diplomacy', economy: 'Economy', society: 'Politics and society', events: 'Journal', menu: 'Game' };
+    $('ptitle').textContent = T[this.tab];
+    const body = $('pbody'); const st = body.scrollTop;
+    body.innerHTML = this['p_' + this.tab]();
+    body.scrollTop = st; this.nav(body);
+    body.querySelectorAll('[data-act]').forEach(el => el.onclick = (e) => { e.stopPropagation(); ACT[el.dataset.act](el.dataset, el); });
+  },
+
+  // long panels get a row of chips that jump to their sections
+  nav(body) {
+    const nav = $('pnav'), hs = [...body.querySelectorAll('h3')], names = hs.map(x => x.firstChild.textContent.split(/ · |: /)[0].trim());
+    const key = hs.length > 3 ? this.tab + '|' + names.join('|') : '';
+    if (key === this._nav) return; this._nav = key;
+    nav.classList.toggle('on', !!key); nav.scrollLeft = 0;
+    nav.innerHTML = key ? names.map((n, i) => `<button data-i="${i}">${esc(n)}</button>`).join('') : '';
+    nav.querySelectorAll('button').forEach(b => b.onclick = () => { const h = body.querySelectorAll('h3')[+b.dataset.i]; if (h) { UI.lastScroll = performance.now(); body.scrollTop = h.offsetTop - body.offsetTop - 4; } });
+  },
+
+  /* -------------------------------------------------------------- panels */
+  p_military() {
+    const P = G.player, cs = G.cs[P];
+    const mine = G.units.filter(u => u.c === P);
+    const slots = trainingSlots(P);
+    let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigades</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small><small>${TYPE_KEYS.map(k => [k, mine.filter(u => u.t === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${TYPES[k].n.toLowerCase()} (${money(n * TYPES[k].upk * G.ec[P].upk)})`).join(', ')} a year</small></div></div>`;
+    h += `<h3>Armies <button class="link" data-act="legend">${UI.showLegend ? 'Hide the marks' : 'What do the marks mean?'}</button></h3>`;
+    if (UI.showLegend) h += `<div class="muted" style="font-size:12px;margin:-2px 0 8px;line-height:1.6">Marks on brigades: <b style="color:#ff6b57">●</b> fighting or cut off · <b style="color:#ff9f43">◀</b> retreating or pulling back · <b style="color:#ff9f43">●</b> advancing to attack · <b style="color:#e8c25a">●</b> recovering · <b style="color:#c9a0ff">●</b> fire support. No mark: holding, dug in or moving. Tap a hex for details.</div>`;
+    if (!G.armies.length) h += `<div class="muted" style="font-size:13px;margin-bottom:6px">Select brigades on the map, then make them an army to give fronts and offensives.</div>`;
+    for (const a of G.armies) {
+      const n = G.units.filter(u => u.army === a.id).length;
+      const mode = a.mode === 'front' ? `Holding ${a.zone ? 'a drawn front' : 'the front'} against ${esc(cname(a.enemy))}` : a.mode === 'offensive' ? `Offensive toward ${esc(nearPlaceName(a.target))}` : 'No orders';
+      const gen = a.gen ? `General ${esc(a.gen.n)} (${esc(a.gen.t)}, ${['', 'one star', 'two stars', 'three stars', 'four stars'][a.gen.rank] || 'one star'}, ${Math.round(a.gen.xp)} xp)` : 'No general';
+      h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigades · ${mode}</small><small>${gen}${a.gen ? ' · ' + esc(GENTRAIT[a.gen.t]) : ''}</small></div>
+        <div class="btns" style="width:100%;margin:2px 0 0">
+          <button data-act="armySel" data-id="${a.id}">Select</button>
+          <button data-act="armyFront" data-id="${a.id}">Hold front</button>
+          <button data-act="armyDraw" data-id="${a.id}">Draw front</button>
+          <button data-act="armyOff" data-id="${a.id}">Offensive</button>
+          <button data-act="armyStop" data-id="${a.id}">No orders</button>
+          <button data-act="armyDel" data-id="${a.id}">Disband</button></div></div>`;
+    }
+    if (R.sel.size) h += `<div class="btns"><button class="pri" data-act="armyNew">New army from ${R.sel.size} selected</button></div>`;
+    h += `<h3>Training · ${Math.min(cs.queue.length, slots)} of ${slots} slots busy</h3>`;
+    { const ownPlace = G.rally != null && !canTrainAt(P, G.rally); if (G.rally != null && !ownPlace && G.owner[G.rally] !== P) G.rally = null;
+      h += `<div class="row"><div class="grow">New brigades are trained <b>${esc(atPlace(ownPlace ? G.rally : M.countries[P].cap))}</b><small>Applies to brigades you order from now on.</small></div>${ownPlace ? '<button data-act="trainCap">Capital</button>' : ''}<button data-act="trainPick">Change</button></div>`; }
+    for (const k of TYPE_KEYS) {
+      const T = TYPES[k];
+      h += `<div class="row"><div class="grow"><b>${T.n}</b><small>${T.days} days · ${T.men.toLocaleString('en')} men · ${money(trainCost(P, k))}, then ${money(G.ec[P].upk * T.upk)}/year</small><small>Attack ${T.atk}, defence ${T.def}, speed ${T.spd}</small></div><button data-act="train" data-t="${k}" ${cs.mp < T.men ? 'disabled' : ''}>Train</button></div>`;
+    }
+    cs.queue.forEach((q, i) => {
+      const run = i < slots;
+      h += `<div class="row"><div class="grow">${TYPES[q.t].n}<small>${run ? daysTxt(q.left / trainSpeed(P)) + ' left' : 'waiting for a slot'} · ${esc(atPlace(q.at ?? M.countries[P].cap))}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div><button data-act="untrain" data-i="${i}">Cancel</button></div>`;
+    });
+    { const open = Pass.hosts(P), guests = {}; for (const u of G.units) if (u.c !== P && !u.sail && G.ctrl[u.h] === P && !atWar(P, u.c)) guests[u.c] = (guests[u.c] || 0) + 1;
+      h += `<h3>Passage</h3><div class="row"><div class="grow">${open.length ? `Open to our brigades<small>${open.map(k => `${esc(cname(k))} (${esc(Pass.term(P, k))})`).join(', ')}</small>` : 'No other country is open to our brigades<small>Allies let us through. Others can be asked on their page, under Diplomacy.</small>'}</div></div>`;
+      for (const k in guests) h += `<div class="row"><div class="grow">${flag(+k)} ${esc(cname(+k))}'s brigades are on our land<small>${guests[k]} brigade${guests[k] > 1 ? 's' : ''} · ${esc(Pass.term(+k, P))}</small></div><button data-act="country" data-c="${k}">Page</button></div>`; }
+    h += `<h3>Where your brigades are</h3>`;
+    const stacks = new Map(); for (const u of mine) { if (u.sail) continue; let a = stacks.get(u.h); if (!a) stacks.set(u.h, a = []); a.push(u); }
+    const list = [...stacks.entries()].sort((a, b) => b[1].length - a[1].length).slice(0, 40);
+    for (const [hx_, us] of list) {
+      const cut = us.some(u => u.out); const fight = us.some(u => u.ord && u.ord.k === 'attack') || battles.has(hx_);
+      h += `<div class="row" data-act="goStack" data-h="${hx_}"><div class="grow">${esc(nearPlaceName(hx_))}<small>${us.length} brigade${us.length > 1 ? 's' : ''}${G.ctrl[hx_] !== P ? ` · in ${esc(cname(G.ctrl[hx_]))}` : ''}${fight ? ' · in battle' : ''}${cut ? ' · cut off' : ''}</small></div><span class="tag">Select</span></div>`;
+    }
+    const sailing = mine.filter(u => u.sail);
+    if (sailing.length) h += `<div class="row"><div class="grow">At sea<small>${sailing.length} brigade(s) in transit</small></div></div>`;
+    return h;
+  },
+  p_diplomacy() {
+    const P = G.player;
+    const nbs = new Set();
+    for (const i of M.playable) if (G.ctrl[i] === P) for (let k = 0; k < 6; k++) { const j = M.nb[i * 6 + k]; if (j >= 0 && G.ctrl[j] !== P) nbs.add(G.ctrl[j]); }
+    const rows = M.countries.map((c, ci) => ci).filter(ci => ci !== P && M.countries[ci].hexes > 0);
+    rows.sort((a, b) => (atWar(P, b) - atWar(P, a)) || (nbs.has(b) - nbs.has(a)) || M.countries[a].n.localeCompare(M.countries[b].n));
+    let h = `<div class="muted" style="font-size:12.5px;margin-bottom:8px">Relations, claims, alliances and spies come in the diplomacy phase. For now you can declare war and negotiate peace.</div>`;
+    const wars = G.wars.filter(w => w.a === P || w.b === P);
+    if (wars.length) h += `<h3>Your wars</h3>`;
+    for (const w of wars) {
+      const e = w.a === P ? w.b : w.a;
+      const ws = Math.round(wsFor(w, P) || 0);
+      h += `<div class="row" style="flex-wrap:wrap"><div class="grow">${flag(e)} <b>${esc(cname(e))}</b><small>War score ${ws > 0 ? '+' : ''}${ws} · you hold ${pct(occupiedShareOf(w, e) || 0)} of their land · they hold ${pct(occupiedShareOf(w, P) || 0)} of yours<br>Exhaustion: you ${Math.round(G.cs[P].exh)} · them ${Math.round(G.cs[e].exh)}</small></div>
+        <div class="btns" style="width:100%;margin:2px 0 0"><button class="pri" data-act="peace" data-c="${e}">Negotiate peace</button></div></div>`;
+    }
+    const others = G.wars.filter(w => w.a !== P && w.b !== P);
+    if (others.length) { h += `<h3>Other wars</h3>`; for (const w of others) h += `<div class="row"><div class="grow">${flag(w.a)} ${esc(cname(w.a))} <span class="muted">vs</span> ${flag(w.b)} ${esc(cname(w.b))}<small>War score ${Math.round(w.ws || 0)} for ${esc(cname(w.a))}</small></div></div>`; }
+    h += `<h3>Countries</h3>`;
+    for (const ci of rows) {
+      const war = atWar(P, ci);
+      const n = G.units.filter(u => u.c === ci).length;
+      h += `<div class="row">${flag(ci)}<div class="grow"><b>${esc(M.countries[ci].n)}</b><small>${nbs.has(ci) ? 'Neighbour · ' : ''}${n} brigades · ${fmt(M.countries[ci].pop)} people</small></div>${war ? '<span class="tag war">At war</span>' : `<button data-act="war" data-c="${ci}">Declare war</button>`}</div>`;
+    }
+    return h;
+  },
+  p_economy() {
+    return `<h3>Coming in the economy phase</h3><div class="row"><div class="grow">Real 2026 GDP, budget and debt; output from every hex; programmes at national, regional and district level; national plans; trade, the world market and blockades; borrowing and bankruptcy.</div></div>
+      <div class="muted" style="font-size:12.5px">For now, armies are limited by manpower and training slots only.</div>`;
+  },
+  p_society() {
+    return `<h3>Coming in the society phase</h3><div class="row"><div class="grow">Culture mix per hex, interest groups, unrest and rebels, civil wars and coups, education, religion and nationalism, refugees.</div></div>
+      <h3>Already in</h3><div class="row"><div class="grow">Integration: land you take starts at 0% and integrates over time. Tap a hex to see it.</div></div>`;
+  },
+  p_events() {
+    const P = G.player; let h = '';
+    const ops = Ops.mine().sort((a, b) => a.e - b.e);
+    const imp = G.dip.improve.filter(x => x.a === P);
+    const prog = G.ec[P].progs.filter(p => p.left > 0);
+    const q = G.cs[P].queue;
+    h += `<h3>Under way</h3>`;
+    if (!ops.length && !imp.length && !prog.length && !q.length) h += `<div class="muted" style="font-size:12.5px;margin-bottom:6px">Nothing running. Envoys, spy operations, building projects, law changes and peace talks all take time and show up here.</div>`;
+    for (const o of ops) h += `<div class="row"><div class="grow">${esc(Ops.label(o))}<small>${Ops.left(o)} days left · done ${dateStr(o.e)}</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`;
+    for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${x.left} months left · relations now ${sgn(Pol.rel(P, x.b))}</small><div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
+    if (prog.length) h += `<div class="row"><div class="grow">${prog.length} investment programme${prog.length > 1 ? 's' : ''}<small>See Economy</small></div></div>`;
+    if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.slice(0, trainingSlots(P)).map(x => x.left)) / trainSpeed(P))}</small></div></div>`;
+    Goals.ensure(); World2.ensure();
+    { const aim = G.aim || {}; const A = AIMS[aim.k]; const am = G.amb[P]; const rk = G.rank[P];
+      h += `<h3>Our place in the world</h3>`;
+      h += `<div class="row"><div class="grow"><b>${rk ? `Rank ${rk} of ${G.rankN}: ${RANKN[rankTier(rk)]}` : 'Ranking after the first month'}</b><small>${rk ? esc(RANKB[rankTier(rk)]) : 'Power counts the economy, the army, land and allies.'}</small></div></div>`;
+      if (am) h += `<div class="row"><div class="grow"><b>National ambition${am.done ? ': fulfilled' : ''}</b><small>${esc(am.text)}</small><div class="meter"><i style="width:${pct(Ambition.progress(P))};background:#d8b15a"></i></div></div></div>`;
+      h += `<div class="row"><div class="grow"><b>Aim: ${A ? esc(A.n) : 'not chosen'}${aim.won ? ' · achieved' : ''}</b><small>${A ? esc(A.d) : 'Choose what winning means for you.'}</small>${A && aim.k !== 'sandbox' ? `<div class="meter"><i style="width:${pct(Math.min(1, A.prog(P)))};background:var(--good)"></i></div>` : ''}</div><button data-act="aim">${A ? 'Change' : 'Choose'}</button></div>`;
+      const fps = (G.dip.fp || []).filter(f => (f.a === P || f.b === P) && f.heat >= 15).sort((x, y) => y.heat - x.heat);
+      for (const f of fps) { const o = f.a === P ? f.b : f.a; h += `<div class="row" data-act="country" data-c="${o}"><div class="grow"><b>Tension over ${esc(f.place)}</b><small>With ${esc(cname(o))}: ${Math.round(f.heat)} of 100${f.heat >= 75 ? ' · troops on alert' : ''}</small><div class="meter"><i style="width:${Math.round(f.heat)}%;background:var(--bad)"></i></div></div><span class="tag">Open</span></div>`; }
+      for (const B of G.dip.blocs.filter(b => b.vs === P)) h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b><small>${B.members.map(cname).map(esc).join(', ')}. It falls apart after calm years.</small></div></div>`;
+      for (let c = 0; c < NC(); c++) if (G.aiPlan && G.aiPlan[c] && G.aiPlan[c].t === P) h += `<div class="row" data-act="country" data-c="${c}"><div class="grow"><b style="color:var(--bad)">${esc(cname(c))} is massing troops</b><small>Our border is the target. Allies, forts and brigades on the border help.</small></div><span class="tag">Open</span></div>`;
+    }
+    h += `<h3>Goals · ${G.goalsWon || 0} achieved so far</h3>`;
+    if (!G.goals.length) h += `<div class="muted" style="font-size:12.5px;margin-bottom:6px">New goals arrive every few weeks.</div>`;
+    for (const g of G.goals) { const D = GOALS[g.k]; h += `<div class="row"><div class="grow"><b>${esc(D.n)}</b><small>${esc(D.text(g.d))}</small><small>By ${dateStr(g.e)} · ${esc(D.hint || '')}</small><small>Reward: ${esc(D.reward)}</small><div class="meter"><i style="width:${pct(Goals.progress(g))};background:var(--good)"></i></div></div></div>`; }
+    h += `<h3>News</h3>`;
+    if (!G.log.length) return h + '<div class="muted">Nothing yet.</div>';
+    return h + G.log.slice(0, 120).map(e => `<div class="row news ${e.k}" ${e.h >= 0 ? `data-act="goHex" data-h="${e.h}"` : ''}><div class="grow">${esc(e.t)}<small>${dateStr(e.d)}</small></div>${e.h >= 0 ? '<span class="tag">Show</span>' : ''}</div>`).join('');
+  },
+  p_menu() {
+    const cl = Save.cloudState;
+    const cloudTxt = cl === 'ready' ? (Save.lastCloud ? 'Saved to your account ' + timeAgo(Save.lastCloud) : 'Connected to your account') : cl === 'offline' ? 'Offline: saving on this phone, will sync when back online' : cl === 'connecting' ? 'Connecting…' : cl === 'error' ? 'Cloud save failed; saved on this phone' : 'Cloud save unavailable here; saving on this phone';
+    return `${window.__newVersion ? `<div class="row"><div class="grow"><b>A new version is ready</b><small>Your game is saved first.</small></div><button class="pri" data-act="update">Update now</button></div>` : ''}<h3>Save</h3><div class="row"><div class="grow">${esc(cloudTxt)}<small>${Save.lastLocal ? 'On this phone ' + timeAgo(Save.lastLocal) : 'Not saved yet'} · autosaves every month in game</small></div><button class="pri" data-act="save">Save now</button></div>
+      <h3>Sound</h3><div class="btns"><button data-act="sound" class="${Snd.on ? 'pri' : ''}">${Snd.on ? 'Sound on' : 'Sound off'}</button></div>
+      <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
+      <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button class="pri" data-act="guide">Start the guide</button></div><div class="row"><div class="grow" style="font-size:13px">
+      Drag to move the map, pinch to zoom.<br>Tap your brigades to select them, then tap a hex to move or attack. You can also drag from selected brigades to the target.<br>
+      Make an army from selected brigades in Military, then order it to hold a front or draw an offensive arrow.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
+      Economy: budget sliders, national plan, programmes (tap a hex first to target its region), research.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Journal: what is under way, your goals with their rewards, and the news. Chips under the tabs show the next operations to finish.<br>Politics and society: parties, elections, interest groups, conscription and the state of emergency.</div></div>
+      <h3>Data</h3><div class="row"><div class="grow" style="font-size:12.5px">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
+      <h3>Game</h3><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
+  },
+};
+// opinion of the groups, stability and legitimacy, to show what a decision changed
+function mood() { const so = G.so[G.player], p = G.pol[G.player]; return so && p ? { P: G.player, v: [...so.grp, so.stab, p.legit] } : null; }
+function moodChange(a) {
+  const b = mood(); if (!a || !b || a.P !== b.P) return ''; const n = [...GROUPS, 'Stability', 'Legitimacy'];
+  return b.v.map((v, i) => [n[i], Math.round(v) - Math.round(a.v[i]), Math.round(v)]).filter(x => x[1]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 4).map(([t, d, v]) => `${t} ${sgn(d)} (now ${v < 0 ? '−' + -v : v})`).join(' · ');
+}
+const daysTxt = d => { const n = Math.max(1, Math.ceil(d - 1e-6)); return n + (n === 1 ? ' day' : ' days'); };
+function timeAgo(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'just now' : s < 3600 ? Math.round(s / 60) + ' min ago' : Math.round(s / 3600) + ' h ago'; }
+
+/* ---------------------------------------------------------------- actions */
+const ACT = {
+  train(d) { const P = G.player, cs = G.cs[P], T = TYPES[d.t]; if (cs.mp < T.men) return; cs.mp -= T.men; const cost = trainCost(P, d.t); G.ec[P].debt += cost; const q = { t: d.t, left: T.days, total: T.days, cost }; if (G.rally != null && !canTrainAt(P, G.rally)) q.at = G.rally; cs.queue.push(q); UI.render(); },
+  trainPick() { UI.pickTrain = true; UI.close(); R.sel.clear(); hideCard(); UI.notify('Tap one of our hexes: new brigades will be trained there', 'info'); dirtyMap = true; },
+  trainCap() { G.rally = null; UI.render(); },
+  untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) { cs.mp += TYPES[q.t].men; if (q.cost && q.left === q.total) G.ec[G.player].debt -= q.cost; } UI.render(); },
+  goStack(d) { const h = +d.h; R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); dirtyMap = true; showSel(); },
+  aim() { aimCard(); },
+  legend() { UI.showLegend = !UI.showLegend; UI.render(); },
+  spymap() { View.mode = 7; const mb = $('mode'); if (mb && mb.querySelector('span')) mb.querySelector('span').textContent = MODES[7]; dirtyMap = true; UI.close(); },
+  goHex(d) { centerOn(+d.h, Math.max(View.s, 1.2 * View.dpr)); R.selHex = +d.h; dirtyMap = true; },
+  armyNew() {
+    const id = (G.armies.reduce((m, a) => Math.max(m, a.id), 0) || 0) + 1;
+    const n = G.armies.length + 1;
+    const a = { id, name: ordinal(n) + ' Army', mode: 'none', enemy: -1, target: -1 };
+    G.armies.push(a);
+    for (const u of G.units) if (R.sel.has(u.id)) u.army = id;
+    UI.notify(`${a.name} formed with ${R.sel.size} brigades`, 'good'); UI.render(); showSel();
+  },
+  armySel(d) { const id = +d.id; R.sel = new Set(G.units.filter(u => u.army === id).map(u => u.id)); dirtyMap = true; showSel(); const u = G.units.find(x => x.army === id && !x.sail); if (u) centerOn(u.h); },
+  armyFront(d) {
+    const a = G.armies.find(x => x.id === +d.id); const en = enemiesOf(G.player);
+    if (!en.length) { UI.notify('You are not at war. Declare war in Diplomacy first.', 'info'); return; }
+    if (en.length === 1) { setFront(a, en[0]); return; }
+    UI.dialog(`<h2>${esc(a.name)}: hold the front against</h2>` + en.map(e => `<button class="opt" data-e="${e}"><b>${esc(cname(e))}</b></button>`).join('') + `<button class="opt" id="cx"><b>Cancel</b></button>`, box => {
+      box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { UI.closeDialog(); setFront(a, +b.dataset.e); }); box.querySelector('#cx').onclick = () => UI.closeDialog();
+    });
+  },
+  armyOff(d) {
+    const a = G.armies.find(x => x.id === +d.id);
+    if (!enemiesOf(G.player).length) { UI.notify('You are not at war. Declare war in Diplomacy first.', 'info'); return; }
+    UI.arrowArmy = a.id; UI.close(); UI.notify(`Draw the offensive: drag from ${a.name} to its objective in enemy land`, 'info');
+    R.sel = new Set(G.units.filter(u => u.army === a.id).map(u => u.id)); dirtyMap = true; hideCard();
+  },
+  armyStop(d) { const a = G.armies.find(x => x.id === +d.id); a.mode = 'none'; for (const u of G.units) if (u.army === a.id) { if (!(u.ord && u.ord.k === 'attack')) { u.path = null; u.ord = null; } } UI.render(); },
+  armyDel(d) { const id = +d.id; for (const u of G.units) if (u.army === id) u.army = 0; G.armies = G.armies.filter(a => a.id !== id); UI.render(); },
+  war(d) {
+    const c = +d.c, P = G.player;
+    const theirs = G.units.filter(u => u.c === c).length, mine = G.units.filter(u => u.c === P).length;
+    const cb = Pol.hasCB(P, c), nap = Pol.nap(P, c);
+    const helpers = Pol.defenders(c).filter(k => k !== P && !atWar(k, P)).map(cname);
+    UI.dialog(`<h2>Declare war on ${esc(cname(c))}?</h2><p>${esc(cname(c))} has ${theirs} brigades. You have ${mine}.</p>
+      <p class="muted" style="font-size:13px">${cb ? `Reason for war: ${esc(cbText(cb))}. Most of the world will accept it.` : 'You have no reason for war: relations with everyone fall sharply, democracies may sanction you and world tension rises.'}${nap ? ' You also break your non-aggression pact with them.' : ''}${helpers.length ? ' Likely to join them: ' + esc(helpers.join(', ')) + '.' : ''}</p>
+      <button class="opt warn" id="yes"><b>Declare war</b><span>Their brigades will move to the border and fight back.</span></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
+      box.querySelector('#yes').onclick = () => { UI.closeDialog(); Pol.declare(P, c); UI.notify(`You are at war with ${cname(c)}`, 'bad'); UI.render(); };
+      box.querySelector('#no').onclick = () => UI.closeDialog();
+    });
+  },
+  peace(d) {
+    const c = +d.c, P = G.player, w = findWar(P, c);
+    const talks = Ops.find(o => o.k === 'peace' && o.c === P && o.t === c);
+    if (talks) { UI.notify(`Peace talks with ${cname(c)} are under way: ${Ops.left(talks)} days left`, 'info'); return; }
+    const opts = [['keep', 'Each keeps what it holds', 'Hexes you occupy become yours (integration starts at 0%). Hexes they occupy become theirs.'], ['white', 'White peace', 'Everyone goes back to the borders before the war.']];
+    UI.dialog(`<h2>Peace with ${esc(cname(c))}</h2><p class="muted" style="font-size:13px">War score ${Math.round(wsFor(w, P) || 0)}. Their exhaustion ${Math.round(G.cs[c].exh)}.</p>` +
+      opts.map(([k, t, e]) => { const r = peaceAcceptance(P, c, k); return `<button class="opt" data-k="${k}"><b>${t}</b><span>${e}<br>${r.ok ? 'They would likely accept.' : 'They would refuse for now.'}</span></button>`; }).join('') +
+      `<button class="opt" id="no"><b>Keep fighting</b></button>`, box => {
+      box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+        UI.closeDialog(); const k = b.dataset.k;
+        Ops.start({ k: 'peace', c: P, t: c, kind: k, days: 6 + rnd() * 5 });
+        UI.notify(`Envoys meet ${cname(c)}'s negotiators. An answer comes in about a week; fighting goes on meanwhile.`, 'info');
+        UI.render();
+      });
+      box.querySelector('#no').onclick = () => UI.closeDialog();
+    });
+  },
+  save() { Save.save(); UI.notify('Saving…'); },
+  async update() { setSpeed(0); await Save.save(); location.reload(); },
+  sound() { Snd.set(!Snd.on); if (Snd.on) Snd.play('good'); UI.render(); },
+  diff(d) { G.diff = d.d; UI.render(); },
+  newgame() {
+    UI.dialog(`<h2>Start a new game?</h2><p>You go back to the start screen to choose a country and a difficulty. Your current game is saved and you can still continue it, until a new one starts.</p><button class="opt warn" id="yes"><b>Go to the start screen</b></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
+      box.querySelector('#yes').onclick = () => { UI.closeDialog(); toStart(); };
+      box.querySelector('#no').onclick = () => UI.closeDialog();
+    });
+  },
+};
+function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
+function setFront(a, e) { a.mode = 'front'; a.enemy = e; a.last = -99; UI.notify(`${a.name} will hold the front against ${cname(e)}`, 'good'); UI.render(); }
+
+/* ---------------------------------------------------------------- selection card */
+function selUnits() { return G.units.filter(u => R.sel.has(u.id)); }
+// the selection tool: drag a box, tap stacks to add or remove them
+function setBoxSel(on) {
+  UI.boxSel = on; $('selt').classList.toggle('on', on); $('selbar').style.display = on ? 'flex' : 'none';
+  if (on) { UI.close(); UI.notify('Drag a box around brigades, or tap stacks to add or remove them. Then tap a hex to send them.', 'info'); }
+  R.box = null; R.ovDirty = true;
+}
+function onScreen(h) { const [x, y] = w2s(hx(h), hy(h)); return x >= 0 && y >= 0 && x <= View.w && y <= View.h; }
+function boxSelect(b) {
+  const x0 = Math.min(b.x0, b.x1), x1 = Math.max(b.x0, b.x1), y0 = Math.min(b.y0, b.y1), y1 = Math.max(b.y0, b.y1);
+  let n = 0;
+  for (const u of G.units) { if (u.c !== G.player || u.sail) continue; const [x, y] = w2s(hx(u.h), hy(u.h)); if (x >= x0 && x <= x1 && y >= y0 && y <= y1) { R.sel.add(u.id); n++; } }
+  UI.notify(n ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades of ours in that box', 'info');
+  dirtyMap = true; showSel();
+}
+function hideCard() { $('card').classList.remove('show'); }
+function showSel() {
+  const us = selUnits();
+  if (!us.length) { R.sel.clear(); hideCard(); return; }
+  const card = $('card');
+  const here = new Set(us.map(u => u.h));
+  const loc = here.size === 1 ? nearPlaceName(us[0].h) : `${here.size} places`;
+  const P = G.player;
+  const anyArt = us.some(u => u.t === 'artillery');
+  const inPort = us.every(u => !u.sail && (M.flags[u.h] & 2) && (G.ctrl[u.h] === P || friendly(P, G.ctrl[u.h])));
+  const stackAll = here.size === 1 ? uAt(us[0].h).filter(u => u.c === P) : us;
+  let h = `<h4>${flag(P)} ${us.length} brigade${us.length > 1 ? 's' : ''}<button class="x" data-c="desel" aria-label="Deselect"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc(loc)}${UI.seaMode ? ' · tap a coast to sail to' : ''}</div><div class="btns"><button data-c="hold">Hold</button>${anyArt ? '<button data-c="support">Fire support</button>' : ''}${inPort ? `<button data-c="sea" class="${UI.seaMode ? 'pri' : ''}">Sea transport</button>` : ''}<button data-c="army">Make army</button></div><div class="ulist">`;
+  if (here.size > 1) {
+    // many places: a short summary keeps the map visible
+    const byT = {}; for (const u of us) byT[u.t] = (byT[u.t] || 0) + 1;
+    const men = us.reduce((a, u) => a + u.men, 0) / us.reduce((a, u) => a + fullMen(u), 0), org = us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length;
+    const sc = {}; for (const u of us) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; }
+    h += `<div class="urow"><span class="nm">${Object.entries(byT).map(([t, n]) => `${n} ${TYPES[t].n.toLowerCase()}`).join(', ')}<br><small class="muted">${Object.entries(sc).map(([k, n]) => `<b style="color:${USTATE[k][1]}">●</b> ${n} ${USTATE[k][0].toLowerCase()}`).join(' · ')}</small></span>
+      <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(men)};background:#2f9e44"></i></div></span>
+      <span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(org)};background:#e8a317"></i></div></span></div>`;
+  } else for (const u of stackAll) {
+    const on = R.sel.has(u.id);
+    const sk = unitState(u); const st = `<b style="color:${USTATE[sk][1]}">●</b> ${USTATE[sk][0].toLowerCase()}`;
+    const arm = u.army ? (G.armies.find(a => a.id === u.army) || {}).name : '';
+    h += `<div class="urow ${on ? '' : 'off'}" data-u="${u.id}"><span class="nm">${TYPES[u.t].n}<br><small class="muted">${st}${arm ? ' · ' + esc(arm) : ''}</small></span>
+      <span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(u.men / fullMen(u))};background:#2f9e44"></i></div></span>
+      <span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(Math.max(0, u.org) / TYPES[u.t].org)};background:#e8a317"></i></div></span></div>`;
+  }
+  h += `</div><div class="hint">${UI.seaMode ? 'Tap a coastal hex to sail there. Landing on an enemy coast is costly.' : here.size > 1 ? 'Tap a hex to send them all: they spread over it and the hexes around it.' : 'Tap a hex to move or attack, or drag from the brigades to the target.'}${UI.boxSel ? ' Two fingers move the map while selecting.' : ''}</div>`;
+  card.innerHTML = h; card.classList.add('show');
+  card.querySelectorAll('[data-u]').forEach(el => el.onclick = () => { const id = +el.dataset.u; if (R.sel.has(id)) R.sel.delete(id); else R.sel.add(id); dirtyMap = true; showSel(); });
+  card.querySelectorAll('[data-c]').forEach(el => el.onclick = () => {
+    const c = el.dataset.c;
+    if (c === 'desel') { R.sel.clear(); UI.seaMode = false; R.path = null; dirtyMap = true; hideCard(); }
+    if (c === 'hold') { for (const u of selUnits()) { u.path = null; u.ord = null; detach(u); } UI.notify('Holding position'); showSel(); }
+    if (c === 'support') { for (const u of selUnits()) if (u.t === 'artillery') { u.path = null; u.ord = { k: 'support' }; } UI.notify('Artillery gives fire support to battles next to it'); showSel(); }
+    if (c === 'sea') { UI.seaMode = !UI.seaMode; showSel(); }
+    if (c === 'army') ACT.armyNew();
+  });
+}
+function detach(u) {
+  if (!u.army) return; const a = G.armies.find(x => x.id === u.army);
+  if (a && a.mode !== 'none') { u.army = 0; }
+}
+function showHex(h) {
+  const card = $('card');
+  if (h < 0 || M.ctype[h] !== 2) { hideCard(); return; }
+  const own = G.owner[h], ctl = G.ctrl[h];
+  const reg = M.regions[M.region[h]], dis = M.districts[M.district[h]];
+  const name = M.placeAt.get(h) ? M.placeAt.get(h).n : (dis ? dis.n + ' district' : 'Hex');
+  const P = G.player;
+  let h2 = `<h4>${flag(ctl)} ${esc(name)}<button class="x" data-c="close" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button></h4><div class="sub">${esc([dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div><div class="kv">
+    <span>Terrain</span><span>${TERRAIN[M.terrain[h]].n}${(M.flags[h] & 2) ? ' · port' : (M.flags[h] & 1) ? ' · coast' : ''}${(M.flags[h] & 4) ? ' · capital' : ''}</span>
+    <span>Population</span><span>${fmt(G.pop ? G.pop[h] : M.pop[h])}</span>
+    <span>Owner</span><span>${esc(cname(own))}</span>
+    <span>Held by</span><span>${esc(cname(ctl))}${ctl !== own ? ' (occupied)' : ''}</span>
+    ${ctl !== P && friendly(P, ctl) ? `<span>Our brigades</span><span>May cross here (${esc(Pass.term(P, ctl))})</span>` : ''}
+    <span>Integration</span><span>${G.integ[h]}%</span>
+    <span>People</span><span>${esc(M.csh[h] >= 99 || M.cul1[h] === M.cul2[h] ? culName(M.cul1[h]) : `${M.csh[h]}% ${culName(M.cul1[h])}, ${100 - M.csh[h]}% ${culName(M.cul2[h])}`)}</span>
+    <span>Unrest</span><span>${G.unrest ? G.unrest[h] : 0}</span>
+    <span>Output</span><span>${money((M.out[h] * G.hm[h] + M.tour[h]) * (G.ec[own] ? G.ec[own].cal || 1 : 1))} a year</span>
+    ${(() => { const rs = M.resNames.map((n, k) => M.res[h * M.resNames.length + k] ? n : null).filter(Boolean); return rs.length ? `<span>Resources</span><span>${rs.join(', ')}</span>` : ''; })()}
+    ${G.fort && G.fort[h] ? '<span>Defences</span><span>Fortified</span>' : ''}`;
+  if (ctl === P) h2 += `<span>Supply</span><span>${inSupply(P, h) ? 'In supply' : 'No supply'}</span>`;
+  if (G.occ[h]) { const o = G.occ[h], dl = Math.max(1, Math.ceil(o.d)); h2 += `<span>Taking it</span><span>${esc(cname(o.c))}, ${dl} day${dl > 1 ? 's' : ''} left${o.st === 2 ? `<br><small class="bad">Stopped: ${esc(cname(ctl))} brigades next to it outnumber ours. Push them back or bring more brigades.</small>` : o.st === 1 ? `<br><small class="muted">Slowed: ${esc(cname(ctl))} brigades next to it</small>` : ''}</span>`; }
+  h2 += `</div>`;
+  const b = battles.get(h);
+  if (b) {
+    const A = b.att.map(id => G.units.find(u => u.id === id)).filter(Boolean), D = b.def.map(id => G.units.find(u => u.id === id)).filter(Boolean);
+    const gname = us => { for (const u of us) { const a = u.army && u.c === G.player ? G.armies.find(x => x.id === u.army) : null; const g = a ? a.gen : G.chief && G.chief[u.c]; if (g) return `General ${g.n} (${g.t})`; } return 'no general'; };
+    const sup = us => us.length ? (us.every(u => inSupply(u.c, u.h)) ? 'supplied' : 'short of supply') : '';
+    const pr = Math.max(0, Math.min(1, 1 - avgOrg(D) / Math.max(0.05, avgOrg(D) + avgOrg(A))));
+    h2 += `<div class="sub" style="margin-top:8px"><b>Battle, day ${b.days}</b> · odds ${b.R.toFixed(2)} : 1 for ${esc(cname(b.ac))} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div><div class="meter" style="margin:4px 0"><i style="width:${pct(pr)};background:var(--bad)"></i></div>
+      <div class="kv"><span>Attacking</span><span>${esc([b.ac, ...new Set(A.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${A.length} brigade${A.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc([b.dc, ...new Set(D.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${D.length} brigade${D.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
+  }
+  const us = uAt(h);
+  if (us.length) {
+    const by = {}; for (const u of us) (by[u.c] = by[u.c] || []).push(u);
+    h2 += `<div class="sub" style="margin-top:8px">${Object.entries(by).map(([c, l]) => { const sc = {}; for (const u of l) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; } return `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''} · ${Object.entries(sc).map(([k, n]) => `<b style="color:${USTATE[k][1]}">●</b> ${n > 1 || l.length > 1 ? n + ' ' : ''}${USTATE[k][0].toLowerCase()}`).join(', ')}`; }).join('<br>')}</div>`;
+  }
+  if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button>${canTrainAt(P, h) ? '' : `<button data-c="train" class="${G.rally === h ? 'pri' : ''}">${G.rally === h ? 'Training here' : 'Train here'}</button>`}</div>`;
+  if (typeof PeaceUI !== 'undefined') h2 += PeaceUI.hexNote(h);
+  card.innerHTML = h2; card.classList.add('show');
+  const tb = card.querySelector('[data-c=train]'); if (tb) tb.onclick = () => setTrain(G.rally === h ? null : h);
+  const lb = card.querySelector('[data-c=local]'); if (lb) lb.onclick = () => localDialog(h);
+  card.querySelector('[data-c=close]').onclick = () => { R.selHex = -1; dirtyMap = true; hideCard(); };
+}
+// the place where new brigades are trained
+function setTrain(h) {
+  G.rally = h; UI.notify(h == null ? 'New brigades are trained in the capital again' : `New brigades will be trained ${atPlace(h)}`, 'good', h == null ? -1 : h); dirtyMap = true;
+  if (R.selHex >= 0) showHex(R.selHex); if (UI.tab === 'military') UI.render();
+}
+function avgOrg(us) { if (!us.length) return 0; return us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length; }
+function refreshCard() { if (R.sel.size) showSel(); else if (R.selHex >= 0) showHex(R.selHex); }
+
+/* ---------------------------------------------------------------- orders */
+function orderTo(target, preview) {
+  const P = G.player; const us = selUnits().filter(u => !u.sail && u.c === P);
+  if (!us.length || target < 0 || M.ctype[target] !== 2) return null;
+  if (UI.seaMode && !preview) return sailTo(us, target);
+  const k = G.ctrl[target];
+  const hostile = uAt(target).some(x => atWar(P, x.c));
+  if (k !== P && !atWar(P, k) && !friendly(P, k) && !(hostile && us.some(u => isAdj(u.h, target)))) { if (!preview) UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => { UI.cdTab = 'Diplomacy'; countryDialog(k); }); return null; }
+  let moved = 0, attack = 0, days = 0, path0 = null;
+  // more brigades than fit in one hex: fill the target, then the hexes around it, nearest first
+  const dest = new Map();
+  if (!preview && us.length > 1) {
+    const ok = h => canEnter(P, h);
+    const room = new Map(); const free = h => { if (!room.has(h)) room.set(h, STACK - uAt(h).filter(x => x.c === P && !us.includes(x)).length); return room.get(h); };
+    const ring = [target]; const seen = new Set([target]);
+    for (let i = 0; i < ring.length && ring.length < 60; i++) for (let q = 0; q < 6; q++) { const j = M.nb[ring[i] * 6 + q]; if (j >= 0 && !seen.has(j) && ok(j)) { seen.add(j); ring.push(j); } }
+    const slots = hostile ? ring.filter(h => h !== target && !uAt(h).some(x => atWar(P, x.c)) && (G.ctrl[h] === P || friendly(P, G.ctrl[h]))) : ring;
+    const movers = us.filter(u => u.h !== target && !(hostile && isAdj(u.h, target))).sort((a, b) => hexDist(a.h, target) - hexDist(b.h, target));
+    if (hostile) { let n = us.filter(u => isAdj(u.h, target)).length; for (const u of movers) if (n < STACK) { dest.set(u.id, target); n++; } }
+    for (const u of movers) { if (dest.has(u.id)) continue; const s = slots.find(h => free(h) > 0); if (s == null) break; dest.set(u.id, s); room.set(s, free(s) - 1); }
+  }
+  for (const u of us) {
+    if (u.h === target) { if (!preview) { u.path = null; u.ord = null; } continue; }
+    const adj = isAdj(u.h, target);
+    if (hostile && adj) { attack++; if (!preview) { u.path = null; u.ord = { k: 'attack', h: target }; detach(u); } continue; }
+    const to = dest.get(u.id) ?? target;
+    if (to === u.h) { if (!preview) { u.path = null; u.ord = null; } continue; }
+    const p = findPath(P, u.h, to, 40000);
+    if (!p) continue;
+    path0 = path0 || p;
+    let cost = 0; for (const h of p) cost += TERRAIN[M.terrain[h]].cost * (G.ctrl[h] === P || friendly(P, G.ctrl[h]) ? 1 : 1.4);
+    days = Math.max(days, Math.ceil(cost / TYPES[u.t].spd));
+    if (!preview) { u.path = p; u.ord = { k: 'move' }; u.prog = 0; detach(u); }
+    moved++;
+  }
+  if (preview) return path0;
+  if (attack) {
+    const att = us.filter(u => u.ord && u.ord.k === 'attack');
+    const o = battleOdds(att, target, uAt(target).filter(x => atWar(P, x.c)));
+    UI.notify(`Attack ${nearPlaceName(target)}: odds ${o.R.toFixed(2)} : 1`, o.R >= 1.2 ? 'good' : 'bad', target);
+  }
+  if (moved) UI.notify(`${moved} brigade${moved > 1 ? 's' : ''} moving to ${nearPlaceName(target)}${dest.size && new Set(dest.values()).size > 1 ? ', spread over the hexes around it' : ''}, about ${days} day${days > 1 ? 's' : ''}`, 'info');
+  if (!moved && !attack) UI.notify('No route there', 'info');
+  R.path = null; dirtyMap = true; showSel();
+  return true;
+}
+function isAdj(a, b) { for (let k = 0; k < 6; k++) if (M.nb[a * 6 + k] === b) return true; return false; }
+function sailTo(us, t) {
+  const P = G.player;
+  if (!(M.flags[t] & 1)) { UI.notify('Pick a coastal hex', 'info'); return null; }
+  const k = G.ctrl[t];
+  if (k !== P && !atWar(P, k) && !friendly(P, k)) { UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => { UI.cdTab = 'Diplomacy'; countryDialog(k); }); return null; }
+  let n = 0;
+  for (const u of us) {
+    if (!(M.flags[u.h] & 2)) continue;
+    const d = hexDist(u.h, t) * M.HEX;
+    if (d > 1500) { UI.notify('Too far: sea transport reaches about 1,500 km', 'info'); return null; }
+    u.sail = { to: t, d: Math.ceil(d / 400) + 1, d0: Math.ceil(d / 400) + 1 }; u.path = null; u.ord = null; detach(u); n++;
+  }
+  UI.seaMode = false;
+  UI.notify(`${n} brigade(s) sailing to ${nearPlaceName(t)}`, 'info', t);
+  R.sel.clear(); dirtyMap = true; hideCard();
+  return true;
+}
+
+/* ---------------------------------------------------------------- input */
+const ptrs = new Map(); let gesture = null;
+// the game always shows in landscape: held upright, the whole page is turned a quarter turn
+const ROT = { on: false };
+function orient() {
+  const p = innerHeight > innerWidth; ROT.on = p;
+  const de = document.documentElement; de.classList.toggle('portrait', p);
+  const W = p ? innerHeight : innerWidth, H = p ? innerWidth : innerHeight;
+  de.classList.toggle('nw1100', W <= 1100); de.classList.toggle('nw860', W <= 860); de.classList.toggle('nw600', W <= 600); de.classList.toggle('nh430', H <= 430); de.classList.toggle('nh340', H <= 340);
+  const r = document.getElementById('root'); if (!r) return;
+  // iOS keeps a strip at the bottom of Home Screen apps where a page cannot draw: stay out of it, and drop the margin for the home bar, which lies in it
+  de.classList.toggle('strip', p && navigator.standalone === true && !!screen && Math.max(screen.width, screen.height) - innerHeight > 20);
+  if (p) { r.style.width = innerHeight + 'px'; r.style.height = innerWidth + 'px'; } else { r.style.width = ''; r.style.height = ''; }
+}
+function loc(cx, cy) { return ROT.on ? [cy, innerWidth - cx] : [cx, cy]; }
+// when the game is turned, phones cannot scroll turned panels by themselves: scroll them by hand, with momentum
+function rotScroll(el, horiz) {
+  if (!el || el._rot) return; el._rot = true; let st = null;
+  el.addEventListener('pointerdown', e => {
+    if (!ROT.on || e.target.closest('input,textarea,select')) return;
+    const [x, y] = loc(e.clientX, e.clientY); const now = performance.now();
+    st = { id: e.pointerId, x, y, sx: el.scrollLeft, sy: el.scrollTop, moved: false, v: 0, lp: horiz ? x : y, lt: now };
+    cancelAnimationFrame(el._inert);
+  });
+  el.addEventListener('pointermove', e => {
+    if (!st || e.pointerId !== st.id) return;
+    const [x, y] = loc(e.clientX, e.clientY); const d = horiz ? x - st.x : y - st.y;
+    if (!st.moved && Math.abs(d) > 6) { st.moved = true; try { el.setPointerCapture(e.pointerId); } catch (_) { } }
+    if (!st.moved) return;
+    if (horiz) el.scrollLeft = st.sx - d; else el.scrollTop = st.sy - d;
+    const now = performance.now(), p = horiz ? x : y; st.v = (p - st.lp) / Math.max(1, now - st.lt); st.lp = p; st.lt = now; UI.lastScroll = now;
+  });
+  const end = e => {
+    if (!st || e.pointerId !== st.id) return; const s = st; st = null; if (!s.moved) return;
+    el._swallow = performance.now(); let v = -s.v * 16;
+    const step = () => { if (Math.abs(v) < 0.4) return; if (horiz) el.scrollLeft += v; else el.scrollTop += v; v *= 0.94; UI.lastScroll = performance.now(); el._inert = requestAnimationFrame(step); };
+    el._inert = requestAnimationFrame(step);
+  };
+  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+  el.addEventListener('click', e => { if (el._swallow && performance.now() - el._swallow < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+}
+function setupRotScroll() { rotScroll($('pbody')); rotScroll($('mbox')); rotScroll($('card')); rotScroll(document.querySelector('#start .side')); rotScroll($('picker'), true); rotScroll($('pnav'), true); }
+function hexAtScreen(cx, cy) {
+  const [lx, ly] = loc(cx, cy);
+  const [wx, wy] = s2w(lx * View.dpr, ly * View.dpr);
+  return worldToHex(wx, wy);
+}
+function setupInput() {
+  const c = $('map');
+  c.addEventListener('pointerdown', e => {
+    c.setPointerCapture(e.pointerId);
+    const [EX, EY] = loc(e.clientX, e.clientY);
+    ptrs.set(e.pointerId, { x: EX, y: EY });
+    if (ptrs.size === 1) {
+      const h = hexAtScreen(e.clientX, e.clientY);
+      const onSel = R.sel.size && selUnits().some(u => u.h === h);
+      gesture = { kind: UI.frontArmy ? 'fline' : UI.arrowArmy ? 'arrow' : UI.boxSel ? 'box' : onSel ? 'order' : 'pan', x0: EX, y0: EY, t0: performance.now(), moved: 0, h0: h };
+      if (gesture.kind === 'box') R.box = { x0: EX * View.dpr, y0: EY * View.dpr, x1: EX * View.dpr, y1: EY * View.dpr };
+      if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); R.fline = [[wx, wy]]; }
+      if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow = { x0: wx, y0: wy, x1: wx, y1: wy }; }
+    } else if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      gesture = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, moved: 99 };
+      R.arrow = null; R.path = null;
+    }
+  });
+  c.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId); if (!p || !gesture) return;
+    const [EX, EY] = loc(e.clientX, e.clientY);
+    const dx = EX - p.x, dy = EY - p.y; p.x = EX; p.y = EY;
+    if (gesture.kind === 'pinch' && ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()];
+      const d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+      View.x -= (mx - gesture.mx) * View.dpr / View.s; View.y -= (my - gesture.my) * View.dpr / View.s;
+      zoomAt(mx * View.dpr, my * View.dpr, d / gesture.d0);
+      gesture.d0 = d; gesture.mx = mx; gesture.my = my; return;
+    }
+    gesture.moved = Math.max(gesture.moved, Math.hypot(EX - gesture.x0, EY - gesture.y0));
+    if (gesture.kind === 'pan') { View.x -= dx * View.dpr / View.s; View.y -= dy * View.dpr / View.s; clampView(); R.dirty = true; }
+    else if (gesture.kind === 'order' && gesture.moved > 8) {
+      const h = hexAtScreen(e.clientX, e.clientY);
+      if (h !== gesture.hLast) { gesture.hLast = h; R.path = orderTo(h, true); dirtyMap = true; }
+    } else if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow.x1 = wx; R.arrow.y1 = wy; R.ovDirty = true; }
+    else if (gesture.kind === 'box') { R.box.x1 = EX * View.dpr; R.box.y1 = EY * View.dpr; R.ovDirty = true; }
+    else if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); const l = R.fline[R.fline.length - 1]; if (Math.hypot(wx - l[0], wy - l[1]) > M.HEX * 0.4) R.fline.push([wx, wy]); R.ovDirty = true; }
+  });
+  const end = e => {
+    const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+    if (!gesture) return;
+    if (gesture.kind === 'pinch') { if (ptrs.size === 0) gesture = null; else { const q = [...ptrs.values()][0]; gesture = { kind: 'pan', x0: q.x, y0: q.y, t0: 0, moved: 99 }; } return; }
+    const g = gesture; gesture = null;
+    if (g.kind === 'box') { const b = R.box; R.box = null; R.ovDirty = true; if (g.moved >= 9 && b) { boxSelect(b); return; } }
+    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); UI.frontArmy = 0; if (a) drawnFront(a, pts); return; }
+    if (g.kind === 'arrow') {
+      const h = hexAtScreen(e.clientX, e.clientY); R.arrow = null; R.ovDirty = true;
+      const a = G.armies.find(x => x.id === UI.arrowArmy); UI.arrowArmy = 0;
+      if (!a) return;
+      const k = h >= 0 ? G.ctrl[h] : -1;
+      if (h < 0 || !atWar(G.player, k)) { UI.notify('The objective must be in land held by a country you are at war with', 'info'); return; }
+      a.mode = 'offensive'; a.enemy = k; a.target = h; a.last = -99;
+      UI.notify(`${a.name}: offensive toward ${nearPlaceName(h)}`, 'good', h); R.ovDirty = true; return;
+    }
+    if (g.kind === 'order' && g.moved > 8) { const h = hexAtScreen(e.clientX, e.clientY); orderTo(h, false); return; }
+    if (g.moved < 9 && performance.now() - g.t0 < 500) { if (!tapLabel(e.clientX, e.clientY)) tap(hexAtScreen(e.clientX, e.clientY)); }
+  };
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); gesture = null; R.arrow = null; R.path = null; dirtyMap = true; });
+  c.addEventListener('wheel', e => { e.preventDefault(); const [lx, ly] = loc(e.clientX, e.clientY); zoomAt(lx * View.dpr, ly * View.dpr, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  document.addEventListener('gesturestart', e => e.preventDefault());
+}
+function toCanvas(e) { const [lx, ly] = loc(e.clientX, e.clientY); return [lx * View.dpr, ly * View.dpr]; }
+function tapLabel(cx, cy) {
+  if (R.sel.size || !R.labelHits) return false;
+  const [lx, ly] = loc(cx, cy), x = lx * View.dpr, y = ly * View.dpr;
+  const hit = R.labelHits.find(b => x >= b[1] && x <= b[3] && y >= b[2] && y <= b[4]);
+  if (!hit || hit[0] === G.player) return false;
+  countryDialog(hit[0]); return true;
+}
+function tap(h) {
+  if (UI.pickTrain) {
+    if (h < 0 || M.ctype[h] !== 2) return; const no = canTrainAt(G.player, h); if (no) { UI.notify(no, 'info'); return; }
+    UI.pickTrain = false; $('toasts').innerHTML = ''; setTrain(h); UI.open('military'); return;
+  }
+  if (h < 0 || M.ctype[h] !== 2) { if (!R.sel.size || !UI.seaMode) { R.sel.clear(); R.selHex = -1; hideCard(); dirtyMap = true; } if (h < 0) return; }
+  const P = G.player;
+  const mineHere = uAt(h).filter(u => u.c === P);
+  if (UI.boxSel && mineHere.length) { const all = mineHere.every(u => R.sel.has(u.id)); for (const u of mineHere) all ? R.sel.delete(u.id) : R.sel.add(u.id); R.selHex = -1; dirtyMap = true; showSel(); return; }
+  if (R.sel.size) {
+    const selHere = selUnits().some(u => u.h === h);
+    if (mineHere.length && !UI.seaMode) {
+      if (selHere) { R.sel.clear(); hideCard(); dirtyMap = true; R.selHex = h; showHex(h); return; }
+      R.sel = new Set(mineHere.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSel(); return;
+    }
+    if (M.ctype[h] === 2) { if (orderTo(h, false) && UI.boxSel) setBoxSel(false); return; }
+    return;
+  }
+  if (mineHere.length) { R.sel = new Set(mineHere.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSel(); return; }
+  R.selHex = M.ctype[h] === 2 ? h : -1; dirtyMap = true; showHex(R.selHex);
+}
+
+/* ---------------------------------------------------------------- top bar, speed, loop */
+function setSpeed(s) {
+  if (s === 0) { UI.paused = true; } else { UI.paused = false; G.speed = s; }
+  for (let i = 0; i <= 5; i++) $('sp' + i).classList.toggle('on', i === 0 ? UI.paused : (!UI.paused && G.speed === i));
+  // pausing saves, but not again and again within the same day or a few seconds
+  if (UI.paused && Save.savedDay !== G.day && Date.now() - Save.lastLocal > 15000) Save.save({ cloud: false });
+  updateTop(); wake();
+}
+function updateTop() {
+  if (!G) return;
+  $('date').textContent = dateStr(G.day); $('date').classList.toggle('paused', UI.paused);
+  const P = G.player, cs = G.cs[P];
+  const n = G.units.filter(u => u.c === P).length, wars = enemiesOf(P).length;
+  const e = G.ec && G.ec[P], so = G.so && G.so[P];
+  const bal = e ? (e.last.balance || 0) / e.gdp * 100 : 0;
+  const s = `<span class="st" title="Brigades">${ICON.brig}${n}</span><span class="st" title="Manpower">${ICON.men}${fmt(cs.mp)}</span>${so ? `<span class="st" title="Stability">${ICON.stab}${Math.round(so.stab)}</span>` : ''}${e ? `<span class="st wide" title="Budget balance" style="color:${bal < -3 ? 'var(--bad)' : bal >= 0 ? 'var(--good)' : 'var(--ink)'}">${ICON.money}${bal >= 0 ? '+' : ''}${bal.toFixed(1)}%</span>` : ''}${wars ? `<span class="st war" title="Wars">${ICON.war}${wars}</span>` : ''}`;
+  if (s !== UI._stats) { UI._stats = s; $('stats').innerHTML = s; }
+  if (UI._pl !== P) { UI._pl = P; $('pflag').style.background = M.countries[P].col; $('pname').textContent = cname(P); }
+  drawTray();
+}
+// small chips on the map for operations under way; tap to open the Journal
+function drawTray() {
+  if (!G || !G.ops) return;
+  const ops = Ops.mine(o => o.k !== 'retort').sort((a, b) => a.e - b.e);
+  const key = ops.map(o => o.id + ':' + Ops.left(o)).join(',') + '|' + (UI.tab ? 1 : 0);
+  if (key === UI._tray) return; UI._tray = key;
+  const box = $('optray');
+  if (!ops.length || UI.tab) { box.innerHTML = ''; return; }
+  const show = ops.slice(0, 2);
+  box.innerHTML = show.map(o => `<button data-tray><span>${esc(Ops.label(o))}</span> <b>${Ops.left(o)}d</b><i style="width:${pct(Ops.frac(o))}"></i></button>`).join('') + (ops.length > 2 ? `<button data-tray>+${ops.length - 2} more under way</button>` : '');
+  box.querySelectorAll('[data-tray]').forEach(b => b.onclick = () => UI.open('events'));
+}
+// The loop only runs when there is something to do: every frame while the map is touched or needs drawing,
+// otherwise it sleeps until the next game day, and almost entirely while paused. This saves most of the battery.
+let loopTimer = 0, loopRaf = 0, lastActive = 0, sleepMs = 0;
+function wake() {
+  lastActive = performance.now();
+  if (loopRaf || !booted) return;
+  if (loopTimer) { clearTimeout(loopTimer); loopTimer = 0; }
+  loopRaf = requestAnimationFrame(loop);
+}
+let acc = 0, lastT = 0, tickCount = 0, lastPanel = 0, panelTouch = false, lastCard = 0, cardTouch = false;
+function loop(t) {
+  loopRaf = 0;
+  const dt = Math.max(0, Math.min(0.25 + sleepMs / 1000, (t - lastT) / 1000 || 0)); lastT = t; sleepMs = 0;
+  const running = G && !UI.paused && !$('modal').classList.contains('show') && $('start').style.display === 'none';
+  if (running) {
+    acc += dt; const len = SPEEDS[G.speed] || 3.3; let n = 0;
+    while (acc >= len && n < 3) {
+      acc -= len; n++;
+      try { tickDay(); } catch (err) { console.error(err); UI.notify('Simulation error: ' + err.message, 'bad'); setSpeed(0); break; }
+    }
+    // the hex data goes to the graphics chip again only when borders, marks or the shown map layer changed
+    if (n) { R.ovDirty = true; if (FX.flips.length || R.sel.size || View.mode >= 2 || dateOf(G.day).getUTCDate() === 1) dirtyMap = true; FX.flips = []; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); } if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch && t - (UI.lastScroll || 0) > 1500) { lastPanel = t; UI.render(); } }
+    if (acc > len * 3) acc = 0;
+  } else acc = 0;
+  if (G && $('start').style.display === 'none') draw();
+  if (loopRaf) return;                              // something woke the loop meanwhile
+  if (document.hidden) return;                      // waking up again is handled when the game comes back to the front
+  if (ptrs.size || t - lastActive < 350 || R.dirty || R.ovDirty || dirtyMap) { loopRaf = requestAnimationFrame(loop); return; }
+  sleepMs = running ? Math.max(16, Math.min(1000, ((SPEEDS[G.speed] || 3.3) - acc) * 1000)) : 500;
+  loopTimer = setTimeout(() => { loopTimer = 0; loopRaf = requestAnimationFrame(loop); }, sleepMs);
+}
+
+/* ---------------------------------------------------------------- start screen art */
+function drawStartArt(sel = -1) {
+  const cv = $('startArt'); const dpr = Math.min(2, devicePixelRatio || 1);
+  cv.width = Math.max(1, cv.clientWidth * dpr); cv.height = Math.max(1, cv.clientHeight * dpr);
+  const ctx = cv.getContext('2d');
+  const g = ctx.createRadialGradient(cv.width * .45, cv.height * .45, 10, cv.width * .5, cv.height * .5, Math.max(cv.width, cv.height) * .75);
+  g.addColorStop(0, '#12293a'); g.addColorStop(1, '#070e15'); ctx.fillStyle = g; ctx.fillRect(0, 0, cv.width, cv.height);
+  const W = M.cols * M.HEX, H = M.rows * M.DY;
+  let s = Math.max(cv.width / (W * 0.8), cv.height / (H * 0.8)), ox = -W * 0.13 * s, oy = -H * 0.14 * s;
+  if (sel >= 0) {   // zoom toward the chosen country
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const i of M.playable) if (M.country[i] === sel) { x0 = Math.min(x0, hx(i)); x1 = Math.max(x1, hx(i)); y0 = Math.min(y0, hy(i)); y1 = Math.max(y1, hy(i)); }
+    const span = Math.max(x1 - x0, (y1 - y0) * cv.width / cv.height, 900);
+    s = Math.min(cv.width / (span * 2.2), s * 2.2); ox = cv.width / 2 - (x0 + x1) / 2 * s; oy = cv.height / 2 - (y0 + y1) / 2 * s;
+  }
+  const hexR = M.HEX * s / Math.sqrt(3) * 1.04, cos = [], sin = [];
+  for (let k = 0; k < 6; k++) { const a = Math.PI / 6 + k * Math.PI / 3; cos.push(Math.cos(a) * hexR); sin.push(Math.sin(a) * hexR); }
+  const tone = c => c.map(v => Math.round(Math.pow(v / 255, 1.22) * 1.04 * 255));
+  const paths = new Map();
+  for (const i of M.playable) {
+    const x = ox + hx(i) * s, y = oy + hy(i) * s; if (x < -hexR || y < -hexR || x > cv.width + hexR || y > cv.height + hexR) continue;
+    const c = M.controller0[i]; let p = paths.get(c); if (!p) paths.set(c, p = new Path2D());
+    p.moveTo(x + cos[0], y + sin[0]); for (let k = 1; k < 6; k++) p.lineTo(x + cos[k], y + sin[k]); p.closePath();
+  }
+  for (const [c, p] of paths) {
+    const t = tone(M.colRGB[c]); const dim = sel >= 0 && c !== sel ? 0.5 : 1;
+    ctx.fillStyle = `rgb(${t[0] * dim},${t[1] * dim},${t[2] * dim})`; ctx.fill(p);
+  }
+  if (sel >= 0 && paths.get(sel)) {
+    ctx.save(); ctx.shadowColor = 'rgba(227,166,59,.8)'; ctx.shadowBlur = 18 * dpr; ctx.strokeStyle = 'rgba(227,166,59,.9)'; ctx.lineWidth = 1.2 * dpr; ctx.stroke(paths.get(sel)); ctx.restore();
+    const t = tone(M.colRGB[sel]); ctx.fillStyle = `rgb(${t[0]},${t[1]},${t[2]})`; ctx.fill(paths.get(sel));
+  }
+  const L = M.countries[sel >= 0 ? sel : -1];
+  if (L) {
+    const cap = L.cap; const x = ox + hx(cap) * s, y = oy + hy(cap) * s;
+    ctx.font = `700 ${Math.round(22 * dpr)}px "Barlow Condensed","Arial Narrow",sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(2 * dpr)}px`;
+    ctx.lineJoin = 'round'; ctx.lineWidth = 5 * dpr; ctx.strokeStyle = 'rgba(5,10,15,.7)'; ctx.strokeText(L.n.toUpperCase(), x, y); ctx.fillStyle = '#fff'; ctx.fillText(L.n.toUpperCase(), x, y);
+    if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  }
+}
+
+/* ---------------------------------------------------------------- boot */
+let booted = false;
+async function boot(hotData) {
+  Snd.init(); orient(); setupRotScroll(); addEventListener('resize', orient); addEventListener('orientationchange', () => setTimeout(orient, 50));
+  try {
+    await loadMap(got => { $('load').textContent = `Loading the map… ${(got / 1e6).toFixed(1)} MB`; });
+  } catch (e) { $('load').textContent = 'Could not load the map. Check the connection and reload.'; return; }
+  try { await loadWorld(); } catch (e) { $('load').textContent = 'Could not load the world data. Check the connection and reload.'; return; }
+  $('load').textContent = '';
+  let pick = -1;
+  drawStartArt(pick); addEventListener('resize', () => { if ($('start').style.display !== 'none') drawStartArt(pick); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawStartArt(pick); R.ovDirty = true; });
+  let diff = 'normal';
+  $('diff').querySelectorAll('button').forEach(b => b.onclick = () => { diff = b.dataset.d; $('diff').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  setupPicker(i => { pick = i; $('newgame').disabled = false; $('newgame').textContent = `Start as ${M.countries[i].n}`; drawStartArt(pick); });
+  $('newgame').onclick = () => { if (pick >= 0) startNew(diff, M.countries[pick].a3); };
+  // a republish reload hands back the game in memory
+  if (hotData && hotData.raw) { try { G = deserialize(hotData.raw); afterLoad(); enterGame(); Save.init(); return; } catch (e) { } }
+  Save.init().then(() => findSave());
+  findSave();
+}
+let foundSave = null;
+async function findSave() { offerSave(Save.readLocal()); offerSave(await Save.readCloud()); }   // the phone's save shows at once, a newer one from the account follows
+function offerSave(best) {
+  if (!best || (foundSave && foundSave.t >= best.t)) return;
+  foundSave = best;
+  const b = $('cont'); b.style.display = ''; b.disabled = false; b.textContent = `Continue${best.player != null && M.countries[best.player] ? ' as ' + M.countries[best.player].n : ''} · ${dateStr(best.day)}`;
+  b.onclick = async () => {
+    b.disabled = true; b.textContent = 'Loading…';
+    try { Save.from = foundSave; G = deserialize(await unpackString(foundSave.data)); afterLoad(); enterGame(); }
+    catch (e) { b.disabled = false; b.textContent = 'Save could not be read'; }
+  };
+}
+// back to the start screen: another country, another difficulty, or on with the saved game
+async function toStart() {
+  setSpeed(0); UI.close(); hideCard();
+  if (!G.over) await Save.save();
+  $('start').style.display = ''; drawStartArt(-1); foundSave = null; findSave();
+}
+// our country is gone: lead another one, or start over
+UI.gameOver = by => {
+  const P = G.player, cand = [by, ...Object.keys(G.rank || {}).map(Number).sort((a, b) => G.rank[a] - G.rank[b])].filter((c, i, l) => c >= 0 && c !== P && G.ec[c] && !M.countries[c].dyn && M.countries[c].hexes > 0 && l.indexOf(c) === i).slice(0, 3);
+  UI.eventCard({ kind: 'bad', title: `The end of ${cname(P)}`, hex: M.countries[P].cap, text: `We have lost our last land. ${cname(P)} lasted until ${dateStr(G.day)}. History goes on without it, but you do not have to stop here.`,
+    options: [...cand.map((c, i) => ({ label: `Lead ${cname(c)}`, effect: i === 0 && c === by ? 'The country that took our land.' : `Rank ${G.rank[c] || '–'} in the world today.`, fn: () => { Nation.lead(c); UI._pl = null; R.sel.clear(); refreshPalette(); centerOn(M.countries[c].cap, 0.6 * View.dpr); } })),
+      { label: 'Start a new game', effect: 'Back to the start screen.', fn: () => { setTimeout(toStart, 50); } }] });
+};
+function startNew(diff, a3) {
+  newGame(a3 || 'TUR', diff);
+  enterGame(true);
+}
+function enterGame(fresh) {
+  $('start').style.display = 'none';
+  if (!booted) {
+    booted = true;
+    initRender($('map'), $('ov'));
+    resize(); addEventListener('resize', () => { resize(); });
+    setupInput();
+    document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => UI.open(b.dataset.tab));
+    // the tap that opened a page, or one meant for the map when a card pops up, must not press or close anything on it
+    $('modal').addEventListener('click', e => { if (performance.now() - UI.openedAt < 350) { e.stopPropagation(); e.preventDefault(); } }, true);
+    $('modal').addEventListener('click', e => { if (e.target === $('modal') && !UI.cardOpen) UI.closeDialog(); });
+    document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('button'); if (b && !b.disabled) Snd.play('tap'); }, true);
+    $('pclose').onclick = () => UI.close();
+    $('pbody').addEventListener('pointerdown', () => { panelTouch = true; });
+    // while the panel is being scrolled (and its momentum runs) it is not redrawn, so the scroll is never cut short
+    $('pbody').addEventListener('scroll', () => { UI.lastScroll = performance.now(); }, { passive: true });
+    addEventListener('pointercancel', () => { setTimeout(() => { panelTouch = false; cardTouch = false; }, 900); });
+    // the panel header scrolls the panel too
+    { const hd = $('panel').querySelector('header'); let y0 = null;
+      hd.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; y0 = loc(e.clientX, e.clientY)[1]; hd.setPointerCapture(e.pointerId); });
+      hd.addEventListener('pointermove', e => { if (y0 == null) return; const y = loc(e.clientX, e.clientY)[1]; $('pbody').scrollTop -= y - y0; y0 = y; });
+      const up = () => { y0 = null; }; hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up); } $('card').addEventListener('pointerdown', () => { cardTouch = true; }); addEventListener('pointerup', () => { setTimeout(() => { panelTouch = false; cardTouch = false; }, 600); });
+    $('date').onclick = () => setSpeed(UI.paused ? (G.speed || 2) : 0);
+    $('sp0').onclick = () => setSpeed(0);
+    for (let i = 1; i <= 5; i++) $('sp' + i).onclick = () => setSpeed(i);
+    const modes = $('modes');
+    const drawModes = () => { modes.innerHTML = MODES.map((m, i) => `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`).join(''); modes.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { View.mode = +b.dataset.m; $('mode').querySelector('span').textContent = MODES[View.mode]; dirtyMap = true; modes.classList.remove('show'); }); };
+    $('mode').onclick = () => { drawModes(); modes.classList.toggle('show'); };
+    $('map').addEventListener('pointerdown', () => modes.classList.remove('show'));
+    $('home').onclick = () => centerOn(M.countries[G.player].cap, 0.55 * View.dpr);
+    $('home').setAttribute('aria-label', 'Go to ' + cname(G.player));
+    $('find').onclick = openSearch;
+    $('selt').onclick = () => setBoxSel(!UI.boxSel);
+    $('selbar').querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
+      const k = b.dataset.s, P = G.player;
+      if (k === 'done') { setBoxSel(false); return; }
+      if (k === 'none') { R.sel.clear(); hideCard(); dirtyMap = true; return; }
+      let add = [];
+      if (k === 'screen') add = G.units.filter(u => u.c === P && !u.sail && onScreen(u.h));
+      if (k === 'idle') add = G.units.filter(u => u.c === P && !u.sail && !(u.path && u.path.length) && !u.ord && !(u.army && (G.armies.find(a => a.id === u.army) || {}).mode !== 'none'));
+      for (const u of add) R.sel.add(u.id);
+      UI.notify(add.length ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades found', 'info'); dirtyMap = true; showSel();
+    });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (G) Save.save(); Snd.sleep(); } else { lastT = performance.now(); dirtyMap = true; wake(); } });
+    for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'input', 'click']) addEventListener(ev, wake, { capture: true, passive: true });
+    addEventListener('resize', wake);
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });   // ask the phone not to clear the save
+    lastT = performance.now(); wake();
+    if (window.claude && window.claude.hot) { try { window.claude.hot.snapshot(() => G ? { raw: serialize() } : {}); } catch (e) { } }
+  } else { UI.reset(); }
+  refreshPalette(); R.xInit = false; supplyCache = new Map();
+  G.speed = G.speed || 2;
+  UI.close(); R.sel.clear(); R.selHex = -1; hideCard();
+  Save.savedDay = null; dirtyMap = true; rebuildIndex();
+  centerOn(M.countries[G.player].cap, 0.5 * View.dpr);
+  setSpeed(0);
+  if (G.over) UI.gameOver(G.owner[homeCap(G.player)]);
+  if (fresh) {
+    UI.eventCard({
+      title: `You lead ${cname(G.player)}`, kind: 'story',
+      text: `December 2026. NATO and the EU are gone, Russia and Ukraine are still at war, and old disputes are waking up. ${G.pol[G.player].leader.t} ${G.pol[G.player].leader.n} governs a ${FAM[Pol.fam(G.player)]} government. Someone cut Europe's undersea cables and pipelines in 2025, and nobody knows who.`,
+      options: Guide.mem() === 'done' ? [{ label: 'Take command', effect: 'The game starts paused. Press 2 for normal speed.', fn: () => { } }] : [{ label: 'Show me how to play', effect: 'Seven short steps on the map. You can close them at any time.', fn: () => setTimeout(() => Guide.start(0), 250) }, { label: 'Take command', effect: 'The game starts paused. Press 2 for normal speed. The guide is in the Game menu.', fn: () => Guide.mem('done') }], hex: M.countries[G.player].cap,
+    });
+    Save.save();
+  } else if (!G.over && /^\d$/.test(Guide.mem() || '')) setTimeout(() => Guide.start(+Guide.mem()), 400);   // the guide was still open when the game was closed
+}
+function openSearch() {
+  UI.dialog(`<h2>Find a place</h2><input id="q" placeholder="City, region or country" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink)" autocomplete="off"><div id="res" style="margin-top:8px"></div>`, box => {
+    const q = box.querySelector('#q'), res = box.querySelector('#res');
+    const items = [];
+    for (const p of M.places) items.push({ n: p.n, sub: cname(M.country[p.i]), h: p.i, w: p.p });
+    M.regions.forEach((r, i) => { let h = -1; for (const j of M.playable) if (M.region[j] === i) { h = j; break; } if (h >= 0) items.push({ n: r.n, sub: 'Region · ' + cname(r.c), h, w: 5e5 }); });
+    M.countries.forEach((c, i) => items.push({ n: c.n, sub: 'Country', h: c.cap, w: 1e9 }));
+    const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ı/g, 'i');
+    const run = () => {
+      const s = norm(q.value.trim()); if (!s) { res.innerHTML = ''; return; }
+      const hits = items.filter(it => norm(it.n).includes(s)).sort((a, b) => (norm(a.n).startsWith(s) ? 0 : 1) - (norm(b.n).startsWith(s) ? 0 : 1) || b.w - a.w).slice(0, 8);
+      res.innerHTML = hits.map((it, k) => `<button class="opt" data-k="${k}"><b>${esc(it.n)}</b><span>${esc(it.sub)}</span></button>`).join('') || '<div class="muted">No match</div>';
+      res.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { const it = hits[+b.dataset.k]; UI.closeDialog(); centerOn(it.h, Math.max(View.s, 0.9 * View.dpr)); R.selHex = it.h; dirtyMap = true; showHex(it.h); });
+    };
+    q.oninput = run; setTimeout(() => q.focus(), 50);
+  });
+}
+let bootStarted = false;
+function bootOnce(d) { if (bootStarted) return; bootStarted = true; boot(d || {}); }
+(function () {
+  const h = window.claude && window.claude.hot;
+  if (h && h.ready) { try { h.ready(d => bootOnce(d)); } catch (e) { } setTimeout(() => bootOnce(h.data), 2500); return; }
+  bootOnce(h && h.data);
+})();
