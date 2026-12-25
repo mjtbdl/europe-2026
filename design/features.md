@@ -15,7 +15,7 @@ MAP-8 | Agreed | 2 | 30 km hexes, confirmed by a test on the owner's phone
 MAP-9 | Agreed | 2 | Countries and rules in data files instead of code
 MAP-10 | Agreed | later | The rest of the world, one part at a time, Middle East and North Africa first
 MAP-11 | Agreed | later | Moving fully integrated land into your own districts (computer countries already do it)
-MAP-12 | Agreed | 1 | Signs on the map: cities, forts, ports, mines, factories, unrest and war damage
+MAP-12 | Building | 1 | Signs on the map: cities, forts, ports, mines, factories, unrest and war damage
 
 ## WAR — Armies and war
 WAR-1 | Live | 0 | Five brigade types with their own men, price and upkeep
@@ -126,6 +126,7 @@ AI-1 | Live | 0 | War AI: fronts, attacks, encirclements
 AI-2 | Live | 0 | AI strategy: targets, alliances, spies, peace
 AI-3 | Live | 0 | Three difficulty levels without cheating
 AI-4 | Live | 0 | AI brigades help allies and ask for passage
+AI-5 | Agreed | later | Computer countries send troops by ship
 
 ## UI — Screen and guide
 UI-1 | Live | 0 | Landscape phone layout with top bar and side panels
@@ -134,20 +135,23 @@ UI-3 | Live | 0 | Automatic pause and short messages
 UI-4 | Live | 0 | Select tool for many brigades
 UI-5 | Agreed | 2 | Settings: Low, Medium, High and an Advanced list
 UI-6 | Agreed | 2 | A short speed test that picks the level
-UI-9 | Agreed | 1 | Every action shows its result: what changed, from what to what
+UI-9 | Building | 1 | Every action shows its result: what changed, from what to what
 UI-7 | Live | 0 | Pause and five speeds
 UI-8 | Live | 0 | Journal with work under way, sounds
+UI-10 | Agreed | later | A look of its own for the whole game, the CEO picks one of three
+UI-11 | Agreed | later | A forecast before every action
 
 ## SYS — Technical
 SYS-1 | Live | 0 | Save on the phone, play offline
 SYS-2 | Live | 0 | Cloud save, Claude version only
 SYS-3 | Live | 0 | Website version with safe updates
 SYS-4 | Live | 0 | Battery saving
-SYS-5 | Agreed | 1 | A separate test version
-SYS-6 | Agreed | 1 | Tests and build tools kept with the project
+SYS-5 | Building | 1 | A separate test version
+SYS-6 | Building | 1 | Tests and build tools kept with the project
 SYS-7 | Agreed | later | AI calculated in the background so the screen stays smooth
 SYS-8 | Agreed | later | Three save slots
 SYS-9 | Out | - | Cloud save on the website (CEO: not needed)
+SYS-10 | Agreed | 2 | The values: every value in one place with a target, tested in many worlds
 
 ## BUG — Known problems (evidence: old lines keep file and line; BUG-25 and up: see team/review/*.md)
 BUG-3 | Closed | 0 | iPhone strip, CEO: not important
@@ -187,7 +191,7 @@ BUG-34 | Open | 1 | Tanks march no faster than infantry on plains
 BUG-35 | Open | 1 | Beaten brigades are destroyed less often than the rules say
 BUG-36 | Open | 1 | Reservists arrive up to three months late, and output falls by 3% for good without a message
 BUG-37 | Open | 1 | Lowering and raising the conscription law creates hundreds of thousands of free soldiers
-BUG-38 | Open | 1 | Computer countries never use ships
+BUG-38 | Moved | - | now AI-5: Computer countries never use ships
 BUG-39 | Open | 1 | Wars without fighting go on for years
 BUG-40 | Open | 1 | A country without land and brigades can “Fight on” for years
 BUG-41 | Open | 1 | Diplomats bring about half of the promised relations
@@ -219,3 +223,11 @@ BUG-66 | Open | 2 | The map stops for a moment on the first day of each month
 
 Rule since 24 Dec 2026 (CEO): documents hold only decided things; the CPO raises open items in chat; never act before he says so.
 Vision agreed 24 Dec 2026: You can try it. You see it. There is always a next goal.
+BUG-67 | Open | 2 | Computer countries at war in two places send almost no brigades to the second front, so a small country has no real danger (ai.js, patch in values/ai_try.patch)
+BUG-68 | Open | 2 | Trade deals go on during a war between the two countries
+BUG-69 | Open | 2 | The credit rating is shown but changes nothing
+BUG-70 | Open | 2 | The goal "Invest at home" is won with two very small programmes
+BUG-71 | Open | 2 | The card of selected brigades covers the land to the west of them
+BUG-72 | Open | 2 | "Ask to join" does not say before the tap if they would agree
+BUG-73 | Open | 2 | Some reports of finished work come up to a month late
+BUG-74 | Open | 2 | A big welfare cut saves much money for little harm
