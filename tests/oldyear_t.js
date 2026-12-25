@@ -1,0 +1,17 @@
+// An old save goes on for a year in this version: the work that was under way at loading, every report, message and card, and what is left. A report, no checks.
+// node tests/oldyear_t.js FOLDER [part of a name] [days]     Messages at the place of a report of the same day are shown here too, the screen leaves them out.
+const fs = require('fs'), path = require('path'); const { boot, seen, badNumbers } = require('./lib.js');
+const dir = process.argv[2], only = process.argv[3], days = +process.argv[4] || 365, S = path.join(__dirname, 'saves');
+(async () => {
+  const store = {}; await boot(dir, { cards: 'last' }); global.localStorage = { getItem: k => store[k] ?? null, setItem(k, v) { store[k] = v; }, removeItem(k) { delete store[k]; } };
+  const L = []; global.Slip = { report(x) { L.push([G.day, 'REPORT', x.t + ' | ' + (x.l || []).map(y => Res.name(y) + ' ' + Res.words(y).filter(Boolean).join(' to ')).join(', ') + ' | ' + (x.note || '')]); } }; UI.notify = (t, k, h) => L.push([G.day, 'msg', t]); const lm = logMsg, own = /^(Our|We|The|Your|Port|Fort|Mine|Univ|Research|Programme|Backlash|Parliament|Police|Curfew|Minority)/; logMsg = function (t) { if (own.test(t) && !L.some(x => x[0] === G.day && x[2].includes(String(t).slice(0, 20)))) L.push([G.day, 'journal', t]); return lm.apply(this, arguments); };
+  for (const f of fs.readdirSync(S).filter(f => f.endsWith('.json') && (!only || f.includes(only))).sort()) {
+    const rec = JSON.parse(fs.readFileSync(path.join(S, f), 'utf8')); for (const k in store) delete store[k]; store[SAVE_KEY] = JSON.stringify(rec); if (Save.keepOld) Save.from = rec; const e0 = seen.errors.length + seen.cardErrors.length; L.length = 0;
+    G = deserialize(await unpackString(rec.data)); const P = G.player;
+    const list = () => ({ ops: G.ops.filter(o => o.c === P).map(o => o.k + (o.p || o.a || o.lk || o.deal || '') + ':' + (o.e - G.day)), progs: G.ec[P].progs.map(p => p.type + ' ' + p.scope + ' ' + p.left), plans: JSON.stringify(G.ec[P].plans || G.ec[P].plan || {}), local: (G.local || []).filter(m => m.c === P).map(m => m.k + ' ' + (m.until - G.day)), improve: G.dip.improve.filter(x => x.a === P).map(x => cname(x.b) + ' ' + x.left), claims: G.dip.claims.filter(x => x.c === P).map(x => cname(x.t) + ' step ' + x.step), queue: G.cs[P].queue.length, camp: JSON.stringify(G.pol[P].campaign), backing: JSON.stringify(G.backing), goals: G.goals.map(g => g.k), research: G.ec[P].research, armies: G.armies.map(a => a.mode), ohal: G.so[P].ohal, mobil: G.so[P].mobil, wars: G.wars.filter(w => w.a === P || w.b === P).length, log: G.log.length });
+    const a = JSON.stringify(list(), null, 0); afterLoad(); const b = JSON.stringify(list(), null, 0); console.log(`\n##### ${f} day ${G.day}`); console.log('before ' + a); if (a !== b) console.log('after  ' + b); console.log('run open at loading: ' + (G.res ? G.res.run.map(x => x.key).join(', ') : 'none')); console.log('kept old save: ' + Object.keys(store));
+    let c0 = seen.cards.length; for (let d = 0; d < days; d++) tickDay();
+    console.log(L.map(x => x.join(' ')).join('\n').slice(0, 14000)); console.log('cards: ' + seen.cards.slice(c0).join(' | ')); const p = await packString(serialize()); console.log('save KB', (p.length / 1024).toFixed(1), 'was', (rec.data.length / 1024).toFixed(1));
+    console.log('errors', seen.errors.concat(seen.cardErrors).slice(e0).slice(0, 5), badNumbers(G)); console.log('left: ' + JSON.stringify(list()));
+  }
+})();

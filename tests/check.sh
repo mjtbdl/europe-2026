@@ -29,11 +29,16 @@ part r1_country node "$T/r1_country.js" "$GAME"
 part r1_war node "$T/r1_war.js" "$GAME"
 part r1_goals node "$T/r1_goals.js" "$GAME"
 part r1_politics node "$T/r1_politics.js" "$GAME"
+part r1_facts node "$T/r1_facts.js" "$GAME"
+part r1_reports node "$T/r1_reports.js" "$GAME"
+part r1_news node "$T/r1_news.js" "$GAME"
+part r1_results node "$T/r1_results.js" "$GAME"
+part r1_slow node "$T/r1_slow.js" "$GAME"
 part open   python3 "$T/open_t.py"
 all
 if [ $MODE = full ]; then
   # one after another: some of them measure time
-  for p in "flow" "guide_t" "guide_t portrait" "port" "pui_t" "ui5_t" "ui5_t upright" "r1_screen" "r1_screen upright" "r1_screen2" "r1_screen2 upright"; do set -- $p; part "$(echo "$p" | tr ' ' _)" python3 "$T/$1.py" $2; all; done
+  for p in "flow" "guide_t" "guide_t portrait" "port" "pui_t" "ui5_t" "ui5_t upright" "r1_screen" "r1_screen upright" "r1_screen2" "r1_screen2 upright" "r1_results_ui" "r1_results_ui upright"; do set -- $p; part "$(echo "$p" | tr ' ' _)" python3 "$T/$1.py" $2; all; done
   [ -f "$ROOT/test/index.html" ] && { part site python3 "$T/site_t.py"; all; }
   # speed: today's game against this one, alone on the machine (both places)
   OLD=/tmp/europe-release-0; rm -rf $OLD; mkdir -p $OLD; git -C "$ROOT" archive release-0 | tar x -C $OLD

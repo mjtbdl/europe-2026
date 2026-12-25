@@ -6,7 +6,7 @@ const { boot, start, seen, opt, badNumbers } = require('./lib.js'); const [, , d
   for (const seed of seeds.length ? seeds : [7]) {
     start(me, +seed); const n = c => M.countries[c].a3, W = new Map(), P = G.player, plans = new Map(), at = (c, t) => { const S = new Set(facing(c, [t])); let k = 0; for (const u of G.units) if (u.c === c && S.has(u.h)) k++; return k; }, all = c => G.units.filter(u => u.c === c).length;
     for (const w of G.wars) W.set(w.a + ':' + w.b, { a: w.a, b: w.b, s: 0 }); let over = 0, looks = 0, ms = Date.now(), moved = 0; const dec = Pol.declare, st = [];
-    Pol.declare = function (a, b, o) { const p = plans.get(a + ':' + b); W.set(a + ':' + b + ':' + G.day, { a, b, s: G.day, own: 1, near: at(a, b), all: all(a), foe: at(b, a), foeAll: all(b), warn: p ? G.day - p.s : -1 }); return dec.call(this, a, b, o); };
+    Pol.declare = function (a, b, o) { const p = plans.get(a + ':' + b), x = { a, b, s: G.day, own: 1, near: at(a, b), all: all(a), foe: at(b, a), foeAll: all(b), warn: p ? G.day - p.s : -1 }, was = atWar(a, b), r = dec.call(this, a, b, o); if (!was && atWar(a, b)) W.set(a + ':' + b + ':' + G.day, x); return r; };   // a truce stops the declaration of a computer country: no war
     for (let d = 0; d < +days; d++) {
       tickDay(); for (const k in G.aiPlan || {}) { const p = G.aiPlan[k], q = k + ':' + p.t; if (!plans.has(q) || plans.get(q).l < G.day - 1) plans.set(q, { c: +k, t: p.t, s: G.day, j: p.j }); plans.get(q).l = G.day; }
       for (const w of G.wars) { const e = [...W.values()].reverse().find(x => x.a === w.a && x.b === w.b); if (e) e.l = G.day; else W.set(w.a + ':' + w.b + ':' + G.day, { a: w.a, b: w.b, s: G.day, l: G.day }); }

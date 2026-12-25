@@ -12,6 +12,7 @@ Last checked with Python 3.13, numpy 2.5.3, shapely 2.2.0, pyproj 3.8.0 and Pill
 |---|---|---|
 | `build_map.py [out folder]` | `tools/data/` | `map.json` (hexes, countries, regions, cities, brigades) and two small preview pictures |
 | `build_world.py [map.json] [out folder]` | a `map.json` | `world.json` (economy, politics, cultures, relations) |
+| `facts_world.py [world.json]` | a `world.json` | The same file with the governments, parties, shares and election dates of 20 December 2026 |
 | `build_site.py WORKING_COPY [website folder]` | a working copy of the game | The website files, the phone app lines in `index.html`, and `sw.js` |
 | `build_site.py --test [WORKING_COPY]` | the source of the next version | The test version "Europe TEST" in `test/` |
 | `test_icons.py` | the icons of the game | `test_icons/`: the same with an orange edge |
@@ -37,6 +38,10 @@ The real game and the test live at the same address and share the storage of the
 
     python3 tools/build_map.py
     python3 tools/build_world.py tools/out/map.json
+    python3 tools/facts_world.py tools/out/world.json
+
+**Do not forget the third line.** `build_world.py` still has the parties and governments of before. `facts_world.py` changes only the
+politics of the countries it names. A second run changes nothing. `node tests/r1_facts.js` finds it when the line was left out.
 
 Then correct the region name (see below), test, and copy the two files into the game by hand.
 
@@ -49,7 +54,7 @@ The tools still use the old spelling:
 
 - `build_map.py` makes a map with the wrong spelling. Everything else is equal to the game's `map.json`.
 - `build_world.py` looks for the wrong spelling (in its list of culture regions).
-  - On a fresh map from `build_map.py` it finds the region. The result is equal to the game's `world.json`.
+  - On a fresh map from `build_map.py` it finds the region. After `facts_world.py` the result is equal to the game's `world.json`.
   - On the game's own corrected `map.json` it does **not** find it. The region then gets the wrong culture, and the
     result is **not** equal to the game's `world.json`.
 

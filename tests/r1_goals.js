@@ -49,7 +49,7 @@ const avg = hs => hs.reduce((a, h) => a + G.unrest[h], 0) / hs.length;
 
   if (!only || only === 'friends') {
   console.log('-- BUG-19 a friendly government only through our help');
-  for (const [name, us, want] of [['a party that governs', true, 0], ['a party that does not govern', false, 5]]) { let n = 0, rel = []; for (let s = 1; s <= 5; s++) { start('TUR', s); const p = G.pol[GR], me = us ? lead(GR) : p.parties.find(x => x.n !== lead(GR) && x.n !== 'Others').n; p.next = 90; days(80); Parties.back(T, GR, me); days(9); favour(GR, me, 70); const r = Pol.rel(T, GR); light(); if (G.client[GR] === T) n++; rel.push(Pol.rel(T, GR) - r); } ok(n === want, `Greece, five games, we fund ${name}: ${n} of 5 friendly, relations ${rel.join(', ')}`); console.log('   ' + said(/in Greece/).at(-1)[1]); }
+  for (const [name, us, want] of [['a party that governs', true, 0], ['a party that does not govern', false, 5]]) { let n = 0, rel = []; for (let s = 1; s <= 5; s++) { start('TUR', s); const p = G.pol[GR], me = us ? lead(GR) : p.parties.find(x => x.n !== lead(GR) && x.n !== 'Others').n; p.next = 90; days(80); Parties.back(T, GR, me); days(9); favour(GR, me, 70); const r = Pol.rel(T, GR); light(); if (G.client[GR] === T) n++; rel.push(Pol.rel(T, GR) - r); } ok(n === want, `Greece, five games, we fund ${name}: ${n} of 5 friendly, relations ${rel.join(', ')}`); const rep = G.res.done.find(x => x.t === 'Vote in Greece'); ok(!!rep, `the report: ${rep && rep.l.map(y => Res.name(y) + ' ' + Res.words(y).join(' to ')).join(', ') + '. ' + rep.note}`); }
   }
 
   if (!only || only === 'sanctions') {
