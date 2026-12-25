@@ -56,7 +56,7 @@ const Tap = {
   click(e) {
     const el = e.target; if (!el.closest || el.closest('#start') || (el.closest('#modal') && this.opening(e))) return;
     for (let n = el; n; n = n.parentElement) if (n._swallow && performance.now() - n._swallow < 350) return;   // the end of a scroll by hand (rotScroll)
-    const win = el.closest(this.WIN);
+    const win = el.closest(this.WIN), slip = el.closest('.rs,.toast'); if (e.isTrusted && slip && !slip.contains(this.on)) { e.stopPropagation(); e.preventDefault(); return; }   // the tap began on the map: it opened a card and the slip moved under the finger
     if (e.isTrusted && this.early(e.clientX, e.clientY, win)) { e.stopPropagation(); e.preventDefault(); return; }
     const b = el.closest('button,.toast.go,.rs') || (el.id === 'modal' ? el : null); if (!b || b.disabled) return;
     const now = performance.now(); this.btn = now; if (el.closest('#top') || b.matches(this.LOOK)) return;
@@ -68,7 +68,7 @@ const Tap = {
 };
 {
   const on = (ev, fn) => addEventListener(ev, fn, { capture: true, passive: true });
-  on('pointerdown', e => { if (e.isPrimary) Tap.down.clear(); Tap.down.add(e.pointerId); Tap.t0 = Tap.seen = performance.now(); });
+  on('pointerdown', e => { Tap.on = e.target; if (e.isPrimary) Tap.down.clear(); Tap.down.add(e.pointerId); Tap.t0 = Tap.seen = performance.now(); });
   on('pointermove', e => { if (Tap.down.has(e.pointerId)) Tap.seen = performance.now(); });
   for (const ev of ['pointerup', 'pointercancel']) on(ev, e => { Tap.down.delete(e.pointerId); Tap.up = Tap.seen = performance.now(); });
   addEventListener('click', e => Tap.click(e), true);
@@ -102,35 +102,46 @@ const Look = {
 const UI = {
   tab: null, seaMode: false, arrowArmy: 0, paused: true, lastToast: {},
   held: [],
-  notify(text, kind = 'info', hex = -1, go = null) {
-    if (Act.on) { Act.on.said.push([text, kind, hex, go]); return; }   // the slip of this tap says it
-    if (Slip.says(hex) || (WarEnd.day === G.day && /peace with/i.test(text))) return;   // a report or the card at the end of a war has said it already
+  // o: { big: 1 for a city, a capital: it goes first and is never dropped, ok: () => is it still true }
+  notify(text, kind = 'info', hex = -1, go = null, o = null) {
+    const m = [text, kind, hex, go, o], big = this.isBig(m); if (Act.on) { Act.on.said.push(m); return; }   // the slip of this tap says it
+    if (Slip.says(hex, big) || (WarEnd.day === G.day && /peace with/i.test(text))) return;   // a report or the card at the end of a war has said it already
     // while a decision card is open, messages wait so they never cover it
-    if (this.cardOpen || $('modal').classList.contains('show')) { this.held.push([text, kind, hex, go]); if (this.held.length > 4) this.held.shift(); return; }
+    if (this.cardOpen || $('modal').classList.contains('show')) { this.held.push(m); if (this.held.length > 4) this.held.splice(Math.max(0, this.held.findIndex(x => !this.isBig(x))), 1); return; }
     if (performance.now() - this.lastToast[text] < 4000) return;
-    if (this.ticking && this.tight() && this.busy()) this.queue([text, kind, hex, go]); else this.say(text, kind, hex, go);
+    if (this.ticking && this.tight() && (big ? this.mustWait() : this.busy())) this.queue(m); else this.say(...m);
   },
   // In a war the left side holds at most one open slip or message and one folded line. What a tap says comes at once, what the clock brings waits
-  // for its turn: three at most, the less important go to the Journal first
+  // for its turn: three at most, the less important go to the Journal first. A big one goes before the others and takes the place of a report. What is
+  // no longer true when its turn comes is not said any more
   ticking: false, later: [],
   tight() { return !!G && enemiesOf(G.player).length > 0; },
   toast() { return $('toasts').querySelector('.toast:not(.out):not(.fold)'); },
   busy() { return !!(Slip.open || Slip.live || this.toast()); },
-  queue(m) { this.later.push({ m, t: performance.now() }); if (this.later.length > 3) this.miss(this.later.splice(Math.max(0, this.later.findIndex(x => x.m[1] === 'info')), 1)[0].m); },
+  isBig: m => !!(m[4] && m[4].big), old: m => !!(m[4] && m[4].ok && !m[4].big && !m[4].ok()),
+  // for a big message: only the result of the player's own tap, and another big one, get their first seconds
+  mustWait() { const s = Slip.open, t = this.toast(), n = performance.now(); return !!Slip.live || !!(s && s.own && n - s.t < Slip.OWN) || !!(t && this.isBig(t._d) && n - t._t < 2500); },
+  queue(m) {
+    const L = this.later, x = { m, t: performance.now() }, i = this.isBig(m) ? L.findIndex(y => !this.isBig(y.m)) : -1; L.splice(i < 0 ? L.length : i, 0, x);
+    const l = L.filter(y => !this.isBig(y.m)); if (L.length > 3 && l.length) { const y = l.find(z => z.m[1] === 'info') || l[0]; L.splice(L.indexOf(y), 1); this.miss(y.m); }
+  },
   miss([text, kind, hex]) { if (!G.log.slice(0, 60).some(l => l.t === text)) logMsg(text, kind, hex); },
   pump() {
     if (this.cardOpen || $('modal').classList.contains('show')) return;
-    while (this.later.length && !(this.tight() && this.busy())) { const x = this.later.shift(); if (performance.now() - x.t < 12000) this.say(...x.m); else this.miss(x.m); }
+    while (this.later.length) {
+      const x = this.later[0], big = this.isBig(x.m); if (this.old(x.m)) { this.later.shift(); this.miss(x.m); continue; } if (!big && performance.now() - x.t >= 12000) { this.later.shift(); this.miss(x.m); continue; }
+      if (this.tight() && (big ? this.mustWait() : this.busy())) return; this.later.shift(); this.say(...x.m);
+    }
   },
   // a slip opens in a war: the message on the screen folds to one line
   foldToast() { if (!this.tight()) return; const l = [...$('toasts').children].filter(t => !t.classList.contains('out')); if (!l.length) return; if (Slip.folded.some(s => s.undo)) return l.forEach(t => t.remove()); l.slice(1).forEach(t => t.remove()); l[0].classList.add('fold'); for (const s of [...Slip.folded]) Slip.drop(s, true); },
   // an order is being drawn, or a card of a hex or of brigades is open
   drawing() { return !!(this.arrowArmy || this.frontArmy || (gesture && gesture.kind !== 'pan')); },
   handsOn() { return this.drawing() || !!this.boxSel || $('card').classList.contains('show'); },
-  say(text, kind, hex, go) {
-    this.lastToast[text] = performance.now(); if (this.tight()) { $('toasts').innerHTML = ''; Slip.fold(); }
+  say(text, kind, hex, go, o) {
+    this.lastToast[text] = performance.now(); if (this.tight()) { const t = this.toast(); Slip.fold(); if (t && this.isBig(t._d)) this.foldToast(); else $('toasts').innerHTML = ''; }   // a big one folds to a line
     const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text;
-    t._d = [text, kind, hex, go]; const gone = () => { t.remove(); Slip.next(); this.pump(); };
+    t._d = [text, kind, hex, go, o]; t._t = performance.now(); const gone = () => { t.remove(); Slip.next(); this.pump(); };
     if (go) { t.classList.add('go'); t.onclick = () => { gone(); go(); }; } else
     if (hex >= 0) { t.classList.add('go'); t.onclick = () => { centerOn(hex, Math.max(View.s, 1.2 * View.dpr)); }; }
     const box = $('toasts'); box.prepend(t);
@@ -138,10 +149,11 @@ const UI = {
     setTimeout(() => { t.classList.add('out'); setTimeout(gone, 300); }, Slip.fast() ? Slip.FAST - 300 : 4200 + Math.min(this.tight() ? 800 : 3000, text.length * 25));
     if (kind === 'good') Snd.play('good'); else if (kind === 'bad') Snd.play('bad');
   },
-  autoPause(reason) {
+  // text: what happened, in the same message
+  autoPause(reason, text, hex) {
     if (reason === 'event') { if (!this.paused) { this.resumeTo = G.speed || 2; setSpeed(0); } return; }
     this.resumeTo = 0;
-    if (!this.paused) { setSpeed(0); this.notify('Paused: ' + ({ encircled: 'a brigade is cut off', capital: 'a capital has fallen', war: 'war declared' }[reason] || reason), 'info'); }
+    if (!this.paused) { setSpeed(0); if (text) this.notify('Paused: ' + text[0].toLowerCase() + text.slice(1), 'bad', hex, null, { big: 1 }); else this.notify('Paused: ' + ({ encircled: 'a brigade is cut off', capital: 'a capital has fallen', war: 'war declared' }[reason] || reason), 'info'); }
   },
   onLog() { if (this.tab === 'events') this.render(); },
   refreshSaveState() { SaveWatch.look(); if (this.tab === 'menu') this.render(); },
@@ -186,7 +198,8 @@ const UI = {
     if (!ev) {
       if (Save.owed) { Save.owed = false; Save.save({ cloud: false }); }
       const held = this.held.splice(0), tell = x => { const k = this.ticking; this.ticking = true; try { this.notify(...x); } finally { this.ticking = k; } };   // they wait for their turn like those of the clock
-      held.slice(-Math.max(1, 3 - $('toasts').children.length)).forEach((x, i) => setTimeout(() => tell(x), 120 * i)); this.pump();
+      const big = held.filter(this.isBig), rest = held.filter(x => !this.isBig(x)), n = Math.max(0, Math.max(1, 3 - $('toasts').children.length) - big.length), l = rest.filter(x => !this.old(x)).slice(n ? -n : rest.length);
+      for (const x of rest) if (!l.includes(x)) this.miss(x); [...big, ...l].forEach((x, i) => setTimeout(() => tell(x), 120 * i)); this.pump();
       if (this.resumeTo && !$('modal').classList.contains('show')) { const s = this.resumeTo; this.resumeTo = 0; setSpeed(s); }
       return;
     }
@@ -262,7 +275,7 @@ const UI = {
     if (calm && G.armies.length) h += `<div class="muted" style="font-size:12px;margin:-2px 0 6px">${calm}. In peace, send your brigades by hand.</div>`;
     for (const a of G.armies) {
       const n = G.units.filter(u => u.army === a.id).length;
-      const mode = a.mode === 'front' ? `Holding ${a.zone ? 'a drawn front' : 'the front'} against ${esc(cname(a.enemy))}` : a.mode === 'offensive' ? `Offensive toward ${esc(nearPlaceName(a.target))}` : 'No orders';
+      const mode = a.mode === 'front' ? `Holding ${a.zone ? 'a drawn front' : 'the front'} against ${esc(cname(a.enemy))}` : a.mode === 'offensive' ? `Offensive toward ${esc(nearPlaceName(a.target).replace(/^near /, ''))}` : 'No orders';
       const gen = a.gen ? `General ${esc(a.gen.n)} (${esc(a.gen.t)}, ${['', 'one star', 'two stars', 'three stars', 'four stars'][a.gen.rank] || 'one star'}, ${Math.round(a.gen.xp)} xp)` : 'No general';
       h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigades · ${mode}</small>${AI.waitText(a) ? `<small class="bad">${esc(AI.waitText(a))}</small>` : ''}<small>${gen}${a.gen ? ' · ' + esc(GENTRAIT[a.gen.t]) : ''}</small></div>
         <div class="btns" style="width:100%;margin:2px 0 0">
@@ -342,8 +355,8 @@ const UI = {
     const q = G.cs[P].queue;
     h += `<h3>Under way</h3>`;
     if (!ops.length && !imp.length && !prog.length && !q.length) h += `<div class="muted" style="font-size:12.5px;margin-bottom:6px">Nothing running. Envoys, spy operations, building projects, law changes and peace talks all take time and show up here.</div>`;
-    for (const o of ops) h += `<div class="row"><div class="grow">${esc(Ops.label(o))}<small>${Ops.left(o)} days left · done ${dateStr(o.e)}</small>${Journal.expect(o)}<div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`;
-    for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${x.left} months left · relations now ${sgn(Pol.rel(P, x.b))}</small>${Journal.expect({ k: 'improve', t: x.b })}<div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
+    for (const o of ops) h += `<div class="row"><div class="grow">${esc(Ops.label(o))}<small>${daysTxt(Ops.left(o))} left · done ${dateStr(o.e)}</small>${Journal.expect(o)}<div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`;
+    for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${monthsTxt(x.left)} left · relations now ${sgn(Pol.rel(P, x.b))}</small>${Journal.expect({ k: 'improve', t: x.b })}<div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
     if (prog.length) h += `<div class="row"><div class="grow">${prog.length} investment programme${prog.length > 1 ? 's' : ''}<small>See Economy</small></div></div>`;
     if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.filter(x => x.r).map(x => x.left), ...q.filter(x => !x.r).slice(0, trainingSlots(P)).map(x => x.left / trainSpeed(P))))}</small></div></div>`;
     h += Journal.running(); Goals.ensure(); World2.ensure();
@@ -385,7 +398,6 @@ const no = why => (why ? `disabled title="${esc(why)}"` : '');
 { let tab = null, asked = false; Object.defineProperty(UI, 'cdTab', { get: () => tab, set(t) { tab = t; asked = true; } }); UI.cdOpen = c => { if (c !== UI.cdC && !asked) tab = null; UI.cdC = c; asked = false; }; }
 // while an order is drawn, slips and messages let the finger through (class "draw")
 for (const k of ['arrowArmy', 'frontArmy']) { let v = 0; Object.defineProperty(UI, k, { get: () => v, set(x) { v = x; document.documentElement.classList.toggle('draw', !!(UI.arrowArmy || UI.frontArmy)); } }); }
-const daysTxt = d => { const n = Math.max(1, Math.ceil(d - 1e-6)); return n + (n === 1 ? ' day' : ' days'); };
 // what stands at the top left pushes the messages and the hex card down
 function resRoom() { const h = $('res').offsetHeight; document.documentElement.style.setProperty('--rh', h ? h + 6 + 'px' : '0px'); }
 // Did the last save reach the phone? Save.save (core.js) runs UI.refreshSaveState at its end: then the newest save (lastSnapshot) must be the
@@ -468,7 +480,7 @@ const ACT = {
   peace(d) {
     const c = +d.c, P = G.player, w = findWar(P, c);
     const talks = Ops.find(o => o.k === 'peace' && o.c === P && o.t === c);
-    if (talks) { UI.notify(`Peace talks with ${cname(c)} are under way: ${Ops.left(talks)} days left`, 'info'); return; }
+    if (talks) { UI.notify(`Peace talks with ${cname(c)} are under way: ${daysTxt(Ops.left(talks))} left`, 'info'); return; }
     const opts = [['keep', 'Each keeps what it holds', 'Hexes you occupy become yours (integration starts at 0%). Hexes they occupy become theirs.'], ['white', 'White peace', 'Everyone goes back to the borders before the war.']];
     UI.dialog(`<h2>Peace with ${esc(cname(c))}</h2><p class="muted" style="font-size:13px">War score ${Math.round(wsFor(w, P) || 0)}.</p>` +
       opts.map(([k, t, e]) => { const r = peaceAcceptance(P, c, k); return `<button class="opt" data-k="${k}"><b>${t}</b><span>${e}<br>${r.ok ? 'They would likely accept.' : 'They would refuse for now.'}</span></button>`; }).join('') +
@@ -505,10 +517,11 @@ function unselect() { R.sel.clear(); R.selHex = -1; R.path = null; dirtyMap = tr
 function undoOf(us, a, how) {
   const was = us.map(u => [u, u.h, u.path, u.ord, u.prog, u.army]), old = a && { ...a }, id = Math.max(0, ...G.armies.map(x => x.id)) + 1, sel = [...R.sel];
   return () => {
-    if (how === 'new') G.armies = G.armies.filter(x => x.id !== id); if (how === 'gone' && !G.armies.includes(a)) G.armies.push(a);
+    if (how === 'new') G.armies = G.armies.filter(x => x.id !== id); const back = how === 'gone' && !G.armies.includes(a);
     if (a) { for (const k in a) if (!(k in old)) delete a[k]; Object.assign(a, old); if (a.mode !== 'none') a.last = -99; }
+    if (back) { if (G.armies.some(x => x.id === a.id)) a.id = Math.max(...G.armies.map(x => x.id)) + 1; if (G.armies.some(x => x.name === a.name)) a.name = armyName(); G.armies.push(a); }   // its number or its name may belong to a newer army
     // a brigade that has moved meanwhile stays where it is; its army gives it a new order
-    for (const [u, h, path, ord, prog, army] of was) { if (!G.units.includes(u) || u.sail) continue; const same = u.h === h; u.army = G.armies.some(x => x.id === army) ? army : 0; u.path = same ? path : null; u.ord = same ? ord : null; u.prog = same ? prog : 0; }
+    for (const [u, h, path, ord, prog, army] of was) { if (!G.units.includes(u) || u.sail) continue; const same = u.h === h, mine = a && army === old.id ? a.id : army; u.army = G.armies.some(x => x.id === mine) ? mine : 0; u.path = same ? path : null; u.ord = same ? ord : null; u.prog = same ? prog : 0; }
     R.sel = new Set(a ? [] : sel.filter(i => G.units.some(u => u.id === i))); dirtyMap = true; if (R.sel.size) showSel(); else hideCard(); UI.render(); updateTop();
   };
 }

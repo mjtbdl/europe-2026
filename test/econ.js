@@ -452,7 +452,7 @@ const Econ = {
   // may this be built here? Gives the reason for the button
   canProject(c, kind, h) {
     const no = why => ({ ok: false, why }), here = p => (G.projects || []).some(x => x.kind === p && x.h === h);
-    if (G.owner[h] !== c) return no('Not our land');
+    if (G.owner[h] !== c) return no('Not our land'); if (G.ctrl[h] !== c) return no(`${cname(G.ctrl[h])} holds this land`);
     if (Ops.find(o => o.k === 'proj' && o.c === c && o.h === h && o.p === kind)) return no('Under construction');
     if (kind === 'fort' && G.fort[h]) return no('Built');
     if (kind === 'port') { if (M.flags[h] & 2) return no('Built'); if (!(M.flags[h] & 1)) return no('Not on the coast'); }

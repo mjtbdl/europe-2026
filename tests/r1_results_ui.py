@@ -58,7 +58,9 @@ async def play(p):
     async def act(name,data='',tab=None,shotname=None,label=None,wait=520):
         if tab: await E("t=>{if(UI.tab!==t){UI.closeDialog();UI.close();UI.open(t)}}",tab); await W(420)
         await E("Slip.clear();document.getElementById('toasts').innerHTML=''")
-        if await press(f'#pbody [data-act={name}]{data}',wait): return await result(label or name+data,shotname=shotname)
+        if await press(f'#pbody [data-act={name}]{data}',wait):
+            if await E("document.getElementById('modal').classList.contains('show')&&!!document.querySelector('#mbox #yes')"): await press('#mbox #yes',600)   # an emergency, a call-up, brigades out of another army ask first
+            return await result(label or name+data,shotname=shotname)
 
     if want('actions'):
         await new('TUR',40); await E("G.pol[G.player].legit=60; G.so[G.player].warSup=80; G.dip.tension=30")
@@ -90,6 +92,7 @@ async def play(p):
         async def cd(c,tab,a,extra='',shotname=None,label=None,keep=False):
             await E("([c,t])=>{UI.cdTab=t; countryDialog(cidx(c))}",[c,tab]); await W(480); await E("Slip.clear()")
             if await press(f'#mbox [data-a="{a}"]{extra}',600): return await result(label or f'{a}{extra} ({c})',shotname=shotname)
+        await E("Pol.setBase(G.player,cidx('BGR'),40)")
         for a in ['improve','trade','guarantee','aid','finvest']: await cd('BGR','Diplomacy',a,shotname='c_'+a)
         await cd('BGR','Diplomacy','guarantee',label='guarantee withdrawn'); await cd('BGR','Diplomacy','aid',label='aid stopped'); await cd('ROU','Diplomacy','nap'); await cd('UKR','Diplomacy','alliance'); await cd('GEO','Diplomacy','pass'); await cd('BGR','Diplomacy','straits',shotname='c_straits'); await cd('BGR','Diplomacy','straits',label='straits open'); await cd('KOS','Diplomacy','recog',shotname='c_recog')
         await cd('GRC','Pressure','sanction',shotname='c_sanction'); await E("(()=>{G.ops=G.ops.filter(o=>o.k!=='sanc'); Pol.sanction(G.player,cidx('GRC'))})()"); await cd('GRC','Pressure','sanction',label='sanctions lifted'); await cd('GRC','Pressure','insult',shotname='c_insult')
@@ -158,16 +161,21 @@ async def play(p):
         await press('#mbox .opt',60); t=await E(GONE%('Slip.open','(Slip.open===s)')); await E("setSpeed(0);UI.eventCard=()=>{};0"); ok(2500<t<4300,f'speed 4: the slip of a decision stays {t/1000:.1f} s, the card had stopped the clock')
         await E(CLEAN+"setSpeed(4);UI.notify('A message of the clock','info')"); t=await E(GONE%("UI.toast()","(s&&s.isConnected)")); await E("setSpeed(0)"); ok(2700<t<4300,f'speed 4: a message stays {t/1000:.1f} s')
         await E(CLEAN+"setSpeed(4);"+TELL%",()=>{}"); t=await E(GONE%('Slip.open','(Slip.open===s)')); f=await E("[!!Slip.folded.length,!!document.querySelector('#res .fold .ud')]"); await E("window.__f=Slip.folded[0]"); t2=await E(GONE%('window.__f','(Slip.folded.includes(s))')); await E("setSpeed(0)"); ok(2800<t<4300 and f==[True,True] and 8500<t+t2<12000,f'speed 4: a slip with Undo folds after {t/1000:.1f} s, its line stays until {(t+t2)/1000:.1f} s')
-        WEEK="(([calm,to])=>{%s Slip.last=null; Slip.week({t:'Our wars, this week',d:G.day,week:1,calm,l:[{k:'t',n:'Hexes won and lost',from:'',to:'0 and 0',g:0},{k:'t',n:'Men lost',from:'',to:'we 0, they 0',g:0},{k:'t',n:'Our will to fight',from:'60',to:'60',g:0},{k:'t',n:'Will of Greece',from:'63',to,g:0}]}); return [!!Slip.open,Slip.folded.length]})"%CLEAN
+        WEEK="(([calm,to])=>{%s Slip.last=null; Slip.week({t:'Our wars, this week',d:G.day,week:1,calm,men:calm?0:900,l:[{k:'t',n:'Hexes won and lost',from:'',to:'0 and 0',g:0},{k:'t',n:'Men lost',from:'',to:'we 0, they 0',g:0},{k:'t',n:'Our will to fight',from:'60',to:'60',g:0},{k:'t',n:'Will of Greece',from:'63',to,g:0}]}); return [!!Slip.open,Slip.folded.length]})"%CLEAN
         ok(await E(WEEK,[True,'72'])==[False,1],'the week with a moved will and no losses is one line'); ok(await E(WEEK,[None,'72'])==[True,0],'with losses it opens by itself'); await E("(()=>{Slip.clear();UI.eventCard=window.__ec})()")
 
     if want('place'):
-        # where it stands: x 53, y 46, never over the bar, a window or a card
+        # where it stands: x 53, y 46, beside the card of a hex, never over the bar, a window or a card
         await new('TUR',40); RECT="s=>{const e=[...document.querySelectorAll(s)].find(x=>x.offsetParent||getComputedStyle(x).position==='fixed'&&x.offsetWidth); if(!e)return null; const r=e.getBoundingClientRect(); return document.documentElement.classList.contains('portrait')?[r.top,innerWidth-r.right,r.bottom,innerWidth-r.left]:[r.left,r.top,r.right,r.bottom]}"; hit=lambda a,b: a and b and a[0]<b[2]-.5 and a[2]>b[0]+.5 and a[1]<b[3]-.5 and a[3]>b[1]+.5
         big="Act.tell({t:'A long name of an action that needs two lines',l:[{k:'rel:'+cidx('BIH'),from:-28,to:-12},{k:'budget',from:-141.3,to:-148.1},{k:'men',from:1701000,to:1684000}],w:[by('by 1 Feb 2027, about',{k:'g5',from:-23,to:-41})],note:'A sentence that is long enough to need a second line in this place.'},'x"+"');"
         for n,js,sel in [('page',"UI.open('society')",'#panel'),('country page',"UI.close();countryDialog(cidx('BGR'))",'#mbox'),('hex card',"UI.closeDialog();R.selHex=M.countries[G.player].cap;showHex(R.selHex)",'#card'),('peace sheet',"hideCard();declareWar(G.player,cidx('GRC'));PeaceUI.openDeal(cidx('GRC'),false)",'#deal')]:
-            await E("Slip.clear();"+js); await W(350); await E(big); await W(450); s=await E(RECT,'#res .rc'); w=await E(RECT,sel); t=await E(RECT,'#top'); ok(s and abs(s[0]-53)<1.5 and abs(s[1]-46)<1.5 and abs(s[2]-s[0]-254)<1 and not hit(s,w) and not hit(s,t),f'{n}: slip at x {s[0]:.0f}, y {s[1]:.0f}, {s[2]-s[0]:.0f} wide, {s[3]-s[1]:.0f} high, clear of the bar and the window'); await shot('place_'+n.replace(' ','_'))
+            await E("Slip.clear();"+js); await W(350); await E(big); await W(450); s=await E(RECT,'#res .rc'); w=await E(RECT,sel); t=await E(RECT,'#top'); X=381 if n=='hex card' else 53; ok(s and abs(s[0]-X)<1.5 and (abs(s[1]-46)<1.5 or n=='hex card' and s[1]>=44.5) and abs(s[2]-s[0]-254)<1 and not hit(s,w) and not hit(s,t),f'{n}: slip at x {s[0]:.0f}, y {s[1]:.0f}, {s[2]-s[0]:.0f} wide, {s[3]-s[1]:.0f} high, clear of the bar and the window'); await shot('place_'+n.replace(' ','_'))
         r=await E("(()=>{const e=Slip.open.el; return {small:[...e.querySelectorAll('.rn,.rv b,.rt span,.rx')].filter(x=>parseFloat(getComputedStyle(x).fontSize)<13).length,num:parseFloat(getComputedStyle(e.querySelector('.rv b')).fontSize),cut:[...e.querySelectorAll('.rv')].filter(x=>x.scrollWidth>x.clientWidth+1).length}})()"); ok(r['small']==0 and r['num']==20 and r['cut']==0,f'letters: none under 13 px, new numbers {r["num"]} px, no number cut'); await E("PeaceUI.closeDeal();Slip.clear()")
+
+    if want('place'):
+        # a tap on the map opens the card of the hex, and the slip moves beside it, under the finger: the same tap must not open the slip's page
+        await new('TUR',40); await E("Slip.clear();UI.close();hideCard();centerOn(M.countries[G.player].cap,1.2*View.dpr);dirtyMap=true;wake()"); await W(300); await E(big); await W(700); await tap(*scr(420,150)); await W(500)
+        ok(await E("document.getElementById('card').classList.contains('show')&&!UI.tab&&!!Slip.open"),'a tap on the map where the slip will be: the card opens, the slip stays, no page'); await E("Slip.clear();hideCard()")
 
     if want('taps'):
         await new('TUR',40); await E("G.res.done=[];UI.open('military')"); await W(300); n0=await E("G.cs[G.player].queue.length")

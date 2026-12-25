@@ -103,12 +103,12 @@ input[type=range]{accent-color:var(--acc)}
 #mkey{position:fixed;right:calc(var(--sr) + 6px);bottom:calc(var(--sb) + 6px);width:214px;background:#0f161eee;border:1px solid var(--line);border-radius:12px;padding:7px 11px 8px;z-index:4;display:none;pointer-events:none}#mkey.on{display:block}#mkey h4{margin:0 0 3px;font:700 14px/1.1 var(--head);letter-spacing:.05em;text-transform:uppercase;color:var(--acc)}#mkey div{display:grid;grid-template-columns:1fr 1.25fr;grid-auto-flow:column;grid-template-rows:repeat(5,19px)}#mkey span{display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}#mkey i{width:14px;height:12px;border-radius:3px;border:1px solid #ffffff59;flex:none}
 body:has(#panel.open) #mkey,body:has(#deal.on) #mkey,body:has(#key.on) #mkey,body:has(#pvbar.on) #mkey{display:none}
 #mode span{font:600 14px/1 var(--head);letter-spacing:.04em;text-transform:uppercase}
-#modes{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 50px);display:none;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px;z-index:7;box-shadow:0 8px 24px #000a;max-height:calc(100% - 110px);overflow-y:auto}
+#modes{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 50px);display:none;flex-direction:column;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:4px;z-index:13;box-shadow:0 8px 24px #000a;max-height:calc(100% - 110px);overflow-y:auto}
 #modes.show{display:flex}
 #modes button{background:transparent;text-align:left;min-height:32px;font:600 14px/1 var(--head);letter-spacing:.04em;text-transform:uppercase}
 #modes button.on{background:var(--acc);color:var(--accInk)}#modes [data-sg]{min-height:44px;color:var(--mute)}
 /* selection card */
-#card{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 52px);width:min(320px,calc(44 * var(--vw)));max-height:max(84px,calc(100% - var(--st) - var(--sb) - 100px - var(--rh,0px)));background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px #000a;padding:10px 12px;display:none;z-index:5;overflow-y:auto;touch-action:pan-y}
+#card{position:fixed;left:calc(var(--sl) + 6px);bottom:calc(var(--sb) + 52px);width:min(320px,calc(44 * var(--vw)));max-height:calc(100% - var(--st) - var(--sb) - 100px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 26px #000a;padding:10px 12px;display:none;z-index:5;overflow-y:auto;touch-action:pan-y}
 #card.show{display:block}
 #card h4{margin:0 0 2px;font:700 17px/1.1 var(--head);letter-spacing:.03em;display:flex;gap:8px;align-items:center}
 #card h4{padding-right:34px}#card .x{position:absolute;top:6px;right:6px;width:32px;height:32px;min-height:32px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#ffffff12;color:#c9d1da}
@@ -135,7 +135,7 @@ body:has(#panel.open) #mkey,body:has(#deal.on) #mkey,body:has(#key.on) #mkey,bod
 .rx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font-size:13px;line-height:1.35;color:#c4ced8}.rm{font-size:13px;line-height:18px;color:#97a1ad}
 .rb{position:absolute;left:0;right:0;bottom:0;height:2px;background:var(--acc);transform-origin:0 50%}
 .rc.fold{padding:4px 11px;height:28px;display:flex;opacity:.94}.rc.fold .rh{flex:1;min-height:0;min-width:0}.rc.fold .rh>b{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc.fold .rv b{font-size:15px}.rc.live{border:1.5px dashed #cfd8e2;animation:none;pointer-events:none}
-body:has(#card.show):has(.rc:not(.fold)) .rc.fold,body:has(#guide.on):has(#panel.open) .rc.fold{display:none}html.draw .rs,html.draw .toast{pointer-events:none!important}html.draw .rs{opacity:.5}body:has(#card.show) .rc .rx{-webkit-line-clamp:1}body:has(#card.show) .rc .rt~.rt~.rx{display:none}body:has(#card.show) .rc .rh>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:has(#card.show):has(#panel.open) #card{max-height:max(84px,calc(100% - var(--st) - var(--sb) - 100px - var(--rh,0px)))}body:has(#card.show):has(#panel.open):has(.rc:not(.fold)) .rc.fold,body:has(#guide.on):has(#panel.open) .rc.fold{display:none}html.draw .rs,html.draw .toast{pointer-events:none!important}html.draw .rs{opacity:.5}body:has(#card.show):has(#panel.open) .rc .rx{-webkit-line-clamp:1}body:has(#card.show):has(#panel.open) .rc .rt~.rt~.rx{display:none}body:has(#card.show):has(#panel.open) .rc .rh>b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #stats .lit,#stats .lit span{color:#ffd98a!important}#tabs .dot{position:relative}#tabs .dot::after{content:"";position:absolute;right:3px;top:4px;width:7px;height:7px;border-radius:50%;background:#ffd166}
 .jr{display:block}.jr .rh>b{font-size:15px}.jr .rr{height:22px}.jr .rv b{font-size:17px}.jr .rv i{font-size:15px}.jr .rr .rn{font-size:13px}.row .rr{height:22px}.row .rv b{font-size:17px}
 /* sliders: a knob of 26 px, 44 px high to touch */
@@ -147,8 +147,9 @@ body:has(#card.show):has(.rc:not(.fold)) .rc.fold,body:has(#guide.on):has(#panel
 .rs.save{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer}.rs.save svg{width:20px;height:20px;flex:none;color:#ff8a4c}
 /* messages and operations */
 #toasts{position:fixed;top:calc(var(--st) + 46px + var(--rh,0px));left:calc(var(--sl) + 6px);display:flex;flex-direction:column;gap:5px;align-items:stretch;z-index:8;pointer-events:none;width:254px}
-/* beside the card of a hex or of brigades, not on it */
-body:has(#card.show):not(:has(#panel.open)):not(:has(#deal.on)) #toasts{left:calc(var(--sl) + 14px + min(320px,calc(44 * var(--vw))));top:calc(var(--st) + 46px + var(--th,0px))}
+/* beside the card of a hex or of brigades, not on it: so the card keeps its height and its buttons their place */
+body:has(#card.show):not(:has(#panel.open)):not(:has(#deal.on)):not(:has(#modal.show)) :is(#res,#toasts){left:calc(var(--sl) + 14px + min(320px,calc(44 * var(--vw))));top:calc(var(--st) + 46px + var(--th,0px))}
+body:has(#card.show):not(:has(#panel.open)):not(:has(#deal.on)):not(:has(#modal.show)) #toasts{top:calc(var(--st) + 46px + var(--th,0px) + var(--rh,0px))}
 .toast{background:#141b23f5;border:1px solid var(--line);border-left:4px solid var(--mute);border-radius:9px;padding:6px 11px;box-shadow:0 6px 18px #0008;font-size:13px;line-height:1.35;pointer-events:none;animation:tin .2s ease;transition:opacity .3s}
 .toast.go{pointer-events:auto}.toast.fold{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px 11px}
 /* beside an open decision card */

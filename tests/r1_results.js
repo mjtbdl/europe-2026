@@ -85,7 +85,8 @@ const region = re => M.regions.findIndex(r => re.test(r.n)), dist = h => M.distr
     for (const m of s.matchAll(/relations with ([A-Z][^;.,]*?) ([+−]\d+)/g)) { const c = Array.from({ length: NC() }, (_, i) => i).find(i => cname(i) === m[1]); if (c != null) add('relations ' + m[1], num(m[2]), b._rel[c] - a._rel[c], 0.01); }
     for (const m of s.matchAll(/relations with democracies ([+−]\d+)/gi)) { const d = b._rel.map((v, c) => [c, v - a._rel[c]]).filter(x => x[0] !== G.player && G.pol[x[0]] && G.pol[x[0]].gov === 'dem').map(x => x[1]); add('democracies', num(m[1]), d.sort((x, y) => x - y)[d.length >> 1], 0.01); }
     for (const m of s.matchAll(/unrest in [^;.]*? ([+−]\d+) for a year/gi)) { const x = rows.find(r => r.k === 'unrest' && /target/.test(r.n)); add('unrest target', num(m[1]), x ? x.to - x.from : 0, x && x.to < 5 ? 8 : 1.5); }
-    for (const m of s.matchAll(/(\d+) research points/gi)) { const x = rows.find(r => /Research points/.test(r.n || '')); add('points', +m[1], x ? x.to - x.from : 0, 0.01); }
+    for (const m of s.matchAll(/(\d+) research points/gi)) add('points', +m[1], b.rp - a.rp, 0.01);
+    for (const m of s.matchAll(/governing parties ([+−][\d.]+) points/gi)) add('governing parties', num(m[1]), b.govs - a.govs, 0.06);
     for (const m of s.matchAll(/equipment \+(\d+)%(?! for)/gi)) add('equipment', +m[1], (b.equip - a.equip) * 100, 0.6); return o; };
   const ready = (P, id) => { E2ready(P); G.so[P].grp = G.so[P].grp.map(() => 0); G.so[P].stab = 50; G.pol[P].legit = 50; G.so[P].warSup = 50; G.dip.tension = 40; G.ec[P].infl = 10; G.ec[P].unemp = 11; for (let c = 0; c < NC(); c++) if (c !== P && Math.abs(Pol.rel(P, c)) > 70) Pol.setBase(P, c, Math.sign(Pol.rel(P, c)) * 70); for (const c of enemiesOf(P)) G.so[c].stab = 30; if (id === 'protest') G.so[P].grp[2] = -30; };
   const tried = ['TUR', 'DEU', 'GBR', 'ESP', 'POL', 'GRC', 'SRB', 'MDA', 'UKR', 'ROU', 'ITA', 'EST', 'ARM', 'AZE'];

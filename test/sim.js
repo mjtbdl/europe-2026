@@ -89,7 +89,7 @@ function tickDay() {
     else {
       u.sup -= typeOf(u).sup * 0.7;
       if (u.sup <= 0) {
-        if (!u.out && u.c === G.player) { const t = `${TYPES[u.t].n} brigade cut off ${atPlace(u.h)}`; UI.notify(t, 'bad', u.h); logMsg(t, 'bad', u.h); UI.autoPause('encircled'); }
+        if (!u.out && u.c === G.player) { const t = `${TYPES[u.t].n} brigade cut off ${atPlace(u.h)}`; logMsg(t, 'bad', u.h); Gone.add('cut', t, u.h, true, u); }
         u.out = (u.out || 0) + 1; u.sup = 0;
       }
     }
@@ -246,7 +246,7 @@ function tickDay() {
   // ---- countries: size, and those that lost their last land
   if (typeof Nation !== 'undefined') Nation.daily();
   if (typeof Pass !== 'undefined') Pass.daily();
-  Drill.daily(); Week.daily(); News.daily();
+  Drill.daily(); Gone.daily(); Week.daily(); News.daily();
   rebuildIndex();
 }
 
@@ -280,7 +280,7 @@ function countLost(c, foe, hunger) {
 // too few men left: the brigade is gone, by hunger or worn away in battle
 function fadedOut(u) {
   const foe = foeAround(u), hunger = u.out > 14, t = `${TYPES[u.t].n} brigade ${hunger ? 'starved' : 'destroyed'} ${atPlace(u.h)}`; countLost(u.c, foe, hunger);
-  if (u.c === G.player) UI.notify(t, 'bad', u.h);
+  if (u.c === G.player) Gone.add('lost', t, u.h);
   if (u.c === G.player || (hunger && foe === G.player)) logMsg(u.c === G.player ? t : `${cname(u.c)} ${t[0].toLowerCase()}${t.slice(1)}`, u.c === G.player ? 'bad' : 'good', u.h);
 }
 // a city is surrounded, or its stores run low: for our cities and for those we surround. was: [days, surrounded] before today
@@ -289,7 +289,7 @@ function storesNews(c, h, ring, was, days) {
   const fresh = !was || !was[1], low = was && was[0] > 10 && days <= 10; if (!fresh && !low) return false;
   const key = (low ? 'stolow:' : 'sto:') + h; if (Ops.cool(key)) return true; Ops.setCool(key, 30);
   const n = Math.ceil(days), t = low ? `${hexName(h)} has stores for ${n} more day${n > 1 ? 's' : ''}` : `${hexName(h)} is surrounded: stores for ${n} days`;
-  UI.notify(t, ours ? 'bad' : 'good', h); logMsg(t, ours ? 'bad' : 'good', h); return true;
+  UI.notify(t, ours ? 'bad' : 'good', h, null, { ok: () => G.ctrl[h] === c && stores(h) >= 0 }); logMsg(t, ours ? 'bad' : 'good', h); return true;
 }
 function trainSpeed(ci) { return 1 + (G.ec ? techFx(ci, 'train') + 0.33 * planRamp(ci, 'military') : 0) + (G.boost && G.boost[ci] && G.boost[ci].train > G.day ? 0.25 : 0); }
 function trainingSlots(ci) { return 1 + Math.round(Math.sqrt(M.countries[ci].pop / 1e6) / 2); }
@@ -484,7 +484,7 @@ function brigadeLost(u, from, att, how) {
   countLost(u.c, foe);
   const T = TYPES[u.t].n.toLowerCase(), txt = LOSTHOW[how];
   if (u.c === G.player || foe === G.player || (Pol.allied(G.player, u.c) && enemiesOf(u.c).some(e => atWar(G.player, e)))) logMsg(`${cname(u.c)} ${T} brigade ${txt} ${atPlace(from)}`, u.c === G.player ? 'bad' : (foe === G.player ? 'good' : 'info'), from);
-  if (u.c === G.player) { UI.notify(`${/^[aeiou]/.test(T) ? 'An' : 'A'} ${T} brigade was ${txt}`, 'bad', from); if (how === 'pocket' || how === 'trapped') UI.autoPause('encircled'); }
+  if (u.c === G.player) Gone.add('lost', `${/^[aeiou]/.test(T) ? 'An' : 'A'} ${T} brigade was ${txt}`, from, how === 'pocket' || how === 'trapped');
   return men;
 }
 // a brigade beaten again within four days is destroyed with this chance. R: the odds of the attack
@@ -546,7 +546,7 @@ function retreatOrSurrender(u, from, att, R = 1) {
 function breakOut(u, from, out) {
   const lost = u.men * 0.4; u.men -= lost; G.cs[u.c].cas += lost;
   moveUnit(u, out); u.org = 1; u.ord = null; u.path = null; u.ent = 0; u.landing = false; u.ret = G.day;
-  if (u.c === G.player) { const t = `${TYPES[u.t].n} brigade broke out of encirclement ${atPlace(from)}: ${Math.round(lost)} men lost`; UI.notify(t, 'bad', out); logMsg(t, 'bad', out); }
+  if (u.c === G.player) { const t = `${TYPES[u.t].n} brigade broke out of encirclement ${atPlace(from)}: ${Math.round(lost)} men lost`; logMsg(t, 'bad', out); Gone.add('out', t, out); }
   return lost;
 }
 function breakout(u, from, needSup) {

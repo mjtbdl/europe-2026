@@ -73,16 +73,18 @@ async def play(p):
         # BUG-59
         await new('TUR',40); C="cidx('BGR')"
         cases=[('improve','G.dip.improve.filter(x=>x.a===G.player).length',1),('trade',f"Ops.mine(o=>o.k==='envoy'&&o.t==={C}).length",1),('guarantee',f"G.dip.guar.filter(x=>x[0]===G.player&&x[1]==={C}).length",1),('aid',f"G.dip.aid.filter(x=>x.f===G.player&&x.t==={C}).length",1),('sanction',f"Ops.mine(o=>o.k==='sanc').length",1),('insult',f"Ops.mine(o=>o.k==='retort').length",1)]
-        await E(f"G.dip.improve=G.dip.improve.filter(x=>x.a!==G.player); G.dip.trade=G.dip.trade.filter(x=>!(x.includes(G.player)&&x.includes({C}))); G.dip.aid=G.dip.aid.filter(x=>x.f!==G.player); G.dip.guar=G.dip.guar.filter(x=>x[0]!==G.player); G.ops=G.ops.filter(o=>o.c!==G.player)")
+        await E(f"G.dip.improve=G.dip.improve.filter(x=>x.a!==G.player); G.dip.trade=G.dip.trade.filter(x=>!(x.includes(G.player)&&x.includes({C}))); G.dip.aid=G.dip.aid.filter(x=>x.f!==G.player); G.dip.guar=G.dip.guar.filter(x=>x[0]!==G.player); G.ops=G.ops.filter(o=>o.c!==G.player); Pol.setBase(G.player,{C},40)")
         for a,q,n in cases:
             await E(f"UI.cdTab='{'Pressure' if a in('sanction','insult') else 'Diplomacy'}'; countryDialog({C})"); await W(460); ops0=await E("Ops.mine().length+G.dip.improve.length+G.dip.guar.length+G.dip.aid.length"); y0=(await mid(f'#mbox [data-a={a}]')); await E("s=>{window.__top=e=>{const r=e.getBoundingClientRect();return ROT.on?r.right:r.top}; window.__y=__top(document.querySelector(s))}",f'#mbox [data-a={a}]')
             await dbl(f'#mbox [data-a={a}]',.18); d=await E("s=>{const e=document.querySelector(s); if(!e) return null; return Math.abs(__top(e)-__y)}",f'#mbox [data-a={a}]')
             v=await E(q); ops1=await E("Ops.mine().length+G.dip.improve.length+G.dip.guar.length+G.dip.aid.length"); ok(v==n and ops1-ops0<=1,f'double tap on {a}: {v} time(s), {ops1-ops0} new thing(s) running'); ok(d is not None and d<=3,f'   and its row stays in its place (moved {d} px)')
             if a=='trade': await shot('double_trade')
         await E("UI.closeDialog()"); await W(300)
-        for tab,sel,q in [('military','[data-act=train]','G.cs[G.player].queue.length'),('economy','[data-act=merc]',"Ops.mine(o=>o.k==='merc').length"),('society','[data-act=ohal]',"G.so[G.player].ohal?1:0")]:
+        for tab,sel,q in [('military','[data-act=train]','G.cs[G.player].queue.length'),('economy','[data-act=merc]',"Ops.mine(o=>o.k==='merc').length")]:
             await E(CLEAR+f"UI.close(); UI.open('{tab}')"); await W(450); a=await E(q); await dbl('#pbody '+sel,.18); z=await E(q); ok(z-a==1,f'double tap on {sel}: {z-a} time(s)')
-        await E("UI.close(); UI.open('military')"); await W(450); a=await E('G.cs[G.player].queue.length'); await dbl('#pbody [data-act=train]',.6); z=await E('G.cs[G.player].queue.length'); ok(z-a==2,f'two taps on Train 0.6 s apart: {z-a} brigades')
+        # an emergency asks first: a double tap opens the question and answers nothing
+        await E(CLEAR+"UI.close(); UI.open('society')"); await W(450); await dbl('#pbody [data-act=ohal]',.18); await W(500); t=await E("document.getElementById('mbox').innerText"); ok(await E("!G.so[G.player].ohal&&document.getElementById('modal').classList.contains('show')") and 'Price: legitimacy' in t,'double tap on the emergency: the question, with its price'); await tap(*await mid('#mbox #yes')); await W(300); ok(await E("G.so[G.player].ohal>0"),'   and yes declares it')
+        await E(CLEAR+"UI.close(); UI.open('military')"); await W(450); a=await E('G.cs[G.player].queue.length'); await dbl('#pbody [data-act=train]',.6); z=await E('G.cs[G.player].queue.length'); ok(z-a==2,f'two taps on Train 0.6 s apart: {z-a} brigades')
         # the tap after closing a window does not reach the map
         await E("UI.close(); R.selHex=-1; hideCard(); UI.cdTab='Diplomacy'; countryDialog("+C+")"); await W(460); q=await mid('#mbox .mx'); await tap(*q); await asyncio.sleep(.15); await tap(*q); await W(400); ok(await E("!UI.tab&&!document.getElementById('modal').classList.contains('show')&&R.selHex<0"),'a double tap on the closing cross only closes'); await E(CLEAR)
 

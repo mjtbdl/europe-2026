@@ -95,7 +95,21 @@ Object.assign(Pol, {
   claimRows(cl, a, b = this.claimLook(cl)) { return [{ k: 'rel:' + cl.t, from: a.r, to: b.r }, { k: 'tension', from: a.t, to: b.t }, { k: 'unrest', n: 'Unrest there', from: a.u, to: b.u, g: 1 }, { k: 'cul', n: 'Votes for us there', from: a.v, to: b.v, g: 1 }].filter(x => Res.shows(x)); },
   claimReport(cl, was, left) {
     const n = cl.step, cb = n === 5 && G.dip.cb.find(x => x.c === cl.c && x.t === cl.t && x.dist === cl.dist), T = (n, from, to, g = 1) => ({ k: 't', n, from, to, g }), next = this.claimWhen(cl, left);
-    Res.done(`Claim on ${claimName(cl)}: ${LADDER[n - 1].n.toLowerCase()}`, null, null, 't', { c: cl.t, h: claimHexes(cl)[0], l: [cb ? T('Reason for war', 'no', 'yes') : T('Step', n, `${claimStep(cl)} of 5`), ...this.claimRows(cl, was)], w: next ? [{ t: next.text, l: [T('Step', n + 1, n === 4 ? 'reason for war' : `${n + 2} of 5`, 0)] }] : null, note: cb ? `It holds until ${dateStr(cb.until)}.` : n === 4 ? 'Choose the next step in Diplomacy: a referendum, a breakaway or an intervention.' : null });
+    Res.done(`Claim on ${claimName(cl)}: ${LADDER[n - 1].n.toLowerCase()}`, null, null, 't', { c: cl.t, h: claimHexes(cl)[0], l: [cb ? T('Reason for war', 'no', 'yes') : T('Step', n, `${claimStep(cl)} of 5`), ...this.claimRows(cl, was)], w: next ? [{ t: next.text, l: [T('Step', n + 1, n === 4 ? 'reason for war' : `${n + 2} of 5`, 0)] }] : null, note: cb ? `It holds until ${dateStr(cb.until)}.` : null });
+    if (n === 4) this.claimCard(cl);
+  },
+  // four steps are done: the way on is a decision, so the clock stops
+  claimCard(cl) {
+    const n = claimName(cl), v = Math.round(claimVote(cl)), path = cl.path, hs = claimHexes(cl), u = Math.round(hs.reduce((s, h) => s + G.unrest[h], 0) / (hs.length || 1)); cl.path = 'war'; const w = this.claimWhen(cl); cl.path = path;
+    UI.eventCard({ kind: 'politics', title: `Our claim on ${n} is ripe`, hex: hs[0] ?? -1, text: `Four of five steps are done, and ${cname(cl.t)} knows it. How do we go on? As long as we wait, new rights for our people there can set the claim back.`,
+      options: [{ label: 'Demand a referendum', effect: `They answer in 20 days. A vote now: about ${v}% for joining us. If they refuse, we have a reason for war.`, fn: () => this.claimPath(cl, 'vote') },
+        { label: 'Back a breakaway', effect: `They act in 60 days. It works best where unrest is high (now ${u}).`, fn: () => this.claimPath(cl, 'break') },
+        { label: 'Prepare to intervene', effect: `A reason for war ${w ? w.text : 'later'}. New rights there can still set it back.`, fn: () => this.claimPath(cl, 'war') },
+        { label: 'Decide later', effect: 'The three ways stay open in Diplomacy.', fn: () => { } }] });
+  },
+  claimPath(cl, how) {
+    if (!G.dip.claims.includes(cl) || cl.step !== 4 || Ops.find(o => ['askvote', 'vote2', 'breakaway'].includes(o.k) && o.cl === cl.id)) return; cl.path = how;
+    if (how === 'vote') Ops.start({ k: 'askvote', c: cl.c, t: cl.t, cl: cl.id, days: 20 }); else if (how === 'break') Ops.start({ k: 'breakaway', c: cl.c, t: cl.t, cl: cl.id, days: 60 }); else cl.prog = 0;
   },
   // hold a referendum in land we occupy (during or after a war)
   referendum(cl) {

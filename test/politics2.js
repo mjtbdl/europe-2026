@@ -92,7 +92,7 @@ const Parties = {
   },
   canAct(c, k) {
     const A = FAMACT[k]; if (!A || A.f !== Pol.fam(c)) return { ok: false, why: 'Only a government of this family can do this' };
-    const cd = Ops.cool(`fam:${k}:${c}`); if (cd) return { ok: false, why: `Possible again in ${cd} days` };
+    const cd = Ops.cool(`fam:${k}:${c}`); if (cd) return { ok: false, why: `Possible again in ${daysTxt(cd)}` };
     if (G.pol[c].gov === 'aut' && !['rally', 'defence', 'order', 'nation', 'prices'].includes(k)) return { ok: false, why: 'Not under this regime' };
     return { ok: true };
   },
@@ -114,7 +114,7 @@ const Parties = {
         }
         Pol.normalise(c);
         // backing from abroad, as long as it is paid
-        for (const b of G.backing) if (b.t === c && b.until > G.day) { const x = p.parties.find(y => y.n === b.p), v = this.help(b.c, c); if (x) { this.lift(p, x, v); if (b.c === P) Res.give('back:' + c, v); } }
+        for (const b of G.backing) if (b.t === c && b.until >= G.day) { const x = p.parties.find(y => y.n === b.p), v = this.help(b.c, c); if (x) { this.lift(p, x, v); if (b.c === P) Res.give('back:' + c, v); } }
         if (!p.parties.some(x => x.rad) || rnd() < 0.002) this.maybeNewRadical(c);
       }
       // leader traits
@@ -133,9 +133,9 @@ const Parties = {
         for (const t of Pol.neighbours(c)) { if (t >= NC() || !G.pol[t] || G.pol[t].gov === 'aut' || Pol.fam(t) === f || G.backing.some(b => b.t === t)) continue; const x = G.pol[t].parties.find(y => y.f === f && !y.g && y.n !== 'Others'); if (x && Pol.rel(c, t) < 10) { this.back(c, t, x.n); break; } }
       }
     }
-    for (const b of G.backing) if (b.c === P && b.until <= G.day) this.backEnd(b);
+    for (const b of G.backing) if (b.until >= G.day && G.pol[b.t] && G.ec[b.c]) { const v = G.ec[b.c].gdp * 0.0002, r = b.c === P && Res.find('back:' + b.t); G.ec[b.c].debt += v; if (r) r.paid = (r.paid || 0) + v; const x = G.pol[b.t].parties.find(y => y.n === b.p); if (x && !x.g) Pol.addRel(b.c, b.t, -1); }
+    for (const b of G.backing) if (b.c === P && b.until <= G.day) this.backEnd(b);   // on the day of the last payment
     G.backing = G.backing.filter(b => b.until > G.day && G.pol[b.t] && G.ec[b.c]);
-    for (const b of G.backing) { const v = G.ec[b.c].gdp * 0.0002, r = b.c === P && Res.find('back:' + b.t); G.ec[b.c].debt += v; if (r) r.paid = (r.paid || 0) + v; const x = G.pol[b.t].parties.find(y => y.n === b.p); if (x && !x.g) Pol.addRel(b.c, b.t, -1); }
     this.electionWarning();
   },
   crisis(c) {
@@ -157,11 +157,13 @@ const Parties = {
   },
   // v points more for one party, the others give them. Adding v and sharing out again would bring less than the text says: 1 point only 0.6 for a party with 35%
   lift(p, x, v) { const sum = p.parties.reduce((a, y) => a + y.s, 0) || 1, s = x.s * 100 / sum, to = Math.max(0.5, Math.min(95, s + v)), f = (100 - to) / Math.max(1e-6, 100 - s); for (const y of p.parties) y.s = y === x ? to : y.s * 100 / sum * f; },
+  DAY: 21, PAY: 6,   // the day of the month on which all this happens; payments to a party abroad
+  payDay(n) { const t = dateOf(G.day); return Math.round((Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + n - (t.getUTCDate() < this.DAY ? 1 : 0), this.DAY) - Date.UTC(START.y, START.m, START.d)) / 864e5); },   // the n-th one from today
   help(c, t) { return 1.1 * (1 + Pol.influence(c, t) / 100); },   // points a month that our money brings a party there
   // the report of a party that we fund abroad
   backEnd(b) {
     const x = Res.find('back:' + b.t), p = G.pol[b.t], y = p && p.parties.find(z => z.n === b.p); if (!x) { if (y) logMsg(`Our money for ${b.p} in ${cname(b.t)} has ended after six months: it stands at ${y.s.toFixed(1)}%`, 'info', M.countries[b.t].cap); return; } if (!y) return Slow.close(x.key, { note: 'The party does not exist any more.', bad: true });
-    Slow.close(x.key, { to: y.s, l: [{ k: 't', n: 'In government', from: !x.g === !y.g ? '' : x.g ? 'yes' : 'no', to: y.g ? 'yes' : 'no', g: y.g ? 1 : 0 }, { k: 't', n: 'Paid in all', from: '', to: money(x.paid || 0), g: 0 }], first: 'After six months.', why: () => 'their own politics' });
+    Slow.close(x.key, { to: y.s, l: [{ k: 't', n: 'In government', from: !x.g === !y.g ? '' : x.g ? 'yes' : 'no', to: y.g ? 'yes' : 'no', g: y.g ? 1 : 0 }, { k: 't', n: 'Paid in all', from: '', to: money(x.paid || 0), g: 0 }], first: 'After six payments.', why: () => 'their own politics' });
   },
   // our own campaign: one point a month for six months. The day of the start is seen here, the button only makes the entry
   CAMP: 1,
@@ -172,8 +174,8 @@ const Parties = {
   campaignEnd(c, x) { const y = G.pol[c].parties.find(z => z.n === x.p); if (!y) return Slow.drop('camp'); const d = G.so[c].stab - x.st.s, last = G.pol[c].last; Slow.close('camp', { to: y.s, first: x.pre ? '' : 'After six months.', why: rest => (last && last.d > x.s ? 'the vote' : y.g && d * rest > 0 && Math.abs(d) >= 3 ? `${d > 0 ? 'more' : 'less'} stability` : 'the mood of the groups') }); },
   back(c, t, party) {
     if (G.backing.some(b => b.c === c && b.t === t)) return false;
-    G.backing.push({ c, t, p: party, until: G.day + 180 });
-    const x = G.pol[t].parties.find(y => y.n === party); if (x && c === G.player) Slow.open('back:' + t, `Money for ${party}`, { sh: `${party}, ${cname(t)}`, main: 'party', n: party, from: x.s, exp: Math.min(95, x.s + 6 * this.help(c, t)), g: x.g, c: t, h: M.countries[t].cap, until: G.day + 180 });
+    const until = this.payDay(this.PAY); G.backing.push({ c, t, p: party, until });
+    const x = G.pol[t].parties.find(y => y.n === party); if (x && c === G.player) Slow.open('back:' + t, `Money for ${party}`, { sh: `${party}, ${cname(t)}`, main: 'party', n: party, from: x.s, exp: Math.min(95, x.s + this.PAY * this.help(c, t)), g: x.g, c: t, h: M.countries[t].cap, until });
     if (x && !x.g) Pol.addRel(c, t, -8);
     if (c !== G.player && (t === G.player || Pol.neighbours(G.player).includes(t))) logMsg(`${cname(c)} openly funds ${party} in ${cname(t)}`, t === G.player ? 'bad' : 'info');
     if (t === G.player) UI.notify(`${cname(c)} openly funds ${party} in our country`, 'bad');
@@ -290,7 +292,7 @@ const LETDOWN = 1.5;   // points that a party loses at the vote for each of its 
     const p = G.pol[c], k = p && p.campaign; pm(c); if (!k || !G.pol[c]) return;
     const x = p.parties[k.p]; if (x && k.left > 0) { Parties.lift(p, x, Parties.CAMP); if (c === G.player) Res.give('camp', Parties.CAMP); } p.campaign = --k.left > 0 ? k : null;
   };
-  onDay(21, () => { if (G.pol) Parties.monthly(); });
+  onDay(Parties.DAY, () => { if (G.pol) Parties.monthly(); });
 })();
 
 /* ---------------------------------------------------------------- goals from the government, the groups and the situation */

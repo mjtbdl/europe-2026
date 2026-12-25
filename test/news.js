@@ -12,6 +12,7 @@ const NEWS = {
 };
 const News = {
   DAYS: 30, CARDS: 1, MSGS: 4, REST: 10,   // in any 30 days about others: one card and four messages. No card about others in the ten days after another card
+  BIG: ['city', 'capital'],                // these go before all other messages and are never dropped
   NEED: [0, 0, 2.5, 3.5],                  // how big news must be for the first, second, third and fourth message, so that there is room left when a war breaks out
   load() { if (!G.news || !G.news.m) G.news = { m: [], c: [], q: [], n: 0 }; },   // m, c: days of the last messages and cards; q: what happened today; n: lines about others that went only to the Journal
   /* kind: see NEWS. countries: everybody it is about. text: one line, who did what and why. hex: the place, for "Show"
@@ -20,7 +21,7 @@ const News = {
      About us it is shown at once. About others the day is collected first, then the biggest comes first (daily) */
   tell(kind, countries, text, hex = -1, o = {}) {
     const N = NEWS[kind], how = this.how(countries), col = o.k || 'info'; if (o.log !== false) logMsg(text, col, hex);
-    if (how === 'ours') { if (!o.quiet) { if (o.card) this.card(o.card, text, hex, col); else UI.notify(text, col, hex); } return how; }
+    if (how === 'ours') { if (!o.quiet) { if (o.card) this.card(o.card, text, hex, col); else UI.notify(text, col, hex, null, { big: this.BIG.includes(kind) }); } return how; }
     const lv = kind === 'election' && enemiesOf(G.player).length ? 'log' : o.to || N[how]; if (lv === 'log')   // votes abroad do not come between us and our war
       { G.news.n++; return how; }
     G.news.q.push({ s: (o.s ?? N.s) + (how === 'near' ? 0.5 : 0), lv, t: text, h: hex, k: col, card: o.card }); return how;
@@ -59,7 +60,20 @@ const Fallen = {
     if (!N.fall || G.day - (N.fell ?? -99) < this.REST) return; const [, k, h] = N.fall, by = G.ctrl[h]; N.fall = null; if (by === P || !atWar(P, by)) return; N.fell = G.day;
     const c = cname(by), p = M.placeAt.get(h), of = hs => `${lost(hs).length} of ${hs.length} hexes there are lost`, D = Peace.distHexes(M.district[h]).filter(x => G.owner[x] === P), R = ownHexes(P).filter(x => M.region[x] === M.region[h]);
     const t = k === 'city' ? `${c} takes ${p.n}, a city of ${fmtPop(G.pop[h] || p.p)} people` : k === 'region' ? `${c} holds ${Math.round(100 * lost(R).length / R.length)}% of ${M.regions[M.region[h]].n}: ${of(R)}` : `${c} enters ${hexName(h) === (M.districts[M.district[h]] || {}).n ? `${hexName(h)} district` : hexName(h)}: ${of(D)}`;
-    UI.notify(t, 'bad', h); if (k !== 'city' || p.p < 100000) logMsg(t, 'bad', h);
+    UI.notify(t, 'bad', h, null, { big: k === 'city', ok: () => G.ctrl[h] === by }); if (k !== 'city' || p.p < 100000) logMsg(t, 'bad', h);
+  },
+};
+
+// Brigades of ours that are destroyed, cut off or break out: one message a day for all of them. The clock stops for surrounded ones,
+// at most once in ten days. Each has its own line in the Journal already
+const Gone = {
+  REST: 10, today: [],   // [what: 'lost' | 'cut' | 'out', text, hex, surrounded, brigade]
+  add(k, t, h, round = false, u = null) { this.today.push([k, t, h, round, u]); },
+  daily() {
+    const l = this.today.splice(0), N = G.news; if (!l.length) return; const n = k => l.filter(x => x[0] === k).length, b = n('lost'), c = n('cut'), o = n('out');
+    const first = l.find(x => x[0] === 'cut') || l.find(x => x[3]) || l[0], h = first[2], B = v => `${v} brigade${v > 1 ? 's' : ''}`;   // the place to show: brigades that can still be saved
+    const t = l.length === 1 ? first[1] : `${[b && `${B(b)} destroyed`, c && `${b ? c : B(c)} cut off`, o && `${b || c ? o : B(o)} broke out`].filter(Boolean).join(', ')} ${atPlace(h)}${l.some(x => hexDist(x[2], h) > 3) ? ' and elsewhere' : ''}`;
+    if (l.some(x => x[3]) && !UI.paused && G.day - (N.stop ?? -99) >= this.REST) { N.stop = G.day; UI.autoPause('encircled', t, h); } else UI.notify(t, 'bad', h, null, { ok: () => l.some(x => x[0] !== 'cut') || l.some(x => G.units.includes(x[4]) && x[4].out) });
   },
 };
 
@@ -80,7 +94,7 @@ const Drill = {
     x.exp = x.from + x.part + q; if (q) return; if (!x.part) { G.res.run = G.res.run.filter(y => y !== x); return; }
     let upk = 0; for (const t in x.got) upk += TYPES[t].upk * x.got[t] * G.ec[P].upk;
     const kinds = Object.entries(x.got).map(([t, k]) => `${k} ${TYPES[t].n.toLowerCase()}`).join(', ');
-    Res.close('train', { to: n(), l: [repRow('New', '', kinds.length < 24 ? kinds : `${x.part} of ${Object.keys(x.got).length} kinds`, 1), repRow('Upkeep a year', '', '+' + money(upk))] });
+    Res.close('train', { to: n(), l: [repRow('New', '', kinds.length < 24 ? kinds : `${x.part}, ${Object.keys(x.got).length} kinds`, 1), repRow('Upkeep a year', '', '+' + money(upk))] });
   },
   ready(t, h) { this.today.push([t, h]); const x = Res.find('train'); if (x) { x.got[t] = (x.got[t] || 0) + 1; x.h = h; Res.give('train', 1); } },
 };
@@ -142,7 +156,7 @@ const Week = {
     // the slip holds three lines, about 120 letters: what does not fit stays out, the first army never
     const own = a ? `${a.name}: ${z ? `${s(z[0], 'won')}, ${z[1]} failed. It ` : 'it '}${this.next(a)}.` : `${s(y.a[0], 'won')}, ${y.a[1]} failed.`; let note = gone + beaten ? `Brigades lost: we ${gone}, they ${beaten}. ${own}` : own;
     for (const t of [y.a[2] + y.a[3] ? `Attacks on us: ${y.a[2]} won, ${y.a[3]} failed.` : '', arms.length > 1 ? `${arms.length - 1} more arm${arms.length > 2 ? 'ies' : 'y'}.` : '']) if (t && note.length + t.length < 120) note += ' ' + t;
-    Res.done(foes.length > 1 ? 'Our wars, this week' : `War with ${cname(f)}, this week`, null, null, 't', { l, note, c: f, go: ['diplomacy', 'Your wars'], week: 1, big: big || undefined, calm: !y.won && !y.lost && we + they < this.SMALL || undefined });   // big: a city changed hands or an enemy is new, the screen opens it by itself. calm: no land and hardly any men lost
+    Res.done(foes.length > 1 ? 'Our wars, this week' : `War with ${cname(f)}, this week`, null, null, 't', { l, note, c: f, go: ['diplomacy', 'Your wars'], week: 1, big: big || undefined, calm: !y.won && !y.lost && we + they < this.SMALL || undefined, city: y.city, men: Math.round(we + they) || undefined });   // big: a city changed hands or an enemy is new, the screen opens it by itself. calm: no land and hardly any men lost
     let k = 0; G.res.done = G.res.done.filter(r => !r.week || ++k <= this.KEEP);
   },
 };

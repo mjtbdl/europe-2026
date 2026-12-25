@@ -258,6 +258,7 @@ const Pol = {
     const mine = enemiesOf(P).filter(x => !['rebel', 'civil'].includes(M.countries[x].kind)); if (mine.length) out.push(`${L.length === 1 ? `${cname(L[0])} does` : 'They do'} not have to join our war with ${cname(mine[0])}. The pact counts for the next attack on us`);
     return out.length ? out.slice(0, 2).join('. ') + '.' : '';
   },
+  ours: t => t.replace(/^its /, 'our ').replace(/^it helps/, 'we help').replace(/^it wants/, 'we want'),   // a reason for war of ours: "our claim on Kardzhali"
   declare(a, b, opts = {}) {
     const n0 = G.dip.sanc.filter(s => s[1] === a).length;
     const cb = this.hasCB(a, b), why = this.warWhy(a, b, cb), us = a === G.player || b === G.player;
@@ -298,7 +299,7 @@ const Pol = {
     }
     if (join.length) { const n = join.length > 1, B = b === G.player ? 'us' : cname(b), all = v => join.every(x => x[1] === v); this.joined(join.map(x => x[0]), a, all(true) ? `${n ? 'their alliances' : 'its alliance'} with ${B}` : all(false) ? `${n ? 'their guarantees' : 'its guarantee'} for ${B}` : `their promises to ${B}`, b); }
     // what our own war costs us abroad. The price in output (sanctions, tourism, trade) the screen finds itself (Act.sum)
-    if (a === G.player) { const n1 = G.dip.sanc.filter(s => s[1] === a).length; Res.done(`War on ${cname(b)}`, null, null, 'wars', { l: n1 > n0 ? [{ k: 't', n: 'Sanctions on us', from: String(n0), to: String(n1), g: -1 }] : [], note: cb ? `Reason: ${why}.` : 'Most countries see no reason for this war.' }); }
+    if (a === G.player) { const n1 = G.dip.sanc.filter(s => s[1] === a).length; Res.done(`War on ${cname(b)}`, null, null, 'wars', { l: n1 > n0 ? [{ k: 't', n: 'Sanctions on us', from: String(n0), to: String(n1), g: -1 }] : [], note: cb ? `Reason: ${this.ours(why)}.` : 'Most countries see no reason for this war.' }); }
     if (b === G.player) { UI.eventCard({ kind: 'war', title: `${cname(a)} declares war`, text: `${cname(a)} has declared war on you${cb ? ', claiming to protect its people in ' + (cb.scope === 'district' ? ((M.districts[cb.dist] || { n: 'a' }).n + ' district') : cb.scope === 'country' ? 'our country' : (M.regions[cb.region] || { n: 'your land' }).n) : ' without any justification'}. Reason: ${why}. Its brigades are moving.`, options: [{ label: 'To arms', effect: 'Your people rally: war support rises.', fn: () => { } }], hex: M.countries[b].cap }); UI.autoPause('war'); }
     this.recompute();
   },
@@ -348,18 +349,30 @@ const Pol = {
     const P = G.player, d = G.dip, war = atWar(P, t), op = k => (G.ops || []).find(o => o.k === k && o.c === P && o.t === t), num = v => (v < 0 ? '−' + -v : v);
     if (act === 'found') return this.canFound(P, x);
     if (war && !['peace', 'war', 'act', 'fund'].includes(act)) return 'We are at war with them';
-    if (['trade', 'nap', 'alliance', 'join', 'pass'].includes(act)) { const e = op('envoy'); if (e) return `Our envoy is there already. Answer in ${Ops.left(e)} days`; if (act === 'join' && x && x.members.includes(t)) return 'They are a member'; if (act === 'trade' && this.hasTrade(P, t)) return 'We have a trade deal'; return ''; }
+    if (['trade', 'nap', 'alliance', 'join', 'pass'].includes(act)) { const e = op('envoy'); if (e) return `Our envoy is there already. Answer in ${daysTxt(Ops.left(e))}`; if (act === 'join' && x && x.members.includes(t)) return 'They are a member'; if (act === 'trade' && this.hasTrade(P, t)) return 'We have a trade deal'; return ''; }
     if (act === 'improve') { if (d.improve.some(i => i.a === P && i.b === t)) return 'Our diplomats work there already'; return d.improve.filter(i => i.a === P).length >= 3 ? 'Our diplomats work in three countries. Wait until one of them is done' : ''; }
+    if (act === 'guarantee') return d.guar.some(g => g[0] === P && g[1] === t) ? '' : this.guarNo(P, t);
     if (act === 'aid') return !d.aid.some(a => a.f === P && a.t === t) && this.rel(P, t) + TIES.aid[1] <= 10 ? `They take aid only from countries they do not dislike: relations of 3 or more (now ${num(this.rel(P, t))})` : '';
-    if (act === 'sanction') { const o = op('sanc'); return o ? `They take effect in ${Ops.left(o)} days` : ''; }
+    if (act === 'sanction') { const o = op('sanc'); return o ? `They take effect in ${daysTxt(Ops.left(o))}` : ''; }
     if (act === 'insult') { const n = Ops.cool('insult:' + t); return n ? `One insult a month to the same country. Possible again in ${n} day${n === 1 ? '' : 's'}` : ''; }
-    if (act === 'finvest') { const o = op('finvest'); return o ? `We invest there already: ${Ops.left(o)} days left` : this.sanctions(P, t) || this.sanctions(t, P) ? 'Not while sanctions are in force' : ''; }
-    if (act === 'claim') { const n = Ops.cool('claim:' + P + ':' + t); return n ? `A vote went against us. A new claim is possible in ${n} days` : ''; }
+    if (act === 'finvest') { const o = op('finvest'); return o ? `We invest there already: ${daysTxt(Ops.left(o))} left` : this.sanctions(P, t) || this.sanctions(t, P) ? 'Not while sanctions are in force' : ''; }
+    if (act === 'claim') { const n = Ops.cool('claim:' + P + ':' + t); return n ? `A vote went against us. A new claim is possible in ${daysTxt(n)}` : ''; }
     if (act === 'war') return this.canDeclare(P, t) || '';
-    if (act === 'peace') { const o = op('peace'); return o ? `Talks are under way. An answer in ${Ops.left(o)} days` : war ? '' : 'We are not at war with them'; }
+    if (act === 'peace') { const o = op('peace'); return o ? `Talks are under way. An answer in ${daysTxt(Ops.left(o))}` : war ? '' : 'We are not at war with them'; }
     if (act === 'fund') return this.fundBlocked(P, t);
     if (act === 'act') return this.spyPlan(P, t, x).why || '';
     return '';
+  },
+  // a promise to defend somebody is for friends and for countries in danger, and nobody believes more than a few of them
+  GUAR: { most: 5, rel: 25, hot: 60 },
+  guarNo(c, t) {
+    const L = this.GUAR, n = G.dip.guar.filter(g => g[0] === c).length, r = this.rel(c, t); if (n >= L.most) return `We guarantee ${n} countries already, ${L.most} is the most. Withdraw one first`;
+    return r >= L.rel || this.inDanger(t, c) ? '' : `Only for a friend (relations of ${L.rel} or more, now ${r < 0 ? '−' + -r : r}) or a country in danger: foreign brigades gather at its border, somebody claims its land, or a dispute with it is hot`;
+  },
+  // what threatens t, in words, or ''. We are no reason for our own guarantee
+  inDanger(t, us) {
+    const d = G.dip, x = (G.mass || []).find(m => m.t === t && !m.back && m.c !== us), k = d.claims.find(q => q.t === t && q.c !== us), f = (d.fp || []).find(q => (q.a === t || q.b === t) && q.a !== us && q.b !== us && q.heat >= this.GUAR.hot);
+    return x ? `${cname(x.c)} gathers brigades at its border` : k ? `${cname(k.c)} claims its land` : f ? `its dispute with ${cname(f.a === t ? f.b : f.a)} is hot` : '';
   },
   fundBlocked(c, t) { const b = (G.backing || []).find(y => y.c === c && y.t === t); return b ? `We fund ${b.p} there until ${dateStr(b.until)}` : G.pol[t] && G.pol[t].gov === 'aut' ? 'There are no free elections' : ''; },
   /* ------------------------------------------------ claims ladder */
@@ -374,7 +387,8 @@ const Pol = {
   },
   // startClaim, claimSpeed, claimTick, referendum: claims.js
   counterClaim(t, cl) {
-    const s = cl.step >= LADDER.length ? 'finished' : claimStep(cl); cl.step = Math.max(0, cl.step - 1); cl.prog = 0;
+    if (cl.step >= LADDER.length) return;   // it is a reason for war already: too late
+    const s = claimStep(cl); cl.step = Math.max(0, cl.step - 1); cl.prog = 0;
     if (cl.c === G.player) Res.done(`${cname(t)} answers our claim on ${claimName(cl)}`, null, null, 't', { c: t, h: claimHexes(cl)[0], bad: true, l: [{ k: 't', n: 'Step', from: s, to: `${claimStep(cl)} of 5`, g: -1 }], note: 'New rights for our people there answer our claim. It goes on from the step before.' });
     this.addRel(t, cl.c, 3); if (G.so) G.so[t].grp[5] -= 8, G.so[t].grp[7] += 8;
   },
@@ -400,7 +414,7 @@ const Pol = {
     const cost = Math.max(0.01, e.gdp * A.cost);
     const busy = Ops.find(o => o.k === 'spy' && o.c === c && o.t === t);
     let why = '';
-    if (busy) why = `${busy.a === 'probe' ? 'The investigation' : SPY_ACTS[busy.a].n} is under way: ${Ops.left(busy)} days left`;
+    if (busy) why = `${busy.a === 'probe' ? 'The investigation' : SPY_ACTS[busy.a].n} is under way: ${daysTxt(Ops.left(busy))} left`;
     else if (!A.self && net < A.net) why = `Needs a network of ${A.net} (now ${Math.round(net)})`;
     else if (c === G.player) why = this.spyVain(c, t, kind);
     return { ok: !why, why, ch, risk, cost, days: SPY_DAYS[kind], net };

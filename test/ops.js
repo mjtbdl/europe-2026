@@ -177,7 +177,8 @@ const Slow = {
     if (to == null || x.from == null || x.exp == null) return ''; const N = num(x.main), st = N.step(x.from) || 0, want = x.want ?? x.exp - x.from, rest = to - x.from - x.part;   // want: our own part, when the promised number had other things in it
     const kept = this.plus(x.main, x.part) === this.plus(x.main, want) || Math.abs(x.part - want) <= Math.max(st, Math.abs(want) * 0.15), more = Math.abs(rest) >= st && this.plus(x.main, rest) !== this.plus(x.main, 0), r = more && why ? why(rest) : '';
     const zero = this.plus(x.main, 0), big = x.part * want > 0 && Math.abs(x.part) > Math.abs(want); if (this.plus(x.main, x.part).slice(1) === zero.slice(1) && this.plus(x.main, want).slice(1) === zero.slice(1)) return 'It changed nothing, as expected.' + (r ? ` Other things: ${r}.` : '');
-    return `Our part ${this.plus(x.main, x.part)}, ${kept ? 'as promised' : (big ? 'more than the promised ' : 'promised ') + this.plus(x.main, want)}${!kept && !big && less ? ': ' + less : ''}.` + (more ? ` Other things ${this.plus(x.main, rest)}${r ? ': ' + r : ''}.` : '');
+    if (x.again && !kept) return `Our part after several changes ${this.plus(x.main, x.part)}.` + (more ? ` Other things ${this.plus(x.main, rest)}${r ? ': ' + r : ''}.` : '');   // the promise was made at the last change, the part counts from the first
+    return `Our part ${x.again ? 'after several changes ' : ''}${this.plus(x.main, x.part)}, ${kept ? 'as promised' : (big ? 'more than the promised ' : 'promised ') + this.plus(x.main, want)}${!kept && !big && less ? ': ' + less : ''}.` + (more ? ` Other things ${this.plus(x.main, rest)}${r ? ': ' + r : ''}.` : '');
   },
   // the biggest of these [name, change] that pulls the same way as the rest, if it is worth naming
   most(l, rest) { const b = l.filter(x => x[0] && x[1] * rest > 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]; return b && Math.abs(b[1]) >= Math.abs(rest) * 0.3 ? b[0] : ''; },
@@ -198,7 +199,7 @@ const Slow = {
   },
   // once a day: what the player started since yesterday by a slider or a list that has no moment of its own
   daily() {
-    if (!G.res || !G.ec) return; const P = G.player, e = Econ2.ensure(P); if (!e) return; const S = G.res.sl, L = e.lines; this.lost();
+    if (!G.res || !G.ec) return; const P = G.player, e = Econ2.ensure(P); if (!e) return; const S = G.res.sl, L = e.lines; this.lost(); this.halt();
     if (S) {
       for (const k of this.SL) if (Math.abs(S[k] - e[k]) > 1e-6) this.moved(k, S[k], e[k]);
       if (Object.keys(LINES).some(k => Math.abs(S.lines[k] - L[k]) > 1e-6)) this.moved('lines', S.lines, L);
@@ -212,6 +213,11 @@ const Slow = {
     for (const m of (G.local || []).filter(m => m.c === P && none(m.s, m.a))) { const L = LOCAL[m.k]; G.local = G.local.filter(y => y !== m); if (m.k === 'autonomy') delete G.auton[P + ':' + m.a]; if (!L.hidden) stop(`local:${m.k}:${m.a}`, `${L.n}, ${Local.place(m.s, m.a)}`, L.cost ? ' The payments stop.' : ''); }
     for (const o of this.mineLost(P, none)) { G.ops = G.ops.filter(y => y !== o); if (o.k === 'proj') Ops.resolve(o); else stop('', `${LOCAL[o.lk].n}, ${Local.place('region', o.a)}`, ''); }
   },
+  // the enemy holds the place: the work stands still, day by day, until we are back
+  held: o => o.k === 'proj' && G.owner[o.h] === o.c && G.ctrl[o.h] !== o.c,
+  halt() {
+    for (const o of Ops.mine(this.held)) { if (!o.wait) logMsg(`Work on the ${PROJECTS[o.p].n.toLowerCase()} ${atPlace(o.h)} stands still: ${cname(G.ctrl[o.h])} holds the land`, 'bad', o.h); o.wait = (o.wait || 0) + 1; o.s++; o.e++; const x = Res.find(`proj:${o.p}:${o.h}`); if (x) x.until = o.e; }
+  },
   mineLost: (P, none) => Ops.mine(o => (o.k === 'proj' ? G.owner[o.h] !== P : o.k === 'local' && none('region', o.a))),
   see() { const e = Econ2.ensure(G.player); G.res.sl = { lines: { ...e.lines } }; for (const k of this.SL) G.res.sl[k] = e[k]; },
   // a card moved this budget, not the player: both the old and the new value of a running report move with it
@@ -224,7 +230,7 @@ const Slow = {
     const gap = Econ.gap(P, { [k]: old }, x && x.gap, 12), from = x ? x.v : { ...this.look(P), growth: Econ.trend(P, { ...e, [k]: old }) }, rows = Res.sort(Object.keys(gap).filter(q => q in NUM && q !== 'gdp').map(q => ({ k: q, from: from[q], to: from[q] + gap[q] }))); this.drop(key); if (!rows.length) return;
     const top = k === 'lines' ? Object.keys(LINES).sort((a, b) => Math.abs(now[b] - old[b]) - Math.abs(now[a] - old[a]))[0] : null, f = v => Math.round(v * 100) + '%';
     const nm = top ? LINES[top].n : this.NAME[k], t = top ? `${nm} ${f(old[top])} to ${f(now[top])}` : `${nm} ${this.pc(old)} to ${this.pc(now)}`, m = rows[0].k;
-    this.open(key, t, { sh: nm, sl: k, old, now: k === 'lines' ? { ...now } : now, gap: x && x.gap, v: this.round(from), main: m, from: from[m], exp: rows[0].to, more: rows.slice(1, 3).map(r => r.k), until: Math.min(Econ.first(12), x ? x.s0 + 730 : 1e9), st: x ? x.st : this.state(P), go: ['economy', k === 'lines' ? 'Industry and jobs' : 'Budget'] }).s0 = x ? x.s0 : G.day;
+    this.open(key, t, { sh: nm, sl: k, old, now: k === 'lines' ? { ...now } : now, gap: x && x.gap, v: this.round(from), main: m, from: from[m], exp: rows[0].to, more: rows.slice(1, 3).map(r => r.k), until: Math.min(Econ.first(12), x ? x.s0 + 730 : 1e9), again: x ? 1 : undefined, st: x ? x.st : this.state(P), go: ['economy', k === 'lines' ? 'Industry and jobs' : 'Budget'] }).s0 = x ? x.s0 : G.day;
   },
   look(c) { const e = G.ec[c], so = G.so[c], v = { growth: Econ.trend(c, e), stab: so.stab, equip: e.equip, infl: e.infl, unemp: e.unemp, gdp: e.gdp }; so.grp.forEach((g, k) => { v['g' + k] = g; }); return v; },
   // how the country stands: all that stability is made of, and what the other numbers follow
@@ -239,7 +245,7 @@ const Slow = {
     const f = k === 'growth' ? q => Econ.trend(c, q) : k[0] === 'g' && k !== 'gdp' ? (m => q => Soc.groupTarget(c, q, m)[+k[1]])(Soc.minorityMood(c)) : k === 'research' ? q => Econ.researchRate(c, q) : k === 'unemp' ? q => Econ2.jobsTarget(c, q) : k === 'equip' ? q => { const L = Econ.budget(c, q, q.army); return Econ.equipTarget(L.milSpend, L.upkeepNeed); } : null; if (!f) return () => war > at.war ? 'war' : '';
     const now = f(e), l = Object.keys(this.WHY).filter(q => q !== but).map(q => [this.WHY[q][e[q] > at.e[q] ? 0 : 1], now - f({ ...e, [q]: at.e[q], ...(q === 'growth' ? { trend: at.e.trend } : {}) })]); if (k === 'equip') l.push([Econ.armyCost(c).brigs > at.army.brigs ? 'more brigades to pay' : 'fewer brigades to pay', now - f({ ...e, army: at.army })]);
     if (k === 'growth') l.push(['trade, raw materials and production', Econ2.growthAdj(c, e) - at.adj]);
-    if (k[0] === 'g' && k !== 'growth') { const m = this.moods(c), i = +k[1]; l.push(['the national plans', m.plans[i] - at.g.plans[i]], ['recent decisions', m.mod[i] - at.g.mod[i]], [m.ohal[i] ? 'the state of emergency' : 'the end of the emergency', m.ohal[i] - at.g.ohal[i]]); }
+    if (k[0] === 'g' && k !== 'growth') { const m = this.moods(c), i = +k[1]; l.push(['the national plans', m.plans[i] - at.g.plans[i]], ['decisions, goals and events', m.mod[i] - at.g.mod[i]], [m.ohal[i] ? 'the state of emergency' : 'the end of the emergency', m.ohal[i] - at.g.ohal[i]]); }
     return rest => this.most(l, rest) || (war !== at.war ? war ? 'war' : 'peace' : Pol.fam(c) !== at.fam ? 'the new government' : k === 'research' ? 'technology and other plans' : '');
   },
   // on the 7th, when the whole month is counted: the gap to a country with the old value grows by a month
@@ -249,7 +255,7 @@ const Slow = {
       if (G.day - x.s < 6) continue;   // no 1st since it was moved
       x.gap = this.round(Econ.gap(P, { [x.sl]: x.old }, x.gap, 1)); if (G.day < x.until) continue; const now = this.look(P); x.part = x.gap[x.main];
       const out = x.main === 'growth' ? x.gap.gdp * 100 : 0, m = Math.round((G.day - x.s0) / 30.4);
-      this.close(x.key, { to: now[x.main], l: x.more.map(k => ({ k, from: x.v[k], to: now[k] })), first: m === 12 ? 'After a year.' : `After ${m} months.`, why: this.whyOf(P, x.main, x.st, x.sl), last: Math.abs(out) >= 0.05 ? `Our output is ${Math.abs(out).toFixed(1)}% ${out > 0 ? 'larger' : 'smaller'} by it.` : '' });
+      this.close(x.key, { to: now[x.main], l: x.more.map(k => ({ k, from: x.v[k], to: now[k] })), first: m === 12 ? 'After a year.' : `After ${monthsTxt(m)}.`, why: this.whyOf(P, x.main, x.st, x.sl), last: Math.abs(out) >= 0.05 ? `Our output is ${Math.abs(out).toFixed(1)}% ${out > 0 ? 'larger' : 'smaller'} by it.` : '' });
     }
     Econ.plansMonth(P);
   },

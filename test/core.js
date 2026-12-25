@@ -174,6 +174,8 @@ function newGame(playerA3, diff, seed) {
   logMsg('The game begins. Russia and Ukraine are at war; the rest of Europe is at peace, for now.', 'info');
   return G;
 }
+// "1 day", "12 days", "1 month": a number with its word
+const daysTxt = d => { const n = Math.max(1, Math.ceil(d - 1e-6)); return n + (n === 1 ? ' day' : ' days'); }, monthsTxt = n => `${n} month${n === 1 ? '' : 's'}`;
 const money = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return a >= 1000 ? s + '$' + (a / 1000).toFixed(2) + ' tn' : a >= 1 ? s + '$' + a.toFixed(a >= 100 ? 0 : 1) + ' bn' : s + '$' + Math.round(a * 1000) + ' m'; };
 function cidx(a3) { return M.countries.findIndex(c => c.a3 === a3); }
 function addUnit(c, t, h, o = {}) {
@@ -553,19 +555,32 @@ const Save = {
   readOld() { try { const s = localStorage.getItem(OLD_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
   async save(opts = {}) {
     if (!G) return;
-    // a save asked for while another is still on its way runs right after it, so the newest state is never lost. Who asked waits for that one
-    if (this.busy) { if (!this.again || this.again.cloud === false) this.again = opts; return this.next || (this.next = new Promise(r => { this.nextDone = r; })); }
-    this.busy = true;
+    // a save asked for while another is being made runs right after it, so the newest state is never lost. Who asked waits for that one; who wants it only on the phone does not wait for the account
+    if (this.busy) {
+      const a = this.again || (this.again = { cloud: false, here: [] }); if (opts.cloud === false) return new Promise(r => a.here.push(r));
+      a.cloud = true; return this.next || (this.next = new Promise(r => { this.nextDone = r; }));
+    }
+    this.busy = true; let cloud = null;
     try {
       const data = await packString(serialize());
       const rec = { t: Date.now(), day: G.day, player: G.player, data };
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(rec)); this.lastLocal = rec.t; } catch (e) { }
-      lastSnapshot = rec; this.savedDay = G.day;
-      if (this.db && (opts.cloud !== false)) {
-        try { await withTimeout(this.docRef().set(rec), 15000); this.lastCloud = rec.t; this.cloudState = 'ready'; }
+      lastSnapshot = rec; this.savedDay = G.day; if (this.db && opts.cloud !== false) cloud = this.send(rec);
+    } finally { this.busy = false; UI.refreshSaveState(); for (const r of opts.here || []) r();
+      if (this.again) { const o = this.again, f = this.nextDone, end = () => { for (const r of o.here) r(); if (f) f(); }; this.again = this.next = this.nextDone = null; this.save(o).then(end, end); } }
+    await cloud;
+  },
+  // To the account, one after the other. While one is on its way, only the newest of the others waits. The save on the phone never waits for the account
+  send(rec) {
+    this.toSend = rec;
+    return this.sending || (this.sending = (async () => {
+      while (this.toSend) {
+        const r = this.toSend; this.toSend = null;
+        try { await withTimeout(this.docRef().set(r), 15000); this.lastCloud = r.t; this.cloudState = 'ready'; }
         catch (e) { this.cloudState = navigator.onLine === false ? 'offline' : 'error'; }
       }
-    } finally { this.busy = false; UI.refreshSaveState(); if (this.again) { const o = this.again, f = this.nextDone; this.again = this.next = this.nextDone = null; this.save(o).then(f, f); } }
+      this.sending = null; UI.refreshSaveState();
+    })());
   },
   async clear() {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) { }

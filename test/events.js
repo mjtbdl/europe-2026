@@ -30,7 +30,7 @@ const Tell = {
   // a loss of the whole country with an end. Its size, from the next 1st on, the screen finds itself (Act.sum); here only the day on which it is over
   loss(c, k, v, days) { Timed.add(k, c, v, days); this.say(c, [], [this.at(`over on ${dateStr(G.day + days)}`)]); },
   bud(c, k, v) { const e = G.ec[c], was = e[k], f = x => `${+x.toFixed(2)}%`; e[k] += v; if (c === G.player) Slow.card(k, v); this.say(c, [this.row(this.BUD[k], f(was), f(e[k]))]); },
-  points(c, n) { const e = G.ec[c], was = e.rpBank || 0; e.rpBank = was + n; this.say(c, [this.row('Research points saved', Math.round(was), Math.round(e.rpBank), 1)]); },
+  points(c, n) { G.ec[c].rpBank = (G.ec[c].rpBank || 0) + n; },   // the screen sees it: "Research points"
   rate(c, v) { const e = G.ec[c], was = e.rate, f = x => `${x.toFixed(1)}%`; e.rate = v; if (was !== v) this.say(c, [this.row('Interest rate', f(was), f(v), v < was ? 1 : -1)]); },
   jobless(c, v) { const e = G.ec[c], was = e.unemp; e.unemp = Math.max(2, was + v); this.say(c, [{ k: 'unemp', from: was, to: e.unemp }]); },
   treaty(c, k, n) { this.say(c, [this.row(`${n} with ${cname(k)}`, 'no', 'yes', 1)]); },
@@ -56,6 +56,8 @@ function rivalOf(c) { let b = -1, br = -20; for (let k = 0; k < NC(); k++) if (k
 function grp(c, k, v) { const so = G.so[c]; (so.grpMod = so.grpMod || [])[k] = (so.grpMod[k] || 0) + v; so.grp[k] = Math.max(-100, Math.min(100, (so.grp[k] || 0) + v)); }
 function stab(c, v) { G.so[c].stab = Math.max(0, Math.min(100, G.so[c].stab + v)); }
 function govSupport(c, v) { const p = G.pol[c]; for (const x of p.parties) x.s += x.g ? v : -v * 0.4; Pol.normalise(c); }
+// the same in words: v points for each of them, less what the sharing out takes, is another number for all together
+function govText(c, v) { const p = G.pol[c].parties, was = p.map(x => x.s), a = Pol.govSupport(c); govSupport(c, v); const d = Pol.govSupport(c) - a; p.forEach((x, i) => { x.s = was[i]; }); return `overning parties ${d < 0 ? '−' : '+'}${Math.abs(d).toFixed(1).replace(/\.0$/, '')} points${p.filter(x => x.g).length > 1 ? ' together' : ''}`; }
 // damage that heals. dmgText: the same in words, so that text and rule cannot differ
 function regionDmg(c, r, v) { const hs = Local.hexes(c, 'region', r); Tell.out(c, M.regions[r].n, hs, () => { for (const h of hs) Dmg.add(h, v); }, Dmg.gone(v)); }
 const dmgText = v => `−${v}%, healing by ${Dmg.HEAL} points a month (about ${Math.ceil(v / Dmg.HEAL)} months)`;
@@ -158,20 +160,20 @@ const EVENTS = [
         { label: 'Crack down', effect: `Stability +2; legitimacy −10; ${GROUPS[k].toLowerCase()} −10, urban professionals −10; relations with democracies −5.`, fn: () => { stab(c, 2); G.pol[c].legit -= 10; grp(c, k, -10); if (k !== 6) grp(c, 6, -10); demRel(c, -5); } }] }; } },
   { id: 'scandal', kind: 'politics', news: true, w: c => G.pol[c].gov !== 'aut' ? 0.4 : 0, cd: 365 * 2,
     make: c => ({ title: 'Corruption scandal', text: 'Journalists reveal that ministers took money from contractors.',
-      options: [{ label: 'Fire the ministers', effect: 'Governing parties −3 points; legitimacy holds.', fn: () => { govSupport(c, -3); } },
-        { label: 'Deny everything', effect: 'Legitimacy −12; governing parties −5 points.', fn: () => { G.pol[c].legit -= 12; govSupport(c, -5); } }] }) },
+      options: [{ label: 'Fire the ministers', effect: `G${govText(c, -3)}; legitimacy holds.`, fn: () => { govSupport(c, -3); } },
+        { label: 'Deny everything', effect: `Legitimacy −12; g${govText(c, -5)}.`, fn: () => { G.pol[c].legit -= 12; govSupport(c, -5); } }] }) },
   { id: 'rally', kind: 'politics', w: c => G.pol[c].gov !== 'aut' && G.pol[c].parties.filter(x => !x.g && x.n !== 'Others').reduce((a, x) => a + x.s, 0) > 40 ? 0.3 : 0, cd: 365 * 2,
     make: c => ({ title: 'Opposition rally', text: `The opposition plans its largest rally yet in ${hexName(M.countries[c].cap)}.`, hex: M.countries[c].cap,
-      options: [{ label: 'Let it go ahead', effect: 'Legitimacy +2; governing parties −1 point.', fn: () => { G.pol[c].legit += 2; govSupport(c, -1); } },
-        { label: 'Ban it', effect: 'Legitimacy −8; urban professionals −10; governing parties +1 point; relations with democracies −3.', fn: () => { G.pol[c].legit -= 8; grp(c, 6, -10); govSupport(c, 1); demRel(c, -3); } }] }) },
+      options: [{ label: 'Let it go ahead', effect: `Legitimacy +2; g${govText(c, -1)}.`, fn: () => { G.pol[c].legit += 2; govSupport(c, -1); } },
+        { label: 'Ban it', effect: `Legitimacy −8; urban professionals −10; g${govText(c, 1)}; relations with democracies −3.`, fn: () => { G.pol[c].legit -= 8; grp(c, 6, -10); govSupport(c, 1); demRel(c, -3); } }] }) },
   { id: 'coalition', kind: 'politics', w: c => G.pol[c].gov === 'dem' && G.pol[c].parties.filter(x => x.g).length >= 2 ? 0.35 : 0, cd: 365 * 2,
     make: c => { const jr = G.pol[c].parties.filter(x => x.g).sort((a, b) => a.s - b.s)[0]; return { title: 'Coalition crisis', text: `${jr.n}, a junior partner in government, threatens to walk out unless it gets more say.`,
       options: [{ label: 'Give them a ministry', effect: 'Stability +1; legitimacy −2.', fn: () => { stab(c, 1); G.pol[c].legit -= 2; } },
-        { label: 'Call their bluff', effect: 'Half the time they back down. Otherwise governing parties −3 points and stability −4.', fn: () => { if (rnd() < 0.5) { govSupport(c, -3); stab(c, -4); if (c === G.player) UI.notify(`${jr.n} walked out of the coalition talks`, 'bad'); } else if (c === G.player) UI.notify(`${jr.n} backed down`, 'good'); } }] }; } },
+        { label: 'Call their bluff', effect: `Half the time they back down. Otherwise g${govText(c, -3)} and stability −4.`, fn: () => { if (rnd() < 0.5) { govSupport(c, -3); stab(c, -4); if (c === G.player) UI.notify(`${jr.n} walked out of the coalition talks`, 'bad'); } else if (c === G.player) UI.notify(`${jr.n} backed down`, 'good'); } }] }; } },
   { id: 'journalist', kind: 'politics', w: c => G.pol[c].gov === 'dem' ? 0.08 : 0.3, cd: 365 * 2,
     make: c => ({ title: 'A journalist goes too far', text: 'A well-known journalist publishes secret documents about the security services.',
       options: [{ label: 'Arrest the journalist', effect: 'Legitimacy −5; urban professionals −8; relations with democracies −3.', fn: () => { G.pol[c].legit -= 5; grp(c, 6, -8); demRel(c, -3); } },
-        { label: 'Let it go', effect: 'Governing parties −2 points.', fn: () => { govSupport(c, -2); } }] }) },
+        { label: 'Let it go', effect: `G${govText(c, -2)}.`, fn: () => { govSupport(c, -2); } }] }) },
   { id: 'minority', kind: 'politics', w: c => minorityRegion(c) >= 0 && G.so[c].grp[7] < 10 ? 0.4 : 0, cd: 365 * 2,
     make: c => { const r = minorityRegion(c); const h = M.playable.find(x => M.region[x] === r); const cul = culName(M.cul1[h]); return { title: `${cul} leaders want language rights`, hex: h, text: `Leaders of the ${cul} community in ${M.regions[r].n} ask for schools and courts in their own language.`,
       options: [{ label: 'Grant the rights', effect: `Minorities +12; nationalists −8; unrest in ${M.regions[r].n} −10 for a year.`, fn: () => { grp(c, 7, 12); grp(c, 5, -8); Local.answer(c, r, -10); } },
@@ -198,7 +200,7 @@ const EVENTS = [
         { label: 'Ignore them', effect: 'War support −6; stability −2.', fn: () => { G.so[c].warSup -= 6; stab(c, -2); } }] }) },
   { id: 'scotland', kind: 'politics', w: c => a3(c) === 'GBR' && regionsOfCulture(c, 'Scottish').length ? 0.25 : 0, cd: 365 * 4,
     make: c => { const rs = regionsOfCulture(c, 'Scottish'); return { title: 'Scotland wants another vote', text: 'The Scottish government asks for a new independence referendum.',
-      options: [{ label: 'Offer more powers instead', effect: 'Unrest in Scotland −15 for a year; governing parties −1 point.', fn: () => { Local.answer(c, rs, -15, 'Scotland'); govSupport(c, -1); } },
+      options: [{ label: 'Offer more powers instead', effect: `Unrest in Scotland −15 for a year; g${govText(c, -1)}.`, fn: () => { Local.answer(c, rs, -15, 'Scotland'); govSupport(c, -1); } },
         { label: 'Refuse', effect: 'Unrest in Scotland +15 for a year; minorities −8.', fn: () => { Local.answer(c, rs, 15, 'Scotland'); grp(c, 7, -8); } }] }; } },
   { id: 'catalonia', kind: 'politics', w: c => a3(c) === 'ESP' && regionNamed(c, /catalu/i) >= 0 ? 0.25 : 0, cd: 365 * 4,
     make: c => { const r = regionNamed(c, /catalu/i); return { title: 'Catalonia pushes again', text: 'The Catalan government demands talks on independence.',

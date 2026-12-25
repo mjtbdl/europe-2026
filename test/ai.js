@@ -73,7 +73,7 @@ const AI = {
         if ((G.day - (a.last ?? -99)) >= 2) { a.last = G.day; assignToFront(P, us, posts, { player: true, most: a.mode === 'offensive' ? STACK : 4 }); if (a.mode === 'offensive') relieve(P, us, posts); }
         // an army on the offensive keeps the pressure up: brigades attack again at half organisation, and after three quiet days at worse odds and to the side
         if (a.mode === 'offensive') { const quiet = (a.still || 0) >= 3; this.waiting(a, us, posts, attackStep(P, us, front, { thr: (a.thr || 1) * (quiet ? 0.85 : 1), miss: 0, coordinate: true, target: a.target, only: a.enemy, press: true, side: quiet ? 1.6 : 0.6 })); }
-        else if (!a.st.on) { const S = new Set(front), n = us.filter(u => S.has(u.h)).length; if (n >= Math.min(us.length * 0.8, front.length)) { a.st.on = 1; if (G.day - a.st.d >= 5) Res.done(`${a.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${us.length}`, 1), repRow('Front', '', `${front.length} hexes`)], note: `The march took ${G.day - a.st.d} days.` }); } }
+        else if (!a.st.on) { const S = new Set(front), n = us.filter(u => S.has(u.h)).length; if (n >= Math.min(us.length * 0.8, front.length)) { a.st.on = 1; if (G.day - a.st.d >= 5) Res.done(`${a.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${us.length}`, 1), repRow('Front', '', `${front.length} hexes`)], note: `The march took ${daysTxt(G.day - a.st.d)}.` }); } }
         if (a.mode !== 'offensive') for (const u of us) if (u.t === 'artillery') u.ord = u.ord && u.ord.k === 'move' ? u.ord : { k: 'support' };
       }
     }
@@ -170,7 +170,7 @@ const Mass = {
   warn(c) {
     const P = G.player; if (c === P || !G.ec[c] || atWar(c, P) || Pol.allied(c, P) || !Pol.neighbours(P).includes(c)) return null;
     const x = this.find(c, P), b = this.atBorder(c), spies = !!(G.intel && G.intel[c] > G.day), plan = G.aiPlan && G.aiPlan[c] && G.aiPlan[c].t === P, cb = G.dip.cb.find(k => k.c === c && k.t === P && k.until > G.day), f = World2.flash(c, P); if (!x) return null;
-    const signs = [`${b.n} of ${b.all} brigades at our border`]; if (G.day > x.s) signs.push(`they began to gather ${G.day - x.s} days ago`); if (cb) signs.push(`they have a reason for war until ${dateStr(cb.until)}`); if (f && f.heat >= 60) signs.push(`the dispute over ${f.place} is hot: ${Math.round(f.heat)} of 100`);
+    const signs = [`${b.n} of ${b.all} brigades at our border`]; if (G.day > x.s) signs.push(`they began to gather ${daysTxt(G.day - x.s)} ago`); if (cb) signs.push(`they have a reason for war until ${dateStr(cb.until)}`); if (f && f.heat >= 60) signs.push(`the dispute over ${f.place} is hot: ${Math.round(f.heat)} of 100`);
     if (spies) signs.push(plan ? 'our spies say: they prepare a war against us' : 'our spies found no plan for a war against us'); else signs.push('spies could tell us what they plan');
     return { c, n: b.n, all: b.all, share: b.all ? b.n / b.all : 0, since: G.day - x.s, sure: spies && plan, signs, text: `${cname(c)}: ${signs.join(', ')}` };
   },

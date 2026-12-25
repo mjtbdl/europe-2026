@@ -206,7 +206,7 @@ const Soc = {
     Slow.open('ohal', 'State of emergency', { sh: 'State of emergency', main: 'unrest', from: +was.from.toFixed(1), exp: yes, want: +(yes - no).toFixed(1), un: +was.from.toFixed(2), leg: Math.round(was.leg), price: Math.round(this.ohalPrice(c)), until: end, st: was.st, end: 'The emergency is over', go: ['society', 'Conscription'] });
   },
   ohalEnd(c) {
-    const x = G.res && Res.find('ohal'), l = ctrlHexes(c); if (!x) { logMsg('The state of emergency is over', 'info'); return; } const to = this.unrestNow(c), d = G.day - x.s, early = G.day < x.until - 3, time = d < 61 ? `${d} day${d === 1 ? '' : 's'}` : `${Math.round(d / 30.4)} months`; x.part = to - x.un;
+    const x = G.res && Res.find('ohal'), l = ctrlHexes(c); if (!x) { logMsg('The state of emergency is over', 'info'); return; } const to = this.unrestNow(c), d = G.day - x.s, early = G.day < x.until - 3, time = d < 61 ? `${d} day${d === 1 ? '' : 's'}` : `${monthsTxt(Math.round(d / 30.4))}`; x.part = to - x.un;
     if (d < 5) return Slow.close('ohal', { l: [], note: `It ended ${d ? `after ${time}` : 'on the day it began'}, before it could calm anything.${x.price ? ` Its price stays paid: ${x.price} legitimacy.` : ''}` });
     Slow.close('ohal', { to, l: early ? [] : [{ k: 'legit', from: x.leg, to: G.pol[c].legit }], why: this.unrestWhyOf(c, l, x.st), less: early ? `it ended after ${time}` : this.calmed(c, l) ? 'calm land cannot get calmer' : '', last: `Without it unrest goes to about ${Math.round(this.unrestWay(c, l).target)}.` });
   },

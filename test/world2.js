@@ -417,10 +417,9 @@ SPY_DAYS.stir = 50;
   const decl = Pol.declare.bind(Pol);
   Pol.declare = function (a, b, opts) {
     const cb = Pol.hasCB(a, b);
-    const us = a === G.player || b === G.player; if (us) Will.pre = Will.home();   // before all that the declaration changes
     // the public does not like a war on a country it likes
     if (G.pol[a] && G.pol[a].gov !== 'aut' && World2.pub(a, b) > 20) { G.pol[a].legit -= 8; if (G.so[a]) { stab(a, -4); G.so[a].warSup = Math.max(0, G.so[a].warSup - 10); } }
-    try { decl(a, b, opts); } finally { if (us) Will.pre = null; }
+    decl(a, b, opts);
     World2.ensure();
     World2.addGrudge(b, a, cb ? 25 : 40); for (const k of Pol.defenders(b)) World2.addGrudge(k, a, 10);
     World2.addPub(b, a, -40);

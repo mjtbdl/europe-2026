@@ -88,13 +88,13 @@ const Regime = {
   start(c, to) {
     const rt = this.routes(c).find(x => x.to === to); if (!rt) return { ok: false, why: 'Not possible now' };
     if (Ops.find(o => o.k === 'regime' && o.c === c)) return { ok: false, why: 'A constitutional change is already under way' };
-    const cd = Ops.cool('regime:' + c); if (cd) return { ok: false, why: `The last attempt failed. Try again in ${cd} days` };
+    const cd = Ops.cool('regime:' + c); if (cd) return { ok: false, why: `The last attempt failed. Try again in ${daysTxt(cd)}` };
     Ops.start({ k: 'regime', c, t: c, to, ch: rt.chance, days: REGIMES[this.of(c)].gov === 'dem' ? 120 : 60 });
     return { ok: true, rt };
   },
   // bonus actions of each regime
   acts(c) { const r = this.of(c); return Object.keys(REGACT).filter(k => REGACT[k].r.includes(r)); },
-  canAct(c, k) { const A = REGACT[k]; if (!A || !A.r.includes(this.of(c))) return { ok: false, why: 'Not under this regime' }; const cd = Ops.cool(`reg:${k}:${c}`); return cd ? { ok: false, why: `Possible again in ${cd} days` } : { ok: true }; },
+  canAct(c, k) { const A = REGACT[k]; if (!A || !A.r.includes(this.of(c))) return { ok: false, why: 'Not under this regime' }; const cd = Ops.cool(`reg:${k}:${c}`); return cd ? { ok: false, why: `Possible again in ${daysTxt(cd)}` } : { ok: true }; },
   act(c, k) { const ok = this.canAct(c, k); if (!ok.ok) return ok; Ops.setCool(`reg:${k}:${c}`, REGACT[k].cool); REGACT[k].fn(c); return { ok: true }; },
   // total war: any regime, cheap for juntas and one-party states, a democracy needs high war support
   totalWar(c, on) {
@@ -201,9 +201,9 @@ OPX.regime = {
   // democracies need public support for war
   const decl = Pol.declare.bind(Pol);
   Pol.declare = function (a, b, opts) {
-    const r = Regime.of(a);
+    const r = Regime.of(a), us = a === G.player || b === G.player; if (us) Will.pre = Will.home();   // for the card at the end of the war: before the price of the declaration
     if (REGIMES[r].gov === 'dem' && G.so[a] && G.so[a].warSup < 40) { G.pol[a].legit -= 8; stab(a, -4); }
-    return decl(a, b, opts);
+    try { return decl(a, b, opts); } finally { if (us) Will.pre = null; }
   };
   const mon = Pol.monthly.bind(Pol);
   Pol.monthly = function () { mon(); };

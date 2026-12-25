@@ -117,7 +117,7 @@ const Res = {
       if (u && Math.abs(u.to - u.from) >= 1 && Math.abs(b.unrest - a.unrest) < 1) l.push(u); if (d && Math.abs(d.to - d.from) > 1e-9) l.push(d);
       if (o && part(o) >= 0.01 && part(o) > 3 * Math.abs(b._all / a._all - 1)) l.push(o);   // what changes everywhere is the output of the country, see Act.sum
     }
-    if (a._t && b._t) for (const [k, n] of [['aim', 'Aim'], ['law', 'Conscription'], ['regime', 'Regime']]) if (a._t[k] !== b._t[k]) l.push({ k: 't:' + k, n, from: a._t[k], to: b._t[k] });
+    if (a._t && b._t) for (const [k, n] of [['aim', 'Our aim'], ['law', 'Conscription'], ['regime', 'Regime']]) if (a._t[k] !== b._t[k]) l.push({ k: 't:' + k, n, from: a._t[k] === 'none' ? '' : a._t[k], to: b._t[k] });
     return l;
   },
   // Is the change worth a row? The shown number differs, and at least half of its smallest step is real
@@ -128,7 +128,7 @@ const Res = {
   // the two numbers in words: [from, to]. Texts stay as they are
   words(x) { if (typeof x.to !== 'number') return [String(x.from ?? ''), String(x.to)]; const N = num(x.k); return N.pair ? N.pair(x.from ?? x.to, x.to).map((s, i) => (i || x.from != null ? s : '')) : [x.from == null ? '' : N.f(x.from), N.f(x.to)]; },
   name(x) { if (x.n) return x.n; const [k, c] = x.k.split(':'); return k === 'rel' && c != null ? 'Relations with ' + cname(+c) : num(x.k).n; },
-  short(x) { const [k, c] = x.k.split(':'); return k === 'rel' && c != null ? cname(+c) + ', relations' : k === 'relN' ? String(x.n || '').replace('Relations, ', '') : { budget: 'Budget', govs: 'Government', research: 'Research' }[k] || ''; },
+  short(x) { const [k, c] = x.k.split(':'); return k === 'rel' && c != null ? cname(+c) + ', relations' : k === 'relN' ? String(x.n || '').replace(/^Relations, (\d+).*/, 'Relations with $1') : { budget: 'Budget', govs: 'Government', research: 'Research' }[k] || ''; },
   // The rows in their order: the main number, the payment, then the biggest changes. If something got worse, the worst stands among the first three
   sort(l, main) {
     const r = l.filter(x => x.k === main || this.shows(x)), rank = x => (x.k === main ? 2e9 : x.first ? 1e9 : this.size(x)); r.sort((a, b) => rank(b) - rank(a));

@@ -46,7 +46,7 @@ const Nation = {
     if ((C.kind === 'rebel' || C.kind === 'civil') && findWar(c, C.parent)) makePeace(C.parent, c, 'white');
     else { const by = G.owner[homeCap(c)]; News.tell('end', [c], `${cname(c)} has lost its last land${by !== c && G.ec[by] ? ` to ${cname(by)}` : ''} and no longer exists as a state`, homeCap(c), { k: c === P ? 'bad' : 'info', quiet: true }); }
     if (c === P) { G.over = G.day; if (UI.gameOver) UI.gameOver(G.owner[homeCap(c)]); return; }
-    this.clear(c);
+    const band = findWar(P, c) ? Peace.band(c, P) : []; this.clear(c); Peace.goHome(band, P, c, 'white');   // who only came to help it goes home
   },
   // what we had under way in a country that is gone ends today. One line says what is lost
   workEnds(c) {

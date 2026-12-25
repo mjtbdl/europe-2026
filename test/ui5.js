@@ -13,8 +13,8 @@ const PAGEICON = { military: 'brig', economy: 'k_economy', society: 'k_politics'
 
 const Slip = {
   open: null, folded: [], waiting: [], timer: 0, held: false, live: null, told: null,
-  MS: 5000, ROW: 1000, OWN: 3000, FAST: 3000,   // how long a slip stays, more for each row, how long a report waits behind our own result, and how long everything stays at speeds 4 and 5
-  fast() { return (UI.paused ? UI.resumeTo || PeaceUI.resume : G.speed) >= 4; },   // a card has stopped the clock: the speed that comes back after it
+  MS: 5000, ROW: 1000, OWN: 3000, FAST: 3000,   // how long a slip stays, more for each row, how long a report waits behind our own result, and how long everything stays at speeds 4 and 5, in a war at speed 3 too
+  fast() { return (UI.paused ? UI.resumeTo || PeaceUI.resume : G.speed) >= (UI.tight() ? 3 : 4); },   // a card has stopped the clock: the speed that comes back after it
   row(x, i, small) {
     const [a, b] = Res.words(x), g = Res.side(x), t = typeof x.to !== 'number', full = Res.name(x), name = full.length * 6.5 + (a ? a.length + 3 : 0) * 7.5 + b.length * 9.5 > (small ? 330 : 208) ? Res.short(x) || full : full;   // a long name loses its first words, not the country
     return `<div class="rr s${g < 0 ? 'b' : g > 0 ? 'g' : 'n'}${t ? ' tx' : ''}" data-i="${i}">${MARK[g]}<span class="rn">${esc(name)}</span><span class="rv">${a === '' || a == null ? '' : `<i>${esc(a)}</i><u>to</u>`}<b>${esc(b ?? '')}</b></span></div>`;
@@ -46,11 +46,11 @@ const Slip = {
   },
   trim() { const war = UI.tight(), n = war ? 1 : 2; if (war) $('toasts').querySelectorAll('.fold').forEach(t => t.remove()); while (this.folded.length > n) { this.drop([...this.folded].reverse().find(s => !s.undo) || this.folded[n], true); this.dot(true); } resRoom(); },   // a line with Undo stays
   /* The weekly report of our wars is one folded line, five seconds long at every speed. A tap opens it. By itself it opens only when something big
-     happened: a city, three hexes, a new enemy, five points of a will in a week with losses. And never while an order is drawn or a card of a hex or of brigades is open */
+     happened: a city, three hexes, a new enemy, five points of a will. Without a city only when men were lost, and not two weeks in a row. And never while an order is drawn or a card of a hex or of brigades is open */
   big: new WeakSet(), last: null,
   week(x) {
-    const P = G.player, foes = new Set(enemiesOf(P)), city = new Set(M.playable.filter(h => M.terrain[h] === 5 && G.ctrl[h] === P)), w = this.last && this.last.g === G ? this.last : null, other = (a, b) => [...a].some(y => !b.has(y)); this.last = { g: G, foes, city };
-    if (x.big || (String((x.l[0] || {}).to).match(/\d+/g) || []).some(n => +n >= 3) || (!x.calm && x.l.some(r => /will/i.test(r.n || '') && Math.abs(r.to - r.from) >= 5)) || (w && (other(foes, w.foes) || other(city, w.city) || other(w.city, city)))) { this.big.add(x); this.waiting.push(x); this.next(); this.run(); }
+    const P = G.player, foes = new Set(enemiesOf(P)), city = new Set(M.playable.filter(h => M.terrain[h] === 5 && G.ctrl[h] === P)), w = this.last && this.last.g === G ? this.last : null, other = (a, b) => [...a].some(y => !b.has(y)), fell = x.city || (w && (other(city, w.city) || other(w.city, city))); this.last = { g: G, foes, city, up: w && w.up };
+    if ((fell || (x.men && G.day - ((w && w.up) ?? -99) >= 10)) && (x.big || (String((x.l[0] || {}).to).match(/\d+/g) || []).some(n => +n >= 3) || (!x.calm && x.l.some(r => /will/i.test(r.n || '') && Math.abs(r.to - r.from) >= 5)) || (w && other(foes, w.foes)) || fell)) { this.last.up = G.day; this.big.add(x); this.waiting.push(x); this.next(); this.run(); }
     else this.flat(x);
   },
   flat(x) { const el = document.createElement('div'), ms = this.fast() ? this.FAST : this.MS, s = { x, el, ms, left: ms, t: performance.now() }; el.className = 'rs rc fold'; el.innerHTML = this.line(x); this.hands(s); if (this.open) this.open.el.after(el); else $('res').prepend(el); this.folded.unshift(s); this.trim(); resRoom(); this.run(); },
@@ -70,7 +70,7 @@ const Slip = {
   },
   // a report of work that is finished: behind the results of our own taps
   report(x) {
-    this.told = x.h != null ? { d: G.day, h: x.h } : this.told; if (x.h != null) { for (const t of [...$('toasts').children]) if (t._d && t._d[2] === x.h) t.remove(); UI.held = UI.held.filter(m => m[2] !== x.h); }   // the slip says it better than the message
+    this.told = x.h != null ? { d: G.day, h: x.h, t: x.t } : this.told; if (x.h != null) { const same = m => m[2] === x.h && this.tells(x.t, m[2], UI.isBig(m)); for (const t of [...$('toasts').children]) if (t._d && same(t._d)) t.remove(); UI.held = UI.held.filter(m => !same(m)); }   // the slip says it better than the message
     if (WarEnd.on() || (WarEnd.day === G.day && /^Peace with/.test(x.t))) return this.dot(true);   // the card at the end of a war says it
     if (x.week) return this.week(x);
     this.waiting.push(x); if (this.waiting.length > (UI.tight() ? 2 : 4)) { this.waiting.shift(); this.dot(true); } this.next(); this.run();
@@ -80,7 +80,8 @@ const Slip = {
     if (s && performance.now() - s.t < (s.undo ? this.BACK : s.own ? this.OWN : 1200)) return;
     const x = this.waiting.shift(); if (x.week && UI.handsOn()) this.flat(x); else this.show(x, x.week ? { ms: this.MS } : {});
   },
-  says(hex) { return hex >= 0 && this.told && this.told.d === G.day && this.told.h === hex; },
+  says(hex, big) { return hex >= 0 && this.told && this.told.d === G.day && this.told.h === hex && this.tells(this.told.t, hex, big); },
+  tells: (t, hex, big) => !big || /^Attack on .*: won$/.test(t) && t.includes(hexName(hex)),   // a city that fell needs a report that says so
   // a tap goes to the place where the number lives, a swipe to the left puts the slip away
   hands(s) {
     const el = s.el; let p = null;
@@ -129,7 +130,7 @@ const Act = {
     if (this.on || !G || !G.res) return fn();
     const g = G, P = G.player, o = Slip.open && Slip.open.act && S.key && Slip.open.key === S.key && performance.now() - Slip.open.t < 3000 ? Slip.open : null;
     const a = Res.snap(S.at), A = o ? { ...o.act, n: o.act.n + 1, snap: this.moved(o.act.snap, o.act.last, a) } : { snap: a, seq: G.opSeq || 1, n: 1, out: 0 }, on = this.on = { done: [], said: [], late: [] }; A.next = Econ.nextGdp(P); let r;
-    try { r = fn(); } finally { this.on = null; }
+    try { r = fn(); if (G === g && G.so) Soc.limits(); } finally { this.on = null; }
     if (G !== g || G.player !== P) return r;
     for (const f of on.late) f();   // reports of older work that this tap ended: a row of their own in the Journal, the slip has only what the tap changes
     if (S.keep) for (const m of on.said) UI.notify(...m);
@@ -155,7 +156,12 @@ const Act = {
     return { d: G.day, t: val(S.t), main, l, w: w.length ? w : null, note: note || null, h: val(S.h), c: S.c, tab: S.tab, ic: S.ic, go: S.go };
   },
   // a button of a page
-  tap(name, d, el) { const S = DO[name] && DO[name](d, el); return S ? this.run(S, () => ACT[name](d, el)) : ACT[name](d, el); },
+  tap(name, d, el) {
+    const q = ASK[name] && !(d && d.sure) && ASK[name](d); if (q) return UI.dialog(`<h2>${esc(q.t)}</h2><p>${esc(q.p)}</p>${q.s ? `<p class="muted" style="font-size:13px">${esc(q.s)}</p>` : ''}<button class="opt pri" id="no"><b>${esc(q.no)}</b></button><button class="opt" id="yes"><b>${esc(q.yes)}</b><span>${esc(q.sub || '')}</span></button>`, box => {
+      box.querySelector('#yes').onclick = () => { UI.closeDialog(); this.tap(name, { ...d, sure: 1 }, el); }; box.querySelector('#no').onclick = () => UI.closeDialog();
+    });
+    const S = DO[name] && DO[name](d, el); return S ? this.run(S, () => ACT[name](d, el)) : ACT[name](d, el);
+  },
 };
 
 /* ---------------------------------------------------------------- work that takes time: its date, and what it will bring */
@@ -199,7 +205,7 @@ const REPORTS = {
     const r = rs.call(this, o), b = now(), x = Res.find(key);
     if (G.owner[o.h] !== o.c) { Slow.done(key, { t: (x ? x.t : PNAME[o.p]) + ' stopped', note: `We lost the land.${x && x.cost ? ` The ${money(x.cost)} are gone.` : ''}`, bad: true }); return r; }
     if (x && x.main) x.part = b[x.main] - a[x.main];   // in one moment: all of it is ours. What else moved the number since the start is named
-    Slow.close(key, { to: x && x.main ? b[x.main] : null, why: x && x.st ? (x.main === 'out' ? Econ.outWhy([o.h], o.c, x.st) : Slow.whyOf(o.c, x.main, x.st)) : null, l: [o.p === 'port' ? T('Brigades can sail', 'no', 'yes', 1) : null, o.p === 'univ' ? { k: 'out', from: a.out, to: b.out } : null].filter(Boolean) }); return r;
+    Slow.close(key, { to: x && x.main ? b[x.main] : null, why: x && x.st ? (x.main === 'out' ? Econ.outWhy([o.h], o.c, x.st) : Slow.whyOf(o.c, x.main, x.st)) : null, l: [o.p === 'port' ? T('Brigades can sail', 'no', 'yes', 1) : null, o.p === 'univ' ? { k: 'out', from: a.out, to: b.out } : null].filter(Boolean), last: o.wait ? `The enemy held the land for ${daysTxt(o.wait)}, the work stood still.` : '' }); return r;
   };
 }
 
@@ -211,12 +217,30 @@ function trainedOn(n) {
   const P = G.player, sp = trainSpeed(P), free = Array(trainingSlots(P)).fill(0); let last = 0;
   for (const q of G.cs[P].queue) { if (q.r) continue; const i = free.indexOf(Math.min(...free)); free[i] += q.left / sp; last = free[i]; } return G.day + Math.ceil(last);
 }
+// the armies that lose brigades when the selected ones leave: [army, how many, of how many]
+const fromArmies = us => { const n = new Map(); for (const u of us) { const a = u.army && G.armies.find(x => x.id === u.army); if (a) n.set(a, (n.get(a) || 0) + 1); } return [...n].map(([a, k]) => [a, k, inArmy(a)]); };
+// taps that cost much and cannot be taken back, or that empty an army, ask first. t: title, p: what happens, s: the price
+const ASK = {
+  armyNew: () => {
+    const l = fromArmies(selUnits()).filter(x => x[1] > x[2] / 2); if (!l.length) return null; const doing = a => (a.mode === 'offensive' ? ' for its offensive' : a.mode === 'front' ? ' to hold its front' : '');
+    return { t: 'Take brigades out of an army?', p: l.map(([a, k, n]) => `${k} of ${n} brigades leave the ${a.name}, ${n - k ? `${n - k} stay${n - k > 1 ? '' : 's'}` : 'nobody is left'}${doing(a)}.`).join(' '), no: 'Leave them there', yes: 'Make the new army', sub: 'It has no orders at first.' };
+  },
+  ohal: () => {
+    const P = G.player, so = G.so[P], was = so.ohal; if (was) return null; const own = ownHexes(P), look = () => [Econ.nextGdp(P), Res.budget(P).balance, Soc.unrestWay(P, own).target], a = look(); so.ohal = 6; let b; try { b = look(); } finally { so.ohal = was; }
+    const y = moneyPair(a[0], b[0]), m = moneyPair(a[1], b[1], true);
+    return { t: 'Declare a state of emergency?', p: `${Math.round(a[2]) - Math.round(b[2]) >= 1 ? `Unrest goes to about ${Math.round(b[2])}, without it to ${Math.round(a[2])}` : 'Unrest is low, so it calms hardly anything'}. Any conscription law can be passed. It ends by itself after six months.`, s: `Price: legitimacy −${Math.round(Soc.ohalPrice(P))} now and 1 more each month, output ${y[0]} to ${y[1]}, budget ${m[0]} to ${m[1]} a year while it lasts. Urban professionals and business are angry.`, no: 'Not now', yes: 'Declare it', sub: 'You can end it earlier. The legitimacy does not come back.' };
+  },
+  mobilise: () => {
+    const P = G.player, n = Soc.reserves(P); if (n < 1 || G.so[P].mobil > 0) return null;
+    return { t: 'Call up the reserves?', p: `${n} infantry brigade${n > 1 ? 's are' : ' is'} ready on ${dateStr(G.day + 30)}.`, s: `Price: stability −3, output −3% for a year (−${money(Econ.nextGdp(P) * 0.03)}), and ${money(n * TYPES.infantry.upk * G.ec[P].upk)} a year for the new brigades. Possible again in a year.`, no: 'Not now', yes: 'Call them up', sub: 'This cannot be taken back.' };
+  },
+};
 const claimW = cl => [cl && Pol.claimWhen(cl) ? by(Pol.claimWhen(cl).text, T('Step', cl.step + 1, cl.step === 4 ? 'reason for war' : `${cl.step + 2} of 5`)) : null];
 const DO = {
   train: d => ({ t: (r, n) => (n > 1 ? `${n} × ` : '') + `${TYPES[d.t].n} ordered`, key: 'train' + d.t, main: 'men', go: ['military', 'Training'], w: (r, n) => { const b = G.units.filter(u => u.c === G.player).length, q = G.cs[G.player].queue.length; return [by(`ready on ${dateStr(trainedOn())}`, { k: 'brigades', from: b, to: b + q })]; } }),
   untrain: () => ({ t: 'Training cancelled', key: 'untrain', main: 'men', go: ['military', 'Training'] }),
   trainCap: () => trainSpec(M.countries[G.player].cap),
-  armyNew: () => ({ undo: undoOf(selUnits(), null, 'new'), t: () => `${G.armies[G.armies.length - 1].name} formed`, main: 'armies', go: ['military', 'Armies'], l: () => { const a = G.armies[G.armies.length - 1]; return [T('Brigades in it', '', inArmy(a), 1), a.gen && T('General', '', a.gen.n), a.gen && T('Strength', '', a.gen.t)]; }, note: 'Give it a front or an offensive.' }),
+  armyNew: () => { const from = fromArmies(selUnits()).map(([a, k, n]) => T(`From the ${a.name}`, '', `${k} of ${n}`, -1)); return { undo: undoOf(selUnits(), null, 'new'), t: () => `${G.armies[G.armies.length - 1].name} formed`, main: 'armies', go: ['military', 'Armies'], l: () => { const a = G.armies[G.armies.length - 1]; return [T('Brigades in it', '', inArmy(a), 1), ...from, a.gen && T('General', '', a.gen.n), a.gen && T('Strength', '', a.gen.t)]; }, note: 'Give it a front or an offensive.' }; },
   armyStop: d => { const a = army(d), was = orders(a); return { t: `${a.name}: no orders`, key: 'army' + d.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => [T('Orders', was, orders(a))], note: `${inArmy(a)} brigades stay where they are.` }; },
   armyDel: d => { const a = army(d), n = inArmy(a); return { t: `${a.name} disbanded`, main: 'armies', undo: undoOf(armyUnits(a), a, 'gone'), go: ['military', 'Armies'], note: `Its ${n} brigades stay where they are, without orders.` }; },
   diff: d => { const was = DIFF[G.diff].n; return { t: 'Difficulty', go: ['menu', 'Difficulty'], l: () => (DIFF[G.diff].n === was ? [] : [T('Difficulty', was, DIFF[G.diff].n)]), note: `Computer brigades think ${DIFF[d.d].every === 1 ? 'every day' : `every ${DIFF[d.d].every} days`} and attack from odds of ${DIFF[d.d].thr}.` }; },

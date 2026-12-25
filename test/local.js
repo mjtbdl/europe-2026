@@ -8,7 +8,7 @@ let LOCALMOD = null;   // per-hex change to the unrest target, rebuilt every unr
 const LOCAL = {
   police:     { n: 'Police patrols', scope: 'district', days: 90, cost: 0.00004, unrest: -12, d: 'More police on the streets for three months. Unrest target −12 in the district.' },
   curfew:     { n: 'Curfew', scope: 'district', days: 30, unrest: -24, ease: -10, d: 'A month of curfew. Unrest −10 at once and its target −24, but output there −10% while it lasts; urban professionals −3.',
-    start(c, a) { grp(c, 6, -3); Local.ease('curfew', Local.hexes(c, 'district', a)); Tell.out(c, (M.districts[a] || { n: 'the district' }).n, Local.hexes(c, 'district', a), () => Timed.add('curfew', c, -0.1, 30, { d: a }), G.day + 30); } },
+    start(c, a) { grp(c, 6, -3); const hs = Local.hexes(c, 'district', a); Tell.out(c, (M.districts[a] || { n: 'the district' }).n, hs, () => { Local.ease('curfew', hs); Timed.add('curfew', c, -0.1, 30, { d: a }); }, G.day + 30); } },
   talks:      { n: 'Talks with local leaders', scope: 'region', days: 45, once: true, cool: 180, ease: -15, hold: 'settled', d: 'Six weeks of talks. When they end, unrest −15 across the region, and its target stays 10 lower for a year; minorities +4, nationalists −2.',
     done(c, r) { Local.ease('talks', Local.hexes(c, 'region', r)); Local.hold(c, this.hold, r); grp(c, 7, 4); grp(c, 5, -2); } },
   arrests:    { n: 'Arrest the agitators', scope: 'region', days: 10, once: true, cool: 120, ease: -12, hold: 'cowed', risk: 0.35, badly: 'backlash', get d() { return `Fast: unrest −12 at once, and its target 8 lower for four months. A third of the time it backfires: the target is 12 higher instead. Legitimacy −${harsh(G.player) ? 1 : 3}; democracies notice.`; },
@@ -63,8 +63,8 @@ const Local = {
   },
   can(c, kind, scope, area) {
     const L = LOCAL[kind]; if (!L || L.hidden) return { ok: false, why: '' };
-    if (this.active(c, kind, area)) return { ok: false, why: L.perm ? 'In force' : `Under way: ${this.active(c, kind, area).until - G.day} days left` };
-    const cd = Ops.cool(`local:${kind}:${c}:${area}`); if (cd) return { ok: false, why: `Possible again in ${cd} days` };
+    if (this.active(c, kind, area)) return { ok: false, why: L.perm ? 'In force' : `Under way: ${daysTxt(this.active(c, kind, area).until - G.day)} left` };
+    const cd = Ops.cool(`local:${kind}:${c}:${area}`); if (cd) return { ok: false, why: `Possible again in ${daysTxt(cd)}` };
     if (L.minority && this.minority(c, scope === 'district' ? M.region[this.hexes(c, 'district', area)[0]] : area) < 0.15) return { ok: false, why: 'Few minorities live here' };
     if (kind === 'assimilate' && this.active(c, 'autonomy', area)) return { ok: false, why: 'Not while the region has autonomy' };
     if (kind === 'curfew' && G.so[c].law === 0 && G.pol[c].gov === 'dem' && !(G.so[c].ohal > 0)) return { ok: true, why: '', note: 'Legitimacy −2 in peacetime' };
@@ -209,7 +209,7 @@ function localDialog(h) {
     let s = `<h2>Local measures</h2><p class="muted" style="font-size:13px;margin-bottom:6px">${esc(dn)} district: unrest ${avg('district', dd)} · ${esc(rn)}: unrest ${avg('region', r)}, minorities ${Math.round(Local.minority(P, r) * 100)}% of hexes. Brigades standing in a place also calm it.</p>`;
     const act = G.local.filter(m => m.c === P && m.until > G.day && ((m.s === 'district' && m.a === dd) || (m.s === 'region' && m.a === r)));
     const run = Ops.mine(o => o.k === 'local' && o.a === r);
-    if (act.length || run.length) { s += `<h3 class="dh">In force</h3>`; for (const m of act) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[m.k].n)}</b><small>Unrest target ${Local.change(m) > 0 ? '+' : '−'}${Math.abs(Local.change(m))} · ${LOCAL[m.k].perm ? 'permanent' : `${m.until - G.day} days left`}</small></div>${m.k === 'autonomy' ? `<button data-l="revoke">Revoke</button>` : ''}</div>`; for (const o of run) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[o.lk].n)}</b><small>${Ops.left(o)} days left</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`; }
+    if (act.length || run.length) { s += `<h3 class="dh">In force</h3>`; for (const m of act) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[m.k].n)}</b><small>Unrest target ${Local.change(m) > 0 ? '+' : '−'}${Math.abs(Local.change(m))} · ${LOCAL[m.k].perm ? 'permanent' : `${daysTxt(m.until - G.day)} left`}</small></div>${m.k === 'autonomy' ? `<button data-l="revoke">Revoke</button>` : ''}</div>`; for (const o of run) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[o.lk].n)}</b><small>${daysTxt(Ops.left(o))} left</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`; }
     const sec = (title, list, sc, a) => { s += `<h3 class="dh">${esc(title)}</h3>`; for (const k of list) { const L = LOCAL[k]; const ok = Local.can(P, k, sc, a); if (!ok.ok && ok.why === 'In force') continue; s += `<div class="row"><div class="grow"><b>${esc(L.n)}</b><small>${esc(L.d)}${ok.ok ? Forecast.line(Local.whatIf(P, k, sc, a)) : ' · ' + esc(ok.why)}${ok.note ? ' · ' + esc(ok.note) : ''}</small></div><button data-l="${k}" data-s="${sc}" ${ok.ok ? '' : no(ok.why)}>Start</button></div>`; } };
     sec(`${dn} district`, ['police', 'curfew'], 'district', dd);
     sec(`${rn}: calm it`, ['talks', 'arrests', 'schools', 'autonomy'], 'region', r);
