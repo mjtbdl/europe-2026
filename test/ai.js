@@ -27,7 +27,7 @@ const AI = {
     this.playerArmies();
   },
   // c plans a war on t: it moves and trains brigades first, in plain sight, and strikes when they stand ready. j: it wants to use t's defeats
-  plan(c, t, days, j) { (G.aiPlan = G.aiPlan || {})[c] = Object.assign({ t, s: G.day, d: G.day + days }, j ? { j: 1 } : {}); if (!j) G.dip.lastAIWar = G.day; },
+  plan(c, t, days, j) { (G.aiPlan = G.aiPlan || {})[c] = Object.assign({ t, s: G.day, d: G.day + days }, j ? { j: 1 } : {}); if (!j) { G.dip.lastAIWar = G.day; G.dip.gap = 0.5 + rnd(); } },   // gap: the pause until the next war by choice is different every time (Pol.aiWarDecision)
   // every ten days: is the war still worth it, and are the brigades there? It is off when it is not worth it twice in a row, or 90 days late
   plans() {
     if (G.day % 10) return;
@@ -36,15 +36,16 @@ const AI = {
       const yes = (p.j ? World2.prey(c, p.t) : Pol.warWish(c, p.t)) > 0; p.no = yes ? 0 : (p.no || 0) + 1; if (p.no >= 2 || G.day > p.d + 90) { delete G.aiPlan[k]; continue; }
       const m = Mass.find(c, p.t); if (!yes || G.day < p.d || !m || m.r < Mass.READY) continue;
       delete G.aiPlan[k]; if (!p.j) G.dip.lastAIWar = G.day; Pol.declare(c, p.t);
-      if (p.j) logMsg(`${cname(c)} sees its chance and attacks a weakened ${cname(p.t)}`, p.t === G.player ? 'bad' : 'info', M.countries[p.t].cap);
     }
   },
   onWar(a, b) { this.lastAssign[a] = -99; this.lastAssign[b] = -99; },
+  // the deficit, as a share of output, up to which a computer country goes on recruiting: whoever was attacked at home does not count the money
+  deficit(c) { return Will.wars(c).some(w => Will.role(w, c).k === 'home') ? 0.2 : 0.06; },
   recruit(c) {
     const cs = G.cs[c];
     if (cs.queue.length >= trainingSlots(c) || cs.mp < MEN * 2) return;
     const e = G.ec && G.ec[c];
-    if (e) { if ((e.last.balance < -0.06 * e.gdp && rnd() < 0.8) || e.equip < 0.95) return; }
+    if (e) { if ((e.last.balance < -this.deficit(c) * e.gdp && rnd() < 0.8) || e.equip < 0.95) return; }
     const r = rnd();
     const t = r < 0.55 ? 'infantry' : r < 0.8 ? 'mech' : r < 0.92 ? 'artillery' : 'armour';
     if (e) e.debt += trainCost(c, t);
@@ -62,8 +63,9 @@ const AI = {
         // a friend's border with the enemy counts when the line was drawn there, for an offensive, or when we have no border of our own
         if (typeof Pass !== 'undefined' && (a.zone || a.mode === 'offensive' || !front.length)) { const f2 = Pass.hostFront(P, [a.enemy], true); if (f2.length) front = front.concat(f2); }
         if (a.zone && a.mode === 'front') { const z = new Set(a.zone); const f2 = front.filter(h => z.has(h)); if (f2.length) front = f2; }
+        if (a.last === -99 || !a.st || a.st.t !== (a.target ?? -1) || a.st.m !== a.mode) a.st = { t: a.target ?? -1, m: a.mode, d: G.day, land: Week.land(), won: 0, lost: 0 };   // since this order
         if (a.mode === 'offensive') {
-          if (G.ctrl[a.target] === P) { a.mode = 'front'; UI.notify(`${a.name} reached its objective ${nearPlaceName(a.target)}`, 'good', a.target); logMsg(`${a.name} reached ${nearPlaceName(a.target)}`, 'good', a.target); continue; }
+          if (G.ctrl[a.target] === P) { this.reached(a); a.mode = 'front'; UI.notify(`${a.name} reached its objective ${nearPlaceName(a.target)}`, 'good', a.target); logMsg(`${a.name} reached ${nearPlaceName(a.target)}`, 'good', a.target); continue; }
           front.sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target));
         }
         pullBack(P, us);
@@ -71,10 +73,13 @@ const AI = {
         if ((G.day - (a.last ?? -99)) >= 2) { a.last = G.day; assignToFront(P, us, posts, { player: true, most: a.mode === 'offensive' ? STACK : 4 }); if (a.mode === 'offensive') relieve(P, us, posts); }
         // an army on the offensive keeps the pressure up: brigades attack again at half organisation, and after three quiet days at worse odds and to the side
         if (a.mode === 'offensive') { const quiet = (a.still || 0) >= 3; this.waiting(a, us, posts, attackStep(P, us, front, { thr: (a.thr || 1) * (quiet ? 0.85 : 1), miss: 0, coordinate: true, target: a.target, only: a.enemy, press: true, side: quiet ? 1.6 : 0.6 })); }
-        else for (const u of us) if (u.t === 'artillery') u.ord = u.ord && u.ord.k === 'move' ? u.ord : { k: 'support' };
+        else if (!a.st.on) { const S = new Set(front), n = us.filter(u => S.has(u.h)).length; if (n >= Math.min(us.length * 0.8, front.length)) { a.st.on = 1; if (G.day - a.st.d >= 5) Res.done(`${a.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${us.length}`, 1), repRow('Front', '', `${front.length} hexes`)], note: `The march took ${G.day - a.st.d} days.` }); } }
+        if (a.mode !== 'offensive') for (const u of us) if (u.t === 'artillery') u.ord = u.ord && u.ord.k === 'move' ? u.ord : { k: 'support' };
       }
     }
   },
+  // the goal is reached: what the offensive brought
+  reached(a) { const s = a.st, n = Week.land(), d = Math.max(1, G.day - s.d); Res.done(`${a.name} reached ${nearPlaceName(a.target)}`, null, null, 't', { h: a.target, go: ['military', 'Armies'], l: [repRow('Enemy hexes we hold', s.land, n, Math.sign(n - s.land)), repRow('Attacks won and failed', '', `${s.won} and ${s.lost}`, Math.sign(s.won - s.lost))], note: `It took ${d} day${d > 1 ? 's' : ''}. The army holds the front now.` }); },
   // why an offensive stands still: a.still counts the days without an attack since the army reached the front, a.wait keeps the reason
   // { k: 'supply', h, until } or { k: 'odds', h, R, thr }. One message in 30 days. r: what attackStep did
   waiting(a, us, posts, r) {
@@ -150,12 +155,12 @@ const Mass = {
     }
     return Object.keys(x.home).length > 0;
   },
-  // the news about it. Ours: a message. A neighbour, a friend or a great power: a message too. Far away: the Journal
+  // the news about it, with the reason that everybody can see
   say(x) {
-    const P = G.player, c = cname(x.c), us = x.t === P, where = us ? 'our border' : `the border with ${cname(x.t)}`, near = News.how([x.c, x.t]), hex = (facing(x.c, [x.t])[0]) ?? M.countries[x.c].cap;
+    const P = G.player, c = cname(x.c), us = x.t === P, where = us ? 'our border' : `the border with ${cname(x.t)}`, hex = (facing(x.c, [x.t])[0]) ?? M.countries[x.c].cap;
     if (x.k === 'flash' && !x.back) return;   // the dispute has its own message
-    const t = x.back ? `${c} sends its troops home from ${where}` : x.k === 'answer' ? `${c} answers and sends brigades to ${where}` : `${c} moves brigades to ${where}`; logMsg(t, us && !x.back ? 'bad' : us ? 'good' : 'info', hex); News.tell('troops', [x.c, x.t], t, hex);
-    if (us || (near !== 'far' && x.k !== 'answer' && x.k !== 'flash' && !x.back)) UI.notify(t, us ? (x.back ? 'good' : 'bad') : 'info', hex);
+    const t = x.back ? `${c} sends its troops home from ${where}` : x.k === 'answer' ? `${c} answers and sends brigades to ${where}` : `${c} moves brigades to ${where}`; 
+    const B = x.k === 'pact' && G.dip.blocs.find(b => b.vs === x.t && b.members.includes(x.c)); News.tell('troops', [x.c, x.t], `${t}${x.back || x.k === 'answer' ? '' : `. Reason: ${B ? 'the ' + B.name : Pol.warWhy(x.c, x.t)}`}`, hex, { k: us ? (x.back ? 'good' : 'bad') : 'info', to: us || !(x.back || x.k === 'answer') ? undefined : 'log' });
   },
 
   /* -------- for the screen: what the player can see of it */

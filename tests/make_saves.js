@@ -1,8 +1,9 @@
 // Makes the four old saves in tests/saves/ with the game as it was before release 1 (git mark release-0).
 // node tests/make_saves.js FOLDER_OF_THE_OLD_GAME [name]     The files are kept in git: run it again only for a new set, or with a name for one.
+// SAVES=FOLDER writes them there: with a test version as the game, for saves_t.js.
 // A file is what the phone keeps: { t, day, player, data }. "seen" is what the old game itself said on that day.
 const fs = require('fs'), path = require('path'); const { boot, start, seen } = require('./lib.js');
-const dir = process.argv[2] || path.resolve(__dirname, '..'), out = path.join(__dirname, 'saves'); fs.mkdirSync(out, { recursive: true });
+const dir = process.argv[2] || path.resolve(__dirname, '..'), out = process.env.SAVES || path.join(__dirname, 'saves'); fs.mkdirSync(out, { recursive: true });
 Date.now = () => Date.UTC(2026, 11, 24);   // so that the same script makes the same files
 const only = process.argv[3], want = n => !only || only === n;
 const run = n => { for (let i = 0; i < n; i++) tickDay(); };

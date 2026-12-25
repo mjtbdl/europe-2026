@@ -1,6 +1,5 @@
 /* Europe 2026 — signs on the map: cities, capitals, forts, ports, mines, factories, universities, unrest, damage (MAP-12).
-   Everything is worked out from the game, nothing is stored. render.js calls Signs.draw between the brigades and the names.
-   Switched off until package 3: Signs.ready = false. */
+   Everything is worked out from the game, nothing is stored. render.js calls Signs.draw between the brigades and the names. */
 'use strict';
 
 const SG = {   // line drawings on a 20 x 20 grid
@@ -24,7 +23,6 @@ const SIGNCOL = { u1: '#ffd76a', u2: '#ffbf5a', u3: '#ff9a4a', u4: '#ff7a5c', da
 const STAGE = [[40, 'u1', 'Protests'], [60, 'u2', 'Strikes'], [75, 'u3', 'Riots'], [90, 'u4', 'Insurgency']];
 
 const Signs = {
-  ready: false,                                         // package 3 sets it to true
   show: true,                                           // the switch of the player in the menu of the map modes
   // from which width of a hex (CSS px) a sign is drawn. The order is the order when there is no room
   FROM: { site: 11, occ: 22, ruin: 11, dam2: 11, dam: 16, u4: 11, u3: 11, u2: 11, u1: 11, fort: 11, port: 16, factory2: 16, factory: 16, mine: 16, univ: 44, train: 16, dep: 44 },
@@ -34,10 +32,18 @@ const Signs = {
   set(v) { this.show = v; try { localStorage.setItem(STORE + '-signs', v ? '1' : '0'); } catch (e) { } R.ovDirty = true; },
   // one sign as a small picture in a text
   icon(k) { const d = SG[k] || { city: 'M3 16V9h4v7M8 16V4h4v12M13 16V7h4v9M2 16h16', cap: 'M10 2.5l2.3 4.9 5.2.7-3.8 3.7.9 5.3L10 14.6l-4.6 2.5.9-5.3L2.5 8.1l5.2-.7z' }[k]; return `<svg viewBox="0 0 20 20" fill="none" stroke="${SIGNCOL[k] || (k === 'cap' ? '#ffd166' : '#fff')}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`; },
-  on() { return this.ready && this.show && !!this.MODE[View.mode]; },
+  on() { return this.show && !!this.MODE[View.mode]; },
 
   /* -------- which sign stands in which hex */
   mem: { size: new Map(), big: new Set(), fac: new Set(), stage: new Map() },   // against flicker, only while the game is open
+  // something was finished on our land since the last list (gold), or trouble began there (orange): the sign lights up
+  news(was, now) {
+    const P = G.player, has = (l, h, k) => (l.at.get(h) || []).some(g => g.k === k && !g.far); let bad = 0;
+    for (const [h, a] of now.at) if (G.owner[h] === P) for (const g of a) {
+      if (/^(fort|port|mine|univ|factory2)$/.test(g.k) && !has(was, h, g.k)) this.light(h);
+      else if (/^(u\d|dam2?|ruin)$/.test(g.k) && !g.far && !g.hex && bad < 3 && !(was.at.get(h) || []).some(x => /^(u\d|dam2?|ruin)$/.test(x.k))) { bad++; this.light(h, true); }
+    }
+  },
   forget() { this.mem = { size: new Map(), big: new Set(), fac: new Set(), stage: new Map() }; this._l = null; },
   // 0 town, 1 city, 2 large, 3 very large. The size changes only 5% beyond the border
   size(h) {
@@ -56,9 +62,17 @@ const Signs = {
   // the stage of unrest of an area: at least three hexes, or a quarter of them, have reached it. Down only 5 points under its border.
   // null, or { k, h: its most restless hex, u: unrest there }
   stage(key, hs) {
-    const was = this.mem.stage.get(key) ?? -1; let s = -1;
-    for (let i = 0; i < STAGE.length; i++) { const edge = STAGE[i][0] - (i <= was ? 5 : 0); let n = 0; for (const h of hs) if (G.unrest[h] >= edge) n++; if (n >= Math.min(3, Math.max(1, Math.ceil(hs.length / 4)))) s = i; }
-    this.mem.stage.set(key, s); if (s < 0) return null; let top = hs[0]; for (const h of hs) if (G.unrest[h] > G.unrest[top]) top = h; return { k: STAGE[s][1], h: top, u: G.unrest[top] };
+    const was = this.mem.stage.get(key) ?? -1, n = [0, 0, 0, 0], edge = STAGE.map((x, i) => x[0] - (i <= was ? 5 : 0)); let s = -1, top = hs[0];
+    for (const h of hs) { const u = G.unrest[h]; if (u < edge[0]) continue; if (u > G.unrest[top]) top = h; for (let i = 0; i < 4; i++) if (u >= edge[i]) n[i]++; }
+    for (let i = 0; i < 4; i++) if (n[i] >= Math.min(3, Math.max(1, Math.ceil(hs.length / 4)))) s = i;
+    this.mem.stage.set(key, s); if (s < 0) return null; return { k: STAGE[s][1], h: top, u: G.unrest[top] };
+  },
+  // Small regions side by side (Estonia has 15) share one sign: the worst comes first, no other within 7 hexes, or no other of the same stage within 3 when closer
+  thin(l, v, far) { const out = []; for (const x of l.sort((a, b) => v(b) - v(a) || a.h - b.h)) if (!out.some(o => G.owner[o.h] === G.owner[x.h] && (far || o.k === x.k) && hexDist(o.h, x.h) < (far ? 8 : 4))) out.push(x); return out; },
+  // the hexes of each district and of each region. Districts change only when a country redraws them
+  areas() {
+    const key = M.districts.length + '|' + Object.keys(G.distx || {}).length; if (this._a && this._a.key === key && this._a.g === G) return this._a.l;
+    const l = [M.district, M.region].map(of => { const m = new Map(); for (const h of M.playable) { let a = m.get(of[h]); if (!a) m.set(of[h], a = []); a.push(h); } return m; }); this._a = { key, g: G, l }; return l;
   },
   // Map of hex: [{ k, ... }]. Made anew when a day is over or something was ordered, never while the map only moves
   list() {
@@ -66,8 +80,7 @@ const Signs = {
     if (this._l && this._l.g === G && this._l.key === key) return this._l;
     if (this._l && this._l.g !== G) this.forget();
     const at = new Map(), add = (h, k, x = {}) => { let a = at.get(h); if (!a) at.set(h, a = []); a.push(Object.assign({ k }, x)); };
-    const sum = new Float64Array(NC()), D = new Map(), Rg = new Map(), own = c => (ports[c] ??= hasPort(c)), ports = {};
-    for (const h of M.playable) { sum[G.owner[h]] += M.out[h] * G.hm[h]; if (G.unrest) for (const [m, k] of [[D, M.district[h]], [Rg, M.region[h]]]) { let a = m.get(k); if (!a) m.set(k, a = []); a.push(h); } }
+    const sum = new Float64Array(NC()), own = c => (ports[c] ??= hasPort(c)), ports = {}, [D, Rg] = this.areas(); for (const h of M.playable) sum[G.owner[h]] += M.out[h] * G.hm[h];
     for (const h of M.playable) {
       if (G.fort && G.fort[h]) add(h, 'fort');
       if (M.flags[h] & 2) add(h, 'port', { dry: G.owner[h] !== G.ctrl[h] && !own(G.ctrl[h]) });   // taken from somebody, and we hold no port of our own: no supply
@@ -75,15 +88,22 @@ const Signs = {
     }
     for (const p of G.projects || []) if (p.kind === 'mine' || p.kind === 'univ') add(p.h, p.kind);
     for (const o of sites) add(o.h, 'site', { p: o.p });
-    for (const k in G.dmg || {}) { const l = this.loss(+k); if (l >= 0.05) add(+k, l >= 0.3 ? 'ruin' : l >= 0.15 ? 'dam2' : 'dam', { l }); }
+    // Damage: one sign for a region when zoomed out, one for a district from 22 px, each hex from 44 px. It stands where most of the output is.
+    // a, b: shown from this width of a hex, and below that one
+    const kind = l => (l >= 0.3 ? 'ruin' : l >= 0.15 ? 'dam2' : 'dam'), hurt = Object.keys(G.dmg || {}).map(k => [+k, this.loss(+k)]).filter(x => x[1] >= 0.05), torn = new Set(hurt.map(x => M.region[x[0]]));
+    for (const [of, x] of [[M.region, { far: 1, b: 22 }], [M.district, { near: 1, a: 22, b: 44 }]]) {
+      const m = new Map(); for (const [h, l] of hurt) { const q = m.get(of[h]); if (!q) m.set(of[h], { h, n: 1, s: l }); else { q.n++; q.s += l; if (M.out[h] > M.out[q.h]) q.h = h; } }
+      for (const q of this.thin([...m.values()], q => q.s / q.n, x.far)) add(q.h, kind(q.s / q.n), { l: q.s / q.n, ...x });
+    }
+    for (const [h, l] of hurt) add(h, kind(l), { l, hex: 1, a: 44 });
     // a loss with a date hits a whole region or district: one sign, where most of the output is
-    for (const x of (G.timed || []).filter(x => (x.r != null || x.d != null) && Timed.live(x))) { let b = -1; for (const h of (x.r != null ? Rg : D).get(x.r ?? x.d) || []) if (G.ctrl[h] === x.c && (b < 0 || M.out[h] > M.out[b])) b = h; if (b < 0 || (at.get(b) || []).some(y => /^(dam2?|ruin)$/.test(y.k))) continue; const l = this.loss(b); if (l >= 0.05) add(b, l >= 0.3 ? 'ruin' : l >= 0.15 ? 'dam2' : 'dam', { l }); }
-    if (G.unrest) { for (const [k, hs] of D) { const s = this.stage('d' + k, hs); if (s) add(s.h, s.k, { u: s.u, near: 1 }); } for (const [k, hs] of Rg) { const s = this.stage('r' + k, hs); if (s) add(s.h, s.k, { u: s.u, far: 1 }); } }
+    for (const x of (G.timed || []).filter(x => (x.r != null || x.d != null) && Timed.live(x))) { let b = -1; for (const h of (x.r != null ? Rg : D).get(x.r ?? x.d) || []) if (G.ctrl[h] === x.c && (b < 0 || M.out[h] > M.out[b])) b = h; if (b < 0 || (at.get(b) || []).some(y => /^(dam2?|ruin)$/.test(y.k))) continue; const l = this.loss(b); if (l >= 0.05) add(b, kind(l), { l, a: torn.has(M.region[b]) ? 22 : 0 }); }
+    if (G.unrest) for (const [of, n, x] of [[D, 'd', { near: 1, a: 22 }], [Rg, 'r', { far: 1, b: 22 }]]) for (const s of this.thin([...of].map(([k, hs]) => this.stage(n + k, hs)).filter(Boolean), s => s.u, x.far)) add(s.h, s.k, { u: s.u, ...x });
     for (const k in G.occ || {}) add(+k, 'occ');
     { const t = G.rally != null && G.ctrl[G.rally] === P ? G.rally : M.countries[P].cap; if (G.ctrl[t] === P) add(t, 'train'); }
     const n = this.ORDER; for (const a of at.values()) a.sort((x, y) => n.indexOf(x.k) - n.indexOf(y.k));
     const caps = new Map(); for (let c = 0; c < NC(); c++) { if (!ctrlHexes(c).length) continue; const cap = M.countries[c].cap, home = homeCap(c); caps.set(cap, 1); if (home !== cap && G.ctrl[home] !== c) caps.set(home, 2); }   // 2: lost
-    return this._l = { g: G, key, at, caps };
+    const now = { g: G, key, day: G.day, at, caps }; if (this._l && G.day >= this._l.day && G.day - this._l.day < 8) this.news(this._l, now); return this._l = now;
   },
   // the hex has a resource that a mine could use
   deposit(h) { const n = M.resNames.length; for (let r = 0; r < n; r++) { const a = M.res[h * n + r]; if (a > 0 && a < 255 && !/food|farm|fish|timber|wood/i.test(M.resNames[r])) return true; } return false; },
@@ -130,16 +150,20 @@ const Signs = {
   // boxes: what is taken on the screen already (brigades, battles, country names); every sign adds its own. shown: hexes with brigade counters
   draw(ctx, hexPx, boxes, shown) {
     this.named.clear(); if (!this.on()) return; const d = View.dpr, w = hexPx / d, L = this.list(), ok = this.MODE[View.mode], s = (w < 22 ? 17 : 20) * d, vis = (x, y) => x > -30 * d && y > -30 * d && x < View.w + 30 * d && y < View.h + 30 * d;
-    if (w < 11) { for (const [h, k] of L.caps) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y)) continue; this.star(ctx, x, y, 5 * d, k === 2); boxes.push([x - 5 * d, y - 5 * d, 10 * d, 10 * d]); } return; }
+    const hit = (a, b, r) => boxes.some(q => a - r < q[0] + q[2] && a + r > q[0] && b - r < q[1] + q[3] && b + r > q[1]);
+    // the star of a capital stands beside a brigade number, never on it
+    const beside = (x, y) => [[0, 0], [-18, 0], [18, 0], [0, -17], [-16, -14], [16, -14], [-16, 14], [16, 14]].map(q => [x + q[0] * d, y + q[1] * d]).find(q => !hit(q[0], q[1], 5.5 * d));
+    if (w < 11) { for (const [h, k] of L.caps) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y)) continue; const p = beside(x, y); if (!p) continue; this.star(ctx, p[0], p[1], 5 * d, k === 2); boxes.push([p[0] - 5 * d, p[1] - 5 * d, 10 * d, 10 * d]); } return; }
     // the places first: they are the ground on which the others stand
     const u = Math.max(0.8, Math.min(1.25, w / 24)) * d, place = new Map(), least = w > 40 ? 40000 : w >= 22 ? 60000 : 5e5;
-    for (const p of M.places) { const cap = L.caps.get(p.i) || 0, has = w >= 16 && L.at.has(p.i); if (p.p < least && !cap && !has) continue; const size = this.size(p.i); if (w < 22 && size < 2 && !cap && !has) continue; const [x, y] = w2s(hx(p.i), hy(p.i)); if (!vis(x, y)) continue; place.set(p.i, [x, y, size, cap]); }
-    const hit = (a, b, r) => boxes.some(q => a - r < q[0] + q[2] && a + r > q[0] && b - r < q[1] + q[3] && b + r > q[1]);
+    for (const p of M.places) { const cap = L.caps.get(p.i) || 0, has = w >= 16 && L.at.has(p.i); if (p.p < least && !cap && !has) continue; const size = this.size(p.i); if ((w < 22 && size < 2 || w <= 40 && !size && p.p < 150000) && !cap && !has) continue; const [x, y] = w2s(hx(p.i), hy(p.i)); if (!vis(x, y)) continue; place.set(p.i, [x, y, size, cap]); }
+    const stars = [];   // capitals under a brigade number: the star goes beside it
     for (const [h, [x, y, size, cap]] of [...place].sort((a, b) => b[1][2] + 4 * b[1][3] - a[1][2] - 4 * a[1][3])) {   // large ones first
       const l = cap ? 19 : size ? 10 : 4, t = size === 3 ? 13 : size ? 6 : 4, q = [x - l * u, y - t * u, (l + (size ? 10 : 4)) * u, t * u + 3.5 * d];
-      if (shown.has(h) || boxes.some(o => q[0] < o[0] + o[2] && q[0] + q[2] > o[0] && q[1] < o[1] + o[3] && q[1] + q[3] > o[1])) { place.delete(h); continue; }
+      if (shown.has(h) || boxes.some(o => q[0] < o[0] + o[2] && q[0] + q[2] > o[0] && q[1] < o[1] + o[3] && q[1] + q[3] > o[1])) { place.delete(h); if (cap) stars.push([x, y, cap]); continue; }
       this.city(ctx, x, y, size, u, cap); boxes.push(q);
     }
+    for (const [x, y, cap] of stars) { const p = beside(x, y); if (p) { this.star(ctx, p[0], p[1], 5.2 * d, cap === 2); boxes.push([p[0] - 6 * d, p[1] - 6 * d, 12 * d, 12 * d]); } }
     // the names of these places, before the signs take the room: below the place, else above it
     ctx.font = `600 ${Math.round(12 * d)}px Barlow, system-ui, -apple-system, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; const names = w > 40 ? 40000 : w > 22 ? 150000 : 6e5;
     for (const p of M.places) {
@@ -148,7 +172,7 @@ const Signs = {
       ctx.lineWidth = 3 * d; ctx.strokeStyle = 'rgba(4,8,12,.65)'; ctx.strokeText(p.n, x, yy); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText(p.n, x, yy); boxes.push([x - n / 2, yy - 5.5 * d, n, 11.5 * d]); this.named.add(p.i);
     }
     const most = w < 22 ? 1 : w < 44 ? 2 : 4, spots = [[20, -9], [20, 2], [-20, -9], [-20, 2], [0, -19], [20, 12], [-20, 12], [0, 24], [38, 0], [-38, 0]], todo = [];
-    for (const [h, a] of L.at) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y)) continue; let n = 0; for (const g of a) { if (n >= most) break; if (w < this.FROM[g.k] || !ok(g.k) || (g.near && w < 16) || (g.far && w >= 16) || (g.k === 'occ' && !seesHex(h))) continue; n++; todo.push([this.ORDER.indexOf(g.k), g, h, x, y]); } }
+    for (const [h, a] of L.at) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y)) continue; let n = 0; for (const g of a) { if (n >= most) break; if (w < this.FROM[g.k] || !ok(g.k) || w < (g.a || 0) || w >= (g.b || 1e9) || (g.k === 'occ' && !seesHex(h))) continue; n++; todo.push([this.ORDER.indexOf(g.k), g, h, x, y]); } }
     if (View.mode === 6 && w >= 44) for (const h of M.playable) { const [x, y] = w2s(hx(h), hy(h)); if (vis(x, y) && this.deposit(h) && !(L.at.get(h) || []).some(g => g.k === 'mine')) todo.push([99, { k: 'dep' }, h, x, y]); }
     for (const [, g, h, x, y] of todo.sort((a, b) => a[0] - b[0])) {
       const r = g.k === 'dep' ? 5 * d : s * 0.55, free = !place.has(h) && !shown.has(h) && !hit(x, y, r), at = free ? [x, y] : spots.map(q => [x + q[0] * d, y + q[1] * d]).find(q => !hit(q[0], q[1], r)); if (!at) continue;
@@ -159,7 +183,7 @@ const Signs = {
 
   /* -------- the light when something is finished (gold, two rings) or trouble starts (orange, one ring): 1.5 s */
   lights: new Map(),
-  light(h, bad) { if (this.ready) { this.lights.set(h, { t: performance.now(), bad: !!bad }); R.ovDirty = true; wake(); } },
+  light(h, bad) { this.lights.set(h, { t: performance.now(), bad: !!bad }); R.ovDirty = true; wake(); },
   glow(ctx, h, x, y) {
     const l = this.lights.get(h); if (!l) return; const t = (performance.now() - l.t) / 1500, d = View.dpr; if (t >= 1) { this.lights.delete(h); return; }
     const col = l.bad ? '255,154,74' : '255,232,170', still = matchMedia('(prefers-reduced-motion: reduce)').matches, g = ctx.createRadialGradient(x, y, 4 * d, x, y, 30 * d); g.addColorStop(0, `rgba(${col},${0.7 * (1 - t)})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 30 * d, 0, 7); ctx.fill();

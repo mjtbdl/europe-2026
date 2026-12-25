@@ -74,22 +74,68 @@ const Tap = {
   addEventListener('click', e => Tap.click(e), true);
 }
 
+// A decision card with a place. The map goes there only when the place is ours or part of our war, and shows it beside the card, not under it.
+// With the answer the old view comes back
+const Look = {
+  hex: -1, was: null, at: null,
+  place(ev) {
+    const h = ev.hex ?? -1, P = G.player; if (h < 0 || M.ctype[h] !== 2) return -1; const who = / declares war$/.test(ev.title) ? M.countries.findIndex((_, c) => cname(c) + ' declares war' === ev.title) : -1, by = who >= 0 ? borderHex(P, who) : -1; if (by >= 0) return by;
+    if (G.owner[h] === P || G.ctrl[h] === P) return h;
+    // trouble with a neighbour is shown on our side of the border, not in their capital
+    if (/^Trouble over|makes demands$|threatens us|coalition/.test(ev.title)) return borderHex(P, G.owner[h]);
+    return atWar(P, G.ctrl[h]) && G.units.some(u => u.c === P && !u.sail && hexDist(u.h, h) <= 8) ? h : -1;
+  },
+  show(h, box) {
+    this.hex = h; $('modal').classList.toggle('place', h >= 0); R.ovDirty = true; if (h < 0) return;
+    const d = View.dpr, x0 = $('tools').offsetLeft, x1 = box.offsetLeft - 6, y0 = 48, y1 = View.h / d - 24, [x, y] = w2s(hx(h), hy(h)).map(v => v / d); if (x1 - x0 < 80) return;
+    const s = Math.max(View.s, 14 * d / M.HEX); if (s === View.s && x > x0 + 24 && x < x1 - 24 && y > y0 + 24 && y < y1 - 24) return;   // it can be seen already
+    this.was = this.was || [View.x, View.y, View.s]; this.centre(h, (x0 + x1) / 2, (y0 + y1) / 2 + 14, s); this.at = [View.x, View.y, View.s];
+  },
+  // the hex h at this place of the screen (CSS px)
+  centre(h, x, y, s) { View.s = Math.max(View.minS, Math.min(View.maxS, s)); View.x = hx(h) - x * View.dpr / View.s; View.y = hy(h) - y * View.dpr / View.s; clampView(); R.dirty = true; wake(); },
+  back() {
+    this.hex = -1; $('modal').classList.remove('place'); R.ovDirty = true; const w = this.was, a = this.at; this.was = this.at = null;
+    if (w && a[0] === View.x && a[1] === View.y && a[2] === View.s) { [View.x, View.y, View.s] = w; clampView(); R.dirty = true; wake(); }   // the answer itself did not move the map
+  },
+};
+
 const UI = {
   tab: null, seaMode: false, arrowArmy: 0, paused: true, lastToast: {},
   held: [],
   notify(text, kind = 'info', hex = -1, go = null) {
+    if (Act.on) { Act.on.said.push([text, kind, hex, go]); return; }   // the slip of this tap says it
+    if (Slip.says(hex) || (WarEnd.day === G.day && /peace with/i.test(text))) return;   // a report or the card at the end of a war has said it already
     // while a decision card is open, messages wait so they never cover it
     if (this.cardOpen || $('modal').classList.contains('show')) { this.held.push([text, kind, hex, go]); if (this.held.length > 4) this.held.shift(); return; }
-    const key = text; const now = performance.now();
-    if (this.lastToast[key] && now - this.lastToast[key] < 4000) return;
-    this.lastToast[key] = now;
+    if (performance.now() - this.lastToast[text] < 4000) return;
+    if (this.ticking && this.tight() && this.busy()) this.queue([text, kind, hex, go]); else this.say(text, kind, hex, go);
+  },
+  // In a war the left side holds at most one open slip or message and one folded line. What a tap says comes at once, what the clock brings waits
+  // for its turn: three at most, the less important go to the Journal first
+  ticking: false, later: [],
+  tight() { return !!G && enemiesOf(G.player).length > 0; },
+  toast() { return $('toasts').querySelector('.toast:not(.out):not(.fold)'); },
+  busy() { return !!(Slip.open || Slip.live || this.toast()); },
+  queue(m) { this.later.push({ m, t: performance.now() }); if (this.later.length > 3) this.miss(this.later.splice(Math.max(0, this.later.findIndex(x => x.m[1] === 'info')), 1)[0].m); },
+  miss([text, kind, hex]) { if (!G.log.slice(0, 60).some(l => l.t === text)) logMsg(text, kind, hex); },
+  pump() {
+    if (this.cardOpen || $('modal').classList.contains('show')) return;
+    while (this.later.length && !(this.tight() && this.busy())) { const x = this.later.shift(); if (performance.now() - x.t < 12000) this.say(...x.m); else this.miss(x.m); }
+  },
+  // a slip opens in a war: the message on the screen folds to one line
+  foldToast() { if (!this.tight()) return; const l = [...$('toasts').children].filter(t => !t.classList.contains('out')); if (!l.length) return; if (Slip.folded.some(s => s.undo)) return l.forEach(t => t.remove()); l.slice(1).forEach(t => t.remove()); l[0].classList.add('fold'); for (const s of [...Slip.folded]) Slip.drop(s, true); },
+  // an order is being drawn, or a card of a hex or of brigades is open
+  drawing() { return !!(this.arrowArmy || this.frontArmy || (gesture && gesture.kind !== 'pan')); },
+  handsOn() { return this.drawing() || !!this.boxSel || $('card').classList.contains('show'); },
+  say(text, kind, hex, go) {
+    this.lastToast[text] = performance.now(); if (this.tight()) { $('toasts').innerHTML = ''; Slip.fold(); }
     const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = text;
-    t._d = [text, kind, hex, go];
-    if (go) { t.classList.add('go'); t.onclick = () => { t.remove(); go(); }; } else
+    t._d = [text, kind, hex, go]; const gone = () => { t.remove(); Slip.next(); this.pump(); };
+    if (go) { t.classList.add('go'); t.onclick = () => { gone(); go(); }; } else
     if (hex >= 0) { t.classList.add('go'); t.onclick = () => { centerOn(hex, Math.max(View.s, 1.2 * View.dpr)); }; }
     const box = $('toasts'); box.prepend(t);
     while (box.children.length > 3) box.lastChild.remove();
-    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 4200 + Math.min(3000, text.length * 25));
+    setTimeout(() => { t.classList.add('out'); setTimeout(gone, 300); }, Slip.fast() ? Slip.FAST - 300 : 4200 + Math.min(this.tight() ? 800 : 3000, text.length * 25));
     if (kind === 'good') Snd.play('good'); else if (kind === 'bad') Snd.play('bad');
   },
   autoPause(reason) {
@@ -102,6 +148,7 @@ const UI = {
   // an open or waiting decision goes into the save when it can be made again: from the list of events, or as plain text when its only button
   // does nothing. Any other card has buttons that a save cannot hold: while it waits, the last save is not written over (Save.save below)
   desk() {
+    if (PeaceUI.view && PeaceUI.view.offer) return null;   // an offer is being looked at on the map
     const l = [this.cardOpen ? this.cur : null, ...this.cards].filter(Boolean), out = [];
     for (const ev of l) {
       const src = ev.src && Events.source(ev), o = ev.options[0];
@@ -123,13 +170,14 @@ const UI = {
   // decision cards wait in a queue, so two at once never overwrite each other
   cards: [], cardOpen: false, openedAt: -1e9,
   eventCard(ev) {
+    G.lastCard = G.day;   // news about others gives no card for some days after another one
     this.cards.push(ev); this.autoPause(ev.kind === 'war' && /declares war/.test(ev.title) ? 'war' : 'event');
     this.cardSoon();
   },
   // The clock stops at once, but the card waits until the screen is free. So an order goes where the finger is, and the map does not jump
   // under it
   cardSoon() {
-    clearTimeout(this.cardT); if (this.cardOpen || $('modal').classList.contains('show')) return;
+    clearTimeout(this.cardT); if (this.cardOpen || PeaceUI.view || $('modal').classList.contains('show')) return;
     const w = this.cards.length ? Tap.wait() : 0;
     if (w) this.cardT = setTimeout(() => this.cardSoon(), w); else this.nextCard();
   },
@@ -137,34 +185,37 @@ const UI = {
     const ev = this.cards.shift();
     if (!ev) {
       if (Save.owed) { Save.owed = false; Save.save({ cloud: false }); }
-      const held = this.held.splice(0); held.slice(-Math.max(1, 3 - $('toasts').children.length)).forEach((x, i) => setTimeout(() => this.notify(...x), 120 * i));
+      const held = this.held.splice(0), tell = x => { const k = this.ticking; this.ticking = true; try { this.notify(...x); } finally { this.ticking = k; } };   // they wait for their turn like those of the clock
+      held.slice(-Math.max(1, 3 - $('toasts').children.length)).forEach((x, i) => setTimeout(() => tell(x), 120 * i)); this.pump();
       if (this.resumeTo && !$('modal').classList.contains('show')) { const s = this.resumeTo; this.resumeTo = 0; setSpeed(s); }
       return;
     }
-    this.cardOpen = true; this.cur = ev; this.openedAt = performance.now(); Snd.play(ev.kind === 'war' ? 'war' : 'card');
-    for (const t of [...$('toasts').children]) { if (t._d) { this.held.push(t._d); this.lastToast[t._d[0]] = 0; } t.remove(); }
+    this.cardOpen = true; this.cur = ev; this.openedAt = performance.now(); Snd.play(ev.sound || (ev.kind === 'war' ? 'war' : 'card'));
+    // messages on the screen stay beside the card for the rest of their time. Each is shown once
     const box = $('mbox'); const kind = ICON['k_' + ev.kind] ? ev.kind : 'info';
     const head = `<div class="evart k-${kind}">${ICON['k_' + kind]}<div><div class="evhead">${flag(G.player)} ${esc(cname(G.player))} · ${dateStr(G.day)}${this.cards.length ? ` · ${this.cards.length} more waiting` : ''}</div><h2>${esc(ev.title)}</h2></div></div>`;
     const list = ev.list ? `<div class="evlist">${ev.list.map(r => `<div class="row"><div class="grow"><b>${esc(r[0])}</b><small>${esc(r[1])}</small><small>${esc(r[2] || '')}</small></div></div>`).join('')}</div>` : '';
-    box.innerHTML = head + `<p>${esc(ev.text)}</p>` + list + (ev.html || '') + ev.options.map((o, i) =>
-      `<button class="opt ${ev.options.length === 1 ? 'pri' : ''}" data-i="${i}" ${o.off ? no(o.effect) : ''}><b>${esc(o.label)}</b><span>${esc(o.effect || '')}</span></button>`).join('');
+    box.classList.toggle('big', !!ev.page);   // page: a card as wide as the screen that draws its own head
+    box.innerHTML = (ev.page || head + `<p>${esc(ev.text)}</p>` + list + (ev.html || '')) + ev.options.map((o, i) =>
+      `<button class="opt ${ev.options.length === 1 || o.pri ? 'pri' : ''}" data-i="${i}" ${o.off ? no(o.effect) : ''}><b>${esc(o.label)}</b><span>${esc(o.effect || '')}</span></button>`).join('');
     box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       $('modal').classList.remove('show'); this.cardOpen = false;
-      const was = mood(); try { ev.options[+b.dataset.i].fn(); } catch (e) { console.error(e); }
-      const ch = moodChange(was); if (ch) this.notify(ch, 'info');
+      const o = ev.options[+b.dataset.i], many = ev.options.length > 1, fn = () => { try { o.fn(); } catch (e) { console.error(e); } };
+      if (o.look) fn(); else Act.run({ t: many ? (o.label.length < 12 ? `${ev.title}: ${o.label}` : o.label) : ev.title, none: many ? (/=>\s*\{\s*\}$/.test(String(o.fn)) ? 'Nothing changed. ' + (o.effect || '').replace(/^(Nothing changes|No effect)\.?$/, '') : 'No number moves today. ' + (o.effect || '')) : null, h: ev.hex >= 0 ? ev.hex : null, ic: 'k_' + (ICON['k_' + ev.kind] ? ev.kind : 'info') }, fn);
+      Look.back();
       logMsg(`${ev.title}: ${ev.options[+b.dataset.i].label}`, 'info', ev.hex ?? -1);
       dirtyMap = true; UI.opsChanged = true; UI.render(); updateTop();
-      setTimeout(() => this.cardSoon(), 180);
+      setTimeout(() => this.cardSoon(), this.cards.length && Slip.open && Slip.open.own ? Slip.OWN : 180);   // first the result, then the next card
     });
     $('modal').classList.add('show'); box.scrollTop = 0; if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
-    if (ev.hex >= 0) centerOn(ev.hex);
+    Look.show(Look.place(ev), box);
   },
-  dialog(html, bind) { if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; }   // a decision card that was open comes back after the dialog
+  dialog(html, bind) { if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; Look.back(); } $('mbox').classList.remove('big');   // a decision card that was open comes back after the dialog
     const box = $('mbox'); const same = $('modal').classList.contains('show'); if (!same) this.openedAt = performance.now(); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close"><svg viewBox="0 0 20 20" width="16" height="16"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && ((bind && bind.keep) || Tap.stays(box))) Tap.scroll(box, st); else box.scrollTop = 0; bind && bind(box); },
   closeDialog() { $('modal').classList.remove('show'); setTimeout(() => this.cardSoon(), 150); },
   // a clean desk for another game
   reset() {
-    clearTimeout(this.cardT); clearTimeout(PeaceUI.late); PeaceUI.held = 0; this.cards.length = 0; this.held.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null; this._tray = null;
+    this.cdTab = null; this.cdC = -1; WarEnd.day = -1; PeaceUI.view = PeaceUI.eye = null; PeaceUI.resume = 0; Look.was = null; Look.hex = -1; $('modal').classList.remove('place'); Slip.clear(); Slide.forget(); clearTimeout(this.cardT); clearTimeout(PeaceUI.late); PeaceUI.held = 0; this.cards.length = 0; this.held.length = 0; this.later.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null; this._tray = null;
     $('modal').classList.remove('show'); $('toasts').innerHTML = '';
     if (this.boxSel) setBoxSel(false); if (this.deal) PeaceUI.closeDeal();
     $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
@@ -172,11 +223,12 @@ const UI = {
   },
   open(tab) {
     if (this.tab === tab) { this.close(); return; }
-    this.tab = tab; $('panel').classList.add('open'); $('pbody').scrollTop = 0; drawTray();
+    this.tab = tab; Slide.forget(); this.fresh = 0; if (tab === 'events' && G.news) { this.fresh = G.news.n || 0; G.news.n = 0; }   // news that came without a message since the last look
+    $('panel').classList.add('open'); $('pbody').scrollTop = 0; drawTray();
     document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
     this.render();
   },
-  close() { this.tab = null; $('panel').classList.remove('open'); document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on')); drawTray(); },
+  close() { this.tab = null; Slide.forget(); $('panel').classList.remove('open'); document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on')); drawTray(); },
   render() {
     if (!this.tab || !G) return;
     const T = { military: 'Military', diplomacy: 'Diplomacy', economy: 'Economy', society: 'Politics and society', events: 'Journal', menu: 'Game' };
@@ -184,7 +236,7 @@ const UI = {
     const body = $('pbody'); const st = body.scrollTop;
     body.innerHTML = this['p_' + this.tab]();
     Tap.scroll(body, st); this.nav(body);
-    body.querySelectorAll('[data-act]').forEach(el => el.onclick = (e) => { e.stopPropagation(); ACT[el.dataset.act](el.dataset, el); });
+    body.querySelectorAll('[data-act]').forEach(el => el.onclick = (e) => { e.stopPropagation(); Act.tap(el.dataset.act, el.dataset, el); });
   },
 
   // long panels get a row of chips that jump to their sections
@@ -290,11 +342,11 @@ const UI = {
     const q = G.cs[P].queue;
     h += `<h3>Under way</h3>`;
     if (!ops.length && !imp.length && !prog.length && !q.length) h += `<div class="muted" style="font-size:12.5px;margin-bottom:6px">Nothing running. Envoys, spy operations, building projects, law changes and peace talks all take time and show up here.</div>`;
-    for (const o of ops) h += `<div class="row"><div class="grow">${esc(Ops.label(o))}<small>${Ops.left(o)} days left · done ${dateStr(o.e)}</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`;
-    for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${x.left} months left · relations now ${sgn(Pol.rel(P, x.b))}</small><div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
+    for (const o of ops) h += `<div class="row"><div class="grow">${esc(Ops.label(o))}<small>${Ops.left(o)} days left · done ${dateStr(o.e)}</small>${Journal.expect(o)}<div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`;
+    for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${x.left} months left · relations now ${sgn(Pol.rel(P, x.b))}</small>${Journal.expect({ k: 'improve', t: x.b })}<div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
     if (prog.length) h += `<div class="row"><div class="grow">${prog.length} investment programme${prog.length > 1 ? 's' : ''}<small>See Economy</small></div></div>`;
     if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.filter(x => x.r).map(x => x.left), ...q.filter(x => !x.r).slice(0, trainingSlots(P)).map(x => x.left / trainSpeed(P))))}</small></div></div>`;
-    Goals.ensure(); World2.ensure();
+    h += Journal.running(); Goals.ensure(); World2.ensure();
     { const aim = G.aim || {}; const A = AIMS[aim.k]; const am = G.amb[P]; const rk = G.rank[P];
       h += `<h3>Our place in the world</h3>`;
       h += `<div class="row"><div class="grow"><b>${rk ? `Rank ${rk} of ${G.rankN}: ${RANKN[rankTier(rk)]}` : 'Ranking after the first month'}</b><small>${rk ? esc(RANKB[rankTier(rk)]) : 'Power counts the economy, the army, land and allies.'}</small></div></div>`;
@@ -308,7 +360,7 @@ const UI = {
     h += `<h3>Goals · ${G.goalsWon || 0} achieved so far</h3>`;
     if (!G.goals.length) h += `<div class="muted" style="font-size:12.5px;margin-bottom:6px">New goals arrive every few weeks.</div>`;
     for (const g of G.goals) { const D = GOALS[g.k]; h += `<div class="row"><div class="grow"><b>${esc(D.n)}</b><small>${esc(D.text(g.d))}</small><small>${esc(Goals.due(g))}${D.hint ? ' · ' + esc(D.hint) : ''}</small><small>Reward: ${esc(D.reward)}</small><div class="meter"><i style="width:${pct(Goals.progress(g))};background:var(--good)"></i></div></div></div>`; }
-    h += `<h3>News</h3>`;
+    h += `<h3>News${UI.fresh ? ` · ${UI.fresh} new` : ''}</h3>`;
     if (!G.log.length) return h + '<div class="muted">Nothing yet.</div>';
     return h + G.log.slice(0, 120).map(e => `<div class="row news ${e.k}" ${e.h >= 0 ? `data-act="goHex" data-h="${e.h}"` : ''}><div class="grow">${esc(e.t)}<small>${dateStr(e.d)}</small></div>${e.h >= 0 ? '<span class="tag">Show</span>' : ''}</div>`).join('');
   },
@@ -317,23 +369,22 @@ const UI = {
     const cloudTxt = cl === 'ready' ? (Save.lastCloud ? 'Saved to your account ' + timeAgo(Save.lastCloud) : 'Connected to your account') : cl === 'offline' ? 'Offline: saving on this phone, will sync when back online' : cl === 'connecting' ? 'Connecting…' : cl === 'error' ? 'Cloud save failed; saved on this phone' : 'Cloud save unavailable here; saving on this phone';
     return SaveWatch.row() + `${window.__newVersion ? `<div class="row"><div class="grow"><b>A new version is ready</b><small>Your game is saved first.</small></div><button class="pri" data-act="update">Update now</button></div>` : ''}<h3>Save</h3><div class="row"><div class="grow">${esc(cloudTxt)}<small>${Save.lastLocal ? 'On this phone ' + timeAgo(Save.lastLocal) : 'Not saved yet'} · autosaves every month in game</small></div><button class="pri" data-act="save">Save now</button></div>
       <h3>Sound</h3><div class="btns"><button data-act="sound" class="${Snd.on ? 'pri' : ''}">${Snd.on ? 'Sound on' : 'Sound off'}</button></div>
+      <h3>Map</h3><div class="btns"><button data-act="signs" class="${Signs.show ? 'pri' : ''}">${Signs.show ? 'Signs on' : 'Signs off'}</button><button data-act="signKey">What do the signs mean?</button></div>
       <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
       <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button class="pri" data-act="guide">Start the guide</button></div><div class="row"><div class="grow" style="font-size:13px">
       Drag to move the map, pinch to zoom.<br>Tap your brigades to select them, then tap a hex to move or attack. You can also drag from selected brigades to the target.<br>
-      Make an army from selected brigades in Military, then order it to hold a front or draw an offensive arrow.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
-      Economy: budget sliders, national plan, programmes (tap a hex first to target its region), research.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Journal: what is under way, your goals with their rewards, and the news. Chips under the tabs show the next operations to finish.<br>Politics and society: parties, elections, interest groups, conscription and the state of emergency.</div></div>
+      Make an army from selected brigades in Military, then order it to hold a front or draw an offensive arrow. In a war the button Front takes you to the fighting.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
+      Economy: budget sliders, national plan, programmes (tap a hex first to target its region), research.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Every action shows what it changed in a slip at the top left: tap a number to go where it lives, swipe the slip to the left to put it away.<br>Journal: what is under way, the results of your actions, your goals with their rewards, and the news. Chips under the tabs show the next operations to finish.<br>Politics and society: parties, elections, interest groups, conscription and the state of emergency.</div></div>
       <h3>Data</h3><div class="row"><div class="grow" style="font-size:12.5px">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
       <h3>Game</h3><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
   },
 };
-// opinion of the groups, stability and legitimacy, to show what a decision changed
-function mood() { const so = G.so[G.player], p = G.pol[G.player]; return so && p ? { P: G.player, v: [...so.grp, so.stab, p.legit] } : null; }
-function moodChange(a) {
-  const b = mood(); if (!a || !b || a.P !== b.P) return ''; const n = [...GROUPS, 'Stability', 'Legitimacy'];
-  return b.v.map((v, i) => [n[i], Math.round(v) - Math.round(a.v[i]), Math.round(v)]).filter(x => x[1]).sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 4).map(([t, d, v]) => `${t} ${sgn(d)} (now ${v < 0 ? '−' + -v : v})`).join(' · ');
-}
 // a button that cannot be used now: the reason stands on the page next to it, and in the button itself
 const no = why => (why ? `disabled title="${esc(why)}"` : '');
+// The page of a country opens on the tab that was used last only when it is the same country again. UI.cdTab = 'War' before the call asks for a tab
+{ let tab = null, asked = false; Object.defineProperty(UI, 'cdTab', { get: () => tab, set(t) { tab = t; asked = true; } }); UI.cdOpen = c => { if (c !== UI.cdC && !asked) tab = null; UI.cdC = c; asked = false; }; }
+// while an order is drawn, slips and messages let the finger through (class "draw")
+for (const k of ['arrowArmy', 'frontArmy']) { let v = 0; Object.defineProperty(UI, k, { get: () => v, set(x) { v = x; document.documentElement.classList.toggle('draw', !!(UI.arrowArmy || UI.frontArmy)); } }); }
 const daysTxt = d => { const n = Math.max(1, Math.ceil(d - 1e-6)); return n + (n === 1 ? ' day' : ' days'); };
 // what stands at the top left pushes the messages and the hex card down
 function resRoom() { const h = $('res').offsetHeight; document.documentElement.style.setProperty('--rh', h ? h + 6 + 'px' : '0px'); }
@@ -376,15 +427,14 @@ const ACT = {
   goStack(d) { const h = +d.h; R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); dirtyMap = true; showSel(); },
   aim() { aimCard(); },
   legend() { UI.showLegend = !UI.showLegend; UI.render(); },
-  spymap() { View.mode = 7; const mb = $('mode'); if (mb && mb.querySelector('span')) mb.querySelector('span').textContent = MODES[7]; dirtyMap = true; UI.close(); },
+  spymap() { setMode(7); UI.close(); },
   goHex(d) { centerOn(+d.h, Math.max(View.s, 1.2 * View.dpr)); R.selHex = +d.h; dirtyMap = true; },
   armyNew() {
     const id = (G.armies.reduce((m, a) => Math.max(m, a.id), 0) || 0) + 1;
-    const n = G.armies.length + 1;
-    const a = { id, name: ordinal(n) + ' Army', mode: 'none', enemy: -1, target: -1 };
+    const a = { id, name: armyName(), mode: 'none', enemy: -1, target: -1 };
     G.armies.push(a);
     for (const u of G.units) if (R.sel.has(u.id)) u.army = id;
-    UI.notify(`${a.name} formed with ${R.sel.size} brigades`, 'good'); UI.render(); showSel();
+    UI.render(); showSel();
   },
   armySel(d) { const id = +d.id; R.sel = new Set(G.units.filter(u => u.army === id).map(u => u.id)); dirtyMap = true; showSel(); const u = G.units.find(x => x.army === id && !x.sail); if (u) centerOn(u.h); },
   armyFront(d) {
@@ -411,7 +461,7 @@ const ACT = {
     UI.dialog(`<h2>Declare war on ${esc(cname(c))}?</h2><p>${esc(cname(c))} has ${theirs} brigades. You have ${mine}.</p>
       <p class="muted" style="font-size:13px">${cb ? `Reason for war: ${esc(cbText(cb))}. Most of the world will accept it.` : 'You have no reason for war: relations with everyone fall sharply, democracies may sanction you and world tension rises.'}${nap ? ' You also break your non-aggression pact with them.' : ''}${helpers.length ? ' Likely to join them: ' + esc(helpers.join(', ')) + '.' : ''}</p>
       <button class="opt warn" id="yes"><b>Declare war</b><span>Their brigades will move to the border and fight back.</span></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
-      box.querySelector('#yes').onclick = () => { UI.closeDialog(); Pol.declare(P, c); UI.notify(`You are at war with ${cname(c)}`, 'bad'); UI.render(); };
+      box.querySelector('#yes').onclick = () => { UI.closeDialog(); Act.run({ t: `War on ${cname(c)}`, at: { c }, c, main: 'wars', bad: true, keep: true, go: ['diplomacy', 'Your wars'] }, () => Pol.declare(P, c)); UI.render(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();
     });
   },
@@ -435,16 +485,34 @@ const ACT = {
   save() { Save.save(); if (Save.owed) UI.notify('The game saves when the open decision is made', 'info'); else if (!SaveWatch.why) UI.notify('Saving…'); },
   async update() { setSpeed(0); await Save.save(); if (!SaveWatch.why) location.reload(); },   // not without a save: the warning says why
   sound() { Snd.set(!Snd.on); if (Snd.on) Snd.play('good'); UI.render(); },
+  signs() { Signs.set(!Signs.show); UI.render(); },
+  signKey() { showKey(); },
   diff(d) { G.diff = d.d; UI.render(); },
   newgame() {
-    UI.dialog(`<h2>Start a new game?</h2><p>You go back to the start screen to choose a country and a difficulty. ${SaveWatch.why ? 'Saving does not work now: what you played since the last save will be lost.' : 'Your current game is saved and you can still continue it, until a new one starts.'}</p><button class="opt warn" id="yes"><b>Go to the start screen</b></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
+    UI.dialog(`<h2>Start a new game?</h2><p>You go back to the start screen to choose a country and a difficulty. ${SaveWatch.why ? 'Saving does not work now: what you played since the last save will be lost.' : 'Your game is saved first. You can still continue it, until a new one starts.'}</p><button class="opt warn" id="yes"><b>Go to the start screen</b></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
       box.querySelector('#yes').onclick = () => { UI.closeDialog(); toStart(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();
     });
   },
 };
 function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
-function setFront(a, e) { a.mode = 'front'; a.enemy = e; a.last = -99; UI.notify(`${a.name} will hold the front against ${cname(e)}`, 'good'); UI.render(); }
+// the first number that no army has now
+function armyName() { let n = 1; while (G.armies.some(a => a.name === ordinal(n) + ' Army')) n++; return ordinal(n) + ' Army'; }
+function setFront(a, e) { Act.run(armySpec(a), () => { a.mode = 'front'; a.enemy = e; a.last = -99; }); UI.render(); unselect(); }
+// after an order to an army nothing is selected any more: the next tap on the map must not send its brigades away
+function unselect() { R.sel.clear(); R.selHex = -1; R.path = null; dirtyMap = true; hideCard(); }
+// Takes back what a tap changed in brigades and armies. us: the brigades, a: their army, how: 'new' or 'gone', the army was made or disbanded
+function undoOf(us, a, how) {
+  const was = us.map(u => [u, u.h, u.path, u.ord, u.prog, u.army]), old = a && { ...a }, id = Math.max(0, ...G.armies.map(x => x.id)) + 1, sel = [...R.sel];
+  return () => {
+    if (how === 'new') G.armies = G.armies.filter(x => x.id !== id); if (how === 'gone' && !G.armies.includes(a)) G.armies.push(a);
+    if (a) { for (const k in a) if (!(k in old)) delete a[k]; Object.assign(a, old); if (a.mode !== 'none') a.last = -99; }
+    // a brigade that has moved meanwhile stays where it is; its army gives it a new order
+    for (const [u, h, path, ord, prog, army] of was) { if (!G.units.includes(u) || u.sail) continue; const same = u.h === h; u.army = G.armies.some(x => x.id === army) ? army : 0; u.path = same ? path : null; u.ord = same ? ord : null; u.prog = same ? prog : 0; }
+    R.sel = new Set(a ? [] : sel.filter(i => G.units.some(u => u.id === i))); dirtyMap = true; if (R.sel.size) showSel(); else hideCard(); UI.render(); updateTop();
+  };
+}
+const armyUnits = a => G.units.filter(u => u.army === a.id);
 
 /* ---------------------------------------------------------------- selection card */
 function selUnits() { return G.units.filter(u => R.sel.has(u.id)); }
@@ -496,10 +564,11 @@ function showSel() {
   card.querySelectorAll('[data-c]').forEach(el => el.onclick = () => {
     const c = el.dataset.c;
     if (c === 'desel') { R.sel.clear(); UI.seaMode = false; R.path = null; dirtyMap = true; hideCard(); }
-    if (c === 'hold') { for (const u of selUnits()) { u.path = null; u.ord = null; detach(u); } UI.notify('Holding position'); showSel(); }
-    if (c === 'support') { for (const u of selUnits()) if (u.t === 'artillery') { u.path = null; u.ord = { k: 'support' }; } UI.notify('Artillery gives fire support to battles next to it'); showSel(); }
+    const l = selUnits(), dug = () => Math.round(100 * l.reduce((a, u) => a + u.ent, 0) / Math.max(1, l.length));
+    if (c === 'hold') { for (const u of l) { u.path = null; u.ord = null; detach(u); } Act.tell({ t: `${l.length} brigade${l.length > 1 ? 's' : ''} hold${l.length > 1 ? '' : 's'}`, l: [T('Dug in', '', dug() + '%')], note: dug() >= 50 ? 'Deeper is not possible.' : 'Defence +1% each day, up to 50%.', go: ['military', 'Forces'] }, 'order'); showSel(); }
+    if (c === 'support') { const n = l.filter(u => u.t === 'artillery').length; for (const u of l) if (u.t === 'artillery') { u.path = null; u.ord = { k: 'support' }; } Act.tell({ t: 'Fire support', l: [T('Artillery brigades', '', n, 1)], note: 'They fire in every battle next to them.', go: ['military', 'Forces'] }, 'order'); showSel(); }
     if (c === 'sea') { UI.seaMode = !UI.seaMode; showSel(); }
-    if (c === 'army') ACT.armyNew();
+    if (c === 'army') Act.tap('armyNew', {});
   });
 }
 function detach(u) {
@@ -522,15 +591,15 @@ function showHex(h) {
     <span>Integration</span><span>${G.integ[h]}%</span>
     <span>People</span><span>${esc(M.csh[h] >= 99 || M.cul1[h] === M.cul2[h] ? culName(M.cul1[h]) : `${M.csh[h]}% ${culName(M.cul1[h])}, ${100 - M.csh[h]}% ${culName(M.cul2[h])}`)}</span>
     <span>Unrest</span><span>${G.unrest ? G.unrest[h] : 0}</span>
-    <span>Output</span><span>${money((M.out[h] * G.hm[h] + M.tour[h]) * (G.ec[own] ? G.ec[own].cal || 1 : 1))} a year</span>
+    <span>Output</span><span>${money(Res.out([h]))} a year</span>
     ${(() => { const rs = M.resNames.map((n, k) => M.res[h * M.resNames.length + k] ? n : null).filter(Boolean); return rs.length ? `<span>Resources</span><span>${rs.join(', ')}</span>` : ''; })()}
-    ${G.fort && G.fort[h] && !Signs.ready ? '<span>Defences</span><span>Fortified</span>' : ''}`;
+    `;
   // a surrounded city lives on its stores: ours, and those of an enemy
   const left = stores(h); if (ctl === P || (left >= 0 && atWar(P, ctl))) h2 += `<span>Supply</span><span>${left >= 0 ? `Surrounded: stores for ${daysTxt(left)}` : inSupply(P, h) ? 'In supply' : 'No supply'}</span>`;
   // in fog nothing of it: who takes a hex, and who stands next to it, are brigades too
   if (G.occ[h] && (G.occ[h].c === P || seesHex(h) || spiesIn(G.occ[h].c))) { const o = G.occ[h], dl = Math.max(1, Math.ceil(o.d)); if (o.st && o.c !== P && !seesAround(h) && !spiesIn(ctl)) h2 += `<span>Taking it</span><span>${esc(cname(o.c))}</span>`; else h2 += `<span>Taking it</span><span>${esc(cname(o.c))}, ${dl} day${dl > 1 ? 's' : ''} left${o.st === 2 ? `<br><small class="bad">Stopped: ${esc(cname(ctl))} has ${o.n} brigade${o.n > 1 ? 's' : ''} next to it, more than ${o.c === P ? 'we have there. Push them back or bring more.' : `${esc(cname(o.c))} has there.`}</small>` : o.st === 1 ? `<br><small class="muted">Slowed by ${o.n} ${esc(cname(ctl))} brigade${o.n > 1 ? 's' : ''} next to it: takes twice as long</small>` : ''}</span>`; }
   h2 += `</div>`;
-  if (Signs.ready) h2 += Signs.words(h).map(([k, t]) => `<div class="sgw">${Signs.icon(k)}<span>${esc(t)}</span></div>`).join('');
+  h2 += Signs.words(h).map(([k, t]) => `<div class="sgw">${Signs.icon(k)}<span>${esc(t)}</span></div>`).join('');
   const b = battles.get(h), known = seesHex(h);
   if (b && !known) h2 += `<div class="sub" style="margin-top:8px"><b>Battle, day ${b.days}</b> · ${esc(cname(b.ac))} attacks ${esc(cname(b.dc))}. Their strength is not known.</div>`;
   else if (b) {
@@ -555,16 +624,38 @@ function showHex(h) {
   const lb = card.querySelector('[data-c=local]'); if (lb) lb.onclick = () => localDialog(h);
   card.querySelector('[data-c=close]').onclick = () => { R.selHex = -1; dirtyMap = true; hideCard(); };
 }
+// The map mode. Resources has a key for its colours at the bottom right as long as it is on
+function setMode(m) {
+  View.mode = m; $('mode').querySelector('span').textContent = MODES[m]; dirtyMap = true; const k = $('mkey'); k.classList.toggle('on', m === 6);
+  if (m === 6 && !k.innerHTML) k.innerHTML = '<h4>Resources</h4><div>' + RESCOL.map(([n, ...c]) => `<span><i style="background:rgb(${c})"></i>${n}</span>`).join('') + '</div>';
+}
+// "To the front": where our wars are fought. The next tap goes to the next place
+const Front = {
+  i: 0, t: -1e9,
+  places() {
+    const P = G.player, es = enemiesOf(P), v = new Map(), add = (h, n) => v.set(h, (v.get(h) || 0) + n), out = []; if (!es.length) return out;
+    for (const [h, b] of battles) if (b.ac === P || b.dc === P) add(h, 20 + b.att.length + b.def.length);
+    for (const h of frontHexes(P, es)) add(h, 1 + 3 * uAt(h).filter(u => u.c === P).length);
+    for (const [h] of [...v].sort((a, b) => b[1] - a[1])) if (out.length < 4 && out.every(o => hexDist(o, h) > 9)) out.push(h);
+    if (out.length) return out;
+    // nobody faces anybody: the brigade of ours closest to an enemy capital, else that capital
+    const caps = es.map(e => homeCap(e)), us = G.units.filter(u => u.c === P && !u.sail), d = u => Math.min(...caps.map(c => hexDist(u.h, c))); return [us.length ? us.reduce((a, u) => (d(u) < d(a) ? u : a)).h : caps[0]];
+  },
+  go() { const l = this.places(); if (!l.length) return; this.i = performance.now() - this.t < 6000 ? this.i + 1 : 0; this.t = performance.now(); UI.close(); centerOn(l[this.i % l.length], Math.max(View.s, 22 * View.dpr / M.HEX)); },
+};
+// what the signs on the map mean, at the right side until the map is touched
+function showKey() { UI.close(); hideCard(); Signs.key($('key')); $('key').classList.add('on'); }
 // the place where new brigades are trained
 function setTrain(h) {
-  G.rally = h; UI.notify(h == null ? 'New brigades are trained in the capital again' : `New brigades will be trained ${atPlace(h)}`, 'good', h == null ? -1 : h); dirtyMap = true;
+  Act.run(trainSpec(h ?? M.countries[G.player].cap), () => { G.rally = h; }); dirtyMap = true;
   if (R.selHex >= 0) showHex(R.selHex); if (UI.tab === 'military') UI.render();
 }
 function avgOrg(us) { if (!us.length) return 0; return us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length; }
 function refreshCard() { if (R.sel.size) showSel(); else if (R.selHex >= 0) showHex(R.selHex); }
 
 /* ---------------------------------------------------------------- orders */
-function orderTo(target, preview) {
+// sure: the player has said yes to brigades leaving their army
+function orderTo(target, preview, sure) {
   const P = G.player; const us = selUnits().filter(u => !u.sail && u.c === P);
   if (!us.length || target < 0 || M.ctype[target] !== 2) return null;
   if (UI.seaMode && !preview) return sailTo(us, target);
@@ -584,30 +675,41 @@ function orderTo(target, preview) {
     if (hostile) { let n = us.filter(u => isAdj(u.h, target)).length; for (const u of movers) if (n < STACK) { dest.set(u.id, target); n++; } }
     for (const u of movers) { if (dest.has(u.id)) continue; const s = slots.find(h => free(h) > 0); if (s == null) break; dest.set(u.id, s); room.set(s, free(s) - 1); }
   }
+  const plan = [], leave = new Map(), go = (u, ord, p) => { plan.push([u, ord, p]); const a = ord && u.army && G.armies.find(x => x.id === u.army); if (a && a.mode !== 'none') leave.set(a, (leave.get(a) || 0) + 1); };
   for (const u of us) {
-    if (u.h === target) { if (!preview) { u.path = null; u.ord = null; } continue; }
+    if (u.h === target) { go(u, null); continue; }
     const adj = isAdj(u.h, target);
-    if (hostile && adj) { attack++; if (!preview) { u.path = null; u.ord = { k: 'attack', h: target }; detach(u); } continue; }
+    if (hostile && adj) { attack++; go(u, { k: 'attack', h: target }); continue; }
     const to = dest.get(u.id) ?? target;
-    if (to === u.h) { if (!preview) { u.path = null; u.ord = null; } continue; }
+    if (to === u.h) { go(u, null); continue; }
     const p = findPath(P, u.h, to, 40000);
     if (!p) continue;
     path0 = path0 || p;
     let cost = 0; for (const h of p) cost += TERRAIN[M.terrain[h]].cost * (G.ctrl[h] === P || friendly(P, G.ctrl[h]) ? 1 : 1.4);
     days = Math.max(days, Math.ceil(cost / TYPES[u.t].spd));
-    if (!preview) { u.path = p; u.ord = { k: 'move' }; u.prog = 0; detach(u); }
-    moved++;
+    go(u, { k: 'move' }, p); moved++;
   }
   if (preview) return path0;
+  if (moved && !sure && [...leave].some(([a, n]) => n > armyUnits(a).length / 2 || days > 20)) { askLeave(target, leave, days); return null; }
+  const undo = undoOf(us), left = [...leave].map(([a, n]) => T(`Left the ${a.name}`, '', `${n} of ${armyUnits(a).length}`, -1));
+  for (const [u, ord, p] of plan) { u.path = p || null; u.ord = ord; if (p) u.prog = 0; if (ord) detach(u); }
   if (attack) {
     const att = us.filter(u => u.ord && u.ord.k === 'attack');
     const o = battleOdds(att, target, uAt(target).filter(x => atWar(P, x.c)));
-    UI.notify(`Attack ${nearPlaceName(target)}: odds ${o.R.toFixed(2)} : 1`, o.R >= 1.2 ? 'good' : 'bad', target);
-  }
-  if (moved) UI.notify(`${moved} brigade${moved > 1 ? 's' : ''} moving to ${nearPlaceName(target)}${dest.size && new Set(dest.values()).size > 1 ? ', spread over the hexes around it' : ''}, about ${days} day${days > 1 ? 's' : ''}`, 'info');
+    Act.tell({ t: `Attack ${atPlace(target)}`, h: target, l: [T('Odds', '', `${o.R.toFixed(2)} : 1`, o.R >= 1.2 ? 1 : o.R >= 0.9 ? 0 : -1), T('Brigades', '', `${attack} against ${uAt(target).filter(x => atWar(P, x.c)).length}`), ...left], w: moved ? [by(`${moved} more on the way, ${daysTxt(days)}`)] : null, note: o.R >= 1.2 ? 'The odds favour us.' : o.R >= 0.9 ? 'An even fight.' : 'The odds favour them.' }, 'order', undo);
+  } else if (moved) { const lost = us.filter(u => u.h !== target).length - moved; Act.tell({ t: `March to ${nearPlaceName(target).replace(/^near /, '')}`, h: target, l: [T('Brigades', '', moved, 0), T('Arrive', '', dateStr(G.day + days).replace(/ \d+$/, '') + ', ' + daysTxt(days), 0), ...left], note: lost > 0 ? `${lost} of ${moved + lost} have no way there.` : dest.size && new Set(dest.values()).size > 1 ? 'They spread over the hexes around it.' : null }, 'order', undo); }
   if (!moved && !attack) UI.notify('No route there', 'info');
   R.path = null; dirtyMap = true; showSel();
   return true;
+}
+// a march that empties an army or takes long: one question first
+function askLeave(target, leave, days) {
+  const l = [...leave], n = l.reduce((s, x) => s + x[1], 0), many = n > 1, to = nearPlaceName(target).replace(/^near /, ''), [a, k] = l[0], rest = armyUnits(a).length - k; R.path = null;
+  UI.dialog(`<h2>March to ${esc(to)}?</h2><p>${n} brigade${many ? 's leave' : ' leaves'} the ${esc(l.map(x => x[0].name).join(' and the '))} and march${many ? '' : 'es'} ${daysTxt(days)}.</p><p class="muted" style="font-size:13px">${l.length > 1 ? 'What is left of these armies goes on with their orders.' : `${esc(a.name)}: ${rest ? `${rest} brigade${rest > 1 ? 's stay and go' : ' stays and goes'} on` : 'nobody is left'} ${a.mode === 'offensive' ? `${rest ? 'with' : 'for'} the offensive toward ${esc(nearPlaceName(a.target).replace(/^near /, ''))}` : `${rest ? 'holding' : 'to hold'} the front`}.`}</p>
+    <button class="opt pri" id="no"><b>Stay with the army</b></button><button class="opt" id="yes"><b>March</b><span>They follow only your own orders then.</span></button>`, box => {
+    box.querySelector('#yes').onclick = () => { UI.closeDialog(); if (orderTo(target, false, true) && UI.boxSel) setBoxSel(false); };
+    box.querySelector('#no').onclick = () => UI.closeDialog();
+  });
 }
 function isAdj(a, b) { for (let k = 0; k < 6; k++) if (M.nb[a * 6 + k] === b) return true; return false; }
 function sailTo(us, t) {
@@ -626,9 +728,9 @@ function sailTo(us, t) {
   return null;
 }
 function sailNow(plan, t) {
-  for (const x of plan.go) detach(x.u);
-  const n = Sea.send(plan); UI.seaMode = false;
-  UI.notify(`${n} brigade${n > 1 ? 's' : ''} sailing to ${nearPlaceName(t)}: ${plan.km.toLocaleString('en')} km, ${plan.days} days. Debt +${money(plan.cost)}${plan.men ? `, about ${plan.men.toLocaleString('en')} men lost on the way out of the battle` : ''}${plan.stay ? `. ${plan.why}` : ''}`, 'info', t);
+  const land = Sea.landing(G.player, t).ok; let n = 0;
+  Act.run({ t: `Sail to ${nearPlaceName(t).replace(/^near /, '')}`, main: 'cost', h: t, l: () => [T('Brigades', '', n)], w: () => [by(`land on ${dateStr(G.day + plan.days)}`, T('Supply there', '', land ? 'yes' : 'no', land ? 1 : -1))], note: [plan.men ? `About ${plan.men.toLocaleString('en')} men lost on the way out of the battle.` : '', plan.stay ? plan.why + '.' : ''].filter(Boolean).join(' ') || null }, () => { for (const x of plan.go) detach(x.u); n = Sea.send(plan); });
+  UI.seaMode = false;
   R.sel.clear(); if (UI.boxSel) setBoxSel(false); dirtyMap = true; hideCard(); updateTop();
 }
 
@@ -742,15 +844,14 @@ function setupInput() {
     const g = gesture; gesture = null;
     if (g.early && g.moved < 9) { R.box = R.fline = R.arrow = null; R.ovDirty = true; return; }   // a quick second tap after a button
     if (g.kind === 'box') { const b = R.box; R.box = null; R.ovDirty = true; if (g.moved >= 9 && b) { boxSelect(b); return; } }
-    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); UI.frontArmy = 0; if (a) drawnFront(a, pts); return; }
+    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); UI.frontArmy = 0; if (a) { a.last = 0; $('toasts').innerHTML = ''; Act.run(armySpec(a), () => drawnFront(a, pts)); unselect(); } return; }
     if (g.kind === 'arrow') {
       const h = hexAtScreen(e.clientX, e.clientY); R.arrow = null; R.ovDirty = true;
       const a = G.armies.find(x => x.id === UI.arrowArmy); UI.arrowArmy = 0;
-      if (!a) return;
+      if (!a) return; unselect(); $('toasts').innerHTML = '';   // "Draw the offensive" is done
       const k = h >= 0 ? G.ctrl[h] : -1;
       if (h < 0 || !atWar(G.player, k)) { UI.notify('The objective must be in land held by a country you are at war with', 'info'); return; }
-      a.mode = 'offensive'; a.enemy = k; a.target = h; a.last = -99;
-      UI.notify(`${a.name}: offensive toward ${nearPlaceName(h)}`, 'good', h); R.ovDirty = true; return;
+      Act.run(armySpec(a), () => { a.mode = 'offensive'; a.enemy = k; a.target = h; a.last = -99; }); R.ovDirty = true; return;
     }
     if (g.kind === 'order' && g.moved > 8) { const h = hexAtScreen(e.clientX, e.clientY); orderTo(h, false); return; }
     if (g.moved < 9 && performance.now() - g.t0 < 500) { if (!tapBox(boxAt(e.clientX, e.clientY)) && !tapLabel(e.clientX, e.clientY)) tap(hexAtScreen(e.clientX, e.clientY)); }
@@ -791,13 +892,14 @@ function tap(h) {
 
 /* ---------------------------------------------------------------- top bar, speed, loop */
 function setSpeed(s) {
-  if (s === 0) { UI.paused = true; } else { UI.paused = false; G.speed = s; }
+  if (s && PeaceUI.view) { PeaceUI.resume = s; const b = $('pvbar'); b.classList.remove('hey'); void b.offsetWidth; b.classList.add('hey'); return; }   // the clock waits for the answer to the offer
+  if (s === 0) { UI.paused = true; } else { UI.paused = false; G.speed = s; if (UI.cards.length) UI.cardSoon(); }
   for (let i = 0; i <= 5; i++) $('sp' + i).classList.toggle('on', i === 0 ? UI.paused : (!UI.paused && G.speed === i));
   // pausing saves, but not again and again within the same day or a few seconds
   if (UI.paused && Save.savedDay !== G.day && Date.now() - Save.lastLocal > 15000) Save.save({ cloud: false });
   updateTop(); wake();
 }
-// The numbers in the top bar; a tap opens their page. If they do not fit, the brigades go first, then the reserves.
+// The numbers in the top bar; a tap opens their page. If they do not fit, they move closer together, then the reserves go. The brigades always stay.
 const STATS = [['brig', 'military', 'Brigades'], ['men', 'military', 'Reserves'], ['stab', 'society', 'Stability'], ['money', 'economy', 'Budget balance a year'], ['war', 'diplomacy', 'Wars']];
 const moneyTop = v => { const a = Math.abs(v), t = a >= 995 ? (a / 1000).toFixed(1) + ' tn' : a >= 9.95 ? Math.round(a) + ' bn' : a >= 0.995 ? a.toFixed(1) + ' bn' : Math.round(a * 1000) + ' m'; return (v < 0 && !/^0 /.test(t) ? '−' : '+') + '$' + t; };
 function topStats(v, col) {
@@ -806,15 +908,16 @@ function topStats(v, col) {
   if (!box.children.length) { box.innerHTML = STATS.map(([k, go, t]) => `<button class="st ${k}" data-go="${go}" title="${t}">${ICON[k]}<span></span></button>`).join(''); box.onclick = ev => { const b = ev.target.closest('[data-go]'); if (!b) return; if (UI.tab !== b.dataset.go) UI.open(b.dataset.go); $('pbody').scrollTop = 0; }; }
   STATS.forEach(([k, , t], i) => { const b = box.children[i]; b.style.display = v[k] === '' ? 'none' : ''; b.lastChild.textContent = v[k]; b.setAttribute('aria-label', t + ' ' + v[k]); });
   box.querySelector('.money').style.color = col;
-  box.className = ''; for (const c of ['nobrig', 'nomen']) if (box.scrollWidth > box.clientWidth) box.classList.add(c);
+  box.className = ''; for (const c of ['tight', 'nomen']) if (box.scrollWidth > box.clientWidth) box.classList.add(c);
 }
 function updateTop() {
   if (!G) return;
   $('date').textContent = dateStr(G.day); $('date').classList.toggle('paused', UI.paused);
   const P = G.player, cs = G.cs[P];
-  const e = G.ec && G.ec[P], so = G.so && G.so[P], wars = enemiesOf(P).length, bal = e ? e.last.balance || 0 : 0;
+  const e = G.ec && G.ec[P], so = G.so && G.so[P], wars = enemiesOf(P).length, bal = e ? Res.budget(P).balance : 0;
   topStats({ brig: G.units.filter(u => u.c === P).length, men: cs.mp >= 1e6 ? (cs.mp / 1e6).toFixed(1) + 'M' : fmt(cs.mp), stab: so ? Math.round(so.stab) : '', money: e ? moneyTop(bal) : '', war: wars || '' },
     e && bal / e.gdp < -0.03 ? 'var(--bad)' : bal >= 0 ? 'var(--good)' : '');
+  $('front').style.display = wars ? '' : 'none';
   if (UI._pl !== P) { UI._pl = P; $('pflag').style.background = M.countries[P].col; $('pname').textContent = cname(P); }
   drawTray();
 }
@@ -824,11 +927,11 @@ function drawTray() {
   const ops = Ops.mine(o => o.k !== 'retort').sort((a, b) => a.e - b.e);
   const key = ops.map(o => o.id + ':' + Ops.left(o)).join(',') + '|' + (UI.tab ? 1 : 0);
   if (key === UI._tray) return; UI._tray = key;
-  const box = $('optray');
-  if (!ops.length || UI.tab) { box.innerHTML = ''; return; }
+  const box = $('optray'), room = () => document.documentElement.style.setProperty('--th', box.offsetHeight ? box.offsetHeight + 6 + 'px' : '0px');   // messages beside a card stay below these
+  if (!ops.length || UI.tab) { box.innerHTML = ''; room(); return; }
   const show = ops.slice(0, 2);
   box.innerHTML = show.map(o => `<button data-tray><span>${esc(Ops.label(o))}</span> <b>${Ops.left(o)}d</b><i style="width:${pct(Ops.frac(o))}"></i></button>`).join('') + (ops.length > 2 ? `<button data-tray>+${ops.length - 2} more under way</button>` : '');
-  box.querySelectorAll('[data-tray]').forEach(b => b.onclick = () => UI.open('events'));
+  box.querySelectorAll('[data-tray]').forEach(b => b.onclick = () => UI.open('events')); room();
 }
 // The loop only runs when there is something to do: every frame while the map is touched or needs drawing,
 // otherwise it sleeps until the next game day, and almost entirely while paused. This saves most of the battery.
@@ -848,7 +951,7 @@ function loop(t) {
     acc += dt; const len = SPEEDS[G.speed] || 3.3; let n = 0;
     while (acc >= len && n < 3) {
       acc -= len; n++;
-      try { tickDay(); } catch (err) { console.error(err); UI.notify('Simulation error: ' + err.message, 'bad'); setSpeed(0); break; }
+      UI.ticking = true; try { tickDay(); } catch (err) { console.error(err); UI.notify('Simulation error: ' + err.message, 'bad'); setSpeed(0); break; } finally { UI.ticking = false; }
     }
     // the hex data goes to the graphics chip again only when borders, marks or the shown map layer changed
     if (n) { R.ovDirty = true; if (FX.flips.length || R.sel.size || View.mode >= 2 || dateOf(G.day).getUTCDate() === 1) dirtyMap = true; FX.flips = []; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); } if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch && t - (UI.lastScroll || 0) > 1500) { lastPanel = t; UI.render(); } }
@@ -939,8 +1042,10 @@ function offerSave(best) {
 }
 // back to the start screen: another country, another difficulty, or on with the saved game
 async function toStart() {
-  setSpeed(0); UI.close(); hideCard();
-  const known = SaveWatch.why; if (!G.over) await Save.save(); if (SaveWatch.why && !known) return;   // stay in the game with the warning
+  setSpeed(0); UI.close(); hideCard(); Slip.clear();
+  const known = SaveWatch.why; if (!G.over) { UI.notify('Saving…'); await Save.save({ cloud: false }); if (Save.owed) { UI.notify('Answer the open decision first. Then the game can be saved', 'info'); return; } }
+  if (SaveWatch.why && !known) return;   // stay in the game with the warning
+  if (!G.over) Save.save();   // the account follows while the start screen is open
   $('start').style.display = ''; drawStartArt(-1); foundSave = null; findSave();
 }
 // our country is gone: lead another one, or start over
@@ -948,7 +1053,7 @@ UI.gameOver = by => {
   const P = G.player, cand = [by, ...Object.keys(G.rank || {}).map(Number).sort((a, b) => G.rank[a] - G.rank[b])].filter((c, i, l) => c >= 0 && c !== P && G.ec[c] && !M.countries[c].dyn && M.countries[c].hexes > 0 && l.indexOf(c) === i).slice(0, 3);
   UI.eventCard({ kind: 'bad', title: `The end of ${cname(P)}`, hex: M.countries[P].cap, text: `We have lost our last land. ${cname(P)} lasted until ${dateStr(G.day)}. History goes on without it, but you do not have to stop here.`,
     options: [...cand.map((c, i) => ({ label: `Lead ${cname(c)}`, effect: i === 0 && c === by ? 'The country that took our land.' : `Rank ${G.rank[c] || '–'} in the world today.`, fn: () => { Nation.lead(c); UI._pl = null; R.sel.clear(); refreshPalette(); centerOn(M.countries[c].cap, 0.6 * View.dpr); } })),
-      { label: 'Start a new game', effect: 'Back to the start screen.', fn: () => { setTimeout(toStart, 50); } }] });
+      { label: 'Start a new game', look: 1, effect: 'Back to the start screen.', fn: () => { setTimeout(toStart, 50); } }] });
 };
 function startNew(diff, a3) {
   newGame(a3 || 'TUR', diff);
@@ -979,13 +1084,14 @@ function enterGame(fresh) {
     $('sp0').onclick = () => setSpeed(0);
     for (let i = 1; i <= 5; i++) $('sp' + i).onclick = () => setSpeed(i);
     const modes = $('modes');
-    const drawModes = () => { modes.innerHTML = MODES.map((m, i) => `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`).join('') + (Signs.ready ? `<button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button><button data-sg="key">What do the signs mean?</button>` : '');
-      modes.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { if (b.dataset.sg === 'show') { Signs.set(!Signs.show); drawModes(); } else { modes.classList.remove('show'); UI.close(); hideCard(); Signs.key($('key')); $('key').classList.add('on'); } });
-      modes.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { View.mode = +b.dataset.m; $('mode').querySelector('span').textContent = MODES[View.mode]; dirtyMap = true; modes.classList.remove('show'); }); };
+    const drawModes = () => { modes.innerHTML = MODES.map((m, i) => `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`).join('') + `<button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button><button data-sg="key">What do the signs mean?</button>`;
+      modes.querySelectorAll('[data-sg]').forEach(b => b.onclick = () => { if (b.dataset.sg === 'show') { Signs.set(!Signs.show); drawModes(); } else { modes.classList.remove('show'); showKey(); } });
+      modes.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { setMode(+b.dataset.m); modes.classList.remove('show'); }); };
     $('mode').onclick = () => { drawModes(); modes.classList.toggle('show'); };
     $('map').addEventListener('pointerdown', () => { modes.classList.remove('show'); $('key').classList.remove('on'); });
     $('home').onclick = () => centerOn(M.countries[G.player].cap, 0.55 * View.dpr);
     $('home').setAttribute('aria-label', 'Go to ' + cname(G.player));
+    $('front').onclick = () => Front.go();
     $('find').onclick = openSearch;
     $('selt').onclick = () => setBoxSel(!UI.boxSel);
     $('selbar').querySelectorAll('[data-s]').forEach(b => b.onclick = () => {
@@ -1004,11 +1110,12 @@ function enterGame(fresh) {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });   // ask the phone not to clear the save
     lastT = performance.now(); wake();
     if (window.claude && window.claude.hot) { try { window.claude.hot.snapshot(() => G ? { raw: serialize() } : {}); } catch (e) { } }
-  } else { UI.reset(); }
+  } else UI.reset();
   refreshPalette(); R.xInit = false; supplyCache = new Map();
   G.speed = G.speed || 2;
   UI.close(); R.sel.clear(); R.selHex = -1; hideCard();
   Save.savedDay = null; dirtyMap = true; rebuildIndex();
+  G.armies.forEach((a, i) => { if (G.armies.findIndex(x => x.name === a.name) < i) a.name = armyName(); });   // an older save can have two armies with one name
   centerOn(M.countries[G.player].cap, 0.5 * View.dpr);
   setSpeed(0);
   if (G.over) UI.gameOver(G.owner[homeCap(G.player)]); else UI.deskBack();
@@ -1016,7 +1123,7 @@ function enterGame(fresh) {
     UI.eventCard({
       title: `You lead ${cname(G.player)}`, kind: 'story',
       text: `December 2026. NATO and the EU are gone, Russia and Ukraine are still at war, and old disputes are waking up. ${G.pol[G.player].leader.t} ${G.pol[G.player].leader.n} governs a ${FAM[Pol.fam(G.player)]} government. Someone cut Europe's undersea cables and pipelines in 2025, and nobody knows who.`,
-      options: Guide.mem() === 'done' ? [{ label: 'Take command', effect: 'The game starts paused. Press 2 for normal speed.', fn: () => { } }] : [{ label: 'Show me how to play', effect: 'Seven short steps on the map. You can close them at any time.', fn: () => setTimeout(() => Guide.start(0), 250) }, { label: 'Take command', effect: 'The game starts paused. Press 2 for normal speed. The guide is in the Game menu.', fn: () => Guide.mem('done') }], hex: M.countries[G.player].cap,
+      options: Guide.mem() === 'done' ? [{ label: 'Take command', effect: 'The game starts paused. Press 2 for normal speed.', fn: () => { } }] : [{ label: 'Show me how to play', look: 1, effect: 'Seven short steps on the map. You can close them at any time.', fn: () => setTimeout(() => Guide.start(0), 250) }, { label: 'Take command', look: 1, effect: 'The game starts paused. Press 2 for normal speed. The guide is in the Game menu.', fn: () => Guide.mem('done') }], hex: M.countries[G.player].cap,
     });
     Save.save();
   } else if (!G.over && /^\d$/.test(Guide.mem() || '')) setTimeout(() => Guide.start(+Guide.mem()), 400);   // the guide was still open when the game was closed

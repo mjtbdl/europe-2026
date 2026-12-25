@@ -1,0 +1,423 @@
+/* Europe 2026 — results on the screen: the slip at the top left, the numbers around every tap, forecasts of sliders, reports, the Journal.
+   The numbers and their names: res.js. Loaded after the other screen files. */
+'use strict';
+
+const CLOCK = svgI('<circle cx="10" cy="10" r="7"/><path d="M10 6v4.3l2.8 1.7"/>', 1.6);
+// good, bad, a price or a choice: the shape says it first, the colour second
+const MARK = {
+  1: '<svg class="mk" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" fill="#5fd675"/><path d="M6 10.4l2.8 2.8 5.2-5.8" fill="none" stroke="#0d1a10" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  '-1': '<svg class="mk" viewBox="0 0 20 20"><path d="M10 2.2l8.6 15.4H1.4z" fill="#ff8a4c" stroke="#ff8a4c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 7.4v5M10 15v.2" stroke="#1b0d04" stroke-width="2.3" stroke-linecap="round"/></svg>',
+  0: '<svg class="mk" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.4" fill="none" stroke="#aeb9c5" stroke-width="1.8"/><path d="M6.8 10h6.4" stroke="#aeb9c5" stroke-width="1.9" stroke-linecap="round"/></svg>',
+};
+const PAGEICON = { military: 'brig', economy: 'k_economy', society: 'k_politics', diplomacy: 'k_diplomacy', events: 'k_goal', menu: 'k_info' };
+
+const Slip = {
+  open: null, folded: [], waiting: [], timer: 0, held: false, live: null, told: null,
+  MS: 5000, ROW: 1000, OWN: 3000, FAST: 3000,   // how long a slip stays, more for each row, how long a report waits behind our own result, and how long everything stays at speeds 4 and 5
+  fast() { return (UI.paused ? UI.resumeTo || PeaceUI.resume : G.speed) >= 4; },   // a card has stopped the clock: the speed that comes back after it
+  row(x, i, small) {
+    const [a, b] = Res.words(x), g = Res.side(x), t = typeof x.to !== 'number', full = Res.name(x), name = full.length * 6.5 + (a ? a.length + 3 : 0) * 7.5 + b.length * 9.5 > (small ? 330 : 208) ? Res.short(x) || full : full;   // a long name loses its first words, not the country
+    return `<div class="rr s${g < 0 ? 'b' : g > 0 ? 'g' : 'n'}${t ? ' tx' : ''}" data-i="${i}">${MARK[g]}<span class="rn">${esc(name)}</span><span class="rv">${a === '' || a == null ? '' : `<i>${esc(a)}</i><u>to</u>`}<b>${esc(b ?? '')}</b></span></div>`;
+  },
+  icon(x) { if (SG[x.ic]) return svgI(`<path d="${SG[x.ic]}"/>`, 1.6); if (ICON[x.ic]) return ICON[x.ic]; const g = x.go && x.go[0] || (x.main && num(x.main).go[0]) || 'events'; return ICON[PAGEICON[g]] || ICON.k_goal; },
+  // at most three numbers now, four with what comes later
+  html(x, word, undo) {
+    const later = (x.w || []).filter(s => s.l && s.l.length), now = later.length ? 3 : 4, rest = x.l.length - now + (x.more || 0); let left = Math.max(later.length ? 1 : 0, (word ? 5 : 4) - Math.min(now, x.l.length));
+    return `<div class="rh">${this.icon(x)}<b>${esc(x.t)}</b>${word ? `<em>${word}</em>` : ''}${undo ? this.UNDO : ''}</div>` + x.l.slice(0, now).map((r, i) => this.row(r, i)).join('') + (rest > 0 ? `<div class="rm">and ${rest} more</div>` : '')
+      + (x.w || []).map((s, j) => { if (s.l && s.l.length && left <= 0) return ''; const l = (s.l || []).slice(0, left); left -= l.length; return `<div class="rt">${CLOCK}<span>${esc(s.t)}</span></div>` + l.map((r, i) => this.row(r, `${j}.${i}`)).join(''); }).join('')
+      + (x.note ? `<div class="rx">${esc(x.note)}</div>` : '');
+  },
+  UNDO: '<span class="ud" role="button">Undo</span>', BACK: 10000,   // marches and orders to armies can be taken back for ten seconds
+  line(x, undo) {
+    if (x.week) { const n = String((x.l[0] || {}).to).match(/\d+/g) || [0, 0], none = !+n[0] && !+n[1]; return `<div class="rh">${MARK[Res.side(x.l[0] || { k: 't' })]}<b>War, this week</b><span class="rv"><b>${none ? 'no land moved' : `${n[0]} hex${+n[0] === 1 ? '' : 'es'} won, ${n[1]} lost`}</b></span></div>`; }
+    const r = x.l[0] || ((x.w || []).find(s => s.l && s.l.length) || { l: [] }).l[0]; const [a, b] = r ? Res.words(r) : ['', '']; return `<div class="rh">${r ? MARK[Res.side(r)] : this.icon(x)}<b>${esc(x.t)}</b>${undo ? this.UNDO : r ? `<span class="rv"><u>${esc(Res.name(r).replace(/ (a year|there|with .*)$|, .*$/, ''))}</u><b>${esc(b ?? '')}</b></span>` : ''}</div>`; },
+  // a slip opens on top, the one before folds to one line. More than two folded ones: the oldest is in the Journal only
+  show(x, o = {}) {
+    if (this.live) this.drop(this.live, true); UI.foldToast();
+    const el = document.createElement('div'), rows = x.l.length + (x.w || []).reduce((n, s) => n + 1 + (s.l || []).length, 0), s = { x, el, ms: o.ms || this.MS + this.ROW * Math.min(5, rows), t: performance.now(), own: !!o.own, key: o.key, act: o.act, undo: o.undo }; if (this.fast()) s.ms = this.FAST; if (s.undo) { s.brief = this.fast(); s.ms = Math.max(s.ms, this.BACK); } s.left = s.ms;   // brief: it folds to its line with Undo after three seconds
+    el.className = 'rs rc'; el.innerHTML = this.html(x, o.word, s.undo) + '<div class="rb"></div>'; this.hands(s);
+    if (o.over && this.open === o.over) { o.over.el.replaceWith(el); el.classList.add('still'); } else { this.fold(); $('res').prepend(el); }
+    this.open = s; const r = x.l.find(y => Res.side(y)) || (x.w || []).flatMap(w => w.l || []).find(y => Res.side(y)), g = x.bad ? -1 : r ? Res.side(r) : 0; if (!o.quiet && g) Snd.play(g > 0 ? 'good' : 'bad');
+    this.lit(); resRoom(); this.run(); return s;
+  },
+  fold() {
+    const s = this.open; if (!s) return; this.open = null; s.el.className = 'rs rc fold'; s.el.innerHTML = this.line(s.x, s.undo); s.left = Math.min(s.left, s.undo ? this.BACK : 6000); this.folded.unshift(s);
+    this.trim();
+  },
+  trim() { const war = UI.tight(), n = war ? 1 : 2; if (war) $('toasts').querySelectorAll('.fold').forEach(t => t.remove()); while (this.folded.length > n) { this.drop([...this.folded].reverse().find(s => !s.undo) || this.folded[n], true); this.dot(true); } resRoom(); },   // a line with Undo stays
+  /* The weekly report of our wars is one folded line, five seconds long at every speed. A tap opens it. By itself it opens only when something big
+     happened: a city, three hexes, a new enemy, five points of a will in a week with losses. And never while an order is drawn or a card of a hex or of brigades is open */
+  big: new WeakSet(), last: null,
+  week(x) {
+    const P = G.player, foes = new Set(enemiesOf(P)), city = new Set(M.playable.filter(h => M.terrain[h] === 5 && G.ctrl[h] === P)), w = this.last && this.last.g === G ? this.last : null, other = (a, b) => [...a].some(y => !b.has(y)); this.last = { g: G, foes, city };
+    if (x.big || (String((x.l[0] || {}).to).match(/\d+/g) || []).some(n => +n >= 3) || (!x.calm && x.l.some(r => /will/i.test(r.n || '') && Math.abs(r.to - r.from) >= 5)) || (w && (other(foes, w.foes) || other(city, w.city) || other(w.city, city)))) { this.big.add(x); this.waiting.push(x); this.next(); this.run(); }
+    else this.flat(x);
+  },
+  flat(x) { const el = document.createElement('div'), ms = this.fast() ? this.FAST : this.MS, s = { x, el, ms, left: ms, t: performance.now() }; el.className = 'rs rc fold'; el.innerHTML = this.line(x); this.hands(s); if (this.open) this.open.el.after(el); else $('res').prepend(el); this.folded.unshift(s); this.trim(); resRoom(); this.run(); },
+  drop(s, now) {
+    if (this.open === s) this.open = null; if (this.live === s) this.live = null; this.folded = this.folded.filter(y => y !== s); if (this.told && this.told.s === s) this.told = null;
+    if (now) s.el.remove(); else { s.el.classList.add('out'); setTimeout(() => { s.el.remove(); resRoom(); }, 220); } this.lit(); resRoom();
+  },
+  // the time of a slip stands still while a finger is on it or a decision is open
+  run() {
+    if (this.timer) return; let t = performance.now();
+    this.timer = setInterval(() => {
+      const n = performance.now(), dt = Math.min(1000, n - t); t = n; if (this.held || UI.cardOpen) return;
+      if (this.open && this.open.brief && this.open.ms - this.open.left >= this.FAST) this.fold();
+      for (const s of [this.open, ...this.folded].filter(Boolean)) { s.left -= dt; if (s.left <= 0) this.drop(s); else if (s === this.open) { const b = s.el.querySelector('.rb'); if (b) b.style.transform = `scaleX(${(s.left / s.ms).toFixed(3)})`; } }
+      this.next(); UI.pump(); if (!this.open && !this.folded.length && !this.waiting.length) { clearInterval(this.timer); this.timer = 0; }
+    }, 100);
+  },
+  // a report of work that is finished: behind the results of our own taps
+  report(x) {
+    this.told = x.h != null ? { d: G.day, h: x.h } : this.told; if (x.h != null) { for (const t of [...$('toasts').children]) if (t._d && t._d[2] === x.h) t.remove(); UI.held = UI.held.filter(m => m[2] !== x.h); }   // the slip says it better than the message
+    if (WarEnd.on() || (WarEnd.day === G.day && /^Peace with/.test(x.t))) return this.dot(true);   // the card at the end of a war says it
+    if (x.week) return this.week(x);
+    this.waiting.push(x); if (this.waiting.length > (UI.tight() ? 2 : 4)) { this.waiting.shift(); this.dot(true); } this.next(); this.run();
+  },
+  next() {
+    if (!this.waiting.length || UI.cardOpen || this.live || this.held || UI.drawing() || (UI.tight() && UI.toast())) return; const s = this.open;
+    if (s && performance.now() - s.t < (s.undo ? this.BACK : s.own ? this.OWN : 1200)) return;
+    const x = this.waiting.shift(); if (x.week && UI.handsOn()) this.flat(x); else this.show(x, x.week ? { ms: this.MS } : {});
+  },
+  says(hex) { return hex >= 0 && this.told && this.told.d === G.day && this.told.h === hex; },
+  // a tap goes to the place where the number lives, a swipe to the left puts the slip away
+  hands(s) {
+    const el = s.el; let p = null;
+    el.addEventListener('pointerdown', e => { p = loc(e.clientX, e.clientY); this.held = true; try { el.setPointerCapture(e.pointerId); } catch (_) { } });
+    el.addEventListener('pointermove', e => { if (!p) return; const dx = Math.min(0, loc(e.clientX, e.clientY)[0] - p[0]); el.style.transform = dx < -6 ? `translateX(${dx}px)` : ''; });
+    const end = e => { this.held = false; if (!p) return; const dx = loc(e.clientX, e.clientY)[0] - p[0]; p = null; if (dx < -40) { s.gone = true; el.style.transform = 'translateX(-110%)'; this.drop(s); } else el.style.transform = ''; };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', () => { this.held = false; p = null; el.style.transform = ''; });
+    el.onclick = e => { if (s.gone || UI.cardOpen) return; const u = s.undo && el.querySelector('.ud'), r = u && u.getBoundingClientRect(); if (r && e.clientX > r.left - 13 && e.clientX < r.right + 13 && e.clientY > r.top - 13 && e.clientY < r.bottom + 13) { this.drop(s, true); s.undo(); G.res.done = G.res.done.filter(y => y !== s.x); UI.say(`Taken back: ${s.x.t}`, 'info', -1); return; } if (s.x.week && el.classList.contains('fold')) { this.drop(s, true); this.show(s.x, { quiet: true }); return; } const at = document.elementsFromPoint(e.clientX, e.clientY).find(q => q.dataset && q.dataset.i != null && el.contains(q)); this.go(s.x, at ? at.dataset.i : null); this.drop(s); };
+  },
+  pick(x, i) { if (i != null) { const [a, b] = String(i).split('.'); return b == null ? x.l[+a] : x.w[+a].l[+b]; } return x.l.find(y => y.k === x.main) || x.l[0]; },
+  go(x, i) {
+    const y = this.pick(x, i), k = y ? y.k.split(':') : [''], page = y && y.k !== 't' && num(y.k).go;
+    if (k[0] === 'rel' && k[1] != null) return this.country(+k[1]);
+    if (x.c != null && G.ec[x.c] && (!y || ['net', 'agents', 'free', 'infl2', 'party', 't'].includes(k[0]))) return this.country(x.c, { net: 'Spies', agents: 'Spies', free: 'Spies', party: 'Politics' }[k[0]] || x.tab);
+    if (y && y.r != null) { ACT.goRegion({ r: y.r }); UI.closeDialog(); return; }
+    if (x.h != null && (!y || !page || ['unrest', 'out', 'integ', 'cul', 'def', 't'].includes(k[0]))) return this.hex(x.h);
+    this.page(...(page && y ? page : x.go || ['events', 'Results']));
+  },
+  hex(h) { UI.closeDialog(); UI.close(); R.sel.clear(); centerOn(h, Math.max(View.s, 1.2 * View.dpr)); R.selHex = h; dirtyMap = true; showHex(h); },
+  country(c, tab) { UI.close(); if (tab) UI.cdTab = tab; countryDialog(c); $('mbox').scrollTop = 0; },
+  page(tab, sec) {
+    UI.closeDialog(); hideCard(); if (UI.tab !== tab) UI.open(tab); const b = $('pbody'), h = [...b.querySelectorAll('h3')].find(q => q.textContent.trim().startsWith(sec) && sec); b.scrollTop = 0; if (!h) return;
+    b.scrollTop = h.offsetTop - b.offsetTop - 4; const n = h.nextElementSibling; if (n) { n.classList.add('gp'); setTimeout(() => n.classList.remove('gp'), 4400); }
+  },
+  // the same number in the top bar is gold as long as the slip is open
+  lit() { const s = this.open || this.live, l = s ? [...s.x.l, ...(s === this.live ? (s.x.w[0] || { l: [] }).l : [])].map(y => y.k) : []; for (const [k, q] of [['stab', 'stab'], ['budget', 'money'], ['men', 'men'], ['brigades', 'brig'], ['wars', 'war']]) { const e = $('stats').querySelector('.' + q); if (e) e.classList.toggle('lit', l.includes(k)); } },
+  dot(on) { const b = document.querySelector('#tabs [data-tab=events]'); if (b) b.classList.toggle('dot', on && UI.tab !== 'events'); },
+  clear() { for (const s of [this.open, this.live, ...this.folded]) if (s) s.el.remove(); this.open = this.live = this.told = null; this.folded = []; this.waiting = []; this.held = false; this.dot(false); resRoom(); },
+};
+
+/* ---------------------------------------------------------------- the numbers around a tap */
+const nextMonth = (n = 1) => monthOn(n);
+const T = (n, from, to, g = 0) => ({ k: 't', n, from, to: String(to), g });
+const by = (t, ...l) => ({ t, l: l.flat().filter(Boolean) });
+const Act = {
+  on: null,
+  // the numbers before the first tap, moved by what happened by itself between the last tap and this one: what is left belongs to the taps
+  moved(v, was, now) {
+    if (typeof v === 'number') return typeof was === 'number' && typeof now === 'number' ? v + now - was : v; if (!v || !was || !now) return v;
+    if (typeof v !== 'object') return was === now ? v : now; if (Array.isArray(v)) return v.map((x, i) => this.moved(x, was[i], now[i])); return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, this.moved(x, was[k], now[k])]));
+  },
+  // One action of the player: numbers before, the action, numbers after, all in the same moment, so the whole difference belongs to it.
+  // S: { t: title, key: the same action again within 3 s changes the open slip, at: place for Res.snap, main: the number it is about,
+  //   l: () => more rows, w: () => what comes later, note: sentence or () => sentence, h, c, tab, ic, go, keep: messages of the rules are shown too }
+  run(S, fn) {
+    if (this.on || !G || !G.res) return fn();
+    const g = G, P = G.player, o = Slip.open && Slip.open.act && S.key && Slip.open.key === S.key && performance.now() - Slip.open.t < 3000 ? Slip.open : null;
+    const a = Res.snap(S.at), A = o ? { ...o.act, n: o.act.n + 1, snap: this.moved(o.act.snap, o.act.last, a) } : { snap: a, seq: G.opSeq || 1, n: 1, out: 0 }, on = this.on = { done: [], said: [], late: [] }; A.next = Econ.nextGdp(P); let r;
+    try { r = fn(); } finally { this.on = null; }
+    if (G !== g || G.player !== P) return r;
+    for (const f of on.late) f();   // reports of older work that this tap ended: a row of their own in the Journal, the slip has only what the tap changes
+    if (S.keep) for (const m of on.said) UI.notify(...m);
+    const x = this.sum(S, A, on, r); if (!x) return r;
+    if (S.bad || on.said.some(m => S.rep && m[1] === 'bad')) x.bad = true; if (S.rep) { Res.store(x, true); return r; }
+    if (o) G.res.done = G.res.done.filter(y => y !== o.x); Res.store(x);
+    // the card at the end of a war says more than the slip
+    if (WarEnd.on()) Slip.dot(true); else Slip.show(x, { own: true, key: S.key, act: A, over: o, undo: (o && o.undo) || S.undo }); updateTop(); return r;
+  },
+  sum(S, A, on, r) {
+    const a = A.snap, b = A.last = Res.snap(S.at), P = G.player, val = f => (typeof f === 'function' ? f(r, A.n, a, b) : f), own = [...(val(S.l) || []), ...on.done.flatMap(d => d.l)].filter(Boolean);
+    let l = [...own, ...Res.diff(a, b).filter(x => !(x.k === 'out' && x.r != null) && !own.some(y => y.k === x.k && x.k !== 't'))]; const main = val(S.main) || (on.done[0] || {}).main; l = Res.sort(l, main);
+    if (main && l[0] && l[0].k === main && !Res.shows(l[0])) l.shift();
+    let w = [...(val(S.w) || []), ...on.done.flatMap(d => d.w || [])].filter(Boolean);
+    for (const o of (G.ops || []).filter(o => o.id >= A.seq && o.c === P && OPWHEN[o.k])) { w.push(by(`${OPWHEN[o.k]} ${dateStr(o.e)}`, opRows(o))); opOpen(o); }
+    // Output is counted on the next 1st: what it will be then with the tap, less what it would be without it. base: what the taps of this month bring together
+    const month = [G.seed0, P, dateStr(G.day).slice(-8)].join(), y = Econ.nextGdp(P) - A.next, g = G.ec[P].gdp; if (!this.base || this.base.k !== month) this.base = { k: month, v: 0 }; this.base.v += y; A.out += y;
+    if (Math.abs(A.out) > g * 5e-4 && !l.some(x => x.k === 'out') && !w.some(s => (s.l || []).some(x => x.k === 'out' || x.k === 'gdp'))) { const i = w.findIndex(s => /^over on/.test(s.t)); w.splice(i < 0 ? w.length : i, 0, by(`by ${dateStr(nextMonth())}, about`, { k: 'gdp', from: g + this.base.v - A.out, to: g + this.base.v })); }   // the loss first, then the day on which it is over
+    w = w.filter(s => { const n = (s.l || []).length; s.l = (s.l || []).filter(x => Res.shows(x)); return s.l.length || !n; });   // a date without rows may stand alone, a heading over nothing not
+    const said = [...on.said.map(m => m[0]), ...(r && r.t ? [r.t] : [])].filter(Boolean); let note = val(S.note) || on.done.map(d => d.note).filter(Boolean).join(' ');
+    if (S.tell && !note) note = said.map(s => s.replace(/\.?$/, '.')).join(' ') || null;
+    if (!l.length && !w.length && !note) { if (!said.length && S.none == null) return null; note = (said.length ? '' : S.none) + [...new Set(said)].map(s => s.replace(/\.?$/, '.')).join(' '); }
+    return { d: G.day, t: val(S.t), main, l, w: w.length ? w : null, note: note || null, h: val(S.h), c: S.c, tab: S.tab, ic: S.ic, go: S.go };
+  },
+  // a button of a page
+  tap(name, d, el) { const S = DO[name] && DO[name](d, el); return S ? this.run(S, () => ACT[name](d, el)) : ACT[name](d, el); },
+};
+
+/* ---------------------------------------------------------------- work that takes time: its date, and what it will bring */
+const OPWHEN = { envoy: 'answer on', askJoin: 'answer on', askvote: 'answer on', peace: 'answer on', sanc: 'in force on', law: 'vote on', refer: 'vote on', vote2: 'vote on', union: 'vote on', merc: 'arrives on', volunteers: 'arrive on', proj: 'ready on', spy: 'result on', finvest: 'done on', breakaway: 'they act on', regime: 'decided on', local: 'done on' };
+const PNAME = { fort: 'Fort', port: 'Port', mine: 'Mine', univ: 'University' };
+const projRows = (p, h) => Econ.whatIf(G.player, { proj: p, h }).rows;   // what a project brings in its hex
+function opRows(o) {
+  const P = G.player, likely = a => T('Their answer', '', a.ok ? 'likely yes' : 'likely no', a.ok ? 1 : -1);
+  switch (o.k) {
+    case 'envoy': return [likely(Pol.wouldAccept(P, o.t, o.deal))];
+    case 'law': { const m = Soc.lawMen(P, o.to), s = G.so[P].stab; return [{ k: 'men', from: G.cs[P].mp, to: Math.max(0, G.cs[P].mp + m.now) }, { k: 'stab', from: s, to: s - Soc.lawPrice(P, o.to) }].filter(x => Res.shows(x)); }
+    case 'merc': { const n = G.units.filter(u => u.c === P).length, k = Ops.mine(x => x.k === 'merc').length; return [{ k: 'brigades', from: n, to: n + k }]; }
+    case 'spy': return o.a === 'probe' ? [] : [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0), T('Risk to be caught', '', pct(o.risk), o.risk >= 0.3 ? -1 : 0)];
+    case 'peace': { if (!o.spec) return []; const d = Peace.build(P, o.t, o.spec), r = Peace.evaluate(d), n = ownHexes(P).length; let to = n; for (const [h, c] of d.land) to += (c === P) - (G.owner[h] === P); return [likely(r), { k: 'hexes', from: n, to }].filter(x => Res.shows(x)); }
+    case 'proj': return projRows(o.p, o.h);
+    case 'finvest': { const i = Pol.influence(P, o.t), r = Pol.rel(P, o.t); return [{ k: 'infl2', from: i, to: Math.min(100, i + 15) }, { k: 'rel:' + o.t, from: r, to: Math.min(100, r + 4) }]; }
+    case 'regime': return [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0)];
+    case 'local': return Local.whatIf(P, o.lk, 'region', o.a).rows;
+    default: return [];
+  }
+}
+// work with a number at its end gets a report (Res.close, below)
+function opOpen(o) {
+  if (o.k !== 'proj' || Res.find(`proj:${o.p}:${o.h}`)) return; const w = projRows(o.p, o.h)[0], n = typeof w.to === 'number', t = `${PNAME[o.p]} ${atPlace(o.h)}`;
+  Res.open(`proj:${o.p}:${o.h}`, t, { main: n ? w.k : null, from: n ? w.from : null, exp: n ? w.to : null, until: o.e, h: o.h, cost: Econ.projectCost(o.c, o.p), end: t + ' is ready', st: w.k === 'research' ? Slow.round(Slow.state(o.c)) : w.k === 'out' ? Slow.round(Econ.outParts([o.h], o.c)) : null });
+}
+// other work of ours that ends: its numbers before and after, and the sentence of the rules
+const REPORTS = {
+  law: o => ({ t: `Vote on: ${LAWS[o.to].n}`, main: 't:law', go: ['society', 'Conscription'] }),
+  merc: () => ({ t: 'The mercenaries are here', main: 'brigades', go: ['military', 'Forces'] }),
+  local: o => ({ t: `${LOCAL[o.lk].n}: ${M.regions[o.a].n}`, at: { r: o.a }, main: 'unrest', h: Local.hexes(o.c, 'region', o.a)[0] }),
+  askJoin: o => ({ t: `Answer of ${(G.dip.blocs.find(b => b.id === o.b) || { name: 'the bloc' }).name}`, go: ['diplomacy', 'Blocs'] }),
+  volunteers: o => ({ t: `Volunteers in ${cname(o.t)}` }),
+};
+{
+  // a finished fort, port, mine or university: the numbers directly before and after
+  const rs = Ops.resolve; Ops.resolve = function (o) {
+    if (o.c === G.player && G.res && REPORTS[o.k]) { const S = REPORTS[o.k](o); return Act.run(Object.assign({ rep: 1, tell: 1, c: o.t !== G.player ? o.t : null }, S), () => rs.call(this, o)); }
+    if (o.k !== 'proj' || o.c !== G.player || !G.res) return rs.call(this, o);
+    const key = `proj:${o.p}:${o.h}`, now = () => { const e = G.ec[o.c]; return { out: Res.out([o.h]), research: Econ.researchRate(o.c), def: G.fort[o.h] ? PROJECTS.fort.def : 1, rel: 0 }; }, a = now(); if (!Res.find(key)) opOpen(o);   // an old save: work that began before there were results
+    const r = rs.call(this, o), b = now(), x = Res.find(key);
+    if (G.owner[o.h] !== o.c) { Slow.done(key, { t: (x ? x.t : PNAME[o.p]) + ' stopped', note: `We lost the land.${x && x.cost ? ` The ${money(x.cost)} are gone.` : ''}`, bad: true }); return r; }
+    if (x && x.main) x.part = b[x.main] - a[x.main];   // in one moment: all of it is ours. What else moved the number since the start is named
+    Slow.close(key, { to: x && x.main ? b[x.main] : null, why: x && x.st ? (x.main === 'out' ? Econ.outWhy([o.h], o.c, x.st) : Slow.whyOf(o.c, x.main, x.st)) : null, l: [o.p === 'port' ? T('Brigades can sail', 'no', 'yes', 1) : null, o.p === 'univ' ? { k: 'out', from: a.out, to: b.out } : null].filter(Boolean) }); return r;
+  };
+}
+
+/* ---------------------------------------------------------------- what every button does, for its slip */
+const claim = d => G.dip.claims.find(x => x.id === +d.id), army = d => G.armies.find(x => x.id === +d.id), orders = a => (a.mode === 'front' ? 'hold ' + (a.zone ? 'a drawn front' : 'the front') : a.mode === 'offensive' ? 'offensive' : 'none');
+const inArmy = a => G.units.filter(u => u.army === a.id).length;
+// the day the last n brigades in the queue are ready, or null when somebody has to wait for a place first
+function trainedOn(n) {
+  const P = G.player, sp = trainSpeed(P), free = Array(trainingSlots(P)).fill(0); let last = 0;
+  for (const q of G.cs[P].queue) { if (q.r) continue; const i = free.indexOf(Math.min(...free)); free[i] += q.left / sp; last = free[i]; } return G.day + Math.ceil(last);
+}
+const claimW = cl => [cl && Pol.claimWhen(cl) ? by(Pol.claimWhen(cl).text, T('Step', cl.step + 1, cl.step === 4 ? 'reason for war' : `${cl.step + 2} of 5`)) : null];
+const DO = {
+  train: d => ({ t: (r, n) => (n > 1 ? `${n} × ` : '') + `${TYPES[d.t].n} ordered`, key: 'train' + d.t, main: 'men', go: ['military', 'Training'], w: (r, n) => { const b = G.units.filter(u => u.c === G.player).length, q = G.cs[G.player].queue.length; return [by(`ready on ${dateStr(trainedOn())}`, { k: 'brigades', from: b, to: b + q })]; } }),
+  untrain: () => ({ t: 'Training cancelled', key: 'untrain', main: 'men', go: ['military', 'Training'] }),
+  trainCap: () => trainSpec(M.countries[G.player].cap),
+  armyNew: () => ({ undo: undoOf(selUnits(), null, 'new'), t: () => `${G.armies[G.armies.length - 1].name} formed`, main: 'armies', go: ['military', 'Armies'], l: () => { const a = G.armies[G.armies.length - 1]; return [T('Brigades in it', '', inArmy(a), 1), a.gen && T('General', '', a.gen.n), a.gen && T('Strength', '', a.gen.t)]; }, note: 'Give it a front or an offensive.' }),
+  armyStop: d => { const a = army(d), was = orders(a); return { t: `${a.name}: no orders`, key: 'army' + d.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => [T('Orders', was, orders(a))], note: `${inArmy(a)} brigades stay where they are.` }; },
+  armyDel: d => { const a = army(d), n = inArmy(a); return { t: `${a.name} disbanded`, main: 'armies', undo: undoOf(armyUnits(a), a, 'gone'), go: ['military', 'Armies'], note: `Its ${n} brigades stay where they are, without orders.` }; },
+  diff: d => { const was = DIFF[G.diff].n; return { t: 'Difficulty', go: ['menu', 'Difficulty'], l: () => (DIFF[G.diff].n === was ? [] : [T('Difficulty', was, DIFF[G.diff].n)]), note: `Computer brigades think ${DIFF[d.d].every === 1 ? 'every day' : `every ${DIFF[d.d].every} days`} and attack from odds of ${DIFF[d.d].thr}.` }; },
+  print: () => { const on = !G.ec[G.player].print; return { t: on ? 'Printing money' : 'Printing money stopped', main: 'budget', w: () => [by('in six months, about', { k: 'infl', from: G.ec[G.player].infl, to: Forecast.infl(6) })] }; },
+  merc: () => ({ t: 'Mercenaries hired', main: 'cost', l: () => [T('Hired this year', '', `${G.ec[G.player].mercN} of 3`)] }),
+  plan: d => { const on = G.ec[G.player].plans.some(p => p.t === d.k); return { t: `${PLANS[d.k].n}: ${on ? 'dropped' : 'added'}`, key: 'plan' + d.k, go: ['economy', 'National plan'], w: () => (on ? null : [by(`in full on ${dateStr(G.day + 720)}`)]), note: on ? 'Its bonus ends today.' : PLANS[d.k].d + '.' }; },
+  prog: d => ({ t: `${PROG[d.t].n} programme${d.s === 'national' ? '' : ', ' + (d.s === 'region' ? M.regions[+d.a].n : M.districts[+d.a].n)}`, main: 'budget', go: ['economy', 'Investment programmes'], w: () => { const f = Forecast.prog(d.t, d.s, d.a); return f ? [by(`by ${dateStr(f.day)}, about`, f.rows)] : null; }, note: () => { const f = Forecast.prog(d.t, d.s, d.a); return f && f.few ? 'Few places there suit it.' : null; } }),
+  proj: d => ({ t: `${PNAME[d.k]} ${atPlace(+d.h)}`, main: 'cost', h: +d.h, ic: d.k }),
+  tech: d => { const e = G.ec[G.player], t = TECHI[d.id], was = e.research, had = Math.round(e.rp); return { t: `Research: ${t.n}`, key: 'tech', go: ['economy', 'Research'], note: was && was !== d.id && had >= 5 ? 'A change halves the points of the work so far.' : null, w: () => [by(`about ${dateStr(G.day + Math.ceil(Math.max(0, t.cost - e.rp - (e.rpBank || 0)) / Math.max(1, Econ.researchRate(G.player)) * 30.4))}`, techRows(t))] }; },
+  autores: () => ({ t: 'Auto-research', key: 'autores', go: ['economy', 'Research'], l: () => [T('Chosen by', G.autoResearch ? 'you' : 'the game', G.autoResearch ? 'the game' : 'you')] }),
+  campaign: d => { const x = G.pol[G.player].parties[+d.i]; return { t: `Campaign for ${x.n}`, main: 'cost', go: ['society', 'Parties'], w: () => { const k = G.pol[G.player].campaign; return k ? [by('in six months, about', { k: 'party', n: x.n, from: x.s, to: Math.min(95, x.s + Parties.CAMP * k.left), g: x.g ? 1 : 0 })] : null; } }; },
+  media: () => ({ t: 'Pressure on the media', main: 'govs', go: ['society', 'Parties'], note: 'Possible again in 120 days.' }),
+  rig: () => ({ t: 'Vote will be rigged', go: ['society', 'Parties'], l: () => [T('Next election', 'fair', 'rigged', -1)], w: () => [G.pol[G.player].next > 0 ? by(`vote on ${dateStr(G.pol[G.player].next)}`) : null], note: 'It can come out. Then protests follow.' }),
+  law: d => ({ t: LAWS[+d.i].n, go: ['society', 'Conscription'], note: 'It can still fail if support drops.' }),
+  ohal: () => { const on = !G.so[G.player].ohal; return { t: on ? 'State of emergency' : 'State of emergency ends', main: 'legit', go: ['society', 'Conscription'], w: () => [by('in six months, about', Forecast.calm())] }; },
+  mobilise: () => ({ t: 'Reserves called up', main: 'stab', go: ['society', 'Conscription'], w: () => { const n = G.cs[G.player].queue.filter(q => q.r).length, b = G.units.filter(u => u.c === G.player).length; return [n ? by(`ready on ${dateStr(G.day + 30)}`, { k: 'brigades', from: b, to: b + n }) : null]; } }),
+  rush: d => { const cl = claim(d); return { t: `${cl.rush ? 'Normal pace' : 'Rush'}: ${claimName(cl)}`, key: 'rush' + d.id, go: ['diplomacy', 'Your claims'], l: () => [T('Speed', cl.rush ? '×1' : '×2', cl.rush ? '×2' : '×1', cl.rush ? 1 : 0)], w: () => claimW(cl), note: cl.rush ? null : 'Everyone notices: relations −4 with all at each step.' }; },
+  referendum: d => ({ t: `Referendum in ${claimName(claim(d))}`, go: ['diplomacy', 'Your claims'], note: `Today about ${Math.round(claimVote(claim(d)))}% are for joining us.` }),
+  cvote: d => ({ t: 'We ask for a referendum', go: ['diplomacy', 'Your claims'], note: `${claimName(claim(d))}: today about ${Math.round(claimVote(claim(d)))}% are for us. If they refuse, we have a reason for war.` }),
+  cbreak: d => ({ t: 'A breakaway is prepared', go: ['diplomacy', 'Your claims'], note: `${claimName(claim(d))}. It works best where unrest is high.` }),
+  cwar: d => ({ t: 'We prepare to intervene', go: ['diplomacy', 'Your claims'], w: () => claimW(claim(d)) }),
+  dropClaim: d => ({ t: `Claim on ${claimName(claim(d))} dropped`, go: ['diplomacy', 'Blocs'], main: 'claims', note: 'A reason for war from it is gone too.' }),
+  counter: d => { const cl = claim(d), s = claimStep(cl); return { t: 'Minority rights granted', c: cl.c, at: { c: cl.c }, l: () => [T('Their claim, step', s, `${cl.step + 1} of 5`, 1)] }; },
+  probe: () => ({ t: 'Investigation of 2025', main: 'cost', go: ['diplomacy', 'Espionage'] }),
+  joinBloc: d => ({ t: `We ask to join ${G.dip.blocs.find(b => b.id === +d.id).name}`, go: ['diplomacy', 'Blocs'], note: () => { const B = G.dip.blocs.find(b => b.id === +d.id); return ('Every member must agree. ' + (B.kind === 'defence' ? Pol.pactWar(B.members) : '')).trim(); } }),
+  leaveBloc: d => ({ t: `We left ${G.dip.blocs.find(b => b.id === +d.id).name}`, main: 'relN', go: ['diplomacy', 'Blocs'], l: () => [T('Member', 'yes', 'no')] }),
+  newBloc: d => ({ t: () => (G.dip.blocs.find(b => b.members.length === 1 && b.members[0] === G.player) || { name: 'A new bloc' }).name, go: ['diplomacy', 'Blocs'], note: `${d.k === 'union' ? 'An economic union' : 'A defence pact'} with one member: us. Invite others from here or from their pages.` }),
+  famact: d => ({ t: FAMACT[d.k].n, go: ['society', 'Government actions'], note: fadeNote() }),
+  regact: d => ({ t: REGACT[d.k].n, go: ['society', 'Regime'], note: fadeNote() }),
+  totalwar: () => { const on = !G.so[G.player].total; return { t: on ? 'Total war' : 'Total war ends', go: ['society', 'Regime'], l: () => [T('Total war', on ? 'no' : 'yes', on ? 'in force' : 'no')], note: on ? 'More men and arms. Growth and stability fall each month.' : null }; },
+  constit: d => (d.to ? { t: `Towards: ${REGIMES[d.to].n}`, go: ['society', 'Regime'], note: 'If it fails: stability −8, legitimacy −10.' } : null),
+  giveup: () => null,
+};
+// calm that an action brings at once goes away by at least a point in five days: how long that takes where it is largest
+const fadeNote = () => { const was = G.unrest.slice(); return () => { let m = 0; for (const h of ownHexes(G.player)) m = Math.max(m, was[h] - G.unrest[h]); return m >= 1 ? `The calm fades within ${['', 'a month', 'two months', 'three months', 'four months', 'five months'][Math.min(5, Math.ceil(m * 5 / 30))]}.` : null; }; };
+function techRows(t) {
+  const P = G.player, p = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.round(Math.abs(x) * 100) + '%', n = x => String(x).replace('-', '−');
+  return Object.entries(t.fx).filter(x => TECHFX[x[0]]).slice(0, 2).map(([k, v]) => { const now = techFx(P, k), f = k === 'rate' ? n : p; return T(TECHFX[k], f(now), f(now + v), 1); });
+}
+function trainSpec(h) { const was = G.rally != null && !canTrainAt(G.player, G.rally) ? G.rally : M.countries[G.player].cap, nm = q => nearPlaceName(q); return { t: 'Training place', key: 'rally', go: ['military', 'Training'], h, l: () => [T('New brigades', nm(was), nm(h), 0)], note: 'Counts for brigades you order from now on.' }; }
+
+/* the country page: a: the button, c: the country, b: the button element */
+const CDO = {
+  improve: c => ({ t: `Diplomats to ${cname(c)}`, w: () => Forecast.diplomats(c) }),
+  passout: () => ({ t: 'Our land is closed to them', note: 'Their brigades have a month to leave.' }),
+  guarantee: c => { const on = G.dip.guar.some(x => x[0] === G.player && x[1] === c); return { t: on ? 'Guarantee withdrawn' : `We guarantee ${cname(c)}`, note: on ? null : 'If they are attacked, we are asked to join.' }; },
+  sanction: c => { const on = Pol.sanctions(G.player, c); return { t: on ? `Sanctions on ${cname(c)} lifted` : `Sanctions on ${cname(c)}`, note: on ? null : Pol.sanctionText(G.player, c) }; },
+  aid: c => { const on = G.dip.aid.some(x => x.f === G.player && x.t === c); return { t: on ? `Aid to ${cname(c)} stopped` : `Aid to ${cname(c)}` }; },
+  insult: c => ({ t: `Insult to ${cname(c)}`, note: 'They will answer within days.' }),
+  recog: c => ({ t: `We recognise ${cname(c)}`, l: () => [T('Recognised', 'no', 'yes')] }),
+  straits: c => ({ t: G.dip.straits.includes(c) ? 'Straits open again' : 'Straits closed to them', l: () => [T('Their ships', G.dip.straits.includes(c) ? 'pass' : 'stopped', G.dip.straits.includes(c) ? 'stopped' : 'pass')] }),
+  backp: (c, b) => { const x = G.pol[c].parties[+b.dataset.i]; return { t: `Money for ${x.n}`, tab: 'Politics', main: 'rel:' + c, w: () => { const k = G.backing.find(y => y.c === G.player && y.t === c); const r = k && Res.find('back:' + c); return r ? [by(`by ${dateStr(k.until)}, about`, { k: 'party', n: x.n, from: r.from, to: r.exp, g: 1 })] : null; }, l: () => [T('Price a month', '', money(G.ec[G.player].gdp * 0.0002))] }; },
+  actv: (c, b) => ({ t: `Secret help: ${G.pol[c].parties[+b.dataset.i].n}`, main: 'net', tab: 'Politics' }),
+  act: (c, b) => ({ t: SPY_ACTS[b.dataset.k].n, main: 'net', tab: 'Spies' }),
+  finvest: c => ({ t: `Investment in ${cname(c)}`, main: 'cost' }),
+  union: c => ({ t: `Union vote in ${cname(c)}` }),
+  vol: (c, b) => ({ t: `Volunteers to ${cname(+b.dataset.s)}`, main: 'men' }),
+};
+for (const a of ['trade', 'nap', 'alliance', 'invite', 'pass']) CDO[a] = c => ({ t: `Envoy to ${cname(c)}`, l: () => [a === 'pass' ? T('Request', '', 'passage') : T('Offer', '', DEAL[a === 'invite' ? 'join' : a][0].replace(/^an? /, ''))] });
+for (const a of ['claim', 'hclaim', 'dclaim', 'cclaim']) CDO[a] = c => ({ t: () => { const cl = G.dip.claims[G.dip.claims.length - 1]; return cl ? `Claim on ${claimName(cl)}` : 'Claim'; }, tab: 'Claims', main: 'claims', w: () => claimW(G.dip.claims[G.dip.claims.length - 1]) });
+for (const a of ['spy+', 'spy-', 'spy5']) CDO[a] = c => ({ t: `Agents in ${cname(c)}`, key: 'agents' + c, main: 'agents', tab: 'Spies', w: () => { const s = G.dip.spy[G.player], n = s.net[c] || 0; return [by('in six months, about', { k: 'net', from: n, to: Forecast.net(c, 6) })]; } });
+Act.country = (a, c, b, fn) => { const S = CDO[a] && CDO[a](c, b); return S ? Act.run(Object.assign({ at: { c }, c, main: 'rel:' + c }, S), fn) : fn(); };
+
+/* ---------------------------------------------------------------- forecasts: now, after, when. They ask the rules (whatIf, unrestWay) and change nothing */
+const Forecast = {
+  infl(n) { const e = G.ec[G.player]; let v = e.infl; for (let i = 0; i < n; i++) v = Math.max(-1, v + Econ.inflStep(G.player, { ...e, infl: v })); return v; },
+  net(c, months) { const s = G.dip.spy[G.player], n = s.net[c] || 0, a = (s.as || {})[c] || 0; return a ? Math.min(100, n + months * a * 1.5 * (1 - (G.dip.spy[c] ? G.dip.spy[c].ci : 0.3) * 0.5)) : Math.max(0, n - months * 0.5); },
+  diplomats(c) { const w = Pol.improveWay(G.player, c); return [by(`by ${dateStr(w.day)}, about`, { k: 'rel:' + c, from: w.now, to: w.then })]; },
+  calm() { const w = Soc.unrestWay(G.player, ownHexes(G.player)); return { k: 'unrest', from: w.now, to: w.target }; },   // half a year is enough to get there
+  // a programme only calms: where unrest rises all the same, other things raise it
+  prog(t, s, a) { const f = Econ.whatIf(G.player, { prog: t, scope: s, area: a === undefined ? undefined : +a }); if (f) f.rows = f.rows.filter(x => x.k !== 'unrest' || x.to < x.from); return f; },
+  /* before the tap: one small line for the row of the button, "Unrest there 64 to about 41 by 29 Apr 2027, without it 53" */
+  words(x) { const [a, b] = Res.words(x); return `${a === '' ? '' : a + ' to '}${typeof x.to === 'number' ? 'about ' : ''}${b}`; },
+  line(f, n = 1) {
+    const l = f ? f.rows.filter(x => Res.shows(x)).slice(0, n) : []; if (!l.length) return '';
+    return `<small class="fl">${esc(l.map(x => `${Res.name(x)} ${this.words(x)}`).join(', '))} by ${dateStr(f.day)}${f.without && l.some(x => x.k === 'unrest') && Math.abs(f.without.unrest - f.then.unrest) >= 1 ? `, without it ${signed(f.without.unrest)}` : ''}</small>`;
+  },
+  // The programmes: up to 15 forecasts of 5 to 80 ms. They are worked out one after another when the page is open, and kept for a month
+  kept: new Map(), last: new Map(), queue: [],
+  progLine(t, s, a, name) {
+    const e = G.ec[G.player], k = [G.seed0, dateStr(G.day).slice(-8), t, s, a, e.progs.filter(p => p.left > 0).map(p => p.id), e.plans.length].join('|'), got = this.kept.get(k); if (this.kept.size > 90) this.kept.clear();
+    if (got === undefined) { this.queue.push([k, t, s, a, name]); if (this.queue.length === 1) setTimeout(() => this.work(), 60); } return `<small class="fl" data-fc="${k}">${got ?? this.last.get(`${t}|${s}|${a}`) ?? '…'}</small>`;   // one line of a fixed height: nothing moves when the text comes
+  },
+  work() {
+    const q = this.queue[0]; if (!q || UI.tab !== 'economy') { this.queue = []; return; } const [k, t, s, a, name] = q; this.queue.shift();
+    if (!Slide.hand && !this.kept.has(k)) { const f = this.prog(t, s, a), x = f && f.rows[0]; const txt = !f ? '' : `${name}: ${esc(Res.name(x).split(/[ ,]/)[0].toLowerCase())} ${Res.words(x).join(' to ')}, ${dateStr(f.day).slice(-8)}, ${f.few ? 'few places suit it' : money(f.price).replace('.0 ', ' ') + '/year'}`; this.kept.set(k, txt); this.last.set(`${t}|${s}|${a}`, txt); document.querySelectorAll(`[data-fc="${k}"]`).forEach(el => { el.innerHTML = txt; }); }
+    else if (Slide.hand) this.queue.push(q);
+    if (this.queue.length) setTimeout(() => this.work(), 30);
+  },
+};
+
+/* ---------------------------------------------------------------- local measures (local.js starts them, for the player with a slip) */
+function localSpec(k, sc, a, off) {
+  const L = LOCAL[k], P = G.player, hs = Local.hexes(P, sc, a), nm = sc === 'district' ? (M.districts[a] || { n: '?' }).n : M.regions[a].n; let f = null; const old = off ? null : Local.whatIf(P, k, sc, a), way = () => (f = f || Local.whatIf(P, k, sc, a));   // old: before the tap, it knows the way without the measure
+  return {
+    t: `${off ? 'No more autonomy' : L.n}: ${nm}`, at: sc === 'district' ? { d: a } : { r: a }, main: 'unrest', h: hs[0],
+    l: () => (L.cost && !off ? [T('Price a year', '', money(way().price))] : null), w: () => (off || L.once ? null : [by(`by ${dateStr(way().day)}, about`, way().rows)]),
+    note: () => { if (off) return 'Anger there for four months.'; const w = old, l = []; if (Math.abs(w.without.unrest - w.then.unrest) >= 1) l.push(`Without it, unrest ${signed(w.without.unrest)}.`); if (w.bad) l.push(`One time in three it goes wrong: then ${signed(w.bad.unrest)}.`); return l.join(' ') || null; },
+  };
+}
+{
+  const st = Local.start, rv = Local.revoke;
+  Local.start = function (c, k, sc, a) { return c !== G.player || Act.on || !LOCAL[k] ? st.call(this, c, k, sc, a) : Act.run(localSpec(k, sc, a), () => { const r = st.call(this, c, k, sc, a); if (!r.ok) UI.notify(r.why); return r; }); };
+  Local.revoke = function (c, r) { return c !== G.player || Act.on ? rv.call(this, c, r) : Act.run(localSpec('autonomy', 'region', r, true), () => rv.call(this, c, r)); };
+  // a goal that is reached or missed: what it brought
+  const ge = Goals.end; Goals.end = function (g, how) { return how === 'gone' ? ge.call(this, g, how) : Act.run({ t: `${how === 'won' ? 'Goal achieved' : 'Goal missed'}: ${GOALS[g.k].n}`, ic: 'k_goal', go: ['events', 'Goals'], rep: 1, bad: how !== 'won' }, () => ge.call(this, g, how)); };
+}
+
+/* ---------------------------------------------------------------- orders on the map */
+Act.tell = (x, key, undo) => { const o = Slip.open && Slip.open.key === key ? Slip.open : null; Slip.show({ l: [], ...x }, { own: true, key, over: o, quiet: !!o, undo }); };   // no row in the Journal: orders are given again and again
+const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'army' + a.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => (a.last !== -99 || a.mode === 'none' ? null : [T('Orders', was, orders(a), 1), a.mode === 'front' ? T('Against', '', cname(a.enemy)) : T('Goal', '', nearPlaceName(a.target)), a.mode === 'front' ? T('Front', '', `${(a.zone || facing(G.player, [a.enemy])).length} hexes`) : T('Distance', '', `${Math.round(hexDist(G.units.filter(u => u.army === a.id && !u.sail).map(u => u.h).sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target))[0] ?? a.target, a.target) * M.HEX)} km`), T('Brigades', '', inArmy(a))]) }; };
+
+/* ---------------------------------------------------------------- sliders: the forecast follows the finger */
+const Slide = {
+  KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'] },
+  was: {}, cur: null, hand: null, KNOB: 26, NEAR: 22, SIDE: 8,
+  // the value a slider had when its page was opened stays marked until the page closes
+  html(id, v, min, max, step, attr) {
+    const q = x => ((x - min) / (max - min)).toFixed(4), w = this.was[id];
+    return `<div class="sld" style="--p:${q(v)}"><i class="tr"></i><i class="fi"></i>${w != null && w !== v ? `<i class="ol" style="--p:${q(w)}"></i>` : ''}<i class="kn"></i><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}" ${attr}></div>`;
+  },
+  pct: (id, v) => +v.toFixed(id === 'b_intel' ? 2 : id.startsWith('ln_') ? 0 : 1) + '%',
+  txt(id, v) { const w = this.was[id]; return w != null && Math.abs(w - v) > 1e-6 ? `${this.pct(id, w)} <u>to</u> <b>${this.pct(id, v)}</b>` : this.pct(id, v); },
+  val(id) { const e = G.ec[G.player]; return id.startsWith('ln_') ? e.lines[id.slice(3)] * 100 : e[this.KEY[id][0]]; },
+  forget() { this.was = {}; this.lines = null; this.cur = null; },
+  // the finger moved the knob
+  move(el) {
+    const id = el.id, v = +el.value; if (this.was[id] == null) { this.was[id] = +this.val(id).toFixed(2); if (el.dataset.line && !this.lines) this.lines = { ...G.ec[G.player].lines }; }
+    if (!this.cur || this.cur.id !== id) this.cur = { id, line: el.dataset.line, t: -1e9, base: null };
+    const c = this.cur; c.v = v; const box = el.closest('.sld'), lab = $(id + '_v'); if (box) { box.style.setProperty('--p', ((v - el.min) / (el.max - el.min)).toFixed(4)); if (!box.querySelector('.ol')) box.insertAdjacentHTML('beforeend', `<i class="ol" style="--p:${((this.was[id] - el.min) / (el.max - el.min)).toFixed(4)}"></i>`); }
+    if (lab) lab.innerHTML = this.txt(id, v);
+    const n = performance.now(); clearTimeout(c.wait); if (n - c.t >= 100) this.show(); else c.wait = setTimeout(() => this.show(), 100 - (n - c.t));   // ten times a second
+  },
+  show() { const c = this.cur; if (!c) return; c.t = performance.now(); Slip.forecast(this.result(c)); },
+  change(c, v) { return c.line ? { lines: Econ2.moved(G.ec[G.player].lines, c.line, v / 100) } : { [this.KEY[c.id][0]]: v }; },
+  result(c) {
+    const P = G.player, e = Econ2.ensure(P), w = this.was[c.id];
+    // the same parts as in Econ.whatIf, but the way with the old value is worked out only once for each finger
+    const way = x => { const q = { ...e, ...x }; return { bal: Res.budget(P, q).balance, research: Econ.researchRate(P, q), year: Econ.inYear(P, x, c.base.army, c.base.t0) }; };
+    if (!c.base) { c.base = { army: Econ.armyCost(P), t0: Econ.trend(P, e) }; Object.assign(c.base, way(c.line ? { lines: this.lines } : this.change(c, w))); }
+    const a = c.base, b = way(this.change(c, c.v)), first = [{ k: 'budget', from: a.bal, to: b.bal }], A = a.year, B = b.year, l = B.grp.map((v, k) => ({ k: 'g' + k, from: A.grp[k], to: v }));
+    if (c.id === 'b_intel') { const was = e.intel, n = v => { e.intel = v; const x = Pol.agents(P); e.intel = was; return x; }, x = n(w), y = n(c.v); if (x !== y) first.push(T('Agents', x, y, Math.sign(y - x))); }
+    if (c.id === 'b_edu') first.push({ k: 'research', from: a.research, to: b.research });
+    // the old value and the new one, both a year from now, and shown from today's number: only what the slider brings
+    for (const [k, q] of [['growth', 'trend'], ['stab'], ['equip'], ['infl'], ['unemp']]) l.push({ k, from: A[q || k], to: B[q || k] });
+    const so = G.so[P], day = k => (k === 'growth' ? a.t0 : k === 'stab' ? so.stab : k[0] === 'g' ? so.grp[+k[1]] : e[k]); for (const x of l) { const d = x.to - x.from; x.from = day(x.k); x.to = x.from + d; }
+    const nm = c.line ? LINES[c.line].n : this.KEY[c.id][1], rows = Res.sort(l).slice(0, 3); let note = null;
+    if (c.id === 'b_mil') { const y = Res.budget(P), pays = y.milSpend * c.v / e.mil; if (pays < y.upkeepNeed) note = `Upkeep needs ${money(y.upkeepNeed)}, this pays ${money(pays)}.`; }
+    if (c.line) { const L = Econ2.moved(e.lines, c.line, c.v / 100); note = Object.keys(LINES).filter(k => k !== c.line).map(k => `${LINES[k].n} ${Math.round(L[k] * 100)}%`).join(', ') + '.'; }
+    const same = Math.abs(w - c.v) < 1e-6, p = v => this.pct(c.id, v); return { d: G.day, t: same ? `${nm} ${p(w)}` : `${nm} ${p(w)} to ${p(c.v)}`, l: [], w: same ? [] : [c.line ? null : by(`from ${dateStr(nextMonth())}`, first.filter(x => Res.shows(x))), rows.length ? by('in a year, about', rows) : null].filter(Boolean), note: same ? 'No change.' : note, go: ['economy', c.line ? 'Industry and jobs' : 'Budget'], key: `slider:${c.id}:${dateStr(G.day).slice(-8)}`, same };
+  },
+  // finger up: the change is set
+  set(el) {
+    if (!this.cur || this.cur.id !== el.id) this.move(el); const c = this.cur, P = G.player; clearTimeout(c.wait); c.v = +el.value; const x = this.result(c);
+    if (c.line) Econ2.setLine(P, c.line, c.v / 100); else G.ec[P][this.KEY[c.id][0]] = c.v;
+    this.cur = null; const { same, ...y } = x; G.res.done = G.res.done.filter(z => z.key !== y.key); if (!same) Res.store(y);
+    Slip.forecast(null); Slip.show(y, { own: true, key: c.id, word: 'set', ms: 8000 }); UI.render(); updateTop();
+  },
+  /* the finger: the knob moves when the finger starts near it, or goes sideways first. Up or down first: the page scrolls and the value stays */
+  down(e) {
+    const s = e.target.closest && e.target.closest('.sld'); if (!s || this.hand) return; const el = s.querySelector('input'), r = s.getBoundingClientRect(), [x, y] = loc(e.clientX, e.clientY), L = ROT.on ? r.top : r.left, W = (ROT.on ? r.height : r.width) - this.KNOB;
+    const at = L + this.KNOB / 2 + W * (el.value - el.min) / (el.max - el.min); this.hand = { id: e.pointerId, s, el, x, y, L: L + this.KNOB / 2, W, off: x - at, v0: el.value, on: false }; if (Math.abs(x - at) <= this.NEAR) this.grab(e);
+  },
+  grab(e) { const h = this.hand; h.on = true; h.s.classList.add('on'); try { h.s.setPointerCapture(e.pointerId); } catch (_) { } },
+  drag(e) {
+    const h = this.hand; if (!h || e.pointerId !== h.id) return; const [x, y] = loc(e.clientX, e.clientY), dx = Math.abs(x - h.x), dy = Math.abs(y - h.y);
+    if (!h.on) { if (dy > this.SIDE && dy >= dx) { this.hand = null; return; } if (dx < this.SIDE) return; this.grab(e); }
+    e.stopPropagation(); const el = h.el, st = +el.step, v = Math.max(+el.min, Math.min(+el.max, +el.min + Math.round((x - h.off - h.L) / h.W * (el.max - el.min) / st) * st)); if (Math.abs(v - el.value) < st / 2) return; el.value = v; h.moved = true; this.move(el);
+  },
+  up(e, lost) { const h = this.hand; if (!h || e.pointerId !== h.id) return; this.hand = null; h.s.classList.remove('on'); if (!h.moved) return; if (lost) { h.el.value = h.v0; this.cur = null; Slip.forecast(null); UI.render(); } else this.set(h.el); },
+};
+document.addEventListener('pointerdown', e => Slide.down(e), true); document.addEventListener('pointermove', e => Slide.drag(e), true);
+document.addEventListener('pointerup', e => Slide.up(e), true); document.addEventListener('pointercancel', e => Slide.up(e, true), true);
+// keys on a keyboard move the same sliders
+document.addEventListener('input', e => { if (G && e.target.dataset && e.target.dataset.slider) Slide.move(e.target); });
+document.addEventListener('change', e => { if (G && e.target.dataset && e.target.dataset.slider) Slide.set(e.target); });
+// the slip while the finger moves: a dashed edge, the word "forecast"
+Slip.forecast = function (x) {
+  if (!x) { if (this.live) this.drop(this.live, true); return; }
+  if (!this.live) { const el = document.createElement('div'); el.className = 'rs rc live'; UI.foldToast(); if (this.open && this.open.own && SLIDERKEY.test(this.open.key || '')) this.drop(this.open, true); else this.fold(); $('res').prepend(el); this.live = { x, el, key: 'live' }; }
+  this.live.x = x; this.live.el.innerHTML = this.html(x, 'forecast'); const n = x.w.map(s => s.l.length).join() + !!x.note; if (n !== this.live.n) { this.live.n = n; this.lit(); resRoom(); }   // the height changes only with the number of rows
+};
+const SLIDERKEY = /^(b_|ln_)/;
+
+/* ---------------------------------------------------------------- the Journal */
+const Journal = {
+  FEW: 8,
+  one(x, i) {
+    const l = x.l || [], rows = (a, j) => a.map((r, k) => Slip.row(r, `${j}${k}`, true)).join('');
+    return `<div class="row jr" data-act="resGo" data-i="${i}"><div class="grow"><div class="rh">${Slip.icon(x)}<b>${esc(x.t)}</b><em>${dateStr(x.d)}</em></div>${rows(l, '')}${x.more ? `<div class="rm">and ${x.more} more</div>` : ''}${(x.w || []).map((s, j) => `<div class="rt">${CLOCK}<span>${esc(s.t)}</span></div>${rows(s.l || [], j + '.')}`).join('')}${x.note ? `<div class="rx">${esc(x.note)}</div>` : ''}</div></div>`;
+  },
+  html() {
+    const l = G.res ? G.res.done : [], all = UI.allRes ? l.length : this.FEW;
+    return '<h3>Results</h3>' + (l.length ? l.slice(0, all).map((x, i) => this.one(x, i)).join('') + (l.length > this.FEW ? `<div class="btns"><button data-act="resAll">${UI.allRes ? 'Show fewer' : `Show all ${l.length}`}</button></div>` : '') : '<div class="muted" style="font-size:12.5px;margin-bottom:6px">What your actions change shows up here, with the numbers before and after.</div>');
+  },
+  // work under way that has no row of its own: how far it is
+  running() { return (G.res ? G.res.run : []).filter(x => !/^(proj|train|diplomats)\b/.test(x.key)).map(x => { const now = x.land ? Taken.look(Taken.hexes(x.land)).i : x.exp; return `<div class="row"><div class="grow">${esc(x.t)}<small>Since ${dateStr(x.s)}${x.until ? ` · until ${dateStr(x.until)}` : ''}${x.at ? ` · next report at ${x.at}%` : ''}</small>${now != null && x.main ? Slip.row({ k: x.main, n: x.n, from: x.from, to: now }, 0, true) : ''}</div></div>`; }).join(''); },
+  // what work under way will bring, for its row
+  expect(o) {
+    if (o.k === 'improve') { const w = Pol.improveWay(G.player, o.t); return Slip.row({ k: 'rel:' + o.t, from: w.now, to: w.then }, 0, true); }   // from today on
+    const x = o.k === 'proj' && Res.find(`proj:${o.p}:${o.h}`); return x && x.main ? Slip.row({ k: x.main, from: x.from, to: x.exp }, 0) : ''; },
+};
+Object.assign(ACT, { resGo(d) { const x = G.res.done[+d.i]; if (x) Slip.go(x, null); }, resAll() { UI.allRes = !UI.allRes; UI.render(); } });
+{ const old = UI.p_events.bind(UI); UI.p_events = function () { Slip.dot(false); const h = old(), i = h.indexOf('<h3>Our place in the world'); return h.slice(0, i) + Journal.html() + h.slice(i); }; }

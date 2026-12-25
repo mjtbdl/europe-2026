@@ -1,5 +1,5 @@
 # release 1, packages 3 and 4, screen: every action shows what it changed. The slip at the top left, the Journal, the forecasts, reports
-#   python3 tests/r1_results_ui.py [upright] [list] [only NAME ...]      names: actions country local cards orders sliders place taps journal report
+#   python3 tests/r1_results_ui.py [upright] [list] [only NAME ...]      names: actions country local cards orders sliders fast place taps journal report
 # list: prints every action with the rows of its slip (for the list of actions in the report)
 from screen import PORT, SEED
 import os, sys, asyncio, subprocess, time, json, re
@@ -96,7 +96,7 @@ async def play(p):
         await E("(()=>{const P=G.player; for(let c=0;c<NC();c++) if(G.dip.spy[P]) G.dip.spy[P].net[c]=70})()")
         await cd('GRC','Claims','hclaim'); await cd('GRC','Claims','cclaim',shotname='c_claim'); await cd('BGR','Claims','claim'); await cd('BGR','Claims','dclaim') if await E("(UI.cdTab='Claims',countryDialog(cidx('BGR')),!!document.querySelector('#mbox [data-a=dclaim]:not(:disabled)'))") else None
         await cd('BGR','Politics','backp',shotname='c_fund'); await cd('BGR','Politics','actv',shotname='c_secret'); await cd('ROU','Spies','spy+',shotname='c_agents'); await cd('ROU','Spies','spy5'); await cd('ROU','Spies','spy-')
-        for k in await E("Object.keys(SPY_ACTS).filter(k=>!SPY_ACTS[k].self&&k!=='vote'&&k!=='kin')"): await E("(()=>{G.ops=G.ops.filter(o=>o.k!=='spy');G.dip.spy[G.player].net[cidx('ROU')]=80})()"); await cd('ROU','Spies','act',f'[data-k={k}]',shotname='c_spy' if k=='sabotage' else None)
+        for k in await E("Object.keys(SPY_ACTS).filter(k=>!SPY_ACTS[k].self&&k!=='vote'&&k!=='kin')"): await E("(()=>{G.ops=G.ops.filter(o=>o.k!=='spy');const r=cidx('ROU');G.dip.spy[G.player].net[r]=80;G.so[r].grp[0]=-40;G.ec[r].tech=TECH.filter(t=>Econ.available(G.player,t)).map(t=>t.id)})()"); await cd('ROU','Spies','act',f'[data-k={k}]',shotname='c_spy' if k=='sabotage' else None)
         await E("(()=>{const P=G.player,c=cidx('AZE'); G.dip.rel[P*128+c]=60;G.dip.rel[c*128+P]=60; declareWar(cidx('ARM'),c)})()"); await cd('AZE','War','vol',shotname='c_vol')
         # war itself, terms, and a peace
         await E("(()=>{UI.cdTab='War';countryDialog(cidx('GRC'))})()"); await W(480); await E("Slip.clear()"); await press('#mbox [data-a=war]'); await press('#mbox #yes',700); await result('war (GRC)',shotname='c_war')
@@ -145,6 +145,21 @@ async def play(p):
         r=await E("""()=>{Slide.forget(); const el=document.getElementById('b_tax'),v=+el.value; let m=[]; for(let i=1;i<=80;i++){el.value=v+(i%10)*0.5; Slide.move(el); const a=performance.now(); Slide.show(); m.push(performance.now()-a)} Slide.cur=null; Slide.was={}; Slip.forecast(null); el.value=v; UI.render(); m.sort((a,b)=>a-b); return [m[40],m[79]]}"""); ok(r[0]<4,f'one step of the forecast: {r[0]:.1f} ms in the middle, {r[1]:.1f} ms at most'); r=await E("""()=>{const l=[]; for(const c of ['TUR','DEU','RUS']){newGame(c,'normal',2026); for(let i=0;i<3;i++)tickDay(); UI.close(); UI.open('economy'); const el=document.getElementById('b_mil'),v=+el.value; const m=[]; for(let i=1;i<=60;i++){el.value=v+(i%20)*0.1; Slide.move(el); const a=performance.now(); Slide.show(); m.push(performance.now()-a)} Slide.cur=null; Slide.was={}; Slip.forecast(null); m.sort((a,b)=>a-b); l.push([c,+m[30].toFixed(1)])} return l}"""); ok(all(x[1]<4 for x in r),f'also in large countries: {r} ms')
         # the forecast against the game: a year with and without the change
         r=await E("""()=>{const run=t=>{newGame('TUR','normal',2026); const ec=UI.eventCard; UI.eventCard=()=>{}; const ai=AI.tick; for(let i=0;i<12;i++)tickDay(); let f=null; const P=G.player,e=G.ec[P]; if(t){Slide.forget(); Slide.was.b_tax=e.tax; Slide.cur={id:'b_tax',v:e.tax+6}; f=Slide.result(Slide.cur).w; Slide.cur=null; e.tax+=6} for(let i=0;i<365;i++)tickDay(); UI.eventCard=ec; Slip.clear(); return [e.trend,G.so[P].grp[1],G.so[P].stab,Res.budget(P).balance/e.gdp*100,f]}; const a=run(0),b=run(1); const w={}; for(const s of b[4])for(const y of s.l)w[y.k]=y.to-y.from; return [b[0]-a[0],b[1]-a[1],b[2]-a[2],w]}"""); w=r[3]; ok(abs(r[0]-w.get('growth',0))<0.1 and abs(r[1]-w.get('g1',0))<3 and abs(r[2]-w.get('stab',r[2]))<1.6,f"taxes +6 for a year, the same game with and without: growth {r[0]:+.2f} (forecast {w.get('growth',0):+.2f}), business {r[1]:+.1f} ({w.get('g1',0):+.1f}), stability {r[2]:+.1f} ({w.get('stab',0):+.1f})")
+
+    if want('fast'):
+        # speeds 4 and 5: everything stays three seconds, a line with Undo ten. A week in which only a will moved does not open by itself
+        await new('TUR',40); await E("window.__ec=window.__ec||UI.eventCard; UI.eventCard=()=>{}; Slip.clear(); declareWar(G.player,cidx('GRC'))")
+        GONE="(()=>new Promise(r=>{const s=%s,t=performance.now(),i=setInterval(()=>{if(!%s||performance.now()-t>15000){clearInterval(i);r(performance.now()-t)}},40)}))()"
+        CLEAN="UI.later=[];UI.held=[];document.getElementById('toasts').innerHTML='';Slip.clear();"
+        TELL="Act.tell({t:'Test order',l:[{k:'men',from:1701000,to:1684000},{k:'budget',from:-141.3,to:-148.1}]},'t'%s);"
+        for sp,lo,hi in ((4,2800,4300),(5,2800,4300),(2,6000,8500)):
+            await E(f"{CLEAN}setSpeed({sp});AI.tick=()=>{{}};"+TELL%''); t=await E(GONE%('Slip.open','(Slip.open===s)')); await E("setSpeed(0)"); ok(lo<t<hi,f'speed {sp}: a slip stays {t/1000:.1f} s')
+        await E("UI.eventCard=window.__ec;0"); await E(CLEAN+"setSpeed(4);UI.eventCard({title:'Strike',kind:'economy',text:'Dockers stop work.',hex:-1,options:[{label:'Give in',effect:'Workers +10.',fn:()=>grp(G.player,2,10)},{label:'Wait',effect:'',fn:()=>{}}]})"); await pg.wait_for_function("UI.cardOpen",timeout=3000); await W(500)
+        await press('#mbox .opt',60); t=await E(GONE%('Slip.open','(Slip.open===s)')); await E("setSpeed(0);UI.eventCard=()=>{};0"); ok(2500<t<4300,f'speed 4: the slip of a decision stays {t/1000:.1f} s, the card had stopped the clock')
+        await E(CLEAN+"setSpeed(4);UI.notify('A message of the clock','info')"); t=await E(GONE%("UI.toast()","(s&&s.isConnected)")); await E("setSpeed(0)"); ok(2700<t<4300,f'speed 4: a message stays {t/1000:.1f} s')
+        await E(CLEAN+"setSpeed(4);"+TELL%",()=>{}"); t=await E(GONE%('Slip.open','(Slip.open===s)')); f=await E("[!!Slip.folded.length,!!document.querySelector('#res .fold .ud')]"); await E("window.__f=Slip.folded[0]"); t2=await E(GONE%('window.__f','(Slip.folded.includes(s))')); await E("setSpeed(0)"); ok(2800<t<4300 and f==[True,True] and 8500<t+t2<12000,f'speed 4: a slip with Undo folds after {t/1000:.1f} s, its line stays until {(t+t2)/1000:.1f} s')
+        WEEK="(([calm,to])=>{%s Slip.last=null; Slip.week({t:'Our wars, this week',d:G.day,week:1,calm,l:[{k:'t',n:'Hexes won and lost',from:'',to:'0 and 0',g:0},{k:'t',n:'Men lost',from:'',to:'we 0, they 0',g:0},{k:'t',n:'Our will to fight',from:'60',to:'60',g:0},{k:'t',n:'Will of Greece',from:'63',to,g:0}]}); return [!!Slip.open,Slip.folded.length]})"%CLEAN
+        ok(await E(WEEK,[True,'72'])==[False,1],'the week with a moved will and no losses is one line'); ok(await E(WEEK,[None,'72'])==[True,0],'with losses it opens by itself'); await E("(()=>{Slip.clear();UI.eventCard=window.__ec})()")
 
     if want('place'):
         # where it stands: x 53, y 46, never over the bar, a window or a card

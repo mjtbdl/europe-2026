@@ -21,10 +21,10 @@ const Capital = {
     if (forGood) G.caph[c] = to.h;
     if (!forGood) { stab(c, -4); if (G.pol[c]) G.pol[c].legit = Math.max(0, G.pol[c].legit - 3); }
     logMsg(`${cname(c)}'s government ${forGood ? 'makes' : 'moves to'} ${to.n}${forGood ? ' its new capital' : ''}`, c === G.player ? 'bad' : 'info', to.h);
-    if (c === G.player && opts.length > 1 && typeof UI !== 'undefined' && UI.eventCard) {
+    if (c === G.player && opts.length > 1) {
       UI.eventCard({ kind: 'bad', title: forGood ? 'A new capital' : 'The government leaves the capital', hex: to.h,
         text: forGood ? `We no longer hold our old capital. Where should the government sit from now on?` : `${hexName(lost)} has fallen. The government has moved to ${to.n} for now. Choose where it sits until we retake the capital.`,
-        options: opts.slice(0, 3).map(o => ({ label: `Govern from ${o.n}`, effect: `${fmtPop(o.p)} people${o.s < o.p ? ', close to the front' : ''}`, fn: () => { if (G.ctrl[o.h] === c) { this.set(c, o.h); if (forGood) G.caph[c] = o.h; } } })) });
+        options: opts.slice(0, 3).map(o => ({ label: `Govern from ${o.n}`, effect: `${fmtPop(o.p)} people${o.s < o.p ? ', close to the front' : ''}`, fn: () => { if (G.ctrl[o.h] !== c) return; const was = hexName(M.countries[c].cap); this.set(c, o.h); if (forGood) G.caph[c] = o.h; Res.done('Seat of government', null, null, 't', { h: o.h, l: [{ k: 't', n: 'It sits in', from: was === hexName(o.h) ? '' : was, to: hexName(o.h), g: 0 }] }); } })) });
     }
   },
   // after a peace or a border change: a seat or home that is no longer ours is replaced for good
@@ -36,14 +36,21 @@ const Capital = {
 };
 (function () {
   const fh = flipHex;
+  // the seat of x has fallen to c: a card when we took it or lost it, and for a neighbour or a friend
+  const capitalNews = (x, c, h) => {
+    const P = G.player, seat = M.countries[x].cap, lost = Math.round(100 * (1 - ownHexes(x).filter(i => G.ctrl[i] === x).length / Math.max(1, ownHexes(x).length))), moved = seat !== h, line = Will.atWar(x) ? ` It gives up when about ${Math.round(Will.line(x) * 100)}% of the country is gone, now it is ${Math.round(Will.lost(x) * 100)}%.` : '';
+    const text = `${c === P ? 'We hold' : cname(c) + ' holds'} ${hexName(h)}, the capital of ${cname(x)}. ${moved ? `The government moves to ${hexName(seat)}. ` : ''}${cname(x)} has lost ${lost}% of its land.`;
+    if (x === P) { if (!moved) UI.autoPause('capital'); logMsg(`Our capital ${hexName(h)} has fallen to ${cname(c)}`, 'bad', h); return; }   // where our government goes is a card of its own (Capital.move)
+    const rebel = ['rebel', 'civil'].includes(M.countries[x].kind);
+    News.tell(rebel ? 'city' : 'capital', [c, x], rebel ? `${c === P ? 'We take' : cname(c) + ' takes'} ${hexName(h)} from ${cname(x)}` : text, h, { to: rebel ? 'log' : undefined, k: c === P ? 'good' : 'info', card: rebel ? undefined : { title: `${hexName(h)} has fallen`, text: text + line, effect: c === P && Will.atWar(x) ? `Their will to fight falls by ${WILL.capital}.` : '' } });
+  };
   flipHex = function (h, c) {
     const prev = G.ctrl[h];
     fh(h, c); c = G.ctrl[h];   // it may have gone back to an ally
-    if (prev === c || !G.capx) return;
+    Week.flip(prev, c, h); if (prev === c || !G.capx) return;
     // the seat fell: the government moves (a fallen temporary capital is news too)
     if (prev >= 0 && prev < NC() && M.countries[prev] && M.countries[prev].cap === h) {
-      if (!(M.flags[h] & 4) || G.owner[h] !== prev) logMsg(`${cname(prev)}'s capital ${hexName(h)} has fallen to ${cname(c)}`, prev === G.player ? 'bad' : (c === G.player ? 'good' : 'info'), h);
-      hexListsDirty(); Capital.move(prev, h, false);
+      hexListsDirty(); Capital.move(prev, h, false); capitalNews(prev, c, h);
     }
     // the home capital retaken: the government returns
     if (c < NC() && G.caph && G.caph[c] === h && M.countries[c].cap !== h && G.owner[h] === c) {
@@ -169,7 +176,7 @@ const Peace = {
     G.dip.recog = G.dip.recog || []; G.dip.recog.push([x, i]);
     this.addTruce(i, y);
     dirtyMap = true;
-    logMsg(`${rel.name} is set free from ${cname(y)} under the peace with ${cname(x)}`, x === G.player || y === G.player ? 'good' : 'info', hs[0]);
+    News.tell('born', [x, y], `${rel.name} is set free from ${cname(y)} under the peace with ${cname(x)}`, hs[0], { k: x === G.player || y === G.player ? 'good' : 'info', quiet: true });
     return i;
   },
 
@@ -193,7 +200,7 @@ const Peace = {
     }
     const no = this.fair(x, y, spec, land); let rel = null;
     if (spec.rel != null && !no.rest) { rel = this.releasable(y, land).find(r => r.cul === spec.rel) || null; if (rel) for (const h of rel.hexes) if (G.ctrl[h] === x || land.has(h)) land.set(h, y); }
-    const allies = spec.allies ? this.coBelligerents(x, y) : [];
+    const allies = spec.allies ? this.coBelligerents(x, y).filter(k => x === G.player || Will.leader(k, y) === x) : [];   // a computer country speaks for those that came to help it, not for the country it helps
     return { x, y, spec, land, rel, allies, gov: (!no.rest && spec.gov) || null, rep: no.rest ? 0 : spec.rep || 0, dmz: !!spec.dmz && !no.rest, cap: !!spec.cap, no: no.l };
   },
   // y has given up, so nobody judges the terms any more: x gets only its share. Land: districts in which it holds a hex and its own claims,
@@ -234,8 +241,8 @@ const Peace = {
     const items = [];
     const add = (n, v) => { if (Math.abs(v) >= 0.5) items.push([n, v]); return v; };
     let ask = 0;
-    ask += add('Land you hold', 1.4 * 100 * held / vY);
-    ask += add('Land you do not hold', 2.5 * 100 * unheld / vY);
+    ask += add('Land you hold', WILL.held * 100 * held / vY);
+    ask += add('Land you do not hold', WILL.more * 100 * unheld / vY);
     ask += add('They hand back your land', 1.2 * 100 * back / vX);
     ask += add('They keep some of your land', -1.0 * 100 * keeps / vX);
     const land = ask;
@@ -249,10 +256,18 @@ const Peace = {
     return { ok: r.ok, give: ask + r.s, ask, items, s: r.s };
   },
   apply(deal) {
+    const { x, y } = deal, P = G.player, us = x === P || y === P, o = x === P ? y : x; if (!findWar(x, y)) return; if (!us) return this.settle(deal);
+    const a = Res.snap({ c: o }), why = Will.farewell(findWar(x, y)), hs = [...deal.land].filter(([h, k]) => k === P && G.owner[h] !== P).map(z => z[0]), land = hs.length ? Econ.landGain(P, hs) : null; this.busy = true; try { this.settle(deal); } finally { this.busy = false; } const T = (n, v, g, was = '') => ({ k: 't', n, from: was, to: v, g }), rep = deal.rep && G.dip.rep.find(r => r.f === y && r.t === x && r.until > G.day + 3640), win = x === P ? 1 : -1;
+    this.report(o, a, why, [rep && T('Money a year', `${win > 0 ? '+' : '−'}${money(rep.amt)}`, win), deal.gov && T(win > 0 ? 'Government' : 'We get', deal.gov === 'puppet' ? (win > 0 ? 'friendly to us' : 'their government') : 'a new regime', win), deal.dmz && T('Border zone', 'no troops, 10 years', win), deal.rel && T('Set free', deal.rel.name, win)].filter(Boolean), land); Will.tellEnd(deal);
+  },
+  // the slip of our peace with o. a: our numbers before it
+  // land: Econ.landGain of what we got: its output comes slowly, so the slip says when it is all there
+  report(o, a, why, l = [], land = null) { const b = Res.snap({ c: o }), d = Res.diff(a, b), y = G.ec[G.player].gdp; Res.done(`Peace with ${cname(o)}`, a, b, 'hexes', { l: [d.some(x => x.k === 'hexes') ? null : { k: 't', n: 'Borders', from: '', to: 'as before the war', g: 0 }, ...l].filter(Boolean), w: land && land.full > y * 5e-4 ? [{ t: `about ${dateOf(land.day).getUTCFullYear()}, all of it ours`, l: [{ k: 'gdp', from: y, to: y + land.full }] }] : null, c: o, h: M.countries[o] && G.ec[o] ? M.countries[o].cap : undefined, note: `${why ? why + '. ' : ''}A truce holds until ${dateStr(G.day + 1825)}.` }); },
+  settle(deal) {
     const { x, y } = deal; if (!findWar(x, y)) return;
     this.ensure();
     const left = this.coBelligerents(x, y).filter(k => !deal.allies.includes(k));
-    const yLeft = deal.cap ? [] : this.coBelligerents(y, x);
+    const band = this.going(deal), yLeft = deal.cap ? [] : this.coBelligerents(y, x).filter(k => !band.includes(k));
     for (const [h, o] of deal.land) G.ctrl[h] = o;
     makePeace(x, y, 'keep');
     hexListsDirty();
@@ -261,26 +276,32 @@ const Peace = {
     if (deal.rep && G.ec[y]) { const amt = this.repAmt(y, deal.rep); G.dip.rep.push({ f: y, t: x, amt, until: G.day + 3650 }); logMsg(`${cname(y)} will pay ${cname(x)} ${money(amt)} a year for ten years`, x === G.player || y === G.player ? 'info' : 'info'); }
     if (deal.dmz) { const n = this.addZone(x, y, null); if (n) logMsg(`${cname(y)} keeps its brigades out of ${n} hexes along the border with ${cname(x)} for ten years`, 'info'); }
     for (const k of deal.allies) if (findWar(k, y)) { makePeace(k, y, 'keep'); logMsg(`${cname(k)} makes peace with ${cname(y)} too, keeping what it holds`, k === G.player || y === G.player ? 'good' : 'info'); }
+    // the leader of a side speaks for it: whoever only came to help goes home too
+    for (const k of band) if (findWar(k, x)) { makePeace(k, x, 'keep'); logMsg(`${cname(k)} makes peace with ${cname(x)} too: it only helped ${cname(Will.leader(k, x) === k ? y : Will.leader(k, x))}`, x === G.player ? 'good' : 'info'); }
     // leaving allies to fight on alone is remembered
     for (const k of left) if (findWar(k, y)) { Pol.addRel(x, k, -20); logMsg(`${cname(x)} made a separate peace with ${cname(y)}, leaving ${cname(k)} to fight on`, x === G.player || k === G.player ? 'bad' : 'info'); }
     for (const k of yLeft) if (findWar(k, x)) Pol.addRel(y, k, -20);
     Capital.check(x); Capital.check(y);
     dirtyMap = true;
   },
-  // what the land changing hands brings to c: people, cultures, unrest risk, output, resources
+  // computer countries that fight o only because they help c
+  band(c, o) { return c === G.player ? [] : Will.wars(o).map(w => Will.foe(w, o)).filter(k => k !== c && k !== G.player && Will.leader(k, o) === c); },
+  // who else ends its war with x in this deal: those who only help y, and other helpers that go home on the same day (spec.with)
+  going(deal) { const { x, y, spec } = deal; return [...new Set([...this.band(y, x), ...(spec.with || [])])].filter(k => k !== x && k !== y && findWar(k, x)); },
+  // what the land changing hands brings to c: people, cultures, unrest risk, output in the first month (out) and when it is fully ours (later, in years), in percent of ours, resources
   landInfo(c, land) {
-    let n = 0, pop = 0, kin = 0, out = 0, mine = 0; const cul = new Map(), res = new Map();
+    let n = 0, pop = 0, kin = 0; const cul = new Map(), res = new Map(), hs = [];
     for (const [h, o] of land) {
       if (o !== c || G.owner[h] === c) continue;
-      n++; const p = G.pop[h] || 0; pop += p; kin += p * kinShare(c, h) / 100; out += M.out[h] || 0;
+      n++; hs.push(h); const p = G.pop[h] || 0; pop += p; kin += p * kinShare(c, h) / 100;
       cul.set(M.cul1[h], (cul.get(M.cul1[h]) || 0) + p * M.csh[h] / 100); cul.set(M.cul2[h], (cul.get(M.cul2[h]) || 0) + p * (100 - M.csh[h]) / 100);
       for (let r = 0; r < M.resNames.length; r++) { const a = M.res[h * M.resNames.length + r]; if (a > 0 && a < 255) res.set(r, (res.get(r) || 0) + a); }
     }
     if (!n) return null;
-    for (const h of ownHexes(c)) mine += M.out[h] || 0;
+    const g = Econ.landGain(c, hs), gdp = G.ec[c].gdp;
     const top = [...cul].filter(([k]) => M.cultures[k]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k, v]) => `${Math.round(100 * v / Math.max(1, pop))}% ${culName(k)}`);
     const own = pop ? kin / pop : 1;
-    return { n, pop, cultures: top, risk: own < 0.3 ? 'high' : own < 0.6 ? 'medium' : 'low', out: mine ? 100 * out / mine : 0, res: [...res.keys()].map(r => M.resNames[r]) };
+    return { n, pop, cultures: top, risk: own < 0.3 ? 'high' : own < 0.6 ? 'medium' : 'low', out: 100 * g.now / gdp, later: 100 * g.full / gdp, years: Math.max(1, Math.round((g.day - G.day) / 365)), res: [...res.keys()].map(r => M.resNames[r]) };
   },
 
   /* -------- the other side speaks: offers when losing, demands when winning */
@@ -297,9 +318,19 @@ const Peace = {
     let spec = ask ? Object.assign({ allies: true }, base || { preset: 'keep' }) : this.aiDemandSpec(c, P, base);
     if (ask && wsFor(w, c) <= -60) { const more = Object.assign({ rep: 1 }, spec); if (this.evaluate(this.build(P, c, more)).ok) spec = more; }
     const x = ask ? P : c, y = ask ? c : P;
-    if (typeof PeaceUI !== 'undefined') return PeaceUI.offerCard(c, mode, x, y, spec);
+    this.last = { c, spec }; if (typeof PeaceUI !== 'undefined') return PeaceUI.offerCard(c, mode, x, y, spec);
     // no screens (tests): the player says yes to offers and no to demands
     if (ask) this.apply(this.build(x, y, spec));
+  },
+  // The head of the card with an offer of c: { title, text }. It fits to how the war stands: nobody "holds the upper hand" and is "worn out" at once
+  words(c, mode, spec = this.last && this.last.c === c ? this.last.spec : {}) {
+    const P = G.player, w = findWar(P, c), n = cname(c); if (!w || !Will.counts(w)) return mode === 'ask' ? { title: `${n} asks for peace`, text: `${n} has lost ground and offers peace on these terms:` } : { title: `${n} demands terms`, text: `${n} holds the upper hand and offers to end the war on its terms:` };
+    const lead = Will.leader(c, P), ws = wsFor(w, c) || 0, tired = Will.inWar(w, c) <= Will.worn(w, c), we = Will.inWar(w, P) <= Will.worn(w, P), aim = Will.aimHeld(w, c), it = 'It offers to end the war on these terms:';
+    if (lead !== c) { const l = [c, ...(spec.with || [])].map(cname), m = l.length > 1, who = m ? `${l.slice(0, -1).join(', ')} and ${l[l.length - 1]}` : n; return { title: m ? `${l.length} countries want to go home` : `${n} wants to go home`, text: `${who} came to help ${cname(lead)} and ${m ? 'are' : 'is'} tired of this war. ${m ? 'They offer' : 'It offers'} to leave it on these terms. ${cname(lead)} fights on.` }; }
+    if (tired && we) return { title: 'Both sides are worn out', text: `Neither ${n} nor we have the will to go on. ${it}` };
+    if (ws >= 10) return tired ? { title: `${n} offers peace`, text: `${n} is ahead, but its people are tired of the war. ${it}` } : { title: `${n} demands terms`, text: `${n} ${aim ? 'holds what it came for' : 'holds the upper hand'} and offers to end the war on its terms:` };
+    if (ws > -10) return { title: `${n} offers peace`, text: `${aim ? `${n} holds what it came for.` : `Neither side is winning${tired ? `, and the people of ${n} are tired of the war` : ''}.`} ${it}` };
+    return { title: `${n} asks for peace`, text: `${n} has lost ground${capFallen(c) ? ' and its capital' : ''}${tired ? `${capFallen(c) ? ', ' : ' '}and its people are tired of the war` : ''}. ${it}` };
   },
   // the terms of a deal as short lines, from the point of view of c
   terms(deal) {
@@ -313,6 +344,7 @@ const Peace = {
     if (deal.rep) L.push(`${cname(y)} pays ${cname(x)} ${money(this.repAmt(y, deal.rep))} a year for ten years`);
     if (deal.dmz) L.push(`${cname(y)} keeps its brigades out of a strip along the border for ten years`);
     if (deal.allies.length) L.push(`${deal.allies.map(cname).join(', ')} make${deal.allies.length > 1 ? '' : 's'} peace too, keeping what ${deal.allies.length > 1 ? 'they hold' : 'it holds'}`);
+    const band = this.going(deal).filter(k => !deal.allies.includes(k)); if (band.length) L.push(`${band.map(cname).join(', ')} make${band.length > 1 ? '' : 's'} peace too: ${band.length > 1 ? 'they' : 'it'} only helped ${cname(Will.leader(band[0], x))}`);
     L.push('A five-year truce follows'); if (deal.no) L.push(...deal.no);
     return L;
   },
@@ -326,6 +358,7 @@ const WILL = {
   start: { home: ['We defend our home', 80], claim: ['We attack with a reason', 60], attack: ['We attack without a reason', 50], near: ['We help a friend next door', 50], far: ['We help a friend far away', 35] },
   kin: 10, gov: 5, mood: 0.2, tired: 0.3, min: 20, max: 95,                    // what is added to the reason, and the limits of the start value
   land: 50, capital: 10, men: 55, battles: 15, eco: 0.7, ecoMax: 20, army: 5, pool: 8, gain: 25, gainMax: 10, aim: 8,
+  held: 1.4, more: 2.5,                                                         // price of land in a peace, for each percent of the country: land that the other side holds, and land that it only asks for
   worn: 20, idle: 30, still: 0.03, slope: 1.2, part: 0.2, partWill: 0.006,                             // worn out, and the same when neither side holds 3% of the other; price of peace for each point of will; the least a side that is clearly ahead wants to keep
   weak: 40, weakMax: 0.2, careful: 0.4,                                         // brigades fight worse under this will, by so much at will 0; better odds a worn out computer country waits for
   people: 0.7, capitalX: 3, line0: 0.5, line: 0.003,                            // share lost: weight of the people, the capital counts three times; the line of collapse at will 0, and for each point
@@ -335,6 +368,9 @@ const Will = {
   wars(c) { return G.wars.filter(w => this.counts(w) && (w.a === c || w.b === c)); },
   foe: (w, c) => (w.a === c ? w.b : w.a),
   atWar(c) { for (const w of G.wars) if ((w.a === c || w.b === c) && this.counts(w)) return true; return false; },
+
+  // who speaks for the side of c against o: the country that c came to help, as long as that one fights o too. Everybody else speaks for itself
+  leader(c, o, n = 0) { const w = findWar(c, o), f = w && this.counts(w) ? this.role(w, c).f : undefined; return f !== undefined && f !== o && n < 5 && findWar(f, o) ? this.leader(f, o, n + 1) : c; },
 
   // why c fights in this war and with how much will it starts: { k, v, l: [[text, points]] }. Fixed when it is first asked for
   role(w, c) {
@@ -435,7 +471,8 @@ const Will = {
     const P = G.player; if (!this.atWar(P)) return;
     const say = (c, key, at, text, kind) => { const s = G.cs[c].w0, v = G.cs[c].will; if (!s) return; if (v < at && !s[key]) { s[key] = 1; UI.notify(text, kind, homeCap(c)); logMsg(text, kind, homeCap(c)); } else if (v >= at + 10) delete s[key]; };
     say(P, 'low', WILL.weak, 'Our will to fight is low: brigades fight worse', 'bad'); say(P, 'out', WILL.worn, 'Our people want peace', 'bad');
-    for (const w of this.wars(P)) { const c = this.foe(w, P); say(c, 'out', WILL.worn, `${cname(c)} is worn out. It may accept a deal`, 'good'); }
+    // our enemies: only who speaks for its side, on the days on which no offer of it can come, and in words that fit to an offer
+    if (G.day % 10) for (const w of this.wars(P)) { const c = this.foe(w, P); if (this.leader(c, P) === c && !(G.day - (w.off ?? -99) < 10)) say(c, 'out', WILL.worn, `${wsFor(w, c) >= 10 ? `${cname(c)} is ahead, but its people are tired of the war` : `${cname(c)} is worn out`}. It may accept a deal`, 'good'); }
   },
 
   /* -------- who signs what */
@@ -447,7 +484,7 @@ const Will = {
     const o = this.foe(w, c), Vc = this.value(c), Vo = this.value(o), r = this.role(w, c), will = this.inWar(w, c); let got = 0, gave = 0, has = 0, asks = false;
     for (const [h, k] of land) {
       const was = G.owner[h], v = M.value[h], now = G.ctrl[h];
-      if (was === o) { if (now === c) has += v; if (k === c) got += v; } else if (was === c && k === o) { gave += v * (now === o ? 1.4 : 2.5); if (now !== o) asks = true; }
+      if (was === o) { if (now === c) has += v; if (k === c) got += v; } else if (was === c && k === o) { gave += v * (now === o ? WILL.held : WILL.more); if (now !== o) asks = true; }
     }
     got *= 100 / Vo; has *= 100 / Vo; gave *= 100 / Vc;
     const ws = wsFor(w, c) || 0, whole = gave < 0.5, or = this.role(w, o).k;
@@ -476,7 +513,7 @@ const Will = {
     for (const c of new Set(G.wars.filter(this.counts).flatMap(w => [w.a, w.b]))) {
       if (!G.ec[c] || !this.atWar(c) || !this.broken(c)) continue; if (c === P) { this.ask(); continue; }
       const W = this.wars(c), foes = W.map(w => this.foe(w, c)), us = findWar(P, c), first = !us || !us.capOffered; if (us) us.capOffered = true;
-      if (first) logMsg(`${cname(c)} gives up after ${G.day - Math.min(...W.map(w => w.start))} days. ${this.why(c)}`, foes.includes(P) ? 'good' : 'info', homeCap(c));
+      if (first) { News.tell('end', [c, ...foes], `${cname(c)} gives up after ${(G.day - Math.min(...W.map(w => w.start))).toLocaleString('en')} days of war. ${this.why(c)}`, homeCap(c), { k: foes.includes(P) ? 'good' : 'info', quiet: foes.includes(P) }); }
       for (const w of W) w.told = 1;   // no second reason in the Journal
       for (const f of foes) if (f !== P) makePeace(f, c, G.pol[f] && G.pol[f].gov !== 'dem' && foes.length === 1 && rnd() < 0.35 ? 'puppet' : rnd() < 0.5 ? 'districts' : 'keep');
       if (us && first) { if (this.held(P, c) > 0) peaceTermsDialog(c, true); else this.noShare(c); }
@@ -485,10 +522,10 @@ const Will = {
   // somebody else beat them: we hold none of their land and get none
   noShare(c) {
     const P = G.player; UI.eventCard({ kind: 'war', title: `${cname(c)} gives up`, hex: homeCap(c), text: `${cname(c)} gives up to everyone it fights. We hold none of its land, so we get none.`,
-      options: [{ label: 'Make peace', effect: 'The old borders and a five-year truce.', fn: () => { if (findWar(P, c)) makePeace(P, c, 'keep'); } }, { label: 'Keep fighting', effect: 'Our war with them goes on.', fn: () => { } }] });
+      options: [{ label: 'Make peace', effect: 'The old borders and a five-year truce.', fn: () => { if (findWar(P, c)) makePeace(P, c, 'keep'); this.tellEnd(); } }, { label: 'Keep fighting', effect: 'Our war with them goes on.', fn: () => { } }] });
   },
   // giving up, from the card or from the button on the war page: every enemy keeps what it holds
-  end() { const P = G.player; for (const f of this.wars(P).map(w => this.foe(w, P))) if (findWar(P, f)) makePeace(P, f, 'keep'); },
+  end() { const P = G.player; for (const f of this.wars(P).map(w => this.foe(w, P))) if (findWar(P, f)) makePeace(P, f, 'keep'); this.tellEnd(null, 'lost'); },
   keeps: foes => `${foes.map(cname).join(', ')} keep${foes.length > 1 ? '' : 's'} what ${foes.length > 1 ? 'they hold' : 'it holds'}`,
   // for the button: null while we stand, else what giving up means
   giveUp() { const P = G.player; return this.atWar(P) && this.broken(P) ? `${this.keeps(this.wars(P).map(w => this.foe(w, P)))}. A five-year truce follows.` : null; },
@@ -505,13 +542,15 @@ const Will = {
   },
   // every ten days: computer countries make peace with each other, or an offer to us
   deals() {
-    if (G.day % 10) return; this.collapse(); const P = G.player;
+    if (G.day % 10) return; this.collapse(); const P = G.player, home = [];
     for (const w of [...G.wars]) {
       if (!this.counts(w) || w.ws === undefined || !G.wars.includes(w) || !G.ec[w.a] || !G.ec[w.b]) continue;
-      if (w.a === P || w.b === P) { this.offer(w, this.foe(w, P)); continue; }
+      if (w.a === P || w.b === P) { this.offer(w, this.foe(w, P), home); continue; }
       const W = w.ws >= 0 ? w.a : w.b, L = this.foe(w, W);
       for (const spec of this.specs(w, W, L)) { const land = Peace.build(W, L, spec).land; if (this.judge(w, L, land).ok && this.judge(w, W, land).ok) { this.sign(w, W, L, land); break; } }
     }
+    // helpers of one country that want to go home on the same day are one card
+    for (const l of new Set(home.map(c => this.leader(c, P)))) { const [c, ...more] = home.filter(k => this.leader(k, P) === l); Peace.offer(c, 'ask', { preset: 'white', allies: false, with: more }); }
   },
   sign(w, W, L, land) {
     const back = ![...land].some(([h, o]) => G.owner[h] !== o);
@@ -520,20 +559,54 @@ const Will = {
   },
   // a computer country at war with us that is worn out, holds what it came for or has lost its capital names the first deal it would sign.
   // It comes back only with other terms, or when its will has fallen by another 10 points
-  offer(w, c) {
-    const P = G.player, will = this.inWar(w, c); if (this.broken(c) || !(will <= this.worn(w, c) || this.aimHeld(w, c) || capFallen(c))) return;
+  offer(w, c, home = null) {
+    const P = G.player, will = this.inWar(w, c), lead = this.leader(c, P) === c; if (this.broken(c) || !(will <= this.worn(w, c) || (lead && (this.aimHeld(w, c) || capFallen(c))))) return;   // a helper only asks to go home
     const ahead = wsFor(w, c) >= 0, W = ahead ? c : P, L = ahead ? P : c; let spec = null, n = 0;
-    for (const s of this.specs(w, W, L)) { const land = Peace.build(W, L, s).land; if (this.judge(w, c, land).ok) { spec = s; for (const [h, o] of land) if (G.owner[h] !== o) n++; break; } }
+    for (const s of this.specs(w, W, L)) { const land = Peace.build(W, L, s).land; if (this.judge(w, c, land).ok) { let m = 0; for (const [h, o] of land) if (G.owner[h] !== o) m++; if (m && !lead) continue; spec = s; n = m; break; } }
     if (!spec) return; const k = n ? spec.preset + (spec.part ? '+' : '') : 'white', was = w.said;
     if (was && was.k === k && Math.abs(n - was.n) <= Math.max(3, was.n * 0.25) && will > was.v - 10) return;
-    w.said = { k, n, v: will }; Peace.offer(c, ahead ? 'demand' : 'ask', spec);
+    w.said = { k, n, v: will }; w.off = G.day; if (!lead && home) { home.push(c); return; } Peace.offer(c, ahead && lead ? 'demand' : 'ask', lead ? spec : { preset: 'white', allies: false });
+  },
+
+  /* -------- the end of our war as a story, for the card of the screen */
+  // our country before a war: what the story compares with
+  home() { const P = G.player, p = G.pol[P]; return { stab: G.so[P].stab, govs: Pol.govSupport(P), party: (p.parties[p.lead] || {}).n, tension: G.dip.tension, sanc: G.dip.sanc.filter(s => s[1] === P).length, gdp: G.ec[P].gdp }; },
+  // makePeace: a war of ours ends now. Before anything changes hands: how it stood
+  closing(w) {
+    const P = G.player, c = this.foe(w, P), E = this.ended || (this.ended = { g: G, p: P, l: [], own: G.owner.slice() }); if (E.g !== G || E.p !== P) { this.ended = null; return this.closing(w); }
+    if (E.l.some(x => x.c === c)) return; const lead = this.leader(c, P); E.l.push({ w, c, lead, will: { we: Math.round(this.of(P)), they: Math.round(this.of(c)) }, about: this.about(w), n: (G.cs[c].w0 || {}).n || G.units.filter(u => u.c === c).length });
+  },
+  // what our war is about, in one sentence
+  about(w) {
+    const P = G.player, c = this.foe(w, P), n = cname(c), r = this.role(w, P), own = t => t.replace(/^its /, 'our ').replace(/^it helps/, 'we help').replace(/^it wants/, 'we want'); if (w.start < 0) return `The war with ${n} began before our time.`;
+    if (w.attacker === P) return r.k === 'claim' ? `We attacked ${n}. Reason: ${own(w.why || 'our claim')}.` : `We attacked ${n} without a reason for war.`; if (w.attacker === c) return `${n} attacked us${w.why ? `. Reason: ${w.why}` : ''}.`;
+    return r.f !== undefined ? `We helped ${cname(r.f)} against ${n}.` : `${n} fought us together with ${cname(this.leader(c, P))}.`;
+  },
+  // all our wars that ended just now are one story. deal: the terms, how: when it is known
+  tellEnd(deal = null, how) { const E = this.ended; this.ended = null; if (!E || E.g !== G || E.p !== G.player || !E.l.length) return null; const s = this.story(E, deal, how); if (s && typeof UI !== 'undefined' && UI.warEnd) UI.warEnd(s); return s; },
+  /* What the card needs, or null when only a helper went home while its leader fights on:
+     { foe, foes: strongest first, how: 'won' | 'lost' | 'even', about, from: day, days, hexes, people, places (cities, then districts), men, will, home: rows as in Res, hex, note } */
+  story(E, deal = null, how) {
+    const P = G.player, live = E.a != null; if (live) E = { l: [{ w: E, c: this.foe(E, P), lead: this.foe(E, P), will: { we: Math.round(this.of(P)), they: Math.round(this.of(this.foe(E, P))) }, about: this.about(E), n: 0 }], own: G.owner };   // a war that still goes on
+    const L = E.l.filter(x => live || !findWar(x.lead, P)).sort((x, y) => (y.c === y.lead) - (x.c === x.lead) || y.n - x.n); if (!L.length) return null; const top = L[0], main = L.find(x => x.w.attacker === P || x.w.attacker === x.c) || top, w = main.w, from = Math.min(...L.map(x => x.w.start));
+    const own = E.own, won = [], lost = []; for (const h of M.playable) if (own[h] !== G.owner[h]) { if (G.owner[h] === P) won.push(h); else if (own[h] === P) lost.push(h); }
+    const pop = l => Math.round(l.reduce((s, h) => s + (G.pop[h] || 0), 0)), names = l => {
+      const S = new Set(l), t = M.places.filter(p => S.has(p.i) && p.p >= 20000).sort((a, b) => b.p - a.p).map(p => p.n), D = new Map(); for (const h of l) D.set(M.district[h], (D.get(M.district[h]) || 0) + 1);
+      const d = [...D].filter(([k, n]) => M.districts[k] && n * 2 >= Peace.distHexes(k).length).sort((a, b) => b[1] - a[1]).map(([k]) => M.districts[k].n), part = [...D].filter(([k]) => M.districts[k]).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([k]) => `part of ${M.districts[k].n}`), all = [...new Set([...t.slice(0, 4), ...d])]; return all.length ? all.slice(0, 6) : part;
+    };
+    const men = { we: 0, they: 0 }; for (const { w: x } of L) { const a = x.a === P; men.we += Math.round(Math.max(0, (a ? x.ca : x.cb) || 0)); men.they += Math.round(Math.max(0, (a ? x.cb : x.ca) || 0)); }
+    const got = deal && !deal.no.length ? (deal.x === P ? 1 : -1) * (deal.gov || deal.rep || deal.rel ? 1 : 0) : 0, d = won.length - lost.length || got, v = how || (d > 0 ? 'won' : d < 0 ? 'lost' : 'even');
+    const H = w.home, N = this.home(), rows = H ? ['stab', 'govs', 'tension', 'gdp'].map(k => ({ k, from: H[k], to: N[k] })) : []; if (H && (H.sanc || N.sanc)) rows.splice(3, 0, { k: 't', n: 'Sanctions on us', from: `${H.sanc}`, to: `${N.sanc} ${N.sanc === 1 ? 'country' : 'countries'}`, g: Math.sign(H.sanc - N.sanc) });
+    const rep = deal && deal.rep && G.dip.rep.find(r => r.f === deal.y && r.t === deal.x && r.until > G.day + 3640), pay = rep && (rep.t === P ? `${cname(rep.f)} pays us ${money(rep.amt)} a year for ten years.` : `We pay ${cname(rep.t)} ${money(rep.amt)} a year for ten years.`), gov = deal && deal.gov === 'puppet' && deal.x === P ? `${cname(deal.y)} gets a government that is friendly to us.` : '';
+    const note = pay || gov || (H && H.party !== N.party ? `The war began under ${H.party}. Now ${N.party} leads the government.` : N.sanc > (H ? H.sanc : 0) ? `The sanctions can end after a year of peace.` : `A truce holds until ${dateStr(G.day + 1825)}.`), big = l => l.slice().sort((a, b) => (G.pop[b] || 0) - (G.pop[a] || 0))[0];
+    return { foe: top.c, foes: L.map(x => x.c), how: v, about: main.about, from, days: G.day - from, hexes: { won: won.length, lost: lost.length }, people: { won: pop(won), lost: pop(lost) }, places: { won: names(won), lost: names(lost) }, men, will: top.will, home: rows, hex: big(won.length >= lost.length ? won : lost) ?? facing(P, [top.c])[0] ?? homeCap(P), note };
   },
 
   /* -------- in words */
-  // why a war ends, for the Journal: how long it lasted, and the side that wanted it less
+  // why a war ends, for the news: the side that wanted it less
   farewell(w) {
-    const c = this.inWar(w, w.a) <= this.inWar(w, w.b) ? w.a : w.b, n = G.day - w.start, v = Math.round(this.inWar(w, c));
-    return `The war between ${cname(w.a)} and ${cname(w.b)} lasted ${n} day${n === 1 ? '' : 's'}. ${cname(c)}'s will to fight was ${v}. ${this.why(c)}`.trim();
+    const c = this.inWar(w, w.a) <= this.inWar(w, w.b) ? w.a : w.b, v = Math.round(this.inWar(w, c));
+    return `${c === G.player ? 'Our' : cname(c) + "'s"} will to fight was ${v}. ${this.why(c)}`.trim().replace(/\.$/, '');
   },
   // the three biggest reasons why the will fell
   why(c) { const L = (this.lines(c) || []).slice(1).filter(x => x[2] <= -0.5).sort((a, b) => a[2] - b[2]).slice(0, 3); return L.length ? `Biggest reasons: ${L.map(x => `${WILLWORD[x[0]]} −${Math.round(-x[2])}`).join(', ')}` : ''; },
@@ -570,24 +643,38 @@ saveStep('will', () => {
 
 /* ---------------------------------------------------------------- hooks */
 (function () {
+  // who lost what, how long it took and why it ended. After a collapse (w.told) the reason has been in the news already
+  const peaceNews = (w, a, b, why) => {
+    const P = G.player, us = a === P || b === P, L = [a, b].filter(c => w.lose[c]), n = w.lose[a] + w.lose[b], s = v => (v === 1 ? '' : 's');
+    const land = c => `${c === P ? 'We lose' : `${cname(c)} loses`} ${w.lose[c]} hex${w.lose[c] === 1 ? '' : 'es'}, ${Math.max(1, Math.round(100 * w.lose[c] / Math.max(1, w.had[c])))}% of ${c === P ? 'our' : 'its'} land`;
+    const text = `${us ? `Peace with ${cname(a === P ? b : a)}` : `${cname(a)} and ${cname(b)} make peace`} after ${(G.day - w.start).toLocaleString('en')} day${s(G.day - w.start)}. ${L.length ? L.map(land).join('. ') : 'The borders stay as they were before the war'}${why ? `. ${why}` : ''}`;
+    if (!Will.counts(w)) return;   // rebels and civil wars: the line of Soc.onPeace says it
+    News.tell('peace', [a, b], text, M.countries[L[0] ?? b].cap, { k: us ? 'good' : 'info', quiet: us, s: 3 + Math.min(1.5, n / 100), to: w.told ? 'log' : n >= 50 ? 'msg' : undefined });
+  };
   // every peace brings a truce, and a seat lost in it moves for good
   const mp = makePeace;
   makePeace = function (a, b, kind) {
-    const w = findWar(a, b), why = w && Will.counts(w) && !w.told && G.dip ? Will.farewell(w) : '';
+    const w = findWar(a, b), real = w && Will.counts(w), why = real && !w.told && G.dip ? Will.farewell(w) : '';
     // our war with one of them goes on: the land we hold there is not theirs to give away
-    const P = G.player, mine = new Map(); if (w && a !== P && b !== P) for (const h of ctrlHexes(P)) { const o = G.owner[h]; if (G.ctrl[h] === P && (o === a || o === b) && atWar(P, o)) mine.set(o, (mine.get(o) || 0) + 1); }
+    const P = G.player, ours = real && !Peace.busy && (a === P || b === P) && G.dip, was = ours ? Res.snap({ c: a === P ? b : a }) : null, whyUs = ours ? Will.farewell(w) : '';
+    const mine = new Map(); if (w && a !== P && b !== P) for (const h of ctrlHexes(P)) { const o = G.owner[h]; if (G.ctrl[h] === P && (o === a || o === b) && atWar(P, o)) mine.set(o, (mine.get(o) || 0) + 1); }
+    if (real && G.dip && (a === P || b === P)) Will.closing(w);
     mp(a, b, kind);
     if (!w || findWar(a, b) || !G.dip) return;
-    if (why) logMsg(why, a === P || b === P ? 'good' : 'info');
+    peaceNews(w, a, b, why);
     for (const [o, n] of mine) logMsg(`${cname(o === a ? b : a)} makes peace with ${cname(o)}. ${n} hex${n > 1 ? 'es' : ''} that we hold stay${n > 1 ? '' : 's'} with us. Our war goes on`, 'info');
     Will.over(a); Will.over(b);
     Peace.addTruce(a, b); hexListsDirty(); Capital.check(a); Capital.check(b);
+    if (ours) Peace.report(a === P ? b : a, was, whyUs);
   };
   // the computer does not break truces; anyone who does pays for it
   const pd = Pol.declare.bind(Pol);
   Pol.declare = function (a, b, opts) { if (a !== G.player && Peace.truce(a, b)) return; return pd(a, b, opts); };
   const dw = declareWar;
-  declareWar = function (a, b) { if (!atWar(a, b) && a !== b && Peace.truce(a, b)) Peace.breakTruce(a, b); return dw(a, b); };
+  declareWar = function (a, b, text) {
+    const P = G.player, us = (a === P || b === P) && !atWar(a, b) && G.dip && G.pol && G.pol[P], home = us && (Will.pre || Will.home());   // our numbers before the war, for its story
+    if (!atWar(a, b) && a !== b && Peace.truce(a, b)) Peace.breakTruce(a, b); const r = dw(a, b, text); if (us) { const w = findWar(a, b); if (w) w.home = home; } return r;
+  };
   // no brigades of the zone's country in a demilitarised zone
   const ce = canEnter;
   canEnter = function (c, h) { return ce(c, h) && !Peace.inZone(c, h); };

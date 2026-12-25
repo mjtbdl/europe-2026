@@ -138,11 +138,12 @@ const Pass = {
   reach(c) { const r = this.row(c), s = new Set(); let q = [c]; while (q.length) { const x = q.pop(); for (const k of Pol.neighbours(x)) if (r[k] && !s.has(k)) { s.add(k); q.push(k); } } return s; },
 
   /* -------------------------------- what follows from letting an army through */
+  WARN: 30,   // days between the threat and the war on a country that lets an army through
   // an attack from a country that is not in the war: its neighbour holds it responsible
   used(h, g, foe) {
     const w = findWar(g, foe); if (!w) return; const v = w.via || (w.via = {}); if (v[h]) return; v[h] = [G.day, g, foe];
     Pol.addRel(h, foe, -30, -10);
-    G.dip.cb.push({ c: foe, t: h, region: -1, scope: 'country', until: G.day + 730 });
+    G.dip.cb.push({ c: foe, t: h, region: -1, scope: 'country', until: G.day + 730, via: g });
     const t = `${cname(g)} attacks ${cname(foe)} from ${cname(h)}'s land: ${cname(foe)} now has a reason for war against ${cname(h)}`;
     const mine = [h, g, foe].includes(G.player); logMsg(t, mine && g !== G.player ? 'bad' : 'info', M.countries[h].cap); if (mine) UI.notify(t, g === G.player ? 'info' : 'bad', M.countries[h].cap);
   },
@@ -194,11 +195,14 @@ const Pass = {
   },
   monthly() {
     const d = G.dip, P = G.player;
-    // a country attacked from its neighbour's land may strike back at the neighbour
+    // a country attacked from its neighbour's land may strike back at the neighbour, but it threatens first: v[3] is the day on which it means war
     for (const w of [...G.wars]) for (const hs in w.via || {}) {
-      const h = +hs, [day, , foe] = w.via[hs];
-      if (foe === P || !G.ec[h] || !G.ec[foe] || atWar(foe, h) || Pol.allied(foe, h) || G.day - day > 730) continue;
-      if (Pol.power(foe) > 0.8 * Pol.seenPower(foe, h) && rnd() < 0.1) Pol.declare(foe, h);
+      const h = +hs, v = w.via[hs], [day, g, foe, due] = v;
+      if (foe === P || !G.ec[h] || !G.ec[g] || !G.ec[foe] || atWar(foe, h) || Pol.allied(foe, h) || truceOn(foe, h) || G.day - day > 730) continue;
+      const strong = Pol.power(foe) > 0.8 * Pol.seenPower(foe, h), open = this.auto(g, h) || this.list().some(x => x.h === h && x.g === g && !x.grace);
+      if (due == null) { if (strong && rnd() < 0.1) { v[3] = G.day + this.WARN; this.threat(foe, h, g, v); } continue; }
+      if (!open || !strong) { v.length = 3; News.tell('troops', [foe, h], `${cname(foe)} drops its threat against ${h === P ? 'us' : cname(h)}. Reason: ${strong ? `the way for ${g === P ? 'our' : cname(g) + "'s"} brigades is closed` : `it is no longer strong enough`}`, M.countries[h].cap, { k: h === P ? 'good' : 'info', to: h === P ? undefined : 'log' }); continue; }
+      if (G.day >= due) Pol.declare(foe, h);
     }
     // AI countries at war that cannot reach their enemy ask a neighbour for the way
     for (let c = 0; c < NC(); c++) {
@@ -211,6 +215,14 @@ const Pass = {
         if (this.accept(c, h).ok) { this.grant(h, c, 365); Pol.addRel(h, e, -10); logMsg(`${cname(h)} lets ${cname(c)}'s brigades through to fight ${cname(e)}`, e === P ? 'bad' : 'info', M.countries[h].cap); break; }
       }
     }
+  },
+  // "Close your land to them, or it means war". A weak country without an alliance with the guest gives in half of the time
+  threat(foe, h, g, v) {
+    const P = G.player, us = h === P, bound = this.auto(g, h), t = `${cname(foe)} threatens ${us ? 'us' : cname(h)} with war in ${this.WARN} days. Reason: ${g === P ? 'our' : cname(g) + "'s"} brigades attack it from ${us ? 'our' : 'that'} land`;
+    News.tell('troops', [foe, h], t, M.countries[h].cap, { k: us ? 'bad' : 'info', s: 3.5, quiet: us });
+    if (!us) { if (!bound && Pol.seenPower(h, foe) > Pol.power(h) * 1.5 && rnd() < 0.5) this.close(h, g); return; }
+    UI.eventCard({ kind: 'war', title: `${cname(foe)} threatens us with war`, hex: M.countries[foe].cap, text: `${cname(g)}'s brigades attack ${cname(foe)} from our land. ${cname(foe)} gives us until ${dateStr(v[3])} to stop it.${bound ? ` ${cname(g)} is our ally: its brigades may cross our land as long as the alliance lasts.` : ''}`,
+      options: [...(bound ? [] : [{ label: `Close our land to ${cname(g)}`, effect: `Relations with ${cname(g)} −10. Its brigades have a month to leave. The threat ends.`, fn: () => this.close(P, g) }]), { label: bound ? 'Let them come' : 'Refuse', effect: `${cname(foe)} attacks after ${dateStr(v[3])}, if it is still strong enough.`, fn: () => { } }] });
   },
   askCard(c, e) {
     const P = G.player;
@@ -240,10 +252,19 @@ const Pass = {
     Pass.grant(to, from, 365); this.addRel(from, to, 3); for (const e of enemiesOf(from)) this.addRel(to, e, -10);
     logMsg(`${cname(to)} opens its land to ${cname(from)}'s brigades for a year`, 'info'); return r;
   };
+  // the answer to our envoy: what the treaty brings, from what to what, or what is missing
+  const ask = Pol.propose;
+  Pol.propose = function (from, to, kind, bloc) {
+    if (from !== G.player) return ask.call(this, from, to, kind, bloc); const look = () => ({ r: this.rel(from, to), u: this.unionBonus(from), t: G.dip.trade.filter(x => x.includes(from)).length, a: this.defenders(from).length, m: bloc ? bloc.members.length : 0 }), a = look(), r = ask.call(this, from, to, kind, bloc), b = look(), T = (n, x, y, g) => ({ k: 't', n, from: x, to: y, g }), pc = v => `+${(v * 100).toFixed(1)}%`;
+    const what = { trade: 'Trade deal', nap: 'Pact', alliance: 'Alliance', join: bloc ? bloc.name : 'Bloc', pass: 'Passage' }[kind], l = [{ k: 'rel:' + to, from: a.r, to: b.r }];
+    if (r.ok) l.unshift(...{ trade: [T('Our trade deals', a.t, b.t, 1)], nap: [T('No attack until', '', dateStr(G.day + 1825), 1)], alliance: [T('Who defends us', a.a, b.a, 1)], join: [T('Members', a.m, b.m, 1)], pass: [T('Their land', 'closed', 'open', 1)] }[kind]);
+    if (r.ok && Math.abs(b.u - a.u) > 5e-4) l.push(T('Treaty bonus', pc(a.u), pc(b.u), Math.sign(b.u - a.u)));
+    Res.done(`${what}, ${cname(to)}: ${r.ok ? 'signed' : 'no'}`, null, null, r.ok ? 't' : 'rel:' + to, { l, c: to, h: M.countries[to].cap, bad: !r.ok, note: !r.ok ? `${r.why}.` : kind === 'pass' ? `Our brigades may cross it until ${dateStr(G.day + 365)}.` : Math.abs(b.u - a.u) > 5e-4 ? 'The bonus counts for our output.' : null }); return r;
+  };
   // war between host and guest: the guests are driven out, nobody starts a war from inside the other's capital
   const dw = declareWar;
-  declareWar = function (a, b) {
-    const was = !atWar(a, b) && a !== b, r = dw(a, b);
+  declareWar = function (a, b, text) {
+    const was = !atWar(a, b) && a !== b, r = dw(a, b, text);
     if (was && G.dip) {
       let n = 0; for (const u of G.units) if (!u.sail && ((u.c === a && G.ctrl[u.h] === b) || (u.c === b && G.ctrl[u.h] === a))) { Pass.sendHome(u); n++; }
       G.dip.acc = Pass.list().filter(x => !((x.h === a && x.g === b) || (x.h === b && x.g === a))); Pass.dirty(); if (n) rebuildIndex();

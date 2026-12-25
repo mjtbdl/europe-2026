@@ -44,11 +44,20 @@ const Nation = {
     hexListsDirty(); if (ownHexes(c).length || ctrlHexes(c).length) return;
     G.gone[c] = G.day;
     if ((C.kind === 'rebel' || C.kind === 'civil') && findWar(c, C.parent)) makePeace(C.parent, c, 'white');
-    else logMsg(`${cname(c)} has lost its last land and no longer exists as a state`, c === P ? 'bad' : 'info', homeCap(c));
+    else { const by = G.owner[homeCap(c)]; News.tell('end', [c], `${cname(c)} has lost its last land${by !== c && G.ec[by] ? ` to ${cname(by)}` : ''} and no longer exists as a state`, homeCap(c), { k: c === P ? 'bad' : 'info', quiet: true }); }
     if (c === P) { G.over = G.day; if (UI.gameOver) UI.gameOver(G.owner[homeCap(c)]); return; }
     this.clear(c);
   },
+  // what we had under way in a country that is gone ends today. One line says what is lost
+  workEnds(c) {
+    const P = G.player, d = G.dip, us = l => (l || []).find(x => x.c === P && x.t === c), l = [], b = us(G.backing), r = b && Res.find('back:' + c), sum = v => (v ? ` (${money(v)})` : ''), s = d.spy[P] || {};
+    if (d.improve.some(x => x.a === P && x.b === c)) l.push('our diplomats'); if (b) l.push(`the money for ${b.p}${sum(r && r.paid)}`); if (d.aid.some(x => x.f === P && x.t === c)) l.push('our aid');
+    for (const o of Ops.mine(o => o.t === c)) l.push({ envoy: 'our envoy', sanc: 'the sanctions', spy: 'our spy operation', finvest: 'our investment' + sum(o.cost), peace: 'the peace talks', askvote: 'the referendum', vote2: 'the referendum', refer: 'the referendum', breakaway: 'the breakaway', union: 'the union vote', volunteers: 'our volunteers' }[o.k]);
+    if (us(d.claims)) l.push('our claim'); if ((s.as || {})[c] || (s.net || {})[c] >= 1) l.push('our spy network');
+    G.res.run = G.res.run.filter(x => x.c !== c); if (l.length) Slow.put({ d: G.day, t: `${cname(c)} is gone: our work there ends`, l: [], note: `Lost: ${[...new Set(l)].filter(Boolean).join(', ')}.${b || d.aid.some(x => x.f === P && x.t === c) ? ' We pay nothing more.' : ''}`, bad: true }, `Our work in ${cname(c)}`);
+  },
   clear(c) {
+    if (c !== G.player && G.res) this.workEnds(c);
     const d = G.dip, no = (...k) => x => !k.some(f => x[f] === c);
     G.units = G.units.filter(u => u.c !== c); rebuildIndex();
     G.wars = G.wars.filter(no('a', 'b'));
@@ -72,8 +81,18 @@ const Nation = {
     G.armies = []; G.goals = []; G.goalCd = {}; G.goalFirst = 1; G.goalNext = G.day + 2; G.aim = { k: null, topDays: 0 };
     if (G.chief) delete G.chief[c]; if (G.aiPlan) delete G.aiPlan[c]; G.mass = (G.mass || []).filter(x => x.c !== c); G.dip.why = {}; Pol.notUs();
     if (G.gone && G.gone[old] != null) this.clear(old);
+    if (G.res) { G.res = { run: [], done: [] }; Slow.see(); if (typeof Slip !== 'undefined') Slip.clear(); }   // the works, sliders and results of the old country are not ours
     logMsg(`You now lead ${cname(c)}`, 'info', M.countries[c].cap);
   },
 };
+// Big events of other countries whose rules stand in files that know nothing of the news: the Journal line they wrote, with its reason, goes there too
+{
+  const hook = (o, f, kind, why, s) => { const old = o[f]; o[f] = function (c, ...a) { const w = why(c, ...a), was = G.log[0], r = old.call(this, c, ...a), i = G.log.indexOf(was), x = G.log.slice(0, i < 0 ? 1 : i).find(l => l.t.includes(cname(c))); if (x && w) { x.t += `. Reason: ${w}`; News.tell(kind, [c], x.t, x.h, { log: false, quiet: c === G.player, k: x.k, s }); } return r; }; };
+  const num = v => (Math.round(v) < 0 ? '−' + -Math.round(v) : Math.round(v)), stab = c => `stability ${num(G.so[c].stab)}`;
+  hook(Soc, 'coup', 'coup', (c, foreign) => (foreign ? `officers had help from abroad, ${stab(c)}` : `the army's opinion of the government is ${num(G.so[c].grp[0])}, ${stab(c)}`));
+  hook(Soc, 'civilWar', 'coup', c => `${stab(c)}, and the government lost its hold on the country`, 3.5);
+  hook(Soc, 'uprising', 'uprising', (c, r, hexes) => `unrest of ${num(hexes.reduce((s, h) => s + G.unrest[h], 0) / (hexes.length || 1))} there for months`);
+  hook(Econ, 'default', 'default', c => `a debt of ${num(100 * G.ec[c].debt / G.ec[c].gdp)}% of its output`);
+}
 // what secret help brought: looked at after every vote, when the rules for open help are done
 { const el = Pol.election; Pol.election = function (c, rigged) { const p = G.pol[c], was = (p.parties[p.lead] || {}).n; el.call(this, c, rigged); this.secretVote(c, was); }; }

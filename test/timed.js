@@ -10,6 +10,7 @@ const LOSSEND = {
   sabotage: x => `The damage of the sabotage in ${M.regions[x.r].n} is repaired: output there is back to normal`,
   strike: () => 'The general strike is over: output is back to normal',
   blackout: () => 'The blackouts are over: output is back to normal',
+  banks: () => 'A year after the bank failed, credit flows again: output is back to normal',
   flu: () => 'Schools and large events are open again: output is back to normal',
 };
 const Timed = {
@@ -34,7 +35,10 @@ const Timed = {
   // right after output was worked out on the 1st: a loss goes when its date is over and it has counted at least once,
   // so a loss of 30 days can never slip through between two months
   monthly() {
-    for (const x of G.timed) { x.n++; if (x.c === G.player && !this.live(x) && LOSSEND[x.k]) logMsg(LOSSEND[x.k](x), 'good'); }
+    for (const x of G.timed) {
+      x.n++; if (x.c !== G.player || this.live(x) || !LOSSEND[x.k]) continue; logMsg(LOSSEND[x.k](x), 'good');
+      const r = x.k === 'reserves' && Res.find('reserves'); if (r) Slow.close('reserves', { t: 'The call-up is paid', l: [{ k: 't', n: 'Output lost to it', from: `${Math.round(-x.v * 100)}%`, to: '0%', g: 1 }, { k: 't', n: 'Brigades it gave', from: '', to: String(r.b), g: 1 }], note: 'After a year, as expected.' });
+    }
     G.timed = G.timed.filter(x => G.ec[x.c] && this.live(x));
   },
 };
@@ -46,6 +50,8 @@ const Dmg = {
   at(h) { const x = G.dmg[h]; return x ? x[0] : 0; },
   // v points more, but not above max (battles stop at 30). Call it again every day or month the harm goes on: that also stops the healing
   add(h, v, max = this.MAX) { const x = G.dmg[h] || (G.dmg[h] = [0, 0]); x[0] = Math.round(Math.max(x[0], Math.min(max, this.MAX, x[0] + v)) * 100) / 100; x[1] = G.day; return x[0]; },
+  // the day on which damage of v points, done today, is gone: on every 1st 2 points, the first time after 28 quiet days
+  gone(v) { let n = 0, k = 0; while (k < Math.ceil(v / this.HEAL)) if (Econ.first(++n) - G.day >= this.REST) k++; return Econ.first(n); },
   monthly() { for (const h in G.dmg) { const x = G.dmg[h]; if (G.day - x[1] < this.REST) continue; x[0] = Math.round((x[0] - this.HEAL) * 100) / 100; if (x[0] <= 0) delete G.dmg[h]; } },
 };
 

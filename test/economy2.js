@@ -9,6 +9,7 @@ const LINES = {
   exp:  { n: 'Export goods', needs: ['metals', 'rare', 'iron'], d: 'Goods for the world market: faster growth, more so with trade agreements. Above 50% each point brings less than a third.' },
 };
 
+const JOBSTEP = 0.08;   // the part of its way that unemployment goes in a month
 const Econ2 = {
   ensure(c) { const e = G.ec[c]; if (!e) return null; if (!e.lines) e.lines = { mil: 0.15, cons: 0.55, exp: 0.3 }; if (e.unemp == null) e.unemp = M.countries[c].a3 === 'ESP' ? 10.5 : M.countries[c].a3 === 'GRC' ? 9 : 6; return e; },
   // how well each line's inputs are covered: our own mines, energy, and what trade partners bring
@@ -38,11 +39,17 @@ const Econ2 = {
   // ---- parts of the monthly round that only read and answer, for the round itself and for a forecast with a changed copy of e
   // equipment above what the budget buys, and how many consumer goods there are above (or below) what people need
   goods(e, L = e.lines, inp = e.inp || { mil: 0.7, cons: 0.7, exp: 0.7 }) { return { lineEq: Math.max(0, (L.mil - 0.1) * 0.6 * inp.mil), consX: (L.cons - 0.5) * inp.cons }; },
+  // what consumer goods above (or below) the need do in a month: points for [workers, urban professionals], and prices
+  goodsMood(x, g) { return x > 0 ? [g[2] < 20 ? x * 2 : 0, g[6] < 20 ? x * 1.5 : 0] : x < -0.1 ? [x * 2, x * 1.5] : [0, 0]; },
+  goodsPrice: x => x * 0.15,
+  jobsMood: u => u > 8 ? [-(u - 8) * 0.12, -(u - 8) * 0.04] : [0, 0],   // what unemployment above 8% costs a month: points of the workers, and stability
   // unemployment it moves toward: growth, sanctions, programmes, war and the lines
   jobsTarget(c, e = G.ec[c], L = e.lines) {
     const progs = e.progs.filter(p => p.left > 0).length, mob = enemiesOf(c).length ? 1.5 : 0, gr = felt(c, e);
     return 6 + Math.max(0, -gr) * 1.2 - Math.max(0, gr - 2) * 0.5 + (e.bankrupt > 0 ? 6 : 0) + (e.sanctioned || 0) * 8 - progs * 0.3 - mob - (L.mil - 0.15) * 6 + (e.inp && e.inp.exp < 0.6 ? 1 : 0);
   },
+  // a month of integration by a programme in these hexes
+  join(c, p, hexes) { const n = part((p.scope === 'district' ? 2 : p.scope === 'region' ? 1.5 : 0.3) * (p.w ?? 1)); if (n) for (const h of hexes) if (G.owner[h] === c && G.integ[h] < 100) G.integ[h] = Math.min(100, G.integ[h] + n); },
   setLines(c, l) { const e = this.ensure(c); const t = l.mil + l.cons + l.exp || 1; this.keep(e); e.lines = { mil: l.mil / t, cons: l.cons / t, exp: l.exp / t }; },
   monthly() {
     const nC = NC(), R = M.resNames.length; const have = Array.from({ length: nC }, () => ({})), cnt = new Int32Array(nC);
@@ -52,12 +59,12 @@ const Econ2 = {
       const inp = this.inputs(c, have[c], cnt[c]); e.inp = inp; const L = e.l1 || e.lines; delete e.l1;
       // military line: equipment above what the budget buys. Consumer line: content consumers, lower prices
       const { lineEq, consX: cons } = this.goods(e, L, inp); e.lineEq = lineEq;
-      if (cons > 0) { if (so.grp[2] < 20) grp(c, 2, cons * 2); if (so.grp[6] < 20) grp(c, 6, cons * 1.5); } else if (cons < -0.1) { grp(c, 2, cons * 2); grp(c, 6, cons * 1.5); }
-      e.infl = Math.max(-1, e.infl - cons * 0.15);
-      e.unemp = Math.max(1.5, Math.min(35, e.unemp + (this.jobsTarget(c, e, L) - e.unemp) * 0.08));
-      if (e.unemp > 8) { grp(c, 2, -(e.unemp - 8) * 0.12); so.stab = Math.max(0, so.stab - (e.unemp - 8) * 0.04); }
+      const [w, u] = this.goodsMood(cons, so.grp); if (w) grp(c, 2, w); if (u) grp(c, 6, u);
+      e.infl = Math.max(-1, e.infl - this.goodsPrice(cons));
+      e.unemp = Math.max(1.5, Math.min(35, e.unemp + (this.jobsTarget(c, e, L) - e.unemp) * JOBSTEP));
+      const [a, s] = this.jobsMood(e.unemp); if (a) { grp(c, 2, a); so.stab = Math.max(0, so.stab + s); }
       // programmes speed up integration of the land they cover
-      for (const p of e.progs) if (p.left > 0 && p.hexes) { const n = part((p.scope === 'district' ? 2 : p.scope === 'region' ? 1.5 : 0.3) * (p.w ?? 1)); if (n) for (const h of p.hexes) if (G.owner[h] === c && G.integ[h] < 100) G.integ[h] = Math.min(100, G.integ[h] + n); }
+      for (const p of e.progs) if (p.left > 0 && p.hexes) this.join(c, p, p.hexes);
       // AI: lines follow the situation
       if (c !== G.player && rnd() < 0.1) { const war = enemiesOf(c).length > 0 || (G.aiPlan && G.aiPlan[c]); this.setLines(c, war ? { mil: 0.35, cons: 0.4, exp: 0.25 } : { mil: 0.15, cons: 0.5, exp: 0.35 }); }
       // AI redraws integrated land into its own districts now and then
@@ -67,7 +74,6 @@ const Econ2 = {
   // export growth, read by the economy each month. Above half of industry each point brings less than a third
   growthAdj(c, e = G.ec[c]) { if (!e || !e.lines) return 0; const tr = G.dip ? G.dip.trade.filter(x => x[0] === c || x[1] === c).length : 0; return (Math.min(e.lines.exp, 0.5) - 0.3 + Math.max(0, e.lines.exp - 0.5) * 0.3) * 4 * (e.inp ? e.inp.exp : 0.7) * (1 + Math.min(0.5, tr * 0.08)) - (e.lines.mil - 0.15) * 1.5; },
   /* ------------------------------------------------ redrawing districts */
-  distOwner(d) { const o = {}; for (const h of M.playable) if (M.district[h] === d) o[G.owner[h]] = (o[G.owner[h]] || 0) + 1; return o; },
   canRedraw(c, h) { return G.owner[h] === c && G.ctrl[h] === c && G.integ[h] >= 100 && M.country[h] !== c && !(G.distx && G.distx[h] != null && this.isOurs(c, G.distx[h])); },
   isOurs(c, d) { return M.playable.some(x => M.district[x] === d && M.country[x] === c); },
   redrawTarget(c, h) {

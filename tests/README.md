@@ -11,8 +11,8 @@ They are not part of the game. The game never loads them.
 
 ## One command for everything
 
-    tests/check.sh quick [game folder]     after every change, about 5 minutes (8 with PLACE=1 or 2)
-    tests/check.sh full  [game folder]     at the end of a package, about 40 minutes
+    tests/check.sh quick [game folder]     after every change, about 4 minutes (8 with PLACE=1 or 2)
+    tests/check.sh full  [game folder]     at the end of a package, about 25 minutes
 
 The default folder is `/home/claude/dev/game`, the source of the next version. The command ends with code 0 when all passes
 and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
@@ -64,7 +64,7 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | Script | What it does | Result |
 |---|---|---|
 | `base_t.js [folder]` | Game files, random start, monthly fractions, losses that end, damage that heals, changes to old saves | **checks** (28) |
-| `saves_t.js [folder] [days]` | The four old saves in `saves/` load, nothing jumps, 60 days on | **checks** (40) |
+| `saves_t.js [folder] [days]` | The four old saves in `saves/` load, nothing jumps, 60 days on. `SAVES=FOLDER`: other saves, for example those of a test version | **checks** (40) |
 | `balance.js [folder] [name]` | Three quiet years in 22 games against the old game | **checks** |
 | `r1_country.js [folder]` | Release 1, package 1a, rule by rule: programmes, plans, growth, integration, unrest, call-ups | **checks** (153) |
 | `r1_war.js [folder] [part]` | Release 1, package 1b, rule by rule: supply, sea routes, retreat, will to fight | **checks** (51) |
@@ -73,13 +73,14 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `r1_facts.js [folder] [part]` | Release 1, package 3 (Country): damage that heals, names and facts of 20 December 2026, caretaker governments, budget of Ukraine. part: damage, facts, hand, ukraine | **checks** (82) |
 | `r1_news.js [folder] [part]` | Release 1, package 3 (War): limits of the news, sanctions that end, threats, pauses between wars, friendly government, war score | **checks** (33) |
 | `r1_results.js [folder] [part]` | Release 1, package 4: forecasts against twin games, every card and button against its text. part: place, sliders, prog, project, local, cards, actions | **checks** (160) |
-| `r1_reports.js [folder] [part]` | Release 1, package 5 (War): every report and result of the war files | **checks** (50) |
+| `r1_reports.js [folder] [part]` | Release 1, package 5 (War): every report and result of the war files, and which messages speak about a single brigade | **checks** (55) |
+| `r1_ends.js [folder] [part]` | Release 1, repairs of 25 December (War): the end of a war as a story, offers that fit together, who speaks for a side, countries that join on one day, lost places, votes abroad during a war, pacts with a country at war, promises of police and the emergency, steps of a claim | **checks** (44) |
 | `r1_slow.js [folder] [part]` | Release 1, package 5 (Country): every report of slow work against the same game without the action, one window a week, equipment in total war, losses that heal, three years with Türkiye, Germany and Estonia. part: slides, programmes, plans, measures, research, help, votes, window, arms, heals, years. `SHOW=1` prints every report | **checks** (94) |
 | `r1_offensive.js [folder] [country] [months] [brigades] [game numbers]` | A test offensive of the player | report |
 | `r1_world.js [folder] [country] [days] [game numbers]` | How computer countries prepare their wars. A declaration that a truce stops is not counted | report |
 | `joined_t.js FOLDER COUNTRY NUMBER YEARS [first or last] [enemy]` | A whole game: how long wars last, countries that collapse, size of the save, cards, windows with reports and messages a month in peace and in war. `BUSY=1`: the player also acts every six days | report |
 | `same_t.js FOLDER COUNTRY NUMBER DAYS [war]` | Marks of the whole state every 10 days. Two versions with the same rules print the same lines | report |
-| `make_saves.js FOLDER [name]` | Makes the old saves again with the old game, or one of them | report |
+| `make_saves.js FOLDER [name]` | Makes the old saves again with the old game, or one of them. `SAVES=FOLDER` writes them there: the same four with a test version as the game | report |
 | `oldyear_t.js FOLDER [name] [days]` | An old save plays a year: work that was under way, every report, message and card that comes | report |
 | `peace_t.js` | Peace deals, moved capitals, truces, reparations | **checks** (23) |
 | `review_t.js` | Faults that were repaired earlier: second game, joint attacks, ports, losing everything | **checks** (17) |
@@ -127,7 +128,7 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `flow.py` | Start, clock, sound, cards, messages, new game, losing a country | **checks** (17) |
 | `r1_screen.py [upright] [only NAME]` | Release 1, package 1c: top bar, double taps, cards during a drag, fog, failed save, boxes, will to fight | **checks** (84, upright 83) |
 | `r1_screen2.py [upright] [only NAME ...]` | Release 1, package 2 on the screen: giving up, fog, the question before sailing, a reason on every grey button, "Why?", war warnings, open cards in the save, goals, signs. names: giveup fog sail reasons why warn cards goals signs | **checks** (85) |
-| `r1_results_ui.py [upright] [list] [only NAME ...]` | Release 1, packages 3 to 5 on the screen: presses every action by its button and reads its slip, all choices of the event cards, the nine sliders, the place of the slip, taps, reports, the Journal. `list` writes `out/r3_list.json`. names: actions country local cards orders sliders place taps journal report | **checks** (163, upright 163) |
+| `r1_results_ui.py [upright] [list] [only NAME ...]` | Release 1, packages 3 to 5 on the screen: presses every action by its button and reads its slip, all choices of the event cards, the nine sliders, the place of the slip, taps, reports, the Journal. `list` writes `out/r3_list.json`. `fast`: how long slips and messages stay at each speed. names: actions country local cards orders sliders fast place taps journal report | **checks** (171, upright 171) |
 | `guide_t.py [portrait]` | The first-game guide, step by step | **checks** (14) |
 | `port.py` | Phone held upright: touch, tabs, zoom | **checks** (6) |
 | `pui_t.py [portrait]` | Asking for passage on the screen | **checks** (6) |

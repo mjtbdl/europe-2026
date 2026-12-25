@@ -13,6 +13,8 @@ const R = {
 };
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+// The colours of the Resources mode, for the map and for its key: the strongest resource of a hex, then farmland, then tourism
+const RESCOL = [['Coal', 46, 46, 51], ['Iron', 158, 92, 71], ['Metals', 204, 140, 51], ['Oil', 8, 66, 74], ['Gas', 89, 153, 217], ['Nuclear', 242, 204, 26], ['Rare earths', 153, 89, 191], ['Farmland', 153, 179, 97], ['Tourism', 89, 179, 179], ['None of these', 102, 105, 110]];
 const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform vec2 uView; uniform vec2 uOff; uniform float uScale; uniform float uDpr;
@@ -92,10 +94,7 @@ void main(){
   }
   else if(uMode==6){
     int rs = I(xx.a);
-    col = vec3(.40,.41,.43);
-    if(rs==1) col = vec3(.18,.18,.20); else if(rs==2) col = vec3(.62,.36,.28); else if(rs==3) col = vec3(.80,.55,.20);
-    else if(rs==4) col = vec3(.08,.08,.12); else if(rs==5) col = vec3(.35,.60,.85); else if(rs==6) col = vec3(.95,.80,.10); else if(rs==7) col = vec3(.60,.35,.75);
-    else if(rs==8) col = vec3(.60,.70,.38); else if(rs==9) col = vec3(.35,.70,.70);
+    ${RESCOL.map(([, ...c], i) => `if(rs==${i < 9 ? i + 1 : 0}) col = vec3(${c.map(v => (v / 255).toFixed(3)).join()});`).join(' ')}
   }
   else if(uMode==2){
     float sd = texelFetch(uSup, f, 0).r*255.;
@@ -331,6 +330,23 @@ function liveLabels() {
   return R._ll.slice();
 }
 
+// The name of a country moves up or down when it would lie on the brigades of its capital. px it moves
+function nameShift(c, x, y, tw, fs) {
+  const d = View.dpr, px = M.HEX * View.s, cap = M.countries[c].cap, m = 3 * d; if (px < 7 * d || !(cap >= 0)) return 0;
+  const [cx, cy] = w2s(hx(cap), hy(cap)); if (Math.abs(x - cx) > tw / 2 + 2 * px + 40 * d || Math.abs(y - cy) > fs / 2 + 2 * px + 40 * d) return 0;
+  let r = [cx, cy, px * 0.5, px * 0.45], l = [];
+  if (px < 44 * d) { l = unitBoxes().map(b => [(b.x - View.x * View.s / d) * d, (b.y - View.y * View.s / d) * d, BOX.w(b.list.length) * d / 2, BOX.H * d / 2, b]); r = l.find(b => b[4].hexes.includes(cap)); if (!r) return 0; }
+  else if (!seenUnits(cap).length) return 0;
+  const on = (b, s) => Math.abs(x - b[0]) < tw / 2 + b[2] + m && Math.abs(y + s - b[1]) < fs / 2 + b[3] + m; if (!on(r, 0)) return 0;
+  const e = fs / 2 + r[3] + m, way = [r[1] - e - y, r[1] + e - y], n = s => l.filter(b => on(b, s)).length;   // above and below the number: where fewer other brigades are, else the shorter way
+  return way.sort((a, b) => n(a) - n(b) || Math.abs(a) - Math.abs(b))[0];
+}
+// a hex of a at its border with b, near the middle of it, a town when there is one. -1: they are no neighbours
+function borderHex(a, b) {
+  const l = facing(a, [b]); if (!l.length) return -1; const x = l.reduce((s, h) => s + hx(h), 0) / l.length, y = l.reduce((s, h) => s + hy(h), 0) / l.length, d = h => Math.hypot(hx(h) - x, hy(h) - y) - (M.placeAt.has(h) ? 3 * M.HEX : 0);
+  return l.reduce((p, q) => (d(q) < d(p) ? q : p));
+}
+
 /* ---------------------------------------------------------------- overlay: units, battles, labels */
 const SYM = { infantry: 'x', mech: 'xo', armour: 'o', artillery: 'dot', sf: 'sf' };
 const HEADF = '"Barlow Condensed","Arial Narrow",system-ui,sans-serif';
@@ -492,13 +508,13 @@ function drawOverlay() {
     let fs = Math.min(30 * dpr, sizeKm * View.s * 0.55);
     if (fs < 8 * dpr) { if (l.n < 40 || fs < 6.5 * dpr) continue; fs = 8 * dpr; }
     if (hexPx > 40 * dpr) fs = Math.min(fs, 15 * dpr);
-    const [x, y] = w2s(l.x, l.y); if (!vis(x, y, 200)) continue;
+    let [x, y] = w2s(l.x, l.y); if (!vis(x, y, 200)) continue;
     ctx.font = `700 ${Math.round(fs)}px ${HEADF}`;
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(fs * 0.12)}px`;
     ctx.lineWidth = Math.max(2.5 * dpr, fs * 0.16); ctx.strokeStyle = 'rgba(4,8,12,.55)'; ctx.fillStyle = l.ci === G.player ? 'rgba(255,224,150,.96)' : 'rgba(255,255,255,.9)';
     const t = M.countries[l.ci].n.toUpperCase();
     const tw = ctx.measureText(t).width;
-    if (!free(x - tw / 2, y - fs / 2, tw, fs)) continue;
+    y += nameShift(l.ci, x, y, tw, fs); if (!free(x - tw / 2, y - fs / 2, tw, fs)) continue;
     ctx.strokeText(t, x, y); ctx.fillText(t, x, y);
     const pad = 8 * dpr; R.labelHits.push([l.ci, x - tw / 2 - pad, y - fs / 2 - pad, x + tw / 2 + pad, y + fs / 2 + pad]);
   }
@@ -520,6 +536,9 @@ function drawOverlay() {
     }
   }
   drawRouteLabels(ctx);
+  if (Look.hex >= 0) {   // the place of the open card
+    const [x, y] = w2s(hx(Look.hex), hy(Look.hex)); ctx.beginPath(); ctx.arc(x, y, Math.max(hexPx * 0.62, 14 * dpr), 0, 7); ctx.lineWidth = 5.5 * dpr; ctx.strokeStyle = 'rgba(8,12,18,.6)'; ctx.stroke(); ctx.lineWidth = 2.5 * dpr; ctx.strokeStyle = '#ffd166'; ctx.stroke();
+  }
 }
 // A country that gathers brigades at our border: a small triangle at its name, or where its brigades stand when the name is not on the screen.
 // A tap on it opens its page. Worked out once a day
@@ -595,7 +614,6 @@ function drawRoutes(ctx) {
   }
   if (!groups.size) { R.rlabels = null; return; }
   const list = [...groups.values()].sort((a, b) => a.sel - b.sel);
-  const nSel = list.filter(g => g.sel).length;
   const cut = Math.min(hexPx * 0.22, 9 * dpr);
   const labels = new Map(); R.rlabels = labels;
   const addL = (h, n, days, kind) => { const k = h + kind; const l = labels.get(k); if (l) { l.n += n; l.days = Math.max(l.days, days); } else labels.set(k, { h, n, days, kind }); };

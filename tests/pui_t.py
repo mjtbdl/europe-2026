@@ -20,7 +20,7 @@ async def main():
         await E("window.GEO=cidx('GEO'); window.S=(()=>{const g=M.playable.find(h=>G.ctrl[h]===G.player&&[0,1,2,3,4,5].some(k=>{const j=M.nb[h*6+k];return j>=0&&G.ctrl[j]===GEO})); for(let i=0;i<3;i++) addUnit(G.player,'infantry',g); rebuildIndex(); return g})(); window.N=[...Array(6).keys()].map(k=>M.nb[S*6+k]).find(j=>j>=0&&G.ctrl[j]===GEO); centerOn(S,1.6*View.dpr); dirtyMap=true"); await W(400)
         await taphex("S"); ok(await E("R.sel.size")>=3,'stack selected'); await taphex("N"); await W(200); t=await E("document.getElementById('toasts').innerText"); ok('closed to our brigades' in t,'closed land: '+t.replace('\n',' | ')); await SH('1')
         await pg.tap('#toasts .toast.go'); await W(500); ok('Georgia' in await E("document.getElementById('mbox').innerText") and await E("!!document.querySelector('[data-a=pass]')"),'tapping the message opens the page with "Ask for passage"'); await E("document.querySelector('[data-a=pass]').scrollIntoView({block:'center'})"); await SH('2')
-        await pg.tap('[data-a=pass]'); await W(400); await SH('3'); print('   ',await E("document.querySelector('.flash').innerText")); await pg.tap('#mbox .mx'); await W(400)
+        await pg.tap('[data-a=pass]'); await W(400); await SH('3'); print('   ',await E("document.querySelector('#res .rc').innerText")); await pg.tap('#mbox .mx'); await W(400)
         await E("for(let i=0;i<14&&!Pass.ok(G.player,GEO);i++) tickDay()"); 
         for _ in range(8):
             if await E("UI.cardOpen"): await W(400); await pg.tap('#mbox .opt'); await W(300)

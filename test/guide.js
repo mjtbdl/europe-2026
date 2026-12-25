@@ -48,7 +48,7 @@ const Guide = {
 {
   const sh = showHex; showHex = function (h) { sh(h); if (h >= 0) Guide.did('hex'); };
   const ss = showSel; showSel = function () { ss(); if (R.sel.size) Guide.did('hex'); };   // a stack tapped by chance counts too: brigades come next
-  const ot = orderTo; orderTo = function (h, preview) { const r = ot(h, preview); if (!preview && r) Guide.did('order'); return r; };
+  const ot = orderTo; orderTo = function (h, preview, sure) { const r = ot(h, preview, sure); if (!preview && r) Guide.did('order'); return r; };
   const cd = countryDialog; countryDialog = function (c, f) { cd(c, f); if (c !== G.player) Guide.did('country'); };
   const op = UI.open; UI.open = function (t) { op.call(this, t); if (this.tab === 'economy' || this.tab === 'society') Guide.did('home'); if (this.tab === 'events') Guide.did('journal'); };
   const sp = setSpeed; setSpeed = function (s) { sp(s); if (s > 0) Guide.did('time'); };

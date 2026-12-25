@@ -3,7 +3,8 @@
 
 const PeaceUI = {
   resume: 0, held: 0, late: 0,
-  pause() { if (!UI.paused && !this.resume) { this.resume = G.speed || 2; setSpeed(0); } },
+  view: null, eye: null,   // view: a deal is shown on the map, the clock stands still until it is answered. eye: where the map was before
+  pause() { if (UI.resumeTo) { this.resume = UI.resumeTo; UI.resumeTo = 0; } if (!UI.paused && !this.resume) { this.resume = G.speed || 2; setSpeed(0); } },   // resumeTo: the card with the offer has stopped the clock already
   unpause() { if (this.resume) { const s = this.resume; this.resume = 0; setSpeed(s); } },
   // the map shows the borders of a deal: owner colours, stripes where land changes hands, gold for a freed nation, dark stripes for a demilitarised zone
   show(deal) {
@@ -15,27 +16,30 @@ const PeaceUI = {
   },
   clear() { R.preview = null; R.chg = null; R.hi = null; R.dmzv = null; dirtyMap = true; },
   fit(deal, rightPx) {
-    const area = peaceArea(deal.x, deal.y, [deal.land]); if (!area) return;
+    const area = peaceArea(deal.x, deal.y, [deal.land]); if (!area) return; this.eye = this.eye || [View.x, View.y, View.s];
     const [x0, y0, x1, y1] = area, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     const W = Math.max(200, View.w - (rightPx || 0) * View.dpr);
     View.s = Math.max(View.minS, Math.min(View.maxS, Math.min(W / (x1 - x0), View.h * 0.82 / (y1 - y0))));
     View.x = cx - W / 2 / View.s; View.y = cy - View.h * 0.47 / View.s; clampView(); R.dirty = true;
   },
+  eyeBack() { if (!this.eye) return; [View.x, View.y, View.s] = this.eye; this.eye = null; clampView(); R.dirty = true; wake(); },
   infoLine(info) {
     if (!info) return '';
-    return `<br><small class="muted">${info.cultures.map(esc).join(', ')} · unrest risk ${info.risk}${info.out >= 0.5 ? ` · output +${info.out.toFixed(info.out < 10 ? 1 : 0)}%` : ''}${info.res.length ? ' · ' + info.res.join(', ') : ''}</small>`;
+    return `<br><small class="muted">${info.cultures.map(esc).join(', ')} · unrest risk ${info.risk}${info.later >= 0.3 ? ` · output ${info.out >= 0.05 ? `+${info.out.toFixed(1)}% now, ` : ''}+${info.later.toFixed(info.later < 10 ? 1 : 0)}% in ${info.years} years` : ''}${info.res.length ? ' · ' + info.res.join(', ') : ''}</small>`;
   },
   legend(deal) { return `Striped hexes change hands${deal.rel ? ' · gold: ' + esc(deal.rel.name) : ''}${deal.dmz ? ' · dark stripes: demilitarised zone' : ''}`; },
   // the borders of one deal on the big map, with a bar to go back or go ahead
   preview(deal, o) {
-    this.show(deal); this.pause();
+    this.show(deal); this.pause(); this.view = { offer: !!o.offer };
     UI.closeDialog(); UI.close(); hideCard(); this.fit(deal, 0);
     const P = G.player, s = peaceSummary(P, deal.land), bar = $('pvbar');
     bar.innerHTML = `<div class="t"><b>${esc(o.title)}</b>${s.html}${this.infoLine(Peace.landInfo(P, deal.land))}<small>${this.legend(deal)}</small></div><button id="pvback">Back</button><button id="pvgo" class="pri">${esc(o.goLabel)}</button>`;
     bar.classList.add('on'); document.documentElement.classList.add('pv');
-    const done = () => { this.clear(); bar.classList.remove('on'); document.documentElement.classList.remove('pv'); this.unpause(); };
-    bar.querySelector('#pvback').onclick = () => { done(); o.back(); };
-    bar.querySelector('#pvgo').onclick = () => { done(); o.go(); };
+    const done = () => { this.clear(); bar.classList.remove('on'); document.documentElement.classList.remove('pv'); this.view = null; this.eyeBack(); };
+    // first the answer, then the clock: the offer opens again before a day can pass
+    const end = fn => { done(); fn(); if (UI.cardOpen || UI.cards.length) { UI.resumeTo = UI.resumeTo || this.resume; this.resume = 0; } else this.unpause(); setTimeout(() => UI.cardSoon(), 150); };
+    bar.querySelector('#pvback').onclick = () => end(o.back);
+    bar.querySelector('#pvgo').onclick = () => end(o.go);
   },
   // why they refuse a deal, in one or two short sentences: what would have to change
   whyNot(c, ev) {
@@ -49,25 +53,26 @@ const PeaceUI = {
   // propose (or, after a capitulation, impose) a deal
   choose(c, spec, capitulated) {
     const P = G.player; if (!findWar(P, c)) return;
-    if (capitulated) { Peace.apply(Peace.build(P, c, Object.assign({}, spec, { cap: true }))); UI.notify(`Peace with ${cname(c)}: our terms are signed`, 'good'); Snd.play('goal'); UI.render(); return; }
-    Ops.start({ k: 'peace', c: P, t: c, spec: JSON.parse(JSON.stringify(spec)), days: 6 + rnd() * 5 });
-    UI.notify(`Envoys meet ${cname(c)}'s negotiators. An answer comes in about a week; fighting goes on meanwhile.`, 'info'); UI.render();
+    if (capitulated) { this.sign(`Peace with ${cname(c)}`, c, () => Peace.apply(Peace.build(P, c, Object.assign({}, spec, { cap: true })))); Snd.play('goal'); UI.render(); return; }
+    Act.run({ t: `Our terms to ${cname(c)}`, c, note: 'Fighting goes on meanwhile.' }, () => Ops.start({ k: 'peace', c: P, t: c, spec: JSON.parse(JSON.stringify(spec)), days: 6 + rnd() * 5 })); UI.render();
   },
+
+  // the day of a peace: what we won or lost with it
+  sign(t, c, fn) { return Act.run({ t, c, at: { c }, main: 'hexes', keep: true, go: ['diplomacy', 'Treaties'] }, fn); },
 
   /* ---------------------------------------------------------------- the other side's offers and demands */
   offerCard(c, mode, x, y, spec) {
     if (!findWar(x, y)) return;
-    const P = G.player, deal = Peace.build(x, y, spec), ask = mode === 'ask', w = findWar(x, y), tired = Will.counts(w) && Will.inWar(w, P) <= WILL.worn && Will.inWar(w, c) <= WILL.worn;
+    const P = G.player, deal = Peace.build(x, y, spec), ask = mode === 'ask', say = Peace.words(c, mode);
     const s = peaceSummary(P, deal.land);
     const ev = {
-      kind: ask ? 'good' : 'war', hex: homeCap(c),
-      title: tired ? 'Both sides are worn out' : ask ? `${cname(c)} asks for peace` : `${cname(c)} demands terms`,
-      text: ask ? `${cname(c)} has lost ground and its people are tired of war. Its government offers peace on these terms:` : `${cname(c)} holds the upper hand and offers to end the war on its terms:`,
+      kind: ask ? 'good' : 'war', hex: -1,   // the card has a map of its own
+      title: say.title, text: say.text,
       html: `<ul class="terms">${Peace.terms(deal).map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="pvrow"><canvas class="pvc" width="216" height="144"></canvas><div class="pvx"><span class="pvs">${s.html}${this.infoLine(Peace.landInfo(P, deal.land))}</span></div></div>`,
       after(box) { const cv = box.querySelector('canvas.pvc'), area = peaceArea(x, y, [deal.land]); if (cv && area) peaceThumb(cv, x, y, deal.land, area); },
       options: [
         { label: ask ? 'Accept' : 'Accept their terms', effect: ask ? 'The war ends on these terms.' : 'The war ends; we give way.', fn: () => { if (findWar(x, y)) Peace.apply(Peace.build(x, y, spec)); } },
-        { label: 'See it on the map', effect: 'Look at the new borders first, then decide.', fn: () => this.preview(Peace.build(x, y, spec), { title: ev.title, goLabel: 'Accept', back: () => this.offerCard(c, mode, x, y, spec), go: () => { if (findWar(x, y)) Peace.apply(Peace.build(x, y, spec)); } }) },
+        { label: 'See it on the map', look: 1, effect: 'Look at the new borders first, then decide.', fn: () => this.preview(Peace.build(x, y, spec), { title: ev.title, goLabel: 'Accept', offer: 1, back: () => this.offerCard(c, mode, x, y, spec), go: () => { if (findWar(x, y)) this.sign(`Peace with ${cname(c)}`, c, () => Peace.apply(Peace.build(x, y, spec))); } }) },
         { label: ask ? 'Fight on' : 'Refuse', effect: 'The war goes on. They may try again later.', fn: () => { } },
       ],
     };
@@ -86,7 +91,7 @@ const PeaceUI = {
     if (deal) this.fit(deal, $('deal').offsetWidth + 12);
   },
   closeDeal() {
-    UI.deal = null; this.clear();
+    UI.deal = null; this.clear(); this.eyeBack();
     $('deal').classList.remove('on'); document.documentElement.classList.remove('pv'); this.unpause();
   },
   renderDeal() {
@@ -169,6 +174,63 @@ const PeaceUI = {
   },
 };
 
+/* ---------------------------------------------------------------- the end of our war */
+// Will.tellEnd (peace.js) gives the story, this is its card: as wide as the screen, with a map on which the land changes hands
+const WarEnd = {
+  day: -1,   // on this day the card says it: no message and no slip beside it
+  on() { return UI.cards.some(c => c.page) || (UI.cardOpen && !!UI.cur.page); },
+  long: d => (d < 45 ? daysTxt(d) : d < 700 ? `${Math.round(d / 30.4)} months` : `${(d / 365).toFixed(1)} years`),
+  title: s => (s.how === 'won' ? `Victory over ${cname(s.foe)}` : s.how === 'lost' ? `The war with ${cname(s.foe)} is over` : `Peace with ${cname(s.foe)}`),
+  open(s) {
+    this.day = G.day; Slip.waiting = Slip.waiting.filter(x => x.d !== G.day); const peace = m => /peace with/i.test(m[0] || ''); UI.held = UI.held.filter(m => !peace(m)); UI.later = UI.later.filter(x => !peace(x.m)); for (const t of [...$('toasts').children]) if (t._d && peace(t._d)) t.remove();
+    const at = s.hex >= 0 && M.ctype[s.hex] === 2 ? s.hex : -1;
+    UI.eventCard({ title: this.title(s), kind: s.how === 'won' ? 'good' : 'info', sound: s.how === 'won' ? 'goal' : 'card', hex: -1, text: '', page: this.html(s), after: box => this.play(box, s),
+      options: [{ label: 'Continue', pri: 1, look: 1, fn: () => { } }, ...(at >= 0 ? [{ label: s.moved && s.moved.length ? 'Show the land on the map' : 'Show the front on the map', look: 1, fn: () => { UI.close(); centerOn(at, Math.max(View.s, 16 * View.dpr / M.HEX)); } }] : [])] });
+  },
+  html(s) {
+    const P = G.player, H = s.hexes || {}, N = s.people || {}, m = s.men, max = m ? Math.max(1, m.we, m.they) : 1, big = [], rows = (s.home || []).filter(r => Res.shows(r)).slice(0, 4), col = c => esc(M.countries[c].col);
+    const land = (n, p, sign, a, b) => { if (n) big.push([sign, n, `hex${n === 1 ? '' : 'es'} ${a}`]); if (n && p >= 1000) big.push([sign, p, b]); };
+    land(H.won, N.won, '+', 'won', 'people more'); if (big.length < 2) land(H.lost, N.lost, '−', 'lost', 'people fewer'); else if (H.lost) big.push(['−', H.lost, `hex${H.lost === 1 ? '' : 'es'} lost`]);
+    if (!big.length) big.push(['', 0, 'hexes changed hands']);
+    const pl = s.places || {}, few = (pl.won || []).length && (pl.lost || []).length ? 3 : 6, list = l => (l.length > few ? `${l.slice(0, few).join(', ')} and ${l.length - few} more` : l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]), where = [pl.won && pl.won.length ? `<b>Ours now:</b> ${esc(list(pl.won))}` : '', pl.lost && pl.lost.length ? `<b>Lost:</b> ${esc(list(pl.lost))}` : ''].filter(Boolean).join('<br>');
+    const bar = (n, v, c) => `<div class="wb"><span>${n}</span><i style="width:${Math.max(2, Math.round(100 * v / max * 0.62))}%;background:${col(c)}"></i><b>${menOf(v)}</b></div>`;
+    return `<div class="wh ${s.how}"><i class="wf" style="background:${col(P)}"></i><i class="wf two" style="background:${col(s.foe)}"></i><div><h2>${esc(this.title(s))}</h2><p>${esc(s.about || '')}</p></div><div class="wd"><b>${this.long(s.days)}</b><span>${s.from > 0 ? dateStr(s.from) + ' to ' : 'until '}${dateStr(G.day)}</span></div></div>
+      <div class="wg"><div><canvas class="wm"></canvas><p class="wq">${where || 'The borders are as they were before the war.'}</p>${s.note ? `<p class="wq">${esc(s.note)}</p>` : ''}</div><div>
+      <div class="wn">${big.map(([q, v, t]) => `<div><b data-n="${v}" data-q="${q}">${q}${menTxt(v)}</b><span>${t}</span></div>`).join('')}</div>
+      ${m ? `<h4>Men lost</h4>${bar('We', m.we, P)}${bar('They', m.they, s.foe)}` : ''}
+      <h4>At home, since the war began</h4>${rows.length ? rows.map((r, i) => Slip.row(r, i, true)).join('') : '<p class="wq">Nothing has changed much.</p>'}</div></div>`;
+  },
+  // the map: every hex that changed hands turns from the old colour to the new one, the first ones where they are closest to its new owner
+  play(box, s) {
+    const cv = box.querySelector('.wm'), d = Math.min(3, devicePixelRatio || 1), W = cv.width = cv.clientWidth * d, H = cv.height = cv.clientHeight * d, c = cv.getContext('2d'), mv = new Map(s.moved || []), still = matchMedia('(prefers-reduced-motion: reduce)').matches || !mv.size;
+    const hs = mv.size ? [...mv.keys()] : [s.hex >= 0 ? s.hex : M.countries[G.player].cap], X = hs.map(hx), Y = hs.map(hy), pad = mv.size ? 4 * M.HEX : 9 * M.HEX, x0 = Math.min(...X) - pad, x1 = Math.max(...X) + pad, y0 = Math.min(...Y) - pad, y1 = Math.max(...Y) + pad;
+    const k = Math.min(W / (x1 - x0), H / (y1 - y0), 2.2 * d), ox = W / 2 - (x0 + x1) / 2 * k, oy = H / 2 - (y0 + y1) / 2 * k, r = M.HEX * k / Math.sqrt(3) * 1.05, P = G.player, us = new Set([P, s.foe, ...(s.foes || [])]);
+    const at = h => [ox + hx(h) * k, oy + hy(h) * k];
+    const base = document.createElement('canvas'); base.width = W; base.height = H; const live = c, b = base.getContext('2d');
+    b.fillStyle = '#122430'; b.fillRect(0, 0, W, H); const hexOn = (g, h, col, q = r) => { const [x, y] = at(h); g.fillStyle = col; g.beginPath(); for (let i = 0; i < 6; i++) { const a = Math.PI / 6 + i * Math.PI / 3; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); };
+    for (const h of M.playable) { const [x, y] = at(h); if (x < -r || y < -r || x > W + r || y > H + r) continue; const o = mv.get(h) ?? G.owner[h]; hexOn(b, h, rgbOf(o, us.has(o) ? 1 : 0.45)); }
+    // the day of each hex in the film: how far it lies from the land that its new owner had before
+    const far = new Map(); { let ring = hs.filter(h => { for (let i = 0; i < 6; i++) { const j = M.nb[h * 6 + i]; if (j >= 0 && !mv.has(j) && G.owner[j] === G.owner[h]) return true; } return false; }), n = 0; if (!ring.length) ring = hs.slice(0, 1); for (const h of ring) far.set(h, 0); while (ring.length) { n++; const next = []; for (const h of ring) for (let i = 0; i < 6; i++) { const j = M.nb[h * 6 + i]; if (j >= 0 && mv.has(j) && !far.has(j)) { far.set(j, n); next.push(j); } } ring = next; } }
+    const last = Math.max(1, ...far.values()), names = [...(s.places && s.places.won || []), ...(s.places && s.places.lost || [])].map(n => M.places.find(p => p.n === n && mv.has(p.i))).filter(Boolean).slice(0, 3), big = [...box.querySelectorAll('[data-n]')], t0 = performance.now() + 350, T = 1500;
+    const frame = () => {
+      if (!cv.isConnected) return; const t = still ? 2 : (performance.now() - t0) / T; live.drawImage(base, 0, 0); if (mv.size) {
+        for (const h of hs) { const q = Math.max(0, Math.min(1, (t - 0.75 * (far.get(h) ?? last) / last) / 0.25)); if (!q) continue; hexOn(live, h, rgbOf(G.owner[h], 1), r); if (q < 1) hexOn(live, h, `rgba(255,232,170,${0.85 * (1 - q)})`, r); }
+        if (t > 0.9) {   // a line around the land that changed hands
+          live.globalAlpha = Math.min(1, (t - 0.9) * 5); live.strokeStyle = s.how === 'lost' ? '#e6ebf0' : '#ffd98a'; live.lineWidth = 2 * d; live.lineCap = 'round'; live.beginPath();
+          for (const h of hs) { const [x, y] = at(h); for (let i = 0; i < 6; i++) { const j = M.nb[h * 6 + i]; if (j >= 0 && mv.has(j)) continue; const a = i * Math.PI / 3, e = r / 1.05; live.moveTo(x + Math.cos(a - Math.PI / 6) * e, y + Math.sin(a - Math.PI / 6) * e); live.lineTo(x + Math.cos(a + Math.PI / 6) * e, y + Math.sin(a + Math.PI / 6) * e); } }
+          live.stroke(); live.font = `600 ${12 * d}px Barlow, system-ui, sans-serif`; live.textAlign = 'center'; live.textBaseline = 'middle'; live.lineJoin = 'round'; const put = [];
+          for (const p of names) { const [x, y] = at(p.i), w = live.measureText(p.n).width / 2, X = Math.max(w + 4 * d, Math.min(W - w - 4 * d, x)), Y = y + 11 * d; if (put.some(q => Math.abs(q[0] - X) < q[2] + w && Math.abs(q[1] - Y) < 14 * d)) continue; put.push([X, Y, w]); live.fillStyle = '#fff'; live.beginPath(); live.arc(x, y, 2.4 * d, 0, 7); live.fill(); live.lineWidth = 3 * d; live.strokeStyle = 'rgba(4,8,12,.75)'; live.strokeText(p.n, X, Y); live.fillText(p.n, X, Y); }
+          live.globalAlpha = 1;
+        }
+      }
+      const e = 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3); for (const n of big) n.textContent = n.dataset.q + menTxt(t >= 1 ? +n.dataset.n : Math.round(n.dataset.n * e)); if (t < 1.2) requestAnimationFrame(frame);
+    }; frame();
+  },
+};
+UI.warEnd = s => WarEnd.open(s);
+// which hexes changed hands, and whose they were: for the map of the card
+if (typeof Will !== 'undefined' && Will.story) { const st = Will.story; Will.story = function (E, ...a) { const s = st.call(this, E, ...a); if (s && E.own && !s.moved) s.moved = [...M.playable].filter(h => E.own[h] !== G.owner[h] && (E.own[h] === G.player || G.owner[h] === G.player)).map(h => [h, E.own[h]]); return s; }; }
+
 /* ---------------------------------------------------------------- the peace terms dialog, rebuilt around deals */
 peaceTermsDialog = function (c, capitulated) {
   // when a country gives up the simulation opens this window: like a card it stops the clock and waits until no finger is on the screen
@@ -205,7 +267,7 @@ function giveUpDialog(back) {
   const P = G.player, t = Will.giveUp(); if (!t) return; let n = 0; for (const h of ownHexes(P)) if (G.ctrl[h] !== P && atWar(P, G.ctrl[h])) n++;
   UI.dialog(`<h2>Give up?</h2><p>${esc(t)}</p><p class="muted" style="font-size:13px">We lose ${n} hexes for good and keep ${ownHexes(P).length - n}.</p>
     <button class="opt warn" id="yes"><b>Give up</b><span>The war ends today</span></button><button class="opt" id="no"><b>Fight on</b></button>`, box => {
-    box.querySelector('#yes').onclick = () => { UI.closeDialog(); if (Will.giveUp()) Will.end(); else UI.notify('We stand again: no need to give up', 'info'); UI.render(); dirtyMap = true; };
+    box.querySelector('#yes').onclick = () => { UI.closeDialog(); if (Will.giveUp()) Act.run({ t: 'We gave up', main: 'hexes', bad: true, keep: true, go: ['diplomacy', 'Treaties'] }, () => Will.end()); else UI.notify('We stand again: no need to give up', 'info'); UI.render(); dirtyMap = true; };
     box.querySelector('#no').onclick = () => { UI.closeDialog(); if (back) back(); };
   });
 }

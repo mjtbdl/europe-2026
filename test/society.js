@@ -11,6 +11,11 @@ const LAWS = [
 // How growth feels to people: the real change of output, but at most FELT points away from the trend and inside -8 to +8,
 // so that one jump of output does not shake the whole country
 const FELT = 1;
+const GRPSTEP = 0.12, STABSTEP = 0.1, MODSTEP = 0.92;   // the part of their way that the groups and stability go in a month; what is left of an opinion about one deed
+// unrest five days later: 6% of the way, at least one point, until it is there
+const unrestStep = (u, goal) => { const d = goal - u; return d ? u + Math.sign(d) * Math.min(Math.abs(d), Math.max(1, Math.round(Math.abs(d) * 0.06))) : u; };
+// what a hex of o gains in integration on the 1st of a month
+const integMonth = (o, h) => (1 + 2 * closeness(M.cul1[h], natCul(o))) * (G.ec && hasPlan(o, 'unity') ? 2 : 1), integStep = (o, h) => part(integMonth(o, h));
 function felt(c, e = G.ec[c]) { const t = e.trend ?? e.growth ?? 0; return Math.max(-8, Math.min(8, Math.max(t - FELT, Math.min(t + FELT, e.growth ?? t)))); }
 // regimes in which arrests, emergency powers and call-ups cost less
 const oneParty = c => typeof Regime !== 'undefined' && /^oneparty/.test(Regime.of(c));
@@ -29,7 +34,6 @@ const Soc = {
     const stab = { UKR: 55, RUS: 60, TUR: 55, SRB: 45, GEO: 45, BGR: 48, FRA: 50, GBR: 52, ESP: 50, BEL: 50, ROU: 50, HUN: 60 }[a3] ?? 62;
     G.so[c] = { stab, warSup: a3 === 'UKR' ? 70 : a3 === 'RUS' ? 60 : 40, grp: new Array(8).fill(0), law, ohal: 0, nation: 50, civil: null, mobil: 0, rebelRegion: {} };
   },
-  minorityShare(c) { let n = 0, m = 0; const nat = natCul(c); for (const h of landLists('owner').l[c] || []) { n++; if (M.cul1[h] !== nat) m++; } return n ? m / n : 0; },
   // ---- how unrest finds its target, in parts that only read and answer: a forecast uses the same
   // investment calms a place while it runs: district programmes most, national ones a little
   calmMap(only = -1) {
@@ -70,29 +74,73 @@ const Soc = {
     hexes.forEach((h, i) => { if (go[i] < 255) { a += G.unrest[h]; b += go[i]; n++; } });
     return { now: a / Math.max(1, n), target: b / Math.max(1, n) };
   },
+  // what the unrest target of these hexes is made of, in points on average: the rule is asked again without each part
+  unrestWhy(c, hexes) {
+    const p = this.unrestParts(c), calm = this.calmMap(c), mods = Local.mods(), av = (q, m = mods, k = calm) => { const K = []; K[c] = { ...p, ...q }; let s = 0, n = 0; for (const t of this.unrestTargets(hexes, K, k, m)) if (t < 255) { s += t; n++; } return s / (n || 1); }, all = av({});
+    const u = { stab: all - av({ stab: 0 }), infl: all - av({ infl: 0 }), ohal: all - av({ ohal: false }), unity: all - av({ unity: 0 }), min: all - av({ min: 0 }), progs: all - av({}, mods, new Int8Array(M.N)), mods: all - av({}, null) };
+    u.rest = all - Object.values(u).reduce((a, b) => a + b, 0); return { u, s: this.stabParts(c).map(x => x[1]) };
+  },
+  UWHY: { infl: ['inflation', 'less inflation'], ohal: ['the end of the emergency', 'the state of emergency'], unity: ['the end of the National unity plan', 'the National unity plan'], min: ['angry minorities', 'happier minorities'], progs: ['the end of investment programmes', 'investment programmes'], mods: ['fewer brigades or measures there', 'brigades and other measures'], rest: ['fighting or land that is not integrated', 'integration'] },
+  // what else pulled at unrest there since then. Stability says what is behind it: "less stability (tired of the war)"
+  unrestWhyOf(c, hexes, at) {
+    const now = this.unrestWhy(c, hexes), ds = now.u.stab - at.u.stab, behind = Slow.most(this.stabWhy(c, at.s), -ds);
+    return rest => Slow.most(Object.keys(now.u).map(k => [k === 'stab' ? `${ds > 0 ? 'less' : 'more'} stability${behind ? ` (${behind})` : ''}` : this.UWHY[k][now.u[k] > at.u[k] ? 0 : 1], now.u[k] - at.u[k]]), rest);
+  },
+  // what our culture has of a hex, in percent; and averages of the hexes that c holds
+  share(c, h) { const n = natCul(c); return M.cul1[h] === n ? M.csh[h] : M.cul2[h] === n ? 100 - M.csh[h] : 0; },
+  average(c, hexes) { let n = 0, u = 0, i = 0, s = 0; for (const h of hexes) if (G.ctrl[h] === c) { n++; u += G.unrest[h]; i += G.integ[h]; s += this.share(c, h); } n = n || 1; return { unrest: u / n, integ: i / n, cul: s / n }; },
+  // is a third of this land without any unrest? Then a measure brings less than its points
+  calmed(c, hexes) { const l = hexes.filter(h => G.ctrl[h] === c); return l.filter(h => !G.unrest[h]).length * 3 >= l.length; },
+  // f with copies of unrest and integration, which it may change, also by parts of a point. Then the old ones are back
+  asIf(f) { const u = G.unrest, i = G.integ; G.unrest = Float32Array.from(u); G.integ = Float32Array.from(i); try { return f(); } finally { G.unrest = u; G.integ = i; } },
+  // These hexes on a later day, when nothing else happens. The days really run, with the steps of the game itself, for these hexes alone:
+  // unrest every five days, cultures and integration on the 1st, programmes on the 6th, measures end on their day. Then everything is put back.
+  // on: { day: () => ... } something that happens on that day. look(day, average): after each step of unrest
+  ahead(c, hexes, until, on = {}, look) {
+    const hs = hexes.filter(h => G.ctrl[h] === c), day = G.day, loc = G.local, culx = G.culx, was = hs.map(h => [G.unrest[h], G.integ[h], M.cul1[h], M.cul2[h], M.csh[h]]), calm = this.calmMap(c), K = [], progs = G.ec[c].progs.filter(p => p.left > 0 && p.hexes);
+    const inP = progs.map(p => { const s = new Set(p.hexes); return hs.filter(h => s.has(h)); }); let mods = null, key = '';
+    K[c] = this.unrestParts(c); G.local = loc.map(m => ({ ...m })); G.culx = {};
+    try {
+      while (G.day < until) {
+        G.day++; if (on[G.day]) on[G.day](hs);
+        if (G.day % 5 === 0) {
+          G.local = G.local.filter(m => m.until > G.day); const k = 'm' + G.local.map(m => m.id); if (k !== key) { mods = Local.mods(); key = k; }
+          const go = this.unrestTargets(hs, K, calm, mods); hs.forEach((h, i) => { if (go[i] < 255) G.unrest[h] = unrestStep(G.unrest[h], go[i]); }); if (look) look(G.day, this.average(c, hs));
+        }
+        const d = dateOf(G.day).getUTCDate();
+        if (d === 1) { G.local = G.local.filter(m => m.until > G.day); for (const m of G.local) if (m.c === c) Local.month(m, hs.filter(h => Local.inside(m, h))); for (const h of hs) if (G.owner[h] === c && G.integ[h] < 100) G.integ[h] = Math.min(100, G.integ[h] + integStep(c, h)); }
+        if (d === 6) progs.forEach((p, i) => { if (p.left > 0) Econ2.join(c, p, inP[i]); });
+      }
+      return this.average(c, hs);
+    } finally { G.day = day; G.local = loc; G.culx = culx; hs.forEach((h, i) => { [G.unrest[h], G.integ[h], M.cul1[h], M.cul2[h], M.csh[h]] = was[i]; }); hexListsDirty(); }
+  },
   unrestTick(init) {
     const K = []; for (let c = 0; c < NC(); c++) K[c] = this.unrestParts(c);
     const l = M.playable, go = this.unrestTargets(l, K, this.calmMap(), LOCALMOD), u = G.unrest;
     for (let i = 0; i < l.length; i++) {
-      // 6% of the way every five days, at least one point, until it is there
-      const h = l[i], goal = go[i], d = goal - u[h]; if (goal === 255) continue;
-      if (init) u[h] = goal; else if (d) u[h] += Math.sign(d) * Math.min(Math.abs(d), Math.max(1, Math.round(Math.abs(d) * 0.06)));
+      const h = l[i], goal = go[i]; if (goal !== 255 && goal !== u[h]) u[h] = init ? goal : unrestStep(u[h], goal);
     }
   },
   // stability from welfare: small cuts below the starting point are cheap, deep cuts are not
   welStab(e) { const d = e.wel0 - e.wel; return d <= 0 ? -d * 0.4 : -(Math.min(d, 3) * 0.5 + Math.max(0, Math.min(d, 8) - 3) + Math.max(0, d - 8) * 1.5); },
+  unrestNow(c) { const l = ctrlHexes(c); let s = 0; for (const h of l) s += G.unrest[h]; return l.length ? s / l.length : 0; },
   // what stability moves toward, part by part: [reason, points]. unrest: the average of the land we hold
   stabParts(c, unrest, e = G.ec[c], grp = G.so[c].grp) {
     const so = G.so[c], p = G.pol[c];
-    if (unrest === undefined) { const l = ctrlHexes(c); unrest = l.length ? l.reduce((s, h) => s + G.unrest[h], 0) / l.length : 0; }
+    if (unrest === undefined) unrest = this.unrestNow(c);
     return [['Base', 55], ['Interest groups', grp.reduce((a, b) => a + b, 0) / 8 * 0.35], ['Inflation', -Math.max(0, e.infl - 5) * 0.6], ['Growth', felt(c, e) * 1.5],
       ['Welfare', this.welStab(e)], ['Too few consumer goods', -Math.max(0, 0.35 - (e.lines ? e.lines.cons : 0.55)) * 15], ['Tired of the war', -G.cs[c].exh * 0.25 + Will.unrest(c)],
       ['Unrest', -unrest * 0.3], ['Legitimacy', (p.legit - 60) * 0.15], ['Great power', G.rank && G.rank[c] <= 4 ? 5 : 0], ['State of emergency', so.ohal > 0 ? 4 : 0],
       ['National plan: Welfare', 6 * planRamp(c, 'welfare')], ['Bankruptcy', e.bankrupt ? -15 : 0], ['Civil war', so.civil ? -20 : 0]];
   },
+  // what changed in these parts since then, in words: [reason, points]. at: the points of that day
+  STABWHY: { 'Interest groups': ['happier groups', 'unhappy groups'], Inflation: ['less inflation', 'inflation'], Growth: ['more growth', 'less growth'], Welfare: ['more welfare', 'less welfare'], 'Too few consumer goods': ['more consumer goods', 'too few consumer goods'], 'Tired of the war': ['less war weariness', 'war weariness'], Unrest: ['less unrest', 'unrest'], Legitimacy: ['more legitimacy', 'less legitimacy'], 'Great power': ['we are a great power', 'we are no great power any more'], 'State of emergency': ['the state of emergency', 'the end of the emergency'], 'National plan: Welfare': ['the Welfare plan', 'the end of the Welfare plan'], Bankruptcy: ['the end of the bankruptcy', 'bankruptcy'], 'Civil war': ['the end of the civil war', 'civil war'] },
+  stabWhy(c, at) { return this.stabParts(c).map((x, i) => { const d = x[1] - at[i], w = this.STABWHY[x[0]]; return [w ? w[d > 0 ? 0 : 1] : '', d]; }); },
   // the sum of these parts, and what the eight groups move toward. Both only read and answer: a forecast asks them with a changed copy of e
   stabTarget(c, e = G.ec[c], grp = G.so[c].grp, unrest) { return this.stabParts(c, unrest, e, grp).reduce((s, x) => s + x[1], 0); },
-  groupTarget(c, e = G.ec[c]) {
+  // what unrest in the land of other peoples means to the minorities
+  minorityMood(c) { let u = 0, n = 0; const nat = natCul(c); for (const h of landLists('owner').l[c]) if (M.cul1[h] !== nat) { u += G.unrest[h]; n++; } return n ? -(u / n - 25) * 0.6 : 0; },
+  groupTarget(c, e = G.ec[c], minor = this.minorityMood(c)) {
     const so = G.so[c], p = G.pol[c], I = IDEO[Pol.fam(c)] || IDEO.cr, { won, lost } = this.warMood(c), gr = felt(c, e);
     const tg = new Array(8).fill(0);
     tg[0] = (e.mil - e.mil0) * 8 + (won ? 10 : 0) - (lost ? 15 : 0) - (e.equip < 0.85 ? 20 : 0) + (so.law >= 2 ? 3 : 0);
@@ -102,9 +150,7 @@ const Soc = {
     tg[4] = 0;
     tg[5] = (G.dip.claims.some(x => x.c === c) ? 8 : 0) + (won ? 12 : 0) - (lost ? 10 : 0) + (so.peaceShame > G.day ? -20 : 0);
     tg[6] = (e.edu - e.edu0) * 5 + gr * 1.5 - (so.ohal ? 20 : 0) - (100 - p.legit) * 0.2;
-    let minU = 0, minN = 0; const nat = natCul(c);
-    for (const h of landLists('owner').l[c]) if (M.cul1[h] !== nat) { minU += G.unrest[h]; minN++; }
-    tg[7] = minN ? -(minU / minN - 25) * 0.6 : 0;
+    tg[7] = minor;
     for (let k = 0; k < 8; k++) {
       tg[k] += I.groups[k];
       for (const pl of e.plans) tg[k] += PLANS[pl.t].g[k] * Math.min(1, 0.3 + planRamp(c, pl.t));
@@ -125,18 +171,18 @@ const Soc = {
       const at = enemiesOf(c).length > 0;
       // interest groups
       const tg = this.groupTarget(c, e);
-      for (let k = 0; k < 8; k++) so.grp[k] = init ? tg[k] : so.grp[k] + (tg[k] - so.grp[k]) * 0.12;
-      if (so.grpMod) for (let k = 0; k < 8; k++) so.grpMod[k] = (so.grpMod[k] || 0) * 0.92;
+      for (let k = 0; k < 8; k++) so.grp[k] = init ? tg[k] : so.grp[k] + (tg[k] - so.grp[k]) * GRPSTEP;
+      if (so.grpMod) for (let k = 0; k < 8; k++) so.grpMod[k] = (so.grpMod[k] || 0) * MODSTEP;
       // stability
       const ts = this.stabTarget(c, e, so.grp, cnt[c] ? unrestSum[c] / cnt[c] : 0);
-      so.stab = init ? Math.max(5, Math.min(95, (so.stab + ts) / 2)) : Math.max(0, Math.min(100, so.stab + (ts - so.stab) * 0.1));
+      so.stab = init ? Math.max(5, Math.min(95, (so.stab + ts) / 2)) : Math.max(0, Math.min(100, so.stab + (ts - so.stab) * STABSTEP));
       // war support
       const tw = 40 + (so.nation - 50) * 0.3 + I.war + (at ? 15 : 0) - G.cs[c].exh * 0.4 + (G.dip.cb.some(x => x.c === c) ? 15 : 0);
       so.warSup = Math.max(0, Math.min(100, so.warSup + (tw - so.warSup) * 0.08));
       so.nation = Math.max(0, Math.min(100, so.nation + ((fam === 'nat' ? 70 : 50) + G.dip.tension * 0.2 - 10 - so.nation) * 0.05));
       if (init) continue;
       // emergency powers wear off. Their price in legitimacy, 1 a month, is in Pol.monthlyPolitics
-      if (so.ohal > 0) { so.ohal--; if (G.dip) Pol.allAddRel(c, -1, k => G.pol[k] && G.pol[k].gov === 'dem'); }
+      if (so.ohal > 0) { so.ohal--; if (!so.ohal && c === G.player) this.ohalEnd(c); if (G.dip) Pol.allAddRel(c, -1, k => G.pol[k] && G.pol[k].gov === 'dem'); }
       if (so.mobil > 0) so.mobil--;
       { const cs = G.cs[c]; if (cs.owe) { cs.owe *= 0.95 ** (1 / 12); if (cs.owe < 1) cs.owe = 0; } }   // young people come of age
       // in peace, war weariness fades and old losses weigh less
@@ -153,9 +199,16 @@ const Soc = {
   },
   ohalPrice(c) { return 5 * (IDEO[Pol.fam(c)] || IDEO.cr).ohal * (harsh(c) ? 0.5 : 1); },   // in legitimacy, at once
   setOhal(c, on) {
-    const so = G.so[c];
+    const so = G.so[c], us = c === G.player && !!G.res, l = us && on ? ctrlHexes(c) : null, was = l && { st: this.unrestWhy(c, l), from: this.unrestNow(c), leg: G.pol[c].legit };
     if (on) { so.ohal = 6; G.pol[c].legit -= this.ohalPrice(c); logMsg(`${cname(c)} declares a state of emergency`, 'info'); }
-    else so.ohal = 0;
+    else { so.ohal = 0; if (us) this.ohalEnd(c); }
+    if (!was) return; const end = Econ.first(6), yes = this.ahead(c, l, end).unrest; so.ohal = 0; const no = this.ahead(c, l, end).unrest; so.ohal = 6;   // six months with it and without it
+    Slow.open('ohal', 'State of emergency', { sh: 'State of emergency', main: 'unrest', from: +was.from.toFixed(1), exp: yes, want: +(yes - no).toFixed(1), un: +was.from.toFixed(2), leg: Math.round(was.leg), price: Math.round(this.ohalPrice(c)), until: end, st: was.st, end: 'The emergency is over', go: ['society', 'Conscription'] });
+  },
+  ohalEnd(c) {
+    const x = G.res && Res.find('ohal'), l = ctrlHexes(c); if (!x) { logMsg('The state of emergency is over', 'info'); return; } const to = this.unrestNow(c), d = G.day - x.s, early = G.day < x.until - 3, time = d < 61 ? `${d} day${d === 1 ? '' : 's'}` : `${Math.round(d / 30.4)} months`; x.part = to - x.un;
+    if (d < 5) return Slow.close('ohal', { l: [], note: `It ended ${d ? `after ${time}` : 'on the day it began'}, before it could calm anything.${x.price ? ` Its price stays paid: ${x.price} legitimacy.` : ''}` });
+    Slow.close('ohal', { to, l: early ? [] : [{ k: 'legit', from: x.leg, to: G.pol[c].legit }], why: this.unrestWhyOf(c, l, x.st), less: early ? `it ended after ${time}` : this.calmed(c, l) ? 'calm land cannot get calmer' : '', last: `Without it unrest goes to about ${Math.round(this.unrestWay(c, l).target)}.` });
   },
   canChangeLaw(c, to) {
     const so = G.so[c];
@@ -191,9 +244,10 @@ const Soc = {
     const so = G.so[c]; if (so.mobil > 0) return 'Reserves are already mobilised';
     const n = this.reserves(c);
     if (n < 1) return 'No trained reserves';
-    so.mobil = 12; stab(c, -3); Timed.add('reserves', c, -0.03, 365);
+    so.mobil = 12; stab(c, -3); Tell.loss(c, 'reserves', -0.03, 365);
     for (let k = 0; k < n; k++) G.cs[c].queue.unshift({ t: 'infantry', left: 30, total: 30, r: 1 });   // r: trained men, they need no training place
     M.countries[c].res = Math.max(0, M.countries[c].res - n * MEN); (G.resUsed = G.resUsed || {})[c] = (G.resUsed[c] || 0) + n * MEN;
+    if (c === G.player) Slow.open('reserves', 'Reserves called up', { sh: 'The call-up', b: n, until: G.day + 365, go: ['economy', 'Overview'] });
     return null;
   },
   coup(c, foreign) {
@@ -243,7 +297,7 @@ const Soc = {
     if (c === G.player) UI.eventCard({ title: `Uprising in ${rn}`, text: `${name} have seized ${hexes.length} hexes after months of unrest. How do we respond?`,
       options: [
         { label: 'Offer autonomy and rights', effect: 'Unrest −40 across the region, and regional autonomy from now on: unrest target −15. Minorities +20, nationalists −15. Half the time the rebels accept peace.', fn: () => { for (const h of M.playable) if (M.region[h] === r) G.unrest[h] = Math.max(0, G.unrest[h] - 40); const has = Local.active(c, 'autonomy', r); if (!has) Local.add(c, 'autonomy', 'region', r); grp(c, 7, has ? 20 : 10); grp(c, 5, has ? -15 : -5); if (rnd() < 0.5) makePeace(c, i, 'white'); } },
-        { label: 'Crush the rebellion', effect: 'Fight it out. Democracies will criticise a harsh crackdown.', fn: () => { Pol.allAddRel(c, -5, k => G.pol[k] && G.pol[k].gov === 'dem'); } },
+        { label: 'Crush the rebellion', effect: `Fight it out. Until it is over their raids damage the land around them, up to ${RIOTMAX}% of its output. Relations with democracies −5.`, fn: () => { Pol.allAddRel(c, -5, k => G.pol[k] && G.pol[k].gov === 'dem'); } },
       ], hex: cap });
   },
   civilWar(c) {

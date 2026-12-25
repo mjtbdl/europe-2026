@@ -4,6 +4,7 @@
 'use strict';
 
 const STAGES = ['Calm', 'Protests', 'Strikes', 'Riots', 'Armed insurgency'];
+const RIOT = { 3: 1, 4: 2 }, RAID = 1, RIOTMAX = 20;   // damage a month in percent of the output of a hex: riots, insurgency, a brigade of rebels next to it; and the most it can reach
 function unrestStage(u) { return u >= 90 ? 4 : u >= 75 ? 3 : u >= 60 ? 2 : u >= 40 ? 1 : 0; }
 
 const Society2 = {
@@ -37,16 +38,16 @@ const Society2 = {
     const stageR = new Map();
     for (const h of M.playable) {
       const u = G.unrest[h]; const st = unrestStage(u); if (st < 3) continue;
-      G.hm[h] *= 0.997; if (G.integ[h] > 20) G.integ[h] -= 1;
+      Dmg.add(h, RIOT[st], RIOTMAX); if (G.integ[h] > 20) G.integ[h] -= 1;
       if (G.owner[h] === P) { const r = M.region[h]; stageR.set(r, Math.max(stageR.get(r) || 0, st)); }
     }
     G.stageSeen = G.stageSeen || {};
-    for (const [r, st] of stageR) if ((G.stageSeen[r] || 0) < st) { G.stageSeen[r] = st; UI.notify(`${STAGES[st]} in ${M.regions[r].n}`, 'bad', M.playable.find(h => M.region[h] === r)); }
-    for (const r in G.stageSeen) if (!stageR.has(+r)) delete G.stageSeen[r];
+    for (const [r, st] of stageR) if ((G.stageSeen[r] || 0) < st) { G.stageSeen[r] = st; UI.notify(`${STAGES[st]} in ${M.regions[r].n}. Output there −${RIOT[st]}% more each month, up to −${RIOTMAX}%, until it is calmer`, 'bad', M.playable.find(h => M.region[h] === r)); }
+    for (const r in G.stageSeen) if (!stageR.has(+r)) { delete G.stageSeen[r]; if (ownHexes(P).some(h => M.region[h] === +r && Dmg.at(h) > 0)) logMsg(`${M.regions[r].n} is calmer: the damage there heals by ${Dmg.HEAL} points a month`, 'good'); }
     for (const u of G.units) {
       const C = M.countries[u.c]; if (C.kind !== 'rebel' || u.sail) continue;
       const foe = C.parent; if (foe == null || !atWar(u.c, foe)) continue;
-      for (let q = 0; q < 6; q++) { const j = M.nb[u.h * 6 + q]; if (j < 0 || G.ctrl[j] !== foe) continue; G.hm[j] *= 0.996; for (const v of uAt(j)) if (v.c === foe) v.org = Math.max(typeOf(v).org * 0.05, v.org - typeOf(v).org * 0.04); }
+      for (let q = 0; q < 6; q++) { const j = M.nb[u.h * 6 + q]; if (j < 0 || G.ctrl[j] !== foe) continue; Dmg.add(j, RAID, RIOTMAX); for (const v of uAt(j)) if (v.c === foe) v.org = Math.max(typeOf(v).org * 0.05, v.org - typeOf(v).org * 0.04); }
     }
     // civil wars draw in outsiders
     for (const w of G.wars) {

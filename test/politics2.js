@@ -39,7 +39,7 @@ const NEWRAD = { right: ['National Renewal', 'Homeland Front', 'Sovereignty Part
 // bonus actions of each ruling family
 const FAMACT = {
   rally:   { f: 'nat', n: 'Patriotic rally', d: 'Stability +4, nationalists +8, war support +10; minorities −4.', cool: 240, fn(c, m) { stab(c, 4 * m); grp(c, 5, 8 * m); G.so[c].warSup = Math.min(100, G.so[c].warSup + 10); grp(c, 7, -4); } },
-  defence: { f: 'nat', n: 'Defence drive', d: 'Armed forces +8, military budget +0.2 points, brigades train 25% faster for six months.', cool: 365, fn(c, m) { grp(c, 0, 8 * m); G.ec[c].mil += 0.2; Boost.add(c, 'train', 180 * m); } },
+  defence: { f: 'nat', n: 'Defence drive', d: 'Armed forces +8, military budget +0.2 points, brigades train 25% faster for six months.', cool: 365, fn(c, m) { grp(c, 0, 8 * m); Tell.bud(c, 'mil', 0.2); Boost.add(c, 'train', 180 * m); } },
   deal:    { f: 'cr', n: 'Business deal', d: 'Business +8, output +0.4%; workers −2.', cool: 300, fn(c, m) { grp(c, 1, 8 * m); G.ec[c].prod *= 1 + 0.004 * m; grp(c, 2, -2); } },
   order:   { f: 'cr', n: 'Law and order', d: 'Unrest −8 everywhere now, fading within two months; religious conservatives +4; urban professionals −2.', cool: 300, fn(c, m) { for (const h of M.playable) if (G.owner[h] === c) G.unrest[h] = Math.max(0, G.unrest[h] - 8 * m); grp(c, 4, 4); grp(c, 6, -2); } },
   summit:  { f: 'lib', n: 'Trade summit', d: 'Relations +6 with every trade partner and +3 with neighbours; business +4.', cool: 300, fn(c, m) { for (const t of G.dip.trade) { const o = t[0] === c ? t[1] : t[1] === c ? t[0] : -1; if (o >= 0) Pol.addRel(c, o, Math.round(6 * m)); } for (const n of Pol.neighbours(c)) Pol.addRel(c, n, 3); grp(c, 1, 4); } },
@@ -48,12 +48,12 @@ const FAMACT = {
   works:   { f: 'cl', n: 'Public works', d: 'Costs 0.3% of GDP; output +0.5%, workers +5.', cool: 300, fn(c, m) { spend(c, 0.003); G.ec[c].prod *= 1 + 0.005 * m; grp(c, 2, 5); } },
   nation:  { f: 'left', n: 'Nationalise a sector', d: 'Debt −0.5% of GDP from state profits, workers +12; business −15, output −0.5%.', cool: 540, fn(c, m) { earn(c, 0.005 * m); grp(c, 2, 12 * m); grp(c, 1, -15); G.ec[c].prod *= 0.995; } },
   prices:  { f: 'left', n: 'Price controls', d: 'Inflation −2 points, workers +4; business −6, farmers −3.', cool: 365, fn(c, m) { G.ec[c].infl = Math.max(0, G.ec[c].infl - 2 * m); grp(c, 2, 4); grp(c, 1, -6); grp(c, 3, -3); } },
-  greenx:  { f: 'green', n: 'Green transition', d: 'Costs 0.3% of GDP; domestic energy +4% of demand for good, urban professionals +6; business −4.', cool: 540, fn(c, m) { spend(c, 0.003); G.ec[c].eBoost = (G.ec[c].eBoost || 0) + 0.04 * m; grp(c, 6, 6); grp(c, 1, -4); } },
+  greenx:  { f: 'green', n: 'Green transition', d: 'Costs 0.3% of GDP; domestic energy +4% of demand for good, urban professionals +6; business −4.', cool: 540, fn(c, m) { spend(c, 0.003); G.ec[c].eBoost = (G.ec[c].eBoost || 0) + 0.04 * m; Tell.say(c, [Tell.row('Own energy', '', `+${Math.round(4 * m)}% of our need`, 1)]); grp(c, 6, 6); grp(c, 1, -4); } },
   devo:    { f: 'reg', n: 'Devolution', d: 'Unrest −10 where minorities live, fading within two months; minorities +10; nationalists −6.', cool: 540, fn(c, m) { const nat = natCul(c); for (const h of M.playable) if (G.owner[h] === c && M.cul1[h] !== nat) G.unrest[h] = Math.max(0, G.unrest[h] - 10 * m); grp(c, 7, 10 * m); grp(c, 5, -6); } },
 };
 
 const Boost = {
-  add(c, k, days) { G.boost = G.boost || {}; const b = G.boost[c] = G.boost[c] || {}; b[k] = Math.max(b[k] || 0, G.day) + days; },
+  add(c, k, days) { G.boost = G.boost || {}; const b = G.boost[c] = G.boost[c] || {}; b[k] = Math.max(b[k] || 0, G.day) + days; Tell.say(c, [], [Tell.at(`until ${dateStr(Math.round(b[k]))}`, Tell.row(k === 'train' ? 'Training' : 'Research', '', k === 'train' ? '25% faster' : '20% faster', 1))]); },
 };
 
 const Parties = {
@@ -112,9 +112,9 @@ const Parties = {
           // radical parties grow in crises
           if (x.rad) { const cr = this.crisis(c); x.s += cr > 0.4 ? cr * 0.3 : -0.04; }
         }
-        // backing from abroad
-        for (const b of G.backing) if (b.t === c) { const x = p.parties.find(y => y.n === b.p); if (x) x.s += 1.1 * (1 + Pol.influence(b.c, c) / 100); }
         Pol.normalise(c);
+        // backing from abroad, as long as it is paid
+        for (const b of G.backing) if (b.t === c && b.until > G.day) { const x = p.parties.find(y => y.n === b.p), v = this.help(b.c, c); if (x) { this.lift(p, x, v); if (b.c === P) Res.give('back:' + c, v); } }
         if (!p.parties.some(x => x.rad) || rnd() < 0.002) this.maybeNewRadical(c);
       }
       // leader traits
@@ -133,8 +133,9 @@ const Parties = {
         for (const t of Pol.neighbours(c)) { if (t >= NC() || !G.pol[t] || G.pol[t].gov === 'aut' || Pol.fam(t) === f || G.backing.some(b => b.t === t)) continue; const x = G.pol[t].parties.find(y => y.f === f && !y.g && y.n !== 'Others'); if (x && Pol.rel(c, t) < 10) { this.back(c, t, x.n); break; } }
       }
     }
+    for (const b of G.backing) if (b.c === P && b.until <= G.day) this.backEnd(b);
     G.backing = G.backing.filter(b => b.until > G.day && G.pol[b.t] && G.ec[b.c]);
-    for (const b of G.backing) { G.ec[b.c].debt += G.ec[b.c].gdp * 0.0002; const x = G.pol[b.t].parties.find(y => y.n === b.p); if (x && !x.g) Pol.addRel(b.c, b.t, -1); }
+    for (const b of G.backing) { const v = G.ec[b.c].gdp * 0.0002, r = b.c === P && Res.find('back:' + b.t); G.ec[b.c].debt += v; if (r) r.paid = (r.paid || 0) + v; const x = G.pol[b.t].parties.find(y => y.n === b.p); if (x && !x.g) Pol.addRel(b.c, b.t, -1); }
     this.electionWarning();
   },
   crisis(c) {
@@ -154,18 +155,58 @@ const Parties = {
     logMsg(`A new ${side === 'right' ? 'far-right' : 'far-left'} party, ${name}, is founded in ${cname(c)}`, c === G.player ? 'bad' : 'info', M.countries[c].cap);
     if (c === G.player) UI.eventCard({ kind: 'politics', title: `A new party: ${name}`, hex: M.countries[c].cap, text: `Angry about the crisis, ${x.ln} has founded ${name}, a ${side === 'right' ? 'far-right' : 'far-left'} party. It starts at about 4% and grows while times stay hard.`, options: [{ label: 'Watch them', effect: 'They grow in crises and fade in good times.', fn: () => { } }] });
   },
+  // v points more for one party, the others give them. Adding v and sharing out again would bring less than the text says: 1 point only 0.6 for a party with 35%
+  lift(p, x, v) { const sum = p.parties.reduce((a, y) => a + y.s, 0) || 1, s = x.s * 100 / sum, to = Math.max(0.5, Math.min(95, s + v)), f = (100 - to) / Math.max(1e-6, 100 - s); for (const y of p.parties) y.s = y === x ? to : y.s * 100 / sum * f; },
+  help(c, t) { return 1.1 * (1 + Pol.influence(c, t) / 100); },   // points a month that our money brings a party there
+  // the report of a party that we fund abroad
+  backEnd(b) {
+    const x = Res.find('back:' + b.t), p = G.pol[b.t], y = p && p.parties.find(z => z.n === b.p); if (!x) { if (y) logMsg(`Our money for ${b.p} in ${cname(b.t)} has ended after six months: it stands at ${y.s.toFixed(1)}%`, 'info', M.countries[b.t].cap); return; } if (!y) return Slow.close(x.key, { note: 'The party does not exist any more.', bad: true });
+    Slow.close(x.key, { to: y.s, l: [{ k: 't', n: 'In government', from: !x.g === !y.g ? '' : x.g ? 'yes' : 'no', to: y.g ? 'yes' : 'no', g: y.g ? 1 : 0 }, { k: 't', n: 'Paid in all', from: '', to: money(x.paid || 0), g: 0 }], first: 'After six months.', why: () => 'their own politics' });
+  },
+  // our own campaign: one point a month for six months. The day of the start is seen here, the button only makes the entry
+  CAMP: 1,
+  watchCampaign(c) {
+    const p = G.pol[c], k = p && p.campaign, x = Res.find('camp'), y = k && p.parties[k.p]; if (x && (!y || y.n !== x.p)) { if (!k) this.campaignEnd(c, x); else Slow.drop('camp'); } if (!y || (x && y.n === x.p)) return;
+    Slow.open('camp', `Campaign for ${y.n}`, { sh: 'Our campaign', p: y.n, main: 'party', n: y.n, from: y.s, exp: Math.min(95, y.s + this.CAMP * k.left), until: Econ.first(k.left), st: { s: G.so[c].stab }, go: ['society', 'Parties'] });
+  },
+  campaignEnd(c, x) { const y = G.pol[c].parties.find(z => z.n === x.p); if (!y) return Slow.drop('camp'); const d = G.so[c].stab - x.st.s, last = G.pol[c].last; Slow.close('camp', { to: y.s, first: x.pre ? '' : 'After six months.', why: rest => (last && last.d > x.s ? 'the vote' : y.g && d * rest > 0 && Math.abs(d) >= 3 ? `${d > 0 ? 'more' : 'less'} stability` : 'the mood of the groups') }); },
   back(c, t, party) {
     if (G.backing.some(b => b.c === c && b.t === t)) return false;
     G.backing.push({ c, t, p: party, until: G.day + 180 });
-    const x = G.pol[t].parties.find(y => y.n === party); if (x && !x.g) Pol.addRel(c, t, -8);
+    const x = G.pol[t].parties.find(y => y.n === party); if (x && c === G.player) Slow.open('back:' + t, `Money for ${party}`, { sh: `${party}, ${cname(t)}`, main: 'party', n: party, from: x.s, exp: Math.min(95, x.s + 6 * this.help(c, t)), g: x.g, c: t, h: M.countries[t].cap, until: G.day + 180 });
+    if (x && !x.g) Pol.addRel(c, t, -8);
     if (c !== G.player && (t === G.player || Pol.neighbours(G.player).includes(t))) logMsg(`${cname(c)} openly funds ${party} in ${cname(t)}`, t === G.player ? 'bad' : 'info');
     if (t === G.player) UI.notify(`${cname(c)} openly funds ${party} in our country`, 'bad');
     return true;
+  },
+  // a caretaker government hands over on a day that is known from the start, without a new vote. The day and the parties are data: world.json, pol.hand
+  handover(c) {
+    const p = G.pol[c], H = p.hand; if (!H || G.day < H.d) return; delete p.hand;
+    const i = p.parties.findIndex(x => x.n === H.lead);
+    if (i < 0 || !G.ec[c] || p.last || p.gov === 'aut' || p.susp || this.lead(c).n !== H.from) return;   // a vote, a coup or a winner of a war was faster
+    const old = p.lead, acts = this.actsFor(c), l = p.parties[i];
+    p.parties.forEach(x => { x.g = H.gov.includes(x.n) ? 1 : 0; }); p.lead = i;
+    if (H.t) p.leader = { t: H.t, n: l.ln || makeName(c) };
+    logMsg(`${cname(c)}: the caretaker government hands over to ${l.n}`, 'info', M.countries[c].cap);
+    if (c !== G.player) return;
+    if (i !== old) Goals.partyGoalSwap();
+    this.govCard(c, acts, { title: `A new government: ${l.n}`, text: `The caretaker government has handed over. ${l.n} won the last election and governs now${this.majority(c) ? ' with a majority of its own' : ''}. There was no new vote.`, effect: i !== old ? 'The new government brings its own goal.' : 'The ministers change, the leading party stays.' });
+  },
+  handText(c) { const H = G.pol[c] && G.pol[c].hand; return H ? `Caretaker government: ${H.lead} takes over on ${dateStr(H.d)}` : ''; },
+  // the card of a new government: what it wants and what it can do. actsB: the bonus actions of the government before
+  govCard(c, actsB, o) {
+    const p = G.pol[c], l = this.lead(c), A = this.actsFor(c), gained = A.filter(k => !actsB.includes(k)), lost = actsB.filter(k => !A.includes(k)), names = x => x.map(k => FAMACT[k].n).join(', ');
+    UI.eventCard({ kind: 'politics', title: o.title, hex: M.countries[c].cap, text: o.text,
+      list: [['Agenda', this.agenda(l.f), this.majority(c) ? 'Majority: bonus actions are 50% stronger.' : ''],
+        ...(gained.length || lost.length ? [['Bonus actions', gained.length ? 'New: ' + names(gained) : '', lost.length ? 'Lost: ' + names(lost) : '']] : []),
+        ['Leader', `${p.leader.n}: ${this.traits(c).join(', ')}`, this.traits(c).map(t => TRAITS[t]).join(' ')]],
+      options: [{ label: 'Continue', effect: o.effect, fn: () => { } }] });
   },
   // every country votes on its date: a vote that is due is held today
   votes() {
     if (!G.pol) return;
     for (let c = 0; c < NC(); c++) {
+      if (G.pol[c]) this.handover(c);
       const p = G.pol[c]; if (!p || !G.ec[c] || !G.so[c] || p.gov === 'aut' || p.susp || p.next < 0 || G.day < p.next) continue;
       Pol.election(c, p.rigNext || (c !== G.player && p.gov === 'hyb' && rnd() < 0.3)); p.rigNext = false;
     }
@@ -182,13 +223,15 @@ const Parties = {
   },
 };
 
+const LETDOWN = 1.5;   // points that a party loses at the vote for each of its goals that the government missed
 /* ---------------------------------------------------------------- elections with consequences */
 (function () {
   const elect = Pol.election.bind(Pol);
   Pol.election = function (c, rigged) {
-    const p = G.pol[c]; const before = Parties.lead(c); const famB = Pol.fam(c); const actsB = Parties.actsFor(c);
+    const p = G.pol[c]; const before = Parties.lead(c); const actsB = Parties.actsFor(c);
+    const us = c === G.player ? Res.snap() : null, polls = new Map(p.parties.map(x => [x.n, x.s])), broken = p.letdown || 0, rels = G.backing.filter(b => b.t === c && b.c === G.player).map(b => Pol.rel(b.c, c));
     // a government that let down its voters pays for it
-    if (p.letdown && before) { before.s = Math.max(1, before.s - 1.5 * p.letdown); p.letdown = 0; Pol.normalise(c); }
+    if (p.letdown && before) { Parties.lift(p, before, -LETDOWN * p.letdown); p.letdown = 0; }
     this.quietElection = c === G.player;
     elect(c, rigged);
     this.quietElection = false;
@@ -197,24 +240,24 @@ const Parties = {
     // help from abroad that brought a party to power makes a friendly government. A party that governed before only says thank you.
     // (secret help: Pol.secretVote in politics.js)
     for (const b of G.backing) if (b.t === c) {
-      const us = b.c === G.player, r = p.last && p.last.res.find(x => x.n === b.p), v = r ? r.v + '%' : 'no votes', tell = (t, k) => { UI.notify(t, k, M.countries[c].cap); logMsg(t, k, M.countries[c].cap); };
+      const us = b.c === G.player, r = p.last && p.last.res.find(x => x.n === b.p), v = r ? r.v + '%' : 'no votes', tell = (t, k) => logMsg(t, k, M.countries[c].cap);
       if (after.n === b.p && changed) {
         G.client[c] = b.c; Pol.addRel(b.c, c, 25, 15); if (!us) logMsg(`${b.p}, backed by ${cname(b.c)}, now leads ${cname(c)}: a friendly government`, c === G.player ? 'good' : 'info');
         else tell(`${b.p} won in ${cname(c)} with ${v} and governs with our help. Their government is friendly to us now`, 'good');
       } else if (after.n === b.p) { Pol.addRel(b.c, c, 5); if (us) tell(`${b.p} stays in power in ${cname(c)} with ${v}. It governed before our help: relations +5, no friendly government`, 'info'); }
       else if (us) tell(`${b.p} got ${v} in ${cname(c)} and does not lead the government. Our help did not decide the vote`, 'info');
+      if (us && r) { const y = p.parties.find(z => z.n === b.p), won = after.n === b.p; Slow.put({ d: G.day, t: `Vote in ${cname(c)}`, main: 'party', l: [{ k: 'party', n: b.p, from: polls.get(b.p), to: r.v }, { k: 't', n: 'Friendly government', from: '', to: won && changed ? 'yes' : 'no', g: won && changed ? 1 : 0 }, { k: 'rel:' + c, from: rels[0], to: Pol.rel(b.c, c) }], note: won ? changed ? 'Our help brought it to power.' : 'It governed before our help, so it owes us less.' : y && y.g ? 'It is in the government, but does not lead it.' : 'It is not in the government.', c, h: M.countries[c].cap }, `Vote in ${cname(c)}`); }
     }
     if (changed && G.client[c] != null && !G.backing.some(b => b.t === c && b.c === G.client[c] && b.p === after.n) && !(G.puppet && G.puppet[c])) { const was = G.client[c]; delete G.client[c]; logMsg(`${cname(c)} is no longer a friendly government of ${cname(was)}`, 'info'); }
+    if (us) {
+      const now = Res.snap(), v = p.last && p.last.res.find(r => r.n === before.n), l = [{ k: 'party', n: before.n, from: polls.get(before.n), to: v ? v.v : 0, g: Math.sign((v ? v.v : 0) - polls.get(before.n)) }, { k: 'legit', from: us.legit, to: now.legit }, { k: 'stab', from: us.stab, to: now.stab }].filter((x, i) => !i || Res.shows(x));
+      Slow.put({ d: G.day, t: changed ? `Vote: ${after.n} takes over` : `Vote: ${after.n} stays`, main: 'party', l, note: [broken ? `${broken} missed goal${broken > 1 ? 's' : ''} of our party cost ${LETDOWN * broken} points.` : 'No promise of our party was broken.', rigged ? us.legit - now.legit > 20 ? 'The rigging came out.' : 'The rigging did not come out.' : ''].filter(Boolean).join(' '), bad: changed || undefined, go: ['society', 'Parties'] }, 'Our vote');
+    }
     if (c === G.player) {
-      const actsA = Parties.actsFor(c); const gained = actsA.filter(k => !actsB.includes(k)), lost = actsB.filter(k => !actsA.includes(k));
       const res = p.last ? p.last.res.slice(0, 4).map(r => `${r.n} ${r.v}%`).join(', ') : '';
       if (changed) Goals.partyGoalSwap();
-      UI.eventCard({ kind: 'politics', title: changed ? `A new government: ${after.n}` : `${after.n} stays in power`, hex: M.countries[c].cap,
-        text: `Results: ${res}. ${changed ? `${p.leader.n} takes over with a ${FAM[after.f]} government${Parties.majority(c) ? ' and a majority of its own' : ''}.` : `${p.leader.n} carries on${Parties.majority(c) ? ' with a majority of its own' : ''}.`}`,
-        list: [[`Agenda`, Parties.agenda(after.f), Parties.majority(c) ? 'Majority: bonus actions are 50% stronger.' : ''],
-          ...(gained.length || lost.length ? [[`Bonus actions`, gained.length ? 'New: ' + gained.map(k => FAMACT[k].n).join(', ') : '', lost.length ? 'Lost: ' + lost.map(k => FAMACT[k].n).join(', ') : '']] : []),
-          [`Leader`, `${p.leader.n}: ${Parties.traits(c).join(', ')}`, Parties.traits(c).map(t => TRAITS[t]).join(' ')]],
-        options: [{ label: 'Continue', effect: changed ? 'The new government brings its own goal.' : 'Policies continue.', fn: () => { } }] });
+      Parties.govCard(c, actsB, { title: changed ? `A new government: ${after.n}` : `${after.n} stays in power`, effect: changed ? 'The new government brings its own goal.' : 'Policies continue.',
+        text: `Results: ${res}. ${changed ? `${p.leader.n} takes over with a ${FAM[after.f]} government${Parties.majority(c) ? ' and a majority of its own' : ''}.` : `${p.leader.n} carries on${Parties.majority(c) ? ' with a majority of its own' : ''}.`}` });
     }
   };
   // clients and puppets stand with their patron
@@ -240,9 +283,13 @@ const Parties = {
     return can(c, kind, scope, area);
   };
   // reformers run cheaper programmes
-  if (Econ.startProg) { const sp = Econ.startProg.bind(Econ); Econ.startProg = function (c, ...a) { const p = sp(c, ...a); if (p && Parties.has(c, 'Reformer')) p.cost *= 0.9; return p; }; }
-  const mon = Pol.monthly.bind(Pol);
-  Pol.monthly = function () { mon(); };
+  { const plan = Econ.planProg.bind(Econ); Econ.planProg = function (c, ...a) { const p = plan(c, ...a); if (p && Parties.has(c, 'Reformer')) p.cost *= 0.9; return p; }; }
+  // our campaign, in the monthly round of politics
+  const pm = Pol.monthlyPolitics.bind(Pol);
+  Pol.monthlyPolitics = function (c) {
+    const p = G.pol[c], k = p && p.campaign; pm(c); if (!k || !G.pol[c]) return;
+    const x = p.parties[k.p]; if (x && k.left > 0) { Parties.lift(p, x, Parties.CAMP); if (c === G.player) Res.give('camp', Parties.CAMP); } p.campaign = --k.left > 0 ? k : null;
+  };
   onDay(21, () => { if (G.pol) Parties.monthly(); });
 })();
 

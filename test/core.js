@@ -182,7 +182,6 @@ function addUnit(c, t, h, o = {}) {
     sup: 10, out: 0, ord: null, path: null, prog: 0, army: o.army ?? 0, sail: null, land: 0 };
   G.units.push(u); indexUnit(u); return u;
 }
-function unitsAt(h) { return G.units.filter(u => u.h === h && !u.sail); }
 let unitIndex = null;   // hex -> [units], rebuilt each tick
 function rebuildIndex() {
   unitIndex = new Map();
@@ -505,7 +504,7 @@ function afterLoad() {
   // older saves: party leaders with names
   for (let c = 0; c < NC(); c++) {
     const p = G.pol && G.pol[c]; if (!p) continue; const real = PARTY_LEADERS[M.countries[c].w.a3] || {};
-    p.parties.forEach((x, i) => { if (x.n === 'Others' || x.ln) return; x.ln = i === p.lead && !/^Leader of /.test(p.leader.n) ? p.leader.n : (real[x.n] ?? makeName(c)); });
+    p.parties.forEach((x, i) => { if (x.n === 'Others' || x.ln) return; x.ln = real[x.n] ?? (i === p.lead && !/^Leader of /.test(p.leader.n) ? p.leader.n : makeName(c)); });
     if (/^Leader of /.test(p.leader.n)) p.leader.n = (p.parties[p.lead] || {}).ln || makeName(c);
   }
   updateSave();
@@ -554,8 +553,8 @@ const Save = {
   readOld() { try { const s = localStorage.getItem(OLD_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
   async save(opts = {}) {
     if (!G) return;
-    // a save asked for while another is still on its way runs right after it, so the newest state is never lost
-    if (this.busy) { this.again = opts; return; }
+    // a save asked for while another is still on its way runs right after it, so the newest state is never lost. Who asked waits for that one
+    if (this.busy) { if (!this.again || this.again.cloud === false) this.again = opts; return this.next || (this.next = new Promise(r => { this.nextDone = r; })); }
     this.busy = true;
     try {
       const data = await packString(serialize());
@@ -566,7 +565,7 @@ const Save = {
         try { await withTimeout(this.docRef().set(rec), 15000); this.lastCloud = rec.t; this.cloudState = 'ready'; }
         catch (e) { this.cloudState = navigator.onLine === false ? 'offline' : 'error'; }
       }
-    } finally { this.busy = false; UI.refreshSaveState(); if (this.again) { const o = this.again; this.again = null; this.save(o); } }
+    } finally { this.busy = false; UI.refreshSaveState(); if (this.again) { const o = this.again, f = this.nextDone; this.again = this.next = this.nextDone = null; this.save(o).then(f, f); } }
   },
   async clear() {
     try { localStorage.removeItem(SAVE_KEY); } catch (e) { }

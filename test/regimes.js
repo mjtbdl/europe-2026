@@ -16,7 +16,6 @@ const REGIMES = {
   theocracy: { n: 'Theocracy', gov: 'aut', d: 'Religious conservatives rule; urban professionals and other faiths are restless; friends among countries of the same faith.' },
 };
 const CROWNS = ['GBR', 'ESP', 'NLD', 'BEL', 'DNK', 'NOR', 'SWE', 'LUX', 'LIE', 'MCO', 'AND'];
-const AUTOCRACY = ['RUS', 'BLR', 'AZE', 'SOS', 'PMR'];
 // how much a restored monarchy appeals, 0..1: royal families, recent history, monarchist movements
 const MONARCHIST = { ROU: 0.35, BGR: 0.3, SRB: 0.35, MNE: 0.25, GRC: 0.12, GEO: 0.25, ITA: 0.06, FRA: 0.05, PRT: 0.08, AUT: 0.05, DEU: 0.03, RUS: 0.08, ALB: 0.12, HUN: 0.08, CZE: 0.03, POL: 0.03 };
 // main faith by country, for theocracies
@@ -24,6 +23,7 @@ const FAITH = { TUR: 'sunni', AZE: 'shia', ALB: 'sunni', KOS: 'sunni', BIH: 'sun
   RUS: 'orthodox', UKR: 'orthodox', BLR: 'orthodox', SRB: 'orthodox', MNE: 'orthodox', MKD: 'orthodox', BGR: 'orthodox', ROU: 'orthodox', MDA: 'orthodox', GRC: 'orthodox', CYP: 'orthodox', GEO: 'orthodox', ARM: 'apostolic',
   DEU: 'protestant', GBR: 'protestant', NLD: 'protestant', DNK: 'protestant', NOR: 'protestant', SWE: 'protestant', FIN: 'protestant', ISL: 'protestant', EST: 'protestant', LVA: 'protestant', CHE: 'protestant', CZE: 'secular' };
 
+const ARMS = { step: 0.01, max: 0.5 };   // equipment that a total war adds each month to what money buys, and the most of it
 const Regime = {
   ensure() {
     for (let c = 0; c < NC(); c++) {
@@ -120,11 +120,11 @@ const Regime = {
       }
       if ((r === 'onepartyR' || r === 'onepartyL') && p.fac) { p.fac.hard = Math.max(0, Math.min(100, p.fac.hard + (so.stab < 40 ? 1 : -0.5) + (enemiesOf(c).length ? 1 : 0) + (rnd() - 0.5) * 3)); }
       if (r === 'onepartyL') e.prod *= 1.0006;   // the plan: steady if unspectacular
-      // total war: conscription, an arms economy, and a slow drain on growth and stability
+      // total war: conscription, an arms economy, and a slow drain on growth and stability. What the arms economy gave wears off as slowly as it came
       if (so.total) {
-        G.cs[c].mp += M.countries[c].pop * 0.004; e.equip = Math.min(1.6, e.equip + 0.01); e.prod *= 0.997; stab(c, REGIMES[r].gov === 'aut' ? -0.2 : -0.5);
+        G.cs[c].mp += M.countries[c].pop * 0.004; e.arms = Math.min(ARMS.max, (e.arms || 0) + ARMS.step); e.equip = Math.min(Econ.equipMax(e), e.equip + ARMS.step); e.prod *= 0.997; stab(c, REGIMES[r].gov === 'aut' ? -0.2 : -0.5);
         if (!enemiesOf(c).length) { so.total = false; if (c === P) UI.notify('The war is over: total war ends', 'info'); }
-      }
+      } else if (e.arms) e.arms = Math.max(0, +(e.arms - ARMS.step).toFixed(4));
       // AI: transitions that arise from politics
       if (c !== P && !M.countries[c].dyn) this.aiDrift(c);
       // revolutions: mass anger against a regime without free elections
@@ -184,8 +184,9 @@ const REGACT = {
 OPX.regime = {
   label: o => `Constitutional change: ${REGIMES[o.to].n.toLowerCase()}`,
   run(o) {
-    if (rnd() < o.ch) { Regime.set(o.c, o.to, o.c === G.player ? 'our constitutional change passed' : 'a constitutional change'); return; }
-    stab(o.c, -8); G.pol[o.c].legit -= 10; Ops.setCool('regime:' + o.c, 365);
+    const us = o.c === G.player && Res.snap(), say = (t, bad) => us && Slow.put({ d: G.day, t, main: 't:regime', l: Res.diff(us, Res.snap()).filter(x => ['t:regime', 'stab', 'legit'].includes(x.k)), go: ['society', 'Regime'], note: `The chance was ${Math.round(o.ch * 100)}%.${bad ? ' You can try again in a year.' : ''}`, bad }, 'Constitution');
+    if (rnd() < o.ch) { Regime.set(o.c, o.to, us ? 'our constitutional change passed' : 'a constitutional change'); say('The constitution is changed'); return; }
+    stab(o.c, -8); G.pol[o.c].legit -= 10; Ops.setCool('regime:' + o.c, 365); say('The new constitution failed', true);
     if (o.c === G.player) UI.eventCard({ kind: 'bad', title: 'The constitutional change failed', text: `Parliament, the courts or the street blocked the change to a ${REGIMES[o.to].n.toLowerCase()}.`, options: [{ label: 'For now', effect: 'Stability −8, legitimacy −10. You can try again in a year.', fn: () => { } }] });
   },
 };

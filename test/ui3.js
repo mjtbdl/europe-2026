@@ -9,7 +9,7 @@
     let h = old();
     // insert parties with agendas after the government row
     const cut = h.indexOf('<h3>Stability');
-    let top = `<h3>Government</h3><div class="row"><div class="grow"><b>${esc(p.leader.t)}: ${esc(p.leader.n)}</b><small>${esc(typeof Regime !== 'undefined' ? Regime.name(P) : '')} · ${FAM[Pol.fam(P)]} government${Parties.majority(P) ? ' · majority of its own' : p.parties.filter(x => x.g).length > 1 ? ' · coalition' : ''} · legitimacy ${Math.round(p.legit)}${p.susp ? ' · elections suspended' : p.next >= 0 && p.gov !== 'aut' ? ' · next election ' + dateStr(p.next) : ''}</small><small>Leader: ${Parties.traits(P).map(t => `<b>${t}</b> (${esc(TRAITS[t])})`).join(' ')}</small></div></div>`;
+    let top = `<h3>Government</h3><div class="row"><div class="grow"><b>${esc(p.leader.t)}: ${esc(p.leader.n)}</b><small>${esc(typeof Regime !== 'undefined' ? Regime.name(P) : '')} · ${FAM[Pol.fam(P)]} government${Parties.majority(P) ? ' · majority of its own' : p.parties.filter(x => x.g).length > 1 ? ' · coalition' : ''} · legitimacy ${Math.round(p.legit)}${p.susp ? ' · elections suspended' : p.next >= 0 && p.gov !== 'aut' ? ' · next election ' + dateStr(p.next) : ''}</small>${Parties.handText(P) ? `<small>${esc(Parties.handText(P))}</small>` : ''}<small>Leader: ${Parties.traits(P).map(t => `<b>${t}</b> (${esc(TRAITS[t])})`).join(' ')}</small></div></div>`;
     const acts = Parties.actsFor(P);
     if (acts.length) { top += `<h3>Government actions${Parties.majority(P) ? ' · 50% stronger with a majority' : ''}</h3>`; for (const k of acts) { const ok = Parties.canAct(P, k); top += `<div class="row"><div class="grow"><b>${FAMACT[k].n}</b><small>${esc(FAMACT[k].d)}${ok.ok ? '' : ' · ' + esc(ok.why)}</small></div><button data-act="famact" data-k="${k}" ${ok.ok ? '' : no(ok.why)}>${ok.ok ? 'Do it' : 'Wait'}</button></div>`; } }
     if (typeof Regime !== 'undefined') top += Regime.panel(P);
@@ -29,7 +29,7 @@
   };
 })();
 Object.assign(ACT, {
-  famact(d) { const r = Parties.act(G.player, d.k); UI.notify(r.ok ? `${FAMACT[d.k].n}: done` : r.why, r.ok ? 'good' : 'info'); UI.render(); },
+  famact(d) { const r = Parties.act(G.player, d.k); if (!r.ok) UI.notify(r.why, 'info'); UI.render(); },
 });
 
 /* ---------------------------------------------------------------- regime panel */
@@ -38,7 +38,7 @@ Regime.panel = function (P) {
   for (const k of Regime.acts(P)) { const ok = Regime.canAct(P, k); h += `<div class="row"><div class="grow"><b>${REGACT[k].n}</b><small>${esc(REGACT[k].d)}${ok.ok ? '' : ' · ' + esc(ok.why)}</small></div><button data-act="regact" data-k="${k}" ${ok.ok ? '' : no(ok.why)}>${ok.ok ? 'Do it' : 'Wait'}</button></div>`; }
   const tw = so.total; const twNeed = REGIMES[r].gov === 'dem' ? 75 : REGIMES[r].gov === 'hyb' ? 55 : 30;
   const twNo = tw ? '' : !enemiesOf(P).length ? 'Only while at war' : so.warSup < twNeed ? `War support must be ${twNeed} or more (now ${Math.round(so.warSup)})` : '';
-  h += `<div class="row"><div class="grow"><b>Total war${tw ? ': in force' : ''}</b><small>Conscription up to 15–20%, an arms economy. Growth and stability drain each month. Needs war support of ${twNeed}${enemiesOf(P).length ? '' : ' and a war'}.</small>${twNo ? `<small class="bad">${esc(twNo)}</small>` : ''}</div><button data-act="totalwar" class="${tw ? 'pri' : 'warn'}" ${no(twNo)}>${tw ? 'End it' : 'Declare'}</button></div>`;
+  h += `<div class="row"><div class="grow"><b>Total war${tw ? ': in force' : ''}</b><small>Each month: men +0.4% of our people, equipment +1 point (up to +50). Growth and stability drain. Needs war support of ${twNeed}${enemiesOf(P).length ? '' : ' and a war'}.</small>${twNo ? `<small class="bad">${esc(twNo)}</small>` : ''}</div><button data-act="totalwar" class="${tw ? 'pri' : 'warn'}" ${no(twNo)}>${tw ? 'End it' : 'Declare'}</button></div>`;
   const op = Ops.find(o => o.k === 'regime' && o.c === P);
   if (op) h += `<div class="row"><div class="grow"><b>${esc(Ops.label(op))}</b><small>${Ops.left(op)} days left · chance ${pct(op.ch)}</small><div class="meter"><i style="width:${pct(Ops.frac(op))}"></i></div></div></div>`;
   else if (UI.showConst) { h += `<div class="muted" style="font-size:12px;margin:4px 0">A failed change costs stability and legitimacy. Chances depend on your interest groups.</div>`; for (const rt of Regime.routes(P)) h += `<div class="row"><div class="grow"><b>${esc(REGIMES[rt.to].n)}</b><small>${esc(rt.d)} Chance ${pct(rt.chance)}.</small></div><button data-act="constit" data-to="${rt.to}">Try</button></div>`; }
@@ -46,9 +46,9 @@ Regime.panel = function (P) {
   return h;
 };
 Object.assign(ACT, {
-  regact(d) { const r = Regime.act(G.player, d.k); UI.notify(r.ok ? `${REGACT[d.k].n}: done` : r.why, r.ok ? 'good' : 'info'); UI.render(); },
-  totalwar() { const on = !G.so[G.player].total; const r = Regime.totalWar(G.player, on); UI.notify(r.ok ? (on ? 'Total war: the whole country works for the front' : 'Total war ends') : r.why, r.ok ? 'good' : 'info'); UI.render(); },
-  constit(d) { if (!d.to) { UI.showConst = !UI.showConst; UI.render(); return; } const r = Regime.start(G.player, d.to); UI.showConst = false; UI.notify(r.ok ? `The change goes before parliament, courts and street: an answer in ${REGIMES[Regime.of(G.player)].gov === 'dem' ? 'four' : 'two'} months` : r.why, r.ok ? 'info' : 'bad'); UI.render(); },
+  regact(d) { const r = Regime.act(G.player, d.k); if (!r.ok) UI.notify(r.why, 'info'); UI.render(); },
+  totalwar() { const on = !G.so[G.player].total; const r = Regime.totalWar(G.player, on); if (!r.ok) UI.notify(r.why, 'info'); UI.render(); },
+  constit(d) { if (!d.to) { UI.showConst = !UI.showConst; UI.render(); return; } const r = Regime.start(G.player, d.to); UI.showConst = false; if (!r.ok) UI.notify(r.why, 'bad'); UI.render(); },
 });
 
 /* ---------------------------------------------------------------- extra sections in the country window */
@@ -99,14 +99,10 @@ const CountryExtra = {
   UI.p_economy = function () {
     const P = G.player, e = Econ2.ensure(P); const inp = e.inp || Econ2.inputs(P);
     let h = `<h3>Industry and jobs</h3><div class="row"><div class="grow"><b>Unemployment ${e.unemp.toFixed(1)}%</b><small>Recessions, sanctions and bankruptcy raise it; growth, programmes, the army and the war economy lower it. Above 8% workers and stability suffer and radical parties grow.</small></div></div>`;
-    for (const k of ['mil', 'cons', 'exp']) h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${LINES[k].n}</b> <span class="muted" id="ln_${k}_v">${Math.round(e.lines[k] * 100)}% of industry</span><small>${esc(LINES[k].d)} Inputs (${LINES[k].needs.join(', ')}): ${pct(inp[k])}${inp[k] < 0.75 ? ', short: own mines, trade deals and lifting sanctions help' : ''}.</small></div><input type="range" min="0.05" max="0.8" step="0.05" value="${e.lines[k]}" style="width:100%;accent-color:var(--acc)" data-line="${k}"></div>`;
+    for (const k of ['mil', 'cons', 'exp']) h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${LINES[k].n}</b> <span class="sv" id="ln_${k}_v">${Slide.txt('ln_' + k, Math.round(e.lines[k] * 100))}</span><small>${esc(LINES[k].d)} Inputs (${LINES[k].needs.join(', ')}): ${pct(inp[k])}${inp[k] < 0.75 ? ', short: own mines, trade deals and lifting sanctions help' : ''}.</small></div>${Slide.html('ln_' + k, Math.round(e.lines[k] * 100), 5, 80, 1, `data-slider="${k}" data-line="${k}"`)}</div>`;
     const o = old(); const i = o.indexOf('<h3>Budget</h3>');
     return i >= 0 ? o.slice(0, i) + h + o.slice(i) : o + h;
   };
-  document.addEventListener('change', ev => {
-    const el = ev.target; if (!el.dataset || !el.dataset.line || !G) return;
-    Econ2.setLine(G.player, el.dataset.line, +el.value); UI.render();
-  });
 })();
 
 /* ---------------------------------------------------------------- journal: where each goal comes from */

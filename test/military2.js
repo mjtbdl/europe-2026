@@ -88,7 +88,9 @@ const PEACE = {
     }
     if (kind === 'puppet' || kind === 'regime') {
       const winner = (wsFor(findWar(a, b), a) || 0) >= 0 ? a : b, loser = winner === a ? b : a;
-      peace(a, b, 'white');
+      // the line before the war comes back: the winner keeps what it held before the first day, and nothing more
+      for (const [h, o] of peaceMap(winner, loser, kind)) G.ctrl[h] = o;
+      peace(a, b, 'keep');
       if (kind === 'puppet') installPuppet(winner, loser); else imposeRegime(winner, loser);
       return;
     }
@@ -107,16 +109,19 @@ function installPuppet(c, t) {
   G.client = G.client || {}; G.client[t] = c; G.puppet = G.puppet || {}; G.puppet[t] = { by: c, until: G.day + 3650 };
   Pol.setBase(c, t, 60); G.pol[t].legit = Math.min(G.pol[t].legit, 35); stab(t, -10);
   demRel(c, -6); World2.addGrudge(t, c, 30);
-  logMsg(`${cname(c)} installs a friendly government in ${cname(t)}`, c === G.player || t === G.player ? 'bad' : 'info', M.countries[t].cap);
+  News.tell('coup', [c, t], `${cname(c)} installs a friendly government in ${cname(t)}. Reason: it won the war`, M.countries[t].cap, { k: t === G.player ? 'bad' : c === G.player ? 'good' : 'info', quiet: c === G.player });
 }
 function imposeRegime(c, t) {
   const r = Regime.of(c); const to = REGIMES[r].gov === 'dem' ? 'democracy' : r === 'theocracy' ? 'theocracy' : r === 'onepartyL' ? 'onepartyL' : 'hybrid';
   Regime.set(t, to, `imposed by ${cname(c)} after the war`); Pol.addRel(c, t, 10); World2.addGrudge(t, c, 20);
 }
-// who owns each hex after a peace of this kind (only hexes that are occupied now or change hands)
+// the hexes of y that x held before their war began
+function heldBefore(x, y) { const w = findWar(x, y); return !w ? [] : (w.start < 0 ? M.playable.filter(h => M.controller0[h] === x) : w.held || []).filter(h => G.owner[h] === y && G.ctrl[h] === x); }
+// who owns each hex after a peace of this kind (only hexes that are occupied now or change hands). With a new government a is the winner
 function peaceMap(a, b, kind) {
   const out = new Map();
   for (const i of M.playable) { const o = G.owner[i], c = G.ctrl[i]; if ((o === a && c === b) || (o === b && c === a)) out.set(i, kind === 'keep' ? c : o); }
+  if (kind === 'puppet' || kind === 'regime') for (const h of heldBefore(a, b)) out.set(h, a);
   if (kind === 'districts') for (const [x, y] of [[a, b], [b, a]]) {
     const by = new Map();
     for (const h of M.playable) if (G.owner[h] === y) { const d = M.district[h]; let o = by.get(d); if (!o) by.set(d, o = { n: 0, held: 0 }); o.n++; if (G.ctrl[h] === x) o.held++; }
@@ -208,7 +213,7 @@ function peaceChoose(c, k, capitulated) {
 function peaceTermsDialog(c, capitulated) {
   const P = G.player, w = findWar(P, c); if (!w) return;
   const keys = ['keep', 'districts', 'puppet', 'regime', 'white'];
-  const maps = {}; for (const k of keys) maps[k] = k === 'keep' || k === 'districts' ? peaceMap(P, c, k) : peaceMap(P, c, 'white');
+  const maps = {}; for (const k of keys) maps[k] = peaceMap(P, c, k);
   const area = peaceArea(P, c, [maps.keep, maps.districts]);
   UI.dialog(`<h2>${capitulated ? `${esc(cname(c))} capitulates` : `Peace with ${esc(cname(c))}`}</h2><p class="muted" style="font-size:13px">War score ${Math.round(wsFor(w, P) || 0)}. Their will to fight ${Math.round(Will.of(c))}. You hold ${pct(occupiedShareOf(w, c) || 0)} of their land.${capitulated ? ' They will accept any terms.' : ''} Each small map shows the borders after that peace; tap it to see it on the big map.</p>` +
     keys.map(k => { const r = capitulated ? { ok: true } : peaceAcceptance(P, c, k); const s = peaceSummary(P, maps[k]);

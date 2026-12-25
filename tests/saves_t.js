@@ -1,15 +1,16 @@
-// The three old saves (tests/saves, made with the game before release 1) load in this version and go on.
+// The four old saves (tests/saves, made with the game before release 1) load in this version and go on.
 // node tests/saves_t.js [FOLDER] [days]   On the day of loading nothing on the screen may jump.
+// SAVES=FOLDER: other saves, made by a test version with make_saves.js. There is no baseline for them.
 const fs = require('fs'), path = require('path'); const { boot, seen, badNumbers } = require('./lib.js');
 const dir = process.argv[2] || process.env.GAME_DIR || path.resolve(__dirname, '..'), days = +process.argv[3] || 60;
-const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t), base = path.join(__dirname, 'baseline', 'saves.json');
+const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t), base = path.join(__dirname, 'baseline', 'saves.json'), dirS = process.env.SAVES || path.join(__dirname, 'saves');
 // what the player reads on the screen
 const look = P => { const e = G.ec[P], so = G.so[P]; return { gdp: e.gdp, debt: e.debt, growth: e.growth || 0, budget: (e.last || {}).balance || 0, infl: e.infl, stab: so.stab, legit: G.pol[P].legit, warSup: so.warSup, men: G.cs[P].mp, brigades: G.units.filter(u => u.c === P).length, groups: so.grp.slice(), hexes: M.playable.filter(h => G.ctrl[h] === P).length }; };
 (async () => {
   const store = {}; await boot(dir); global.localStorage = { getItem: k => store[k] ?? null, setItem(k, v) { store[k] = v; }, removeItem(k) { delete store[k]; } };
-  const write = process.argv[4] === 'write', old = !write && fs.existsSync(base) ? JSON.parse(fs.readFileSync(base, 'utf8')) : {}, now = {};
-  for (const f of fs.readdirSync(path.join(__dirname, 'saves')).filter(f => f.endsWith('.json')).sort()) {
-    const name = f.replace('.json', ''), rec = JSON.parse(fs.readFileSync(path.join(__dirname, 'saves', f), 'utf8')); console.log(`-- ${name}, day ${rec.day}: ${rec.what}`);
+  const write = process.argv[4] === 'write', old = !write && !process.env.SAVES && fs.existsSync(base) ? JSON.parse(fs.readFileSync(base, 'utf8')) : {}, now = {};
+  for (const f of fs.readdirSync(dirS).filter(f => f.endsWith('.json')).sort()) {
+    const name = f.replace('.json', ''), rec = JSON.parse(fs.readFileSync(path.join(dirS, f), 'utf8')); console.log(`-- ${name}, day ${rec.day}: ${rec.what}`);
     for (const k in store) delete store[k]; store[SAVE_KEY] = JSON.stringify(rec); if (Save.keepOld) Save.from = rec; const err0 = seen.errors.length + seen.cardErrors.length;
     const raw = await unpackString(rec.data); G = deserialize(raw); const P = G.player, a = look(P), rel = G.dip.rel.slice(), others = G.ec.map(e => e && e.gdp);
     // relations as the screen shows them
