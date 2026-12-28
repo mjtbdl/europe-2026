@@ -62,12 +62,19 @@ async def play(p):
             if await E("document.getElementById('modal').classList.contains('show')&&!!document.querySelector('#mbox #yes')"): await press('#mbox #yes',600)   # an emergency, a call-up, brigades out of another army ask first
             return await result(label or name+data,shotname=shotname)
 
+    async def choose(text):   # a button of the open window, by the start of its text
+        n=await E("t=>{const b=[...document.querySelectorAll('#mbox button')].find(b=>b.innerText.trim().startsWith(t)); if(!b)return 0; b.id='chosen'; b.scrollIntoView({block:'center'}); return 1}",text); await W(150)
+        if not n: ok(False,f'no button "{text}" in the window'); return
+        await press('#chosen')
+    async def order(name,text,shotname=None):   # what an army does since 3.3: its button on the page, then the choice in the window
+        await E("if(UI.tab!=='military'){UI.closeDialog();UI.close();UI.open('military')}"); await W(420); await E("Slip.clear();document.getElementById('toasts').innerHTML=''")
+        if await press(f'#pbody [data-act={name}]'): await choose(text); return await result(f'{name}: {text}',shotname=shotname)
     if want('actions'):
         await new('TUR',40); await E("G.pol[G.player].legit=60; G.so[G.player].warSup=80; G.dip.tension=30")
         await act('train','[data-t=infantry]','military','train'); await act('train','[data-t=artillery]'); await act('untrain')
         h=await E("(()=>{const h=M.playable.find(h=>G.ctrl[h]===G.player&&!canTrainAt(G.player,h)&&h!==M.countries[G.player].cap&&M.placeAt.get(h)); setTrain(h); return h})()"); await W(100); await result('train here (hex card)',shotname='rally'); await act('trainCap',tab='military')
         await E("UI.close(); R.sel=new Set(G.units.filter(u=>u.c===G.player).slice(0,5).map(u=>u.id)); showSel(); UI.open('military')"); await W(200); await act('armyNew','','military','army')
-        await E("declareWar(G.player,cidx('GRC')); UI.render()"); await W(200); await act('armyFront','','military','front'); await act('armyStop'); await act('armyDel')
+        await E("declareWar(G.player,cidx('GRC')); UI.render()"); await W(200); await order('armyOrders','Hold the front','front'); await order('armyOrders','No orders'); await order('armyMore','Disband the army')
         await act('print','','economy','print'); await act('print'); await act('merc',shotname='merc')
         await act('plan','[data-k=welfare]',shotname='plan'); await E("tickDay()"); await act('plan','[data-k=welfare]',label='plan drop')
         await act('tech','[data-id=inf1]',shotname='tech'); await act('autores')
@@ -123,7 +130,7 @@ async def play(p):
     if want('orders'):
         await new('TUR',40); await E("(()=>{window.__tick=window.__tick||AI.tick;AI.tick=()=>{}; const us=G.units.filter(u=>u.c===G.player&&!u.sail).slice(0,4); const h=us[0].h; for(const u of us){u.h=h;u.army=0;u.path=null;u.ord=null} rebuildIndex(); R.sel=new Set(us.map(u=>u.id)); showSel(); window.__h=h})()"); await W(200)
         await E("(()=>{const P=G.player; const t=M.playable.filter(h=>G.ctrl[h]===P&&hexDist(h,__h)===6)[0]; orderTo(t,false)})()"); await W(150); await result('move',False,'o_move'); await press('#card [data-c=hold]'); await result('hold',False,'o_hold')
-        await E("(()=>{const P=G.player,k=cidx('GRC'); if(!atWar(P,k))declareWar(P,k); const f=M.playable.find(h=>G.ctrl[h]===k&&[0,1,2,3,4,5].some(q=>G.ctrl[M.nb[h*6+q]]===P)); const at=[0,1,2,3,4,5].map(q=>M.nb[f*6+q]).find(j=>G.ctrl[j]===P); if(!uAt(f).length)addUnit(k,'infantry',f,{}); for(const u of selUnits())u.h=at; rebuildIndex(); orderTo(f,false)})()"); await W(150); await result('attack',False,'o_attack')
+        await E("(()=>{const P=G.player,k=cidx('GRC'); if(!atWar(P,k))declareWar(P,k); const f=M.playable.find(h=>G.ctrl[h]===k&&[0,1,2,3,4,5].some(q=>G.ctrl[M.nb[h*6+q]]===P)); const at=[0,1,2,3,4,5].map(q=>M.nb[f*6+q]).find(j=>G.ctrl[j]===P); if(!uAt(f).length)addUnit(k,'infantry',f,{}); for(const u of selUnits())u.h=at; rebuildIndex(); orderTo(f,false)})()"); await W(600); await choose('Attack'); await result('attack',False,'o_attack')
         await E("(()=>{Act.run(armySpec(G.armies[0]||(ACT.armyNew(),G.armies[0])),()=>{const a=G.armies[0],k=cidx('GRC');a.mode='offensive';a.enemy=k;a.target=M.countries[k].cap;a.last=-99})})()"); await W(150); await result('offensive',True,'o_offensive')
         await E("(()=>{const P=G.player,p=M.playable.filter(h=>G.ctrl[h]===P&&(M.flags[h]&2)); const us=G.units.filter(u=>u.c===P&&!u.sail).slice(0,3); for(const u of us){u.h=p[0];u.army=0;u.path=null;u.ord=null} rebuildIndex(); const t=p.find(h=>h!==p[0]&&Sea.plan(us,h).go.length); R.sel=new Set(us.map(u=>u.id)); sailTo(us,t)})()"); await W(500); await press('#mbox #yes',400); await result('sail',True,'o_sail')
 

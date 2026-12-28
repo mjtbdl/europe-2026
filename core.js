@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '3.2';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '3.3';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -126,7 +126,8 @@ function resetDynamic() {
   M.flags.set(M.flags0);
   // nothing from the game played before may leak into this one
   Day.drop(); Cities.plain();
-  AI.lastAssign = {}; battles = new Map(); supplyAge.clear(); supplyCache = new Map(); unitIndex = null; hexListsDirty();
+  AI.lastAssign = {}; battles = new Map(); supplyAge.clear(); supplyCache = new Map(); supplyBuf.clear(); unitIndex = null; hexListsDirty();
+  Pass.guests = new Set(); Pass._abroad = Pass._c = null; Causes._a = null;   // brigades abroad and the count of armies belong to one game
 }
 // seed: the number of the game. The same number gives the same game; without one it is drawn here, the only chance outside rnd()
 function newGame(playerA3, diff, seed) {
@@ -166,6 +167,7 @@ function newGame(playerA3, diff, seed) {
   // the first budget is worked out now, so the Economy page is right before the first month ends
   { const keep = JSON.stringify(G.ec), seed = G.seed, price = G.world.ePrice; Econ.monthly(); const L = G.ec.map(e => e && { last: e.last, growth: e.growth, rating: e.rating, rpRate: e.rpRate, merc: e.merc }); G.ec = JSON.parse(keep); G.seed = seed; G.world.ePrice = price; L.forEach((x, c) => { if (x) Object.assign(G.ec[c], x); }); }
   if (typeof World2 !== 'undefined') { if (!G.aim) G.aim = { k: null, topDays: 0 }; World2.ranking(); G.aim.topDays = 0; }
+  Army.start();
   logMsg('The game begins. Russia and Ukraine are at war; the rest of Europe is at peace, for now.', 'info');
   return G;
 }
@@ -352,6 +354,8 @@ function pocketStores(c, open, ownPort) {
   return dry;
 }
 function supplyHosts(c) { return typeof Pass !== 'undefined' && G.dip && Pass.abroad(c) ? Pass.roads(c) : NOHOSTS; }
+// a hex where our brigades came ashore, G.beach: { hex: country }. Ships bring supply over it, for a short way inland, as long as we have a port of our own
+function beaches(c) { const l = []; for (const h in G.beach || {}) if (G.beach[h] === c && G.ctrl[h] === c) l.push(+h); return l; }
 function hasPort(c) { return ctrlHexes(c).some(h => (M.flags[h] & 2) && G.owner[h] === c && G.ctrl[h] === c); }
 function computeSupply(c) {
   const N = M.N; let dist = supplyBuf.get(c); if (!dist || dist.length !== N) { dist = new Uint8Array(N); supplyBuf.set(c, dist); } dist.fill(255);
@@ -365,6 +369,7 @@ function computeSupply(c) {
     if (G.ctrl[i] !== c || !(isHub(c, i) ? !dry || !dry.has(i) : (M.flags[i] & 2) && (G.owner[i] === c || ownPort))) continue;
     if (G.owner[i] === c || G.integ[i] > 30) { dist[i] = 0; put(0, i); }
   }
+  if (ownPort) for (const h of beaches(c)) { const d = Math.max(0, supplyRange(c) - SEAV.beach.supply); if (d < dist[h]) { dist[h] = d; put(d, h); } }
   const nb = M.nb, ctrl = G.ctrl, owner = G.owner, integ = G.integ, ter = M.terrain;
   const spread = from => { for (let d = from; d < buckets.length; d++) { const B = buckets[d]; if (B) for (let q = 0; q < B.length; q++) {
     const cur = B[q]; if (d > dist[cur]) continue;
@@ -450,7 +455,7 @@ const steps = l => l.map((h, i) => i ? h - l[i - 1] : h), unsteps = l => { let s
 function serialize() {
   const o = Object.assign({}, G);
   o.units = G.units.map(u => [u.id, u.c, TYPE_KEYS.indexOf(u.t), u.h, Math.round(u.men), +u.org.toFixed(2), +u.exp.toFixed(3), +u.ent.toFixed(3),
-    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null, u.back ?? null]);
+    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null, u.back ?? null, u.res || 0]);
   o.bat = [...battles];
   o.tk = {}; for (const h in G.tk) if (G.day - G.tk[h] < ROADS[1]) o.tk[h] = G.tk[h];   // land whose roads are whole again needs no day
   o.ec = G.ec.map(e => e && e.progs && e.progs.length ? Object.assign({}, e, { progs: e.progs.map(p => p.hexes ? Object.assign({}, p, { hexes: undefined, hx: steps(p.hexes) }) : p) }) : e);
@@ -467,7 +472,7 @@ function deserialize(s) {
   if (o.pk) { const un = a => { const out = new Float32Array(M.N); for (let k = 0; k < M.playable.length; k++) out[M.playable[k]] = a[k]; return out; }; if (o.hm) o.hm = un(o.hm); if (o.pop) o.pop = un(o.pop); delete o.pk; }
   for (const e of o.ec || []) for (const p of (e && e.progs) || []) if (p.hx) { p.hexes = unsteps(p.hx); delete p.hx; }
   o.units = o.units.map(a => ({ id: a[0], c: a[1], t: TYPE_KEYS[a[2]], h: a[3], men: a[4], org: a[5], exp: a[6], ent: a[7], sup: a[8], out: a[9],
-    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined, back: a[23] ?? null }));
+    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined, back: a[23] ?? null, res: a[24] || 0 }));
   return o;
 }
 // One-time changes to saves from older versions. Each is a step with a name, written in the file it belongs to:

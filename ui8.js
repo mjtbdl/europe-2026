@@ -1,0 +1,113 @@
+/* Europe 2026: screens of version 3.3. The chance to win before an attack, what enemy brigades are, armies and their orders, attacks over the sea,
+   plans with allies, and brigades that go home. The rules are in battle.js, armies.js and landing.js */
+'use strict';
+
+const placeOf = h => nearPlaceName(h).replace(/^near /, '');
+const Fight = {
+  tone: p => (p >= 0.6 ? 'good' : p < 0.4 ? 'bad' : ''),
+  // the forecast in a window: chance, days, losses, reasons
+  html(f, t, us = true) {
+    const men = n => menOf(Math.round(n)); return `<p><b class="${this.tone(us ? f.p : 1 - f.p)}">Chance to win: ${Battle.text(us ? f.p : 1 - f.p)}</b></p><div class="meter"><i style="width:${pct(us ? f.p : 1 - f.p)}"></i></div>
+      <p class="muted">About ${daysTxt(f.days)}. We lose about ${men(us ? f.casA : f.casD)} men, they lose about ${men(us ? f.casD : f.casA)}.</p>${WhyUI.list(Battle.why(f, t, us).slice(0, 8))}<p class="muted">Above zero speaks for ${us ? 'the attack' : 'them'}. Luck decides the rest.</p>`;
+  },
+  defs: t => uAt(t).filter(x => fights(G.player, x.c)),
+  // the question before an attack. go: what "Attack" does. more: a line about armies that lose brigades
+  ask(att, t, go, more = '') {
+    const f = Battle.forecast(att, t, this.defs(t), { blind: !seesHex(t) }), n = att.length; R.path = null; UI.autoPause('event');
+    TableUI.ask(`Attack ${esc(atPlace(t))}?`, `<p>${n} brigade${n === 1 ? '' : 's'} of ours against ${this.defs(t).length}.${more ? ' ' + esc(more) : ''}</p>${this.html(f, t)}`, [['Attack', '', go, f.p >= 0.5 ? 'pri' : ''], ['Not now', '', null, f.p >= 0.5 ? '' : 'pri']]);
+  },
+  // the button on the card of an enemy hex: everybody who stands next to it
+  now(t) {
+    const P = G.player, att = Battle.near(P, t).slice().sort((a, b) => attackPower(b, t) - attackPower(a, t)).slice(0, Math.round(BATTLE.width * STEP)); if (!att.length || !this.defs(t).length) return;
+    this.ask(att, t, () => { R.sel = new Set(att.map(u => u.id)); orderTo(t, false, true); R.sel.clear(); dirtyMap = true; showHex(t); });
+  },
+  // what the brigades of one country in a hex are: a line for each kind
+  brigades(l) {
+    const by = {}; for (const u of l) (by[u.t] = by[u.t] || []).push(u); const avg = (us, g) => us.reduce((s, u) => s + g(u), 0) / us.length;
+    return Object.entries(by).map(([t, us]) => { const dug = avg(us, u => u.ent), out = us.filter(u => u.out).length; return `<br><small class="muted">${us.length} ${TYPES[t].n.toLowerCase()}: men ${pct(avg(us, u => u.men / fullMen(u)))}, organisation ${pct(avg(us, u => Math.max(0, u.org) / TYPES[u.t].org))}${dug >= 0.05 ? `, dug in ${pct(dug)}` : ''}${out ? `, <span class="bad">${out === us.length ? '' : out + ' '}without supply</span>` : ''}</small>`; }).join('');
+  },
+  // a battle that runs, on the card of its hex
+  running(t, b) { const P = G.player, f = Battle.now(t); if (!f) return ''; const us = b.ac === P || friendly(P, b.ac), def = !us && (b.dc === P || friendly(P, b.dc)), p = def ? 1 - f.p : f.p; return `${us || def ? 'our chance to win' : `chance of ${esc(cname(b.ac))} to win`}: <b class="${us || def ? this.tone(p) : ''}">${Battle.text(p)}</b>, about ${daysTxt(f.days)} more`; },
+  // the buttons on the card of a hex
+  buttons(h) {
+    const P = G.player, k = G.ctrl[h], b = [], hostile = fights(P, k); if (!enemiesOf(P).length) return '';
+    if (hostile && seesHex(h)) { const d = this.defs(h), att = d.length ? Battle.near(P, h) : []; if (att.length) b.push(`<button data-c="fight">Attack (chance: ${Battle.pct(Battle.forecast(att, h, d).p)})</button>`); }
+    if (hostile ? Plans.friends(k).length : (k === P || friendly(P, k)) && nearFoe(P, h) && enemiesOf(P).some(e => Plans.friends(e).length)) b.push(`<button data-c="allies">${hostile ? 'Ask an ally to attack here' : 'Ask an ally to hold this'}</button>`);
+    return b.length ? `<div class="btns" style="margin-top:8px">${b.join('')}</div>` : '';
+  },
+};
+
+/* ---------------------------------------------------------------- plans with allies */
+const PlanUI = {
+  ask(h) {
+    const P = G.player, how = fights(P, G.ctrl[h]) ? 'attack' : 'hold', l = [...new Set((how === 'attack' ? [G.ctrl[h]] : enemiesOf(P)).flatMap(e => Plans.friends(e)))].map(k => { const no = Plans.no(k, h, how), L = no ? [] : Plans.why(k, h, how); return { k, no, L, s: Causes.sum(L) }; }).sort((a, b) => !!a.no - !!b.no || b.s - a.s);
+    TableUI.ask(`Who should ${how} ${how === 'attack' ? esc(atPlace(h)) : esc(placeOf(h))}?`, '', [...l.slice(0, 6).map(x => [`${flag(x.k)} ${esc(cname(x.k))}`, `${x.s > 0 ? 'Would agree' : 'Would refuse'}. ${esc(x.L.length ? (x.s > 0 ? best1(x.L) : worst(x.L)) : '')}`, () => this.one(x.k, h, how), '', x.no]), ['Close', '']]);
+  },
+  one(k, h, how) {
+    const L = Plans.why(k, h, how), s = Causes.sum(L), N = cname(k); TableUI.ask(`${flag(k)}${esc(N)}: ${how} ${esc(how === 'attack' ? atPlace(h) : placeOf(h))}`, `<p>About ${pct(ARMYV.plan.team)} of its brigades would go there for ${ARMYV.plan.days} days. We would owe it a favour of ${ARMYV.plan.favour}.</p>${TableUI.verdict(k, s)}${WhyUI.list(L)}`,
+      [['Ask for it', '', () => { const r = Plans.ask(k, h, how); UI.notify(r.ok ? `${N} agrees. Its brigades set out for ${placeOf(h)}` : `${N} refuses: ${lowFirst(worst(r.L))}`, r.ok ? 'good' : 'bad', h); dirtyMap = true; R.ovDirty = true; }, 'pri'], ['Not now', '']]);
+  },
+  html() { const l = Plans.list().filter(p => p.a === G.player); return l.length ? `<h3>Plans with allies</h3>${l.map(p => `<div class="row">${flag(p.k)}<div class="grow"><b>${esc(cname(p.k))}</b><small>${esc(Plans.text(p))}</small></div><button data-act="goHex" data-h="${p.h}">Show</button><button data-act="planEnd" data-k="${p.k}">End</button></div>`).join('')}` : ''; },
+  // from where the arrow of a plan starts: the middle of the brigades that go there. Counted once a day
+  from(p) { if (p._d !== G.day) { const l = Plans.team(p.k, p.h).slice(0, 6).map(x => x[0]); Object.defineProperty(p, '_d', { value: G.day, writable: true, configurable: true }); Object.defineProperty(p, '_f', { value: l.length ? [l.reduce((s, u) => s + hx(u.h), 0) / l.length, l.reduce((s, u) => s + hy(u.h), 0) / l.length] : null, writable: true, configurable: true }); } return p._f; },
+};
+
+/* ---------------------------------------------------------------- armies */
+const ArmyUI = {
+  mode(a) {
+    if (a.mode === 'offensive') { const x = a.sea && Landing.list().find(y => y.id === a.sea); return `Goal: ${placeOf(a.target)}${x ? `. ${Landing.text(x)}` : !fights(G.player, a.enemy) && atWar(G.player, a.enemy) ? '. Waits while the ceasefire holds' : ''}`; }
+    if (a.mode === 'front') return a.pz != null ? `Stands at the border with ${cname(a.pz)}` : `Holds ${a.zone ? 'a drawn front' : 'the front'} against ${Army.against(a)}`; return a.mode === 'reserve' ? 'In reserve: it fills gaps in the front by itself' : 'No orders';
+  },
+  row(a) {
+    const l = Army.units(a), n = l.length, wait = AI.waitText(a), avg = g => (n ? l.reduce((s, u) => s + g(u), 0) / n : 0), g = a.gen, res = l.filter(u => u.res).length;
+    return `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigade${n === 1 ? '' : 's'}${n ? `, men ${pct(avg(u => u.men / fullMen(u)))}, organisation ${pct(avg(u => Math.max(0, u.org) / typeOf(u).org))}` : ''}${res && a.mode !== 'reserve' ? `, ${res} in reserve` : ''}</small><small class="${a.mode === 'none' && enemiesOf(G.player).length ? 'bad' : ''}">${esc(this.mode(a))}</small>${wait ? `<small class="bad">${esc(wait)}</small>` : ''}<small>${g ? `General ${esc(g.n)}, ${esc(g.t.toLowerCase())}, ${['', 'one star', 'two stars', 'three stars', 'four stars'][g.rank] || 'one star'}` : 'No general'}${g ? `. ${esc(GENTRAIT[g.t])}` : ''}</small></div>
+      <div class="btns" style="width:100%;margin:2px 0 0"><button class="${a.mode === 'none' ? 'pri' : ''}" data-act="armyOrders" data-id="${a.id}">Orders</button><button data-act="armySel" data-id="${a.id}">Show</button><button data-act="armyBold" data-id="${a.id}">Boldness</button><button data-act="armyMore" data-id="${a.id}">More</button></div></div>`;
+  },
+  html() {
+    const n = Army.idle().length, war = enemiesOf(G.player).length; return `<div class="muted">An army has one general and one order. Its brigades keep the line together, relieve each other and attack together.</div>${war && n ? `<div class="btns"><button class="pri" data-act="defendAll">Defend: ${n} brigade${n === 1 ? '' : 's'} without orders</button></div>` : ''}${G.armies.map(a => this.row(a)).join('')}`;
+  },
+  give(a, o) { Act.run(armySpec(a), () => Army.order(a, o)); UI.render(); unselect(); },
+  orders(id) {
+    const a = Army.get(id); if (!a) return; const P = G.player, en = enemiesOf(P), b = [], on = f => (f ? 'pri' : ''); if (!Army.units(a).length) return UI.notify(`${a.name} has no brigades`, 'info');
+    if (en.length) {
+      b.push(['Take a place', 'Then tap the goal on the map. If no road leads there, the army goes by ship.', () => ACT.armyOff({ id })], [`Hold the front${en.length > 1 ? ' against all our enemies' : ` against ${esc(cname(en[0]))}`}`, 'It spreads over the border, and stays there.', () => this.give(a, { mode: 'front', enemy: -1 }), on(a.mode === 'front' && !a.zone)]);
+      if (en.length > 1) for (const e of en.slice(0, 4)) b.push([`Only against ${esc(cname(e))}`, '', () => this.give(a, { mode: 'front', enemy: e })]);
+      b.push(['Hold a part of the front', 'Then draw it with a finger.', () => ACT.armyDraw({ id })], ['Wait in reserve', 'It stays behind the front. When a place there is empty or worn out, a brigade goes and fills it.', () => this.give(a, { mode: 'reserve' }), on(a.mode === 'reserve')]);
+    } else for (const k of Pol.neighbours(P).filter(k => isState(k) && facing(P, [k]).length).sort((x, y) => Pol.rel(P, x) - Pol.rel(P, y)).slice(0, 6)) b.push([`Stand at the border with ${esc(cname(k))}`, `Relations ${WhyUI.num(Pol.rel(P, k)) || 0}. It will see our brigades there.`, () => this.give(a, { mode: 'front', pz: k }), on(a.pz === k)]);
+    if (a.mode !== 'none') b.push(['No orders', 'The brigades stay where they are.', () => Act.tap('armyStop', { id: String(id) })]); this.ask(`${esc(a.name)}: orders`, `<p class="muted">Now: ${esc(lowFirst(this.mode(a)))}.</p>`, [...b, ['Close', '']]);
+  },
+  ask: (...x) => TableUI.ask(...x),
+  bold(id) { const a = Army.get(id); if (a) this.ask(`${esc(a.name)}: how bold?`, '<p class="muted">On the way to its goal an army attacks when the chance to win is good enough. Bold armies are faster and lose more men.</p>', [...Army.BOLD.map(([n, p], i) => [n, `Attacks from a chance of ${pct(p)}.`, () => { a.bold = i; UI.notify(`${a.name}: ${n.toLowerCase()}, attacks from ${pct(p)}`, 'info'); }, i === (a.bold ?? 1) ? 'pri' : '']), ['Close', '']]); },
+  more(id) { const a = Army.get(id); if (!a) return; const us = Army.units(a); this.ask(esc(a.name), '', [...this.moves(us, a), ['Disband the army', 'Its brigades stay where they are, without orders.', () => Act.tap('armyDel', { id: String(id) })], ['Close', '']]); },
+  // what a group of brigades can do besides marching. a: the whole army
+  moves(us, a) {
+    const war = enemiesOf(G.player).length > 0, no = Army.homeNo(us), at = us.length > 0 && us.every(u => u.res); return [
+      ...(war ? [['Retreat', 'They go back to safe land with supply, and wait there in reserve.', () => this.retreat(us, a), '', us.length ? '' : 'No brigades']] : []),
+      ...(war && !a ? [[at ? 'End the reserve' : 'Wait in reserve here', at ? 'They stay here without orders.' : 'They fill gaps in the front near them by themselves, and come back.', () => { const n = us.length, undo = undoOf(us); Army.reserve(us, !at); Act.tell({ t: at ? 'No longer in reserve' : 'In reserve', l: [T('Brigades', '', n)], note: at ? null : 'They fill gaps in the front near them.' }, 'order', undo); showSel(); }]] : []),
+      ['Send home', 'The men go back to work, and the upkeep ends.', () => this.home(us), '', no]];
+  },
+  retreat(us, a) { const undo = undoOf(us, a); if (a) Army.order(a, { mode: 'none' }); const n = Army.retreat(us); dirtyMap = true; if (!n) { undo(); return UI.notify('No free way back to land with supply', 'bad'); } Act.tell({ t: 'Retreat', l: [T('Brigades', '', `${n} of ${us.length}`)], note: 'They wait in reserve where they arrive.', go: ['military', 'Armies'] }, 'order', undo); if (R.sel.size) showSel(); },
+  home(us) {
+    const s = Army.homeSum(us), n = us.length, l = [`${menOf(s.men)} men go back to work and to the reserves.`, `Upkeep ${money(s.upkeep)} a year less. Sold equipment brings ${money(s.money)}.`, s.calm.length ? `${others(s.calm.slice(0, 4))} ${s.calm.length > 1 ? 'feel' : 'feels'} safer, and relations get better.` : ''].filter(Boolean);
+    this.ask(`Send ${n} brigade${n === 1 ? '' : 's'} home?`, `<p>${l.map(esc).join('<br>')}</p>${s.dare.length ? `<p class="bad">Strong neighbours see that we get weaker: ${s.dare.slice(0, 3).map(([k, x, y]) => `${esc(cname(k))} has ${x.toFixed(1)} times our strength, then ${y > 99 ? 'far more' : y.toFixed(1) + ' times'}`).join('; ')}.</p>` : ''}`, [['Keep them', '', null, 'pri'], ['Send them home', 'This cannot be undone. New brigades need time and money.', () => { Act.run({ t: `${n} brigade${n === 1 ? '' : 's'} sent home`, keep: true, go: ['military', 'Forces'] }, () => Army.goHome(us)); R.sel.clear(); hideCard(); updateTop(); }, 'warn']]);
+  },
+  // The goal of an army is chosen on the map. Over land it goes at once; over the sea it says first where it lands
+  goal(a, h) {
+    const P = G.player, e = G.ctrl[h], us = Army.units(a).filter(u => !u.sail), l = us.slice().sort((p, q) => hexDist(p.h, h) - hexDist(q.h, h)), u = l[l.length >> 2]; if (!u) return UI.notify(`${a.name} has no brigades on land`, 'info');
+    if (findPath(P, u.h, h, 60000)) return this.give(a, { mode: 'offensive', enemy: e, target: h });
+    const from = Landing.board(P, us, h), S = from < 0 ? [] : Landing.places(P, e, h, us, from).map(x => ({ ...x, r: Sea.route(from, x.h) })).filter(x => x.r && x.r.km <= Sea.KM), pick = []; for (const x of S) if (pick.length < 3 && pick.every(y => hexDist(x.h, y.h) > 2)) pick.push(x); UI.autoPause('event');
+    if (!pick.length) return this.ask(`No way to ${esc(placeOf(h))}`, `<p>No road leads there, and ${from < 0 ? 'we hold no coast that is free of enemies' : `no coast of ${esc(cname(e))} near it can be reached by ship`}.</p>`, [['Close', '']]);
+    const cost = x => us.reduce((s, u) => s + Sea.fare({ ...u, h: from }, x.r.km), 0), go = x => { Act.run(armySpec(a), () => { Army.order(a, { mode: 'offensive', enemy: e, target: h }); const r = Landing.begin(P, us, h, e, { army: a.id, to: x.h }); if (typeof r === 'string') a.wait = { k: 'sea', why: r }; else { r.fix = 1; a.sea = r.id; } a.way = h; }); R.ovDirty = true; };
+    this.ask(`By ship to ${esc(placeOf(h))}`, `<p>No road leads there. ${us.length} brigades gather ${esc(atPlace(from))}, sail, land and go on to the goal by themselves. Where should they land?</p><p class="muted">The best place, ${esc(placeOf(pick[0].h))}:</p>${WhyUI.list(pick[0].L.slice().sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 6))}`,
+      [...pick.map((x, i) => [`Land ${esc(atPlace(x.h))}`, `${x.r.km.toLocaleString('en')} km, ${daysTxt(Sea.days(P, x.r.km, from))} at sea, ${money(cost(x))}. ${x.f ? `Chance to win the landing: ${Battle.text(x.f.p)}.` : 'Nobody defends it now.'}`, () => go(x), i ? '' : 'pri']), ['Not now', '']]);
+  },
+};
+Object.assign(ACT, {
+  armyOrders: d => ArmyUI.orders(+d.id), armyBold: d => ArmyUI.bold(+d.id), armyMore: d => ArmyUI.more(+d.id),
+  defendAll() { const n = Army.defend(); Act.tell({ t: 'Our brigades go to the front', l: [T('Brigades', '', n, 1)], go: ['military', 'Armies'] }, 'order'); dirtyMap = true; UI.render(); },
+  planEnd(d) { const p = Plans.of(+d.k); if (p) { Plans.end(p); UI.notify(`The plan with ${cname(p.k)} is over`, 'info'); } R.ovDirty = true; UI.render(); },
+});
+// soldiers and their families, on the page of the laws
+function familiesHtml(P) {
+  const f = Soc.families(P), n = v => (100 * v).toFixed(1) + '%'; return `<div class="row"><div class="grow"><b>${menOf(f.men)} soldiers, ${n(f.share)} of our workers</b><small>${n(f.usual)} is what people are used to.${f.out > 0.0005 ? ` The others are missing at work: output −${n(f.out)}.` : f.out < -0.0005 ? ` More men are at work: output +${n(-f.out)}.` : ''}</small>${f.anger >= 1 ? `<small class="bad">Families are angry (${Math.round(f.anger)})${f.dead > 0 ? ': men are missing at home, and many have died' : ': too many men are missing at home'}. Workers and youth like us less, and stability falls.${f.home ? ' Less than usual, because we defend our own land.' : ''}</small>` : '<small>Families accept it.</small>'}<small>Brigades that go home bring their men back to work: Military, Armies, More.</small></div></div>`;
+}

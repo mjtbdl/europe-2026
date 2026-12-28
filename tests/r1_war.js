@@ -39,7 +39,7 @@ part('BUG-25', () => {
   moveUnit(u, deep); u.sup = 4; pullBack(P, [u]); ok(u.path && u.path.length <= 14 && inSupply(P, u.path[u.path.length - 1]) && unitState(u) === 'resupply', `BUG-25 a hungry brigade of an army goes back to supply: ${u.path ? u.path.length + ' steps' : 'no way'}, "${USTATE[unitState(u)][0]}"`);
   const a = { id: 1, name: '1st Army', target: far, still: 4 }; seen.notes.length = 0; const tg = targets[0]; const one = [{ h: front[0] }]; for (let i = 0; i < 3; i++) AI.waiting(a, one, [front[0]], { sent: 0, dry: [tg], hard: [], thr: 1 });
   ok(a.wait && AI.waitText(a).startsWith('Waiting for supply') && seen.notes.length === 1, `BUG-25 an army that stands still says why, once: "${(seen.notes[0] || [])[1]}"`);
-  AI.waiting(a, one, [front[0]], { sent: 0, dry: [], hard: [{ h: tg, R: 0.947 }], thr: 1 }); const stuck = AI.waitText(a); AI.waiting(a, one, [front[0]], { sent: 2, dry: [], hard: [], thr: 1 }); ok(/^Stuck .*: odds 0\.94, needs 1\.00$/.test(stuck) && AI.waitText(a) === '', `BUG-25 or for the odds: "${stuck}", and nothing when it attacks again`);
+  AI.waiting(a, one, [front[0]], { sent: 0, dry: [], hard: [{ h: tg, p: 0.31 }], thr: 0.55 }); const stuck = AI.waitText(a); AI.waiting(a, one, [front[0]], { sent: 2, dry: [], hard: [], thr: 1 }); ok(/^Stuck .*: chance to win 30%, it attacks from 55%$/.test(stuck) && AI.waitText(a) === '', `BUG-25 or for the chance to win: "${stuck}", and nothing when it attacks again`);
 });
 // decision 9: offensives stay fluid. 32 brigades against Greece, four months, three game numbers. The old game held 18 to 37 hexes after four
 // months and lost up to 24 of 43 brigades to hunger by the eighth. More games: node tests/r1_offensive.js
@@ -51,7 +51,7 @@ part('BUG-26', () => {
   const P = fresh(), t = cidx('GRC'); wipe(t); still(); G.wars = []; const c = inland(t, 3); declareWar(P, t);
   const ring = new Set([c]); for (const h of nbs(c)) { ring.add(h); for (const j of nbs(h)) ring.add(j); } ring.delete(c); hold(P, ring); G.ctrl[c] = P; hold(t, [c]); const us = fill(t, c, 6); G.cs[t].mp = 0; const cas = G.cs[t].cas; for (const h of nbs(c)) fill(P, h, 1);
   run(130); const w = findWar(P, t), k = w.a === t ? [w.kA, w.hA, w.ca] : [w.kB, w.hB, w.cb];
-  ok(near(G.cs[t].cas - cas, 23000, 1500) && k[0] === 6 && k[1] === 6 && near(k[2], G.cs[t].cas - cas, 200), `BUG-26 six brigades starve in the open: about 23,000 men counted (${Math.round(G.cs[t].cas - cas)}), 6 destroyed by hunger (${k[1]} of ${k[0]})`);
+  ok(near(G.cs[t].cas - cas, 23000, 1500) && k[0] === 6 && k[1] === 6 && near(k[2], G.cs[t].cas - cas, 200), `BUG-26 six brigades starve or surrender in the open: 23,000 to 24,000 men counted (${Math.round(G.cs[t].cas - cas)}), 6 destroyed by hunger (${k[1]} of ${k[0]})`);
 });
 part('BUG-28', () => {
   const P = fresh(), az = cidx('AZE'), ar = cidx('ARM'); still(); G.wars = []; declareWar(az, ar); declareWar(P, ar);
@@ -109,7 +109,7 @@ part('BUG-34', () => {
   const v = [days('infantry', 0, 5), days('armour', 0, 5), days('infantry', 3, 4), days('armour', 3, 4), days('sf', 3, 4)];
   const w = [5, 3, 10, 6].map(d => d * STEP); ok(v.slice(0, 4).every((d, i) => near(d, w[i], 0.5 * STEP)), `BUG-34 five plains hexes: infantry ${w[0]} days (${v[0]}), armour ${w[1]} (${v[1]}). Four mountain hexes: infantry ${w[2]} (${v[2]}), armour ${w[3]} (${v[3]}), special forces ${v[4]}`);
 });
-part('BUG-35', () => { fresh(); const v = [1, 1.5, 2, 2.5, 9].map(R => Math.round(overrunChance(R) * 100)); ok(v.every((x, i) => near(x, [15, 33, 50, 68, 85][i], 1)) && /15% at even odds, 50% at two to one, up to 85%/.test(USTATE.retreat[2]), `BUG-35 beaten again within four days: ${v.join('%, ')}% at odds 1, 1.5, 2, 2.5 and 9, and the text says it`); });
+part('BUG-35', () => { fresh(); const v = [1, 1.5, 2, 2.5, 9].map(R => Math.round(overrunChance(R) * 100)); ok(v.every((x, i) => near(x, [15, 33, 50, 68, 85][i], 1)) && /15% against an equal enemy/.test(USTATE.retreat[2]), `BUG-35 beaten again within four days: ${v.join('%, ')}% at odds 1, 1.5, 2, 2.5 and 9, and the text says it`); });
 
 part('will: list', () => {
   const P = fresh(), t = cidx('GRC'); Pol.declare(P, t); run(30); for (const c of [P, t, cidx('RUS'), cidx('UKR')]) { const r = Will.report(c, true), s = r.start.v + r.lines.reduce((a, x) => a + x.v, 0), parts = r.start.parts.reduce((a, x) => a + x[1], 0); ok(s === r.will && near(parts, r.start.v, 1), `will of ${cname(c)}: ${r.will} = ${r.start.text} ${r.start.v}${r.lines.map(x => `, ${x.text} ${x.v}`).join('')}`); }

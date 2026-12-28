@@ -10,7 +10,7 @@ const Guide = {
     { k: 'country', t: 'Other countries', x: 'Tap the name of a country on the map. Its page has treaties, pressure, claims, spies and war.', go: 'Open another country\'s page.',
       on() { centerOn(M.countries[G.player].cap, 0.3 * View.dpr); R.selHex = -1; } },
     { k: 'home', t: 'Money and people', x: 'Economy sets taxes, spending and the national plan. Politics shows your parties, groups and stability.', go: 'Open Economy or Politics.', el: '[data-tab=economy],[data-tab=society]' },
-    { k: '', t: 'Going to war', x: 'Find a reason first, or everyone turns on you. A claim gives you one, and so does an ally at war. In battle, odds above 1 : 1 favour the attacker.' },
+    { k: '', t: 'Going to war', x: 'Find a reason first, or everyone turns on you. A claim gives you one, and so does an ally at war. Before every attack you see the chance to win, and why.' },
     { k: 'time', t: 'Time', x: 'Nothing happens while the game is paused. Press Play to start and to pause. A tap on the date shows five speeds. Decisions pause it for you.', go: 'Start the clock.', el: '#sp0' },
     { k: 'journal', t: 'Goals and news', x: 'After two days you get your first goals. The key News keeps them, with their rewards, the news and the results of what you did.', go: 'Open News.', el: '[data-tab=events]' },
   ],

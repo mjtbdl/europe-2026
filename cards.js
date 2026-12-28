@@ -36,6 +36,7 @@ const DEED = {
     const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === a)) G.dip.aid.push({ f: P, t: a, amt: Econ.aid(P) });
     if (G.cs[P].mp >= 3000) { G.cs[P].mp -= 3000; Ops.start({ k: 'volunteers', c: P, t: a, foe: b, days: 21 }); Fav.add(P, a, FAVV.volunteers); } Pol.addRel(P, a, 8);
   },
+  defendAll: () => { Army.defend(); },
   defend: (a, b) => { const P = G.player; Peace.endTruce(P, a); declareWar(P, a); Pol.addRel(P, b, 15); Fav.add(P, b, FAVV.war); },
   abandon: b => { const P = G.player, ally = Pol.allied(P, b); Trust.broke(P, ally ? 'alliance' : 'guarantee', b); Pol.addRel(P, b, -45, -20); Pol.breakAlliance(P, b); G.dip.guar = G.dip.guar.filter(g => !(g[0] === P && g[1] === b)); },
   ally: c => { const P = G.player; if (Pol.allied(P, c) || atWar(P, c)) return; G.dip.allies.push([P, c]); Pol.addRel(P, c, 5, 0, 'Alliance signed'); Pass.dirty(); logMsg(`We sign an alliance with ${cname(c)}`, 'good', M.countries[c].cap); },
