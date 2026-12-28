@@ -11,7 +11,8 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
-| 1.1 | 28 December 2026 | the one that closed Europe TEST |
+| 1.2 | 28 December 2026 | the new look and the new start screen |
+| 1.1 | 28 December 2026 | `19c75f0` |
 | 1.0 | 28 December 2026 | `3da3e48` |
 | Release 0 | 23 December 2026 | `86624a1` |
 
@@ -20,3 +21,11 @@ back, take `test/`, `tools/build_site.py`, `tools/test_icons/` and `tests/site_t
 
 To go back to release 0: put the files in the root of the project back to `86624a1`. The first time version 1.0 opens a game
 from release 0, it keeps the old save on the phone as `eu2026-save-old`.
+
+To go back to 1.1: put the files in the root of the project back to `19c75f0`, and take away `data/`, `fonts/` and the files that
+1.2 added (`style.css`, `start.js`, `look.js`, `marks.js`, `flags.js`, `icons.js`).
+
+## Where things come from
+
+Borders, provinces, towns, rivers and relief: Natural Earth (public domain). Colour of the land: NASA Blue Marble.
+Letters: Fira Sans, SIL Open Font License, see `fonts/LICENSE.txt`.

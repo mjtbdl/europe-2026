@@ -1,6 +1,6 @@
 # release 1, package 2, screen: giving up, fog, the question before sailing, reasons on buttons, "Why?", war preparations, cards in the save, goals
 #   python3 tests/r1_screen2.py [upright] [only NAME ...]      names: giveup fog sail reasons why warn cards goals signs
-from screen import PORT, SEED
+from screen import PORT, SEED, READY, CONT, lead
 import os, sys, asyncio, subprocess, time, json, re
 from playwright.async_api import async_playwright
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or '/home/claude/dev/game'; CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')
@@ -27,17 +27,17 @@ async def play(p):
     async def font(r): await r.fulfill(content_type='font/ttf',path=os.path.join(FONTS,os.path.basename(r.request.url)))
     await pg.route(re.compile('fonts.googleapis.com'),css); await pg.route(re.compile('/__f/'),font)
     await pg.add_init_script(SEED); await pg.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='"+SAFE+"';document.head.appendChild(s)});for(const k of ['eu2026.guide','eu2026-test.guide'])try{localStorage.setItem(k,'done')}catch(e){}")
-    async def load(): await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''",timeout=60000)
+    async def load(): await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function(READY,timeout=60000)
     await load(); cdp=await ctx.new_cdp_session(pg)
     async def touch(t,pts): await cdp.send('Input.dispatchTouchEvent',{'type':t,'touchPoints':[{'x':x,'y':y,'id':i} for i,(x,y) in enumerate(pts)]})
     async def tap(x,y): await touch('touchStart',[(x,y)]); await touch('touchEnd',[])
     def scr(x,y): return (390-y,x) if UP else (x,y)
-    async def mid(sel): return await E("s=>{const e=[...document.querySelectorAll(s)].find(x=>x.offsetParent); if(!e) return null; e.scrollIntoView({block:'center'}); const r=e.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2]}",sel)
+    async def mid(sel): return await E("s=>{__show(s); const e=[...document.querySelectorAll(s)].find(x=>x.offsetParent); if(!e) return null; e.scrollIntoView({block:'center'}); const r=e.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2]}",sel)
     async def press(sel,wait=520):
         q=await mid(sel)
         if not q: ok(False,'nothing to tap: '+sel); return
         await tap(*q); await W(wait)
-    text=lambda i='mbox': E("i=>document.getElementById(i).innerText",i)
+    text=lambda i='mbox': E("i=>i==='pbody'?__ptext():document.getElementById(i).innerText",i)
     async def shot(n): await W(250); await E('R.ovDirty=true;wake()'); await W(200); await pg.screenshot(path=SHOTS+TAG+n+'.png')
     async def fits(m): f=await E(FIT); ok(f=='',m+': nothing is wider than its window'+(' ('+f+')' if f else ''))
     async def new(c,days=0):
@@ -93,7 +93,9 @@ async def play(p):
         async def pages(name):
             n=0
             for tab in ['military','diplomacy','economy','society','events']:
-                await E(f"UI.close(); UI.open('{tab}')"); await W(60); n+=len(await look('pbody',f'{name}, {tab}')); await fits(f'   {tab}')
+                await E(f"UI.close(); UI.open('{tab}')"); await W(60)
+                for k in range(await E("document.querySelectorAll('#pnav button').length")):
+                    await E("k=>document.querySelectorAll('#pnav button')[k].click()",k); await W(40); n+=len(await look('pbody',f'{name}, {tab} {k+1}')); await fits(f'   {tab} {k+1}')
             await E("UI.close()"); return n
         await new('TUR',40); await E("ACT.armyNew&&(R.sel=new Set(G.units.filter(u=>u.c===G.player).slice(0,3).map(u=>u.id)),ACT.armyNew(),R.sel.clear(),hideCard())"); await E(CLEAR); await pages('Türkiye in peace')
         # everything that can be blocked, blocked
@@ -122,7 +124,7 @@ async def play(p):
         await new('TUR',40); n0=await E("[Mass.warnings().length,warnings().length]")
         r=await E('''()=>{const P=G.player,g=cidx('GRC'); G.aiPlan=G.aiPlan||{}; const ww=Pol.warWish; Pol.warWish=()=>50; G.aiPlan[g]={t:P,s:G.day,d:G.day+80}; for(let i=0;i<24;i++)tickDay(); Pol.warWish=ww; UI.close(); dirtyMap=true; const x=Mass.warn(g); return x&&[x.n,x.all,x.share,x.signs,x.sure]}'''); await E(CLEAR); ok(r is not None and r[0]>0,f'Greece gathers brigades: {r}')
         if r:
-            await E("UI.open('diplomacy')"); t=await text('pbody'); ok('brigades at our border' in t,'the list of countries says it'); await E("document.querySelector('#pbody .row .wm').scrollIntoView({block:'center'})"); await shot('warn_list'); await E("UI.close(); UI.open('events')"); t=await text('pbody'); ok('Greece gathers brigades at our border' in t and 'massing' not in t,'the Journal says it'); await E("UI.close()")
+            await E("UI.open('diplomacy')"); t=await text('pbody'); ok('brigades at our border' in t,'the list of countries says it'); await E("__show('#pbody .row .wm');document.querySelector('#pbody .row .wm').scrollIntoView({block:'center'})"); await shot('warn_list'); await E("UI.close(); UI.open('events')"); t=await text('pbody'); ok('Greece gathers brigades at our border' in t and 'massing' not in t,'the Journal says it'); await E("UI.close()")
             for z in (0.35,0.9):
                 await E(f"centerOn(warnings()[0].h,{z}*View.dpr)"); await shot(f'warn_map_{z}'); q=await E("(()=>{const g=cidx('GRC'),l=R.labelHits.filter(b=>b[0]===g).pop(),d=View.dpr; return l&&[(l[1]+l[3])/2/d,(l[2]+l[4])/2/d]})()"); ok(q is not None and 0<q[0]<844 and 0<q[1]<390,f'the mark is on the map at zoom {z}: {q}')
                 if q: await tap(*scr(*q)); await W(500); t=await text(); ok('Brigades gather at our border' in t and 'Greece' in t,'   a tap on it opens the page of Greece, with the signs'); await shot('warn_page') if z==.9 else None; await E("UI.closeDialog()"); await W(250)
@@ -130,7 +132,7 @@ async def play(p):
 
     if want('goals'):
         # BUG-47, BUG-49
-        await new('TUR',40); r=await E('''()=>{G.goals=[]; const P=G.player,k=Object.keys(GOALS).filter(k=>GOALS[k].hold); const d=GOALS.taxes?.set?.(P); return k}'''); t=await E('''(ks)=>{const out=[]; for(const k of ks){const D=GOALS[k]; const g={k,s:G.day,e:G.day+300,d:{t:20,from:18,v:20,to:20,since:null}}; try{D.text(g.d)}catch(e){out.push([k,'text '+e.message]);continue} G.goals=[g]; UI.close(); UI.open('events'); const a=document.getElementById('pbody').innerText; g.d.since=G.day-42; UI.render(); const b=document.getElementById('pbody').innerText; const m=[...document.querySelectorAll('#pbody .row')].find(x=>/Held for/.test(x.innerText)); out.push([k,/Reach it by .*then hold it for six months/.test(a),/Held for 42 of 180 days\\. Hold it until/.test(b)||b.slice(0,0),m&&m.querySelector('.meter i').style.width])} return out}'''.replace('\\\\','\\'),r)
+        await new('TUR',40); r=await E('''()=>{G.goals=[]; const P=G.player,k=Object.keys(GOALS).filter(k=>GOALS[k].hold); const d=GOALS.taxes?.set?.(P); return k}'''); t=await E('''(ks)=>{const out=[]; for(const k of ks){const D=GOALS[k]; const g={k,s:G.day,e:G.day+300,d:{t:20,from:18,v:20,to:20,since:null}}; try{D.text(g.d)}catch(e){out.push([k,'text '+e.message]);continue} G.goals=[g]; UI.close(); UI.open('events'); const a=__ptext(); g.d.since=G.day-42; UI.render(); const b=__ptext(); const m=[...document.querySelectorAll('#pbody .row')].find(x=>/Held for/.test(x.innerText)); out.push([k,/Reach it by .*then hold it for six months/.test(a),/Held for 42 of 180 days\\. Hold it until/.test(b)||b.slice(0,0),m&&m.querySelector('.meter i').style.width])} return out}'''.replace('\\\\','\\'),r)
         ok(len(t)>=3 and all(x[1] is True and x[2] is True and x[3]=='23%' for x in t),'goals that must be held show how long: '+str(t)); await E("document.querySelectorAll('#pbody h3')[2]?.scrollIntoView()"); await shot('goals')
         await E("G.aim={k:'conquest',since:G.day}; UI.render()"); t=await text('pbody'); ok(re.search(r'Hold \d+% of all land on the map\. Now \d+%\.',t) is not None,'the aim says where we stand'); await E("G.goals=[];UI.close()")
 
@@ -138,7 +140,7 @@ async def play(p):
         # BUG-61: an open decision is still open after closing the game
         await new('TUR',40); KEY="localStorage.getItem(SAVE_KEY)"
         async def cont():
-            await load(); await W(300); await E("document.getElementById('cont').click()"); await pg.wait_for_function("document.getElementById('start').style.display==='none'&&!!G",timeout=30000); await W(700)
+            await load(); await W(300); await E("document.querySelector('#sgo [data-a=continue]').click()"); await pg.wait_for_function("!Start.on&&!!G",timeout=30000); await W(700)
         seen=await E("()=>({t:document.getElementById('mbox').innerText,n:UI.cards.length,d:G.day})") if False else None
         n=await E('''()=>{UI.eventCard=window.__ec; let ok=0,no=[]; const P=G.player; for(const e of EVENTS){ try{ const ev=Events.again([e.id??e.k??EVENTS.indexOf(e),P,0.4]); if(ev){Events.source(ev)?ok++:no.push(ev.title)} }catch(x){ no.push(String(x).slice(0,60)) } } return [ok,no.slice(0,5),no.length]}''') if await E("typeof EVENTS!=='undefined'") else None
         print('     event list:',n)
@@ -159,15 +161,15 @@ async def play(p):
 
     if want('signs'):
         # MAP-12, switched on in package 3
-        await new('TUR',40); r=await E('''()=>{const f=()=>{centerOn(M.countries[G.player].cap,30*View.dpr/M.HEX);draw();drawOverlay();return document.getElementById('ov').toDataURL().length}; const p=Signs.put,c=Signs.city; let n=0; Signs.put=Signs.city=()=>{n++}; f(); Signs.put=p; Signs.city=c; return n}'''); ok(r>5 and await E("(()=>{document.getElementById('mode').click(); const n=document.querySelectorAll('#modes [data-sg]').length; document.getElementById('modes').classList.remove('show'); showHex(M.countries[G.player].cap); const w=document.querySelectorAll('#card .sgw').length; hideCard(); return n===2&&w>0})()"),'the signs are on: drawn on the map, two rows in the menu, words in the hex card')
+        await new('TUR',40); r=await E('''()=>{const f=()=>{centerOn(M.countries[G.player].cap,30*View.dpr/M.HEX);draw();__redraw();return document.getElementById('ov').toDataURL().length}; const p=Signs.put,c=Signs.city; let n=0; Signs.put=Signs.city=()=>{n++}; f(); Signs.put=p; Signs.city=c; return n}'''); ok(r>5 and await E("(()=>{document.getElementById('mode').click(); const n=document.querySelectorAll('#modes [data-sg]').length; document.getElementById('modes').classList.remove('show'); showHex(M.countries[G.player].cap); const w=document.querySelectorAll('#card .sgw').length; hideCard(); return n===3&&w>0})()"),'the signs are on: drawn on the map, three keys in the menu, words in the hex card')
         await E('''()=>{const P=G.player,near=n=>M.places.find(p=>p.n===n).i; const free=M.playable.filter(h=>G.owner[h]===P&&G.ctrl[h]===P&&!uAt(h).length&&!M.placeAt.get(h)&&hexDist(h,near('Bursa'))<9); G.projects=G.projects||[]; G.fort[free[0]]=1; G.projects.push({c:P,kind:'mine',h:free[4],d:G.day},{c:P,kind:'univ',h:free[9],d:G.day}); Ops.start({k:'proj',c:P,p:'port',h:free[14],days:100}); Dmg.add(free[20],10); Dmg.add(free[26],20); Dmg.add(free[32],50); const D=[...new Set(free.map(h=>M.district[h]))]; [42,62,78,95].forEach((u,i)=>{for(const h of M.playable)if(M.district[h]===D[i]&&G.owner[h]===P)G.unrest[h]=u}); const t=M.playable.find(h=>G.ctrl[h]===P&&M.placeAt.get(h)); G.rally=free[38]; G.occ[free[44]]={c:cidx('GRC'),d:4,st:2,n:2}; Signs._l=null; window.__i=near('Bursa'); dirtyMap=true}''')
-        r=await E('''()=>{const out={}; const put=Signs.put,seen=new Set(); Signs.put=function(c,g,...a){seen.add(g.k);return put.call(this,c,g,...a)}; const near=n=>(M.places.find(p=>p.n===n)||M.places[0]).i, d=View.dpr; let over=0,n=0; for(const c of ['Bursa','Istanbul','Athens','Kyiv','Essen'])for(const w of [11,16,22,30,44,60]){centerOn(near(c),w*d/M.HEX);draw(); let B=null; const dr=Signs.draw; Signs.draw=function(ctx,px,boxes,shown){const k=boxes.length; dr.call(this,ctx,px,boxes,shown); const a=boxes.slice(0,k),b=boxes.slice(k); for(let i=0;i<b.length;i++){n++; for(const q of [...a,...b.slice(0,i)]) if(b[i][0]<q[0]+q[2]-1&&b[i][0]+b[i][2]>q[0]+1&&b[i][1]<q[1]+q[3]-1&&b[i][1]+b[i][3]>q[1]+1) over++;}}; drawOverlay(); Signs.draw=dr;} Signs.put=put;
-          centerOn(near('Bursa'),30*d/M.HEX); draw(); const T=f=>{let b=1e9;for(let k=0;k<5;k++){const a=performance.now(); for(let i=0;i<20;i++)f(); b=Math.min(b,(performance.now()-a)/20)} return b}; const on=T(drawOverlay); Signs.show=false; const off=T(drawOverlay); Signs.show=true; const list=T(()=>{Signs._l=null;Signs.list()}); return {seen:[...seen],over,n,on,off,list}}''')
+        r=await E('''()=>{const out={}; const put=Signs.put,seen=new Set(); Signs.put=function(c,g,...a){seen.add(g.k);return put.call(this,c,g,...a)}; const near=n=>(M.places.find(p=>p.n===n)||M.places[0]).i, d=View.dpr; let over=0,n=0; for(const c of ['Bursa','Istanbul','Athens','Kyiv','Essen'])for(const w of [11,16,22,30,44,60]){centerOn(near(c),w*d/M.HEX);draw(); let B=null; const dr=Signs.draw; Signs.draw=function(ctx,px,boxes,shown){const k=boxes.length; dr.call(this,ctx,px,boxes,shown); const a=boxes.slice(0,k),b=boxes.slice(k); for(let i=0;i<b.length;i++){n++; for(const q of [...a,...b.slice(0,i)]) if(b[i][0]<q[0]+q[2]-1&&b[i][0]+b[i][2]>q[0]+1&&b[i][1]<q[1]+q[3]-1&&b[i][1]+b[i][3]>q[1]+1) over++;}}; __redraw(); Signs.draw=dr;} Signs.put=put;
+          centerOn(near('Bursa'),30*d/M.HEX); draw(); const T=f=>{let b=1e9;for(let k=0;k<5;k++){const a=performance.now(); for(let i=0;i<20;i++)f(); b=Math.min(b,(performance.now()-a)/20)} return b}; const on=T(__redraw); Signs.show=false; const off=T(__redraw); Signs.show=true; const list=T(()=>{Signs._l=null;Signs.list()}); return {seen:[...seen],over,n,on,off,list}}''')
         need={'fort','port','mine','univ','site','train','dam','dam2','ruin','u1','u2','u3','u4','occ','factory'}; ok(need<=set(r['seen'])|{'factory2'} or not need-set(r['seen'])-{'factory'},f"on for this test: {len(r['seen'])} kinds of signs drawn"+(', missing '+str(need-set(r['seen'])) if need-set(r['seen']) else '')); ok(r['over']==0,f"{r['n']} signs and places at 6 sizes in 5 places: {r['over']} lie on a brigade number, a name of a country or each other"); print(f"     a picture: {r['off']:.1f} ms without, {r['on']:.1f} ms with signs; the list once a day: {r['list']:.1f} ms")
         w=await E("[...Signs.list().at.keys()].filter(h=>G.owner[h]===G.player).slice(0,60).map(h=>Signs.words(h).map(x=>x[1])).flat()"); ok(len(w)>5 and all('undefined' not in x and 'NaN' not in x for x in w),'words for the hex card: '+' | '.join(sorted(set(w))[:8]))
         for z in (14,19,30,50): await E(f"UI.close();hideCard();centerOn(__i,{z}*View.dpr/M.HEX);dirtyMap=true"); await shot(f'signs_{z}')
         # the key, the switch and the words in the hex card
-        await E("UI.close();hideCard();centerOn(__i,30*View.dpr/M.HEX);document.getElementById('mode').click()"); await W(450); ok(await E("[...document.querySelectorAll('#modes [data-sg]')].every(b=>b.offsetHeight>=44)"),'the menu of the map modes has the switch and the key, 44 px high'); await press('#modes [data-sg=key]'); ok(await E("document.querySelectorAll('#key.on span').length===15"),'the key shows 15 signs'); await shot('signs_key'); await tap(*scr(300,200)); await W(300); ok(await E("!document.querySelector('#key.on')"),'a tap on the map closes it')
+        await E("UI.close();hideCard();centerOn(__i,30*View.dpr/M.HEX);document.getElementById('mode').click()"); await W(450); ok(await E("[...document.querySelectorAll('#modes [data-sg]')].every(b=>b.offsetHeight>=44)"),'the menu of the map modes has the switch and the key, 44 px high'); await press('#modes [data-sg=key]'); ok(await E("document.querySelectorAll('#key.on span').length===13"),'the key shows 13 signs'); await shot('signs_key'); await tap(*scr(300,200)); await W(300); ok(await E("!document.querySelector('#key.on')"),'a tap on the map closes it')
         await E("(()=>{const h=[...Signs.list().at.keys()].find(h=>G.fort[h]&&G.owner[h]===G.player); R.selHex=h; showHex(h)})()"); t=await text('card'); ok('Fort: defence ×1.4 for Türkiye' in t and 'Fortified' not in t,'the hex card says it in words'); await shot('signs_card'); await E("Signs.set(false)"); ok(await E("!Signs.on()"),'the switch turns them off'); await E("Signs.set(true); hideCard()")
         await E("for(const k in G.occ)if(G.occ[k].d===4)delete G.occ[k]; dirtyMap=true")
 

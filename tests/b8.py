@@ -1,4 +1,4 @@
-from screen import PORT, SEED  # a free port and the fixed game number
+from screen import PORT, SEED, READY, CONT, lead  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)  # pictures go here, not into git
@@ -16,9 +16,9 @@ async def main():
             pg = await (await b.new_context(viewport={'width':vw,'height':vh}, device_scale_factor=2)).new_page(); await pg.add_init_script(SEED); errs=[]
             pg.on('pageerror', lambda e: errs.append('PAGEERROR '+str(e)))
             pg.on('console', lambda m: errs.append('CONSOLE '+m.text) if m.type=='error' else None)
-            await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
+            await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function(READY, timeout=60000)
             await pg.screenshot(path=SHOTS+f'{tag}_00_start.png')
-            await pg.evaluate("[...document.querySelectorAll('#picker .pk')].find(x=>/Hungary/.test(x.textContent)).click()"); await pg.click('#newgame'); await pg.wait_for_timeout(500)
+            await lead(pg,'Hungary'); await pg.wait_for_timeout(500)
             await closeAll(pg)
             print(tag, 'rotated:', await pg.evaluate("document.documentElement.classList.contains('portrait')"), 'root', await pg.evaluate("JSON.stringify(document.getElementById('root').getBoundingClientRect())"))
             await pg.evaluate("for(let i=0;i<40;i++) tickDay(); UI.render && UI.render()"); await closeAll(pg)

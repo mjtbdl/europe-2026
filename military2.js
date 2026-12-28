@@ -169,13 +169,13 @@ function peaceThumb(cv, a, b, m, area) {
   let [x0, y0, x1, y1] = area;
   const asp = W / H; if ((x1 - x0) / (y1 - y0) < asp) { const cx = (x0 + x1) / 2, w = (y1 - y0) * asp; x0 = cx - w / 2; x1 = cx + w / 2; } else { const cy = (y0 + y1) / 2, h = (x1 - x0) / asp; y0 = cy - h / 2; y1 = cy + h / 2; }
   const k = W / (x1 - x0);
-  ctx.fillStyle = '#18303f'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#435d72'; ctx.fillRect(0, 0, W, H);
   const r0 = Math.max(0, Math.floor(y0 / M.DY) - 1), r1 = Math.min(M.rows - 1, Math.ceil(y1 / M.DY) + 1), c0 = Math.max(0, Math.floor(x0 / M.HEX) - 1), c1 = Math.min(M.cols - 1, Math.ceil(x1 / M.HEX) + 1);
   const cw = M.HEX * k + 0.9, ch = M.DY * k + 0.9;
   for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
     const i = r * M.cols + c; if (M.ctype[i] !== 2) continue;
     const o = m.has(i) ? m.get(i) : G.ctrl[i], ch2 = m.has(i) && m.get(i) !== G.owner[i];
-    ctx.fillStyle = o === a || o === b ? rgbOf(o, ch2 ? 1.32 : 1) : rgbOf(o, 0.5);
+    ctx.fillStyle = o === a || o === b ? rgbOf(o, 1) : rgbOf(o, 0.8);
     ctx.fillRect((hx(i) - x0) * k - cw / 2, (hy(i) - y0) * k - ch / 2, cw, ch);
   }
   // hexes that change hands: a light hatch
@@ -215,7 +215,7 @@ function peaceTermsDialog(c, capitulated) {
   const keys = ['keep', 'districts', 'puppet', 'regime', 'white'];
   const maps = {}; for (const k of keys) maps[k] = peaceMap(P, c, k);
   const area = peaceArea(P, c, [maps.keep, maps.districts]);
-  UI.dialog(`<h2>${capitulated ? `${esc(cname(c))} capitulates` : `Peace with ${esc(cname(c))}`}</h2><p class="muted" style="font-size:13px">War score ${Math.round(wsFor(w, P) || 0)}. Their will to fight ${Math.round(Will.of(c))}. You hold ${pct(occupiedShareOf(w, c) || 0)} of their land.${capitulated ? ' They will accept any terms.' : ''} Each small map shows the borders after that peace; tap it to see it on the big map.</p>` +
+  UI.dialog(`<h2>${capitulated ? `${esc(cname(c))} capitulates` : `Peace with ${esc(cname(c))}`}</h2><p class="muted">War score ${Math.round(wsFor(w, P) || 0)}. Their will to fight ${Math.round(Will.of(c))}. You hold ${pct(occupiedShareOf(w, c) || 0)} of their land.${capitulated ? ' They will accept any terms.' : ''} Each small map shows the borders after that peace; tap it to see it on the big map.</p>` +
     keys.map(k => { const r = capitulated ? { ok: true } : peaceAcceptance(P, c, k); const s = peaceSummary(P, maps[k]);
       return `<div class="opt pv">${area ? `<canvas class="pvc" width="216" height="144" data-m="${k}"></canvas>` : ''}<div class="pvx"><b>${PEACE[k][0]}</b><span>${PEACE[k][1]}</span><span class="pvs">${s.html}</span><span>${r.ok ? 'They would likely accept.' : 'They would refuse for now.'}</span><div class="btns"><button data-m="${k}">See on map</button><button class="pri" data-k="${k}">${capitulated ? 'Choose' : 'Propose'}</button></div></div></div>`; }).join('') +
     `<button class="opt" id="no"><b>Keep fighting</b></button>`, box => {

@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm');
 
 // files that draw the screen: the rules must run without them
-const SCREEN = /^(render|ui\d*|guide|signs)\.js$/;
+const SCREEN = /^(flags|look|marks|render|icons|ui\d*|guide|signs|start)\.js$/;
 const scripts = dir => [...fs.readFileSync(path.join(dir, 'index.html'), 'utf8').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 const files = dir => scripts(dir).filter(f => !SCREEN.test(f));
 
