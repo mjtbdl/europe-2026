@@ -52,12 +52,12 @@ const NOTOURS = '#a39f96', KIND = {
 const RES = [['#3f4045', 'Coal'], ['#9a5a45', 'Iron'], ['#c48c4a', 'Metals'], ['#2f5660', 'Oil'], ['#6f9bc4', 'Gas'], ['#d6bb4a', 'Nuclear'], ['#7d6496', 'Rare earths'], ['#a3ab78', 'Farmland'], ['#72a3a0', 'Tourism']];
 const quiet = c => { const g = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2]; return c.map(v => Math.round((g + (v - g) * 0.62) * 0.72 + 38)); };
 // the peoples that live on the part of the map one looks at, largest first
-function cultureKey() { const n = new Map(), x1 = View.x + View.w / View.s, y1 = View.y + View.h / View.s; for (const i of M.playable) { const x = hx(i), y = hy(i); if (x < View.x || y < View.y || x > x1 || y > y1) continue; n.set(M.cul1[i], (n.get(M.cul1[i]) || 0) + 1); } return [...n].sort((a, b) => b[1] - a[1]).slice(0, 9).map(([k]) => [`rgb(${quiet(M.culPal[k])})`, culName(k)]); }
+function cultureKey() { const n = new Map(), x1 = View.x + View.w / View.s, y1 = View.y + View.h / View.s; for (const i of M.playable) { const x = hx(i), y = hy(i); if (x < View.x || y < View.y || x > x1 || y > y1) continue; n.set(M.cul1[i], (n.get(M.cul1[i]) || 0) + 1); } return [...n].sort((a, b) => b[1] - a[1]).slice(0, 9).map(([k]) => [`rgb(${peopleColours()[k]})`, culName(k)]); }
 function hexKind(m) {
   const d = R.tintData || (R.tintData = new Uint8Array(M.N * 4)), put = (i, c) => { d[i * 4] = c[0]; d[i * 4 + 1] = c[1]; d[i * 4 + 2] = c[2]; d[i * 4 + 3] = 255; }, key = m === 3 ? null : KIND[m].key().map(k => hexOf(k[0]));
   if (m === 1) for (const i of M.playable) put(i, key[M.terrain[i]] || key[0]);
   else if (m === 2) { const s = supplyCache.get(G.player) || computeSupply(G.player); for (const i of M.playable) put(i, G.ctrl[i] !== G.player ? key[4] : s[i] <= 16 ? key[0] : s[i] <= 30 ? key[1] : s[i] <= 40 ? key[2] : key[3]); }
-  else if (m === 3) { const pale = hexOf('#b3ada0'), l = M.culPal.map(quiet); for (const i of M.playable) put(i, blend(pale, l[M.cul1[i]] || pale, Math.max(0.35, Math.min(1, M.csh[i] / 87)))); }
+  else if (m === 3) { const pale = hexOf('#b3ada0'), l = peopleColours(); for (const i of M.playable) put(i, blend(pale, l[M.cul1[i]] || pale, Math.max(0.35, Math.min(1, M.csh[i] / 87)))); }
   else if (m === 4) for (const i of M.playable) { const u = G.unrest ? G.unrest[i] : 0, at = [0, 40, 60, 75, 90]; let k = 0; while (k < 3 && u >= at[k + 1]) k++; put(i, blend(key[k], key[k + 1], Math.min(1, (u - at[k]) / (at[k + 1] - at[k])))); }
   else if (m === 6) { const n = M.resNames.length; for (const i of M.playable) { let rs = -1, best = 0; for (let k = 0; k < n; k++) { const v = M.res[i * n + k]; if (v > best) { best = v; rs = k; } } if (rs < 0 && M.food && M.food[i] > 0.004 * STEP ** 2) rs = 7; if (rs < 0 && M.tour && M.tour[i] > 0.6 * STEP ** 2) rs = 8; put(i, key[rs < 0 ? 9 : rs]); } }
   return d;
@@ -70,10 +70,48 @@ function countryKind(m) {
     if (atWar(P, c)) return k[4]; const v = Math.max(-1, Math.min(1, Pol.rel(P, c) / 60)); return v >= 0 ? blend(k[2], k[1], v) : blend(k[2], k[3], -v);
   });
 }
+// the peoples in quiet colours; where two that live side by side come out alike, the smaller one gets another one, as near to its own as is still easy to tell
+function peopleColours() {
+  if (R.cul) return R.cul; const col = M.culPal.map(quiet), n = col.length, size = new Array(n).fill(0), nb = col.map(() => new Map()); if (!M.cul1) return col;
+  for (const i of M.playable) { const a = M.cul1[i]; if (a >= n) continue; size[a]++; for (let k = 0; k < 6; k++) { const j = M.nb[i * 6 + k], b = j >= 0 && M.ctype[j] === 2 ? M.cul1[j] : a; if (b !== a && b < n) nb[a].set(b, (nb[a].get(b) || 0) + 1); } }
+  const free = []; for (let h = 0; h < 360; h += 15) for (const [s, l] of [[0.14, 0.48], [0.2, 0.58], [0.12, 0.66]]) free.push(hslToRgb(h / 360, s, l));
+  const done = new Set(); for (const a of [...size.keys()].filter(a => size[a]).sort((a, b) => size[b] - size[a])) { const l = [...nb[a]].filter(([b, m]) => m > 3 && done.has(b)).map(([b]) => col[b]), far = c => Math.min(40, ...l.map(q => apart(c, q))); if (l.length && far(col[a]) < 18) { const was = col[a], mark = c => Math.min(20, far(c)) * 3 - apart(c, was); col[a] = free.reduce((x, y) => (mark(y) > mark(x) ? y : x), was); } done.add(a); }
+  return R.cul = col;
+}
 function drawKey() {
   const e = document.getElementById('mkey'), k = KIND[View.mode]; e.classList.toggle('on', !!k); if (!k) { R._key = ''; return; }
   const h = `<h4>${k.t}</h4>` + k.key().map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join(''); if (h !== R._key) { R._key = h; e.innerHTML = h; }
 }
+
+/* ---------------------------------------------------------------- friends and enemies */
+// While the page of a country is open, or the card of a place in it, its allies, the partners in its union and its enemies light up on the map
+const FRIENDS = [['allies', 'Allies', '#5d84a4'], ['union', 'Same union', '#94b3c3'], ['foes', 'At war with', '#a54a34']];
+const Friends = {
+  c: -1, to: 0, t: 0, key: '',
+  of(c) {
+    const foes = enemiesOf(c), allies = new Set(), union = new Set(); for (const [a, b] of G.dip.allies) if (a === c) allies.add(b); else if (b === c) allies.add(a);
+    for (const B of G.dip.blocs) if (B.members.includes(c)) for (const m of B.members) (B.kind === 'defence' ? allies : union).add(m);
+    for (const s of [allies, union]) { s.delete(c); for (const f of foes) s.delete(f); } for (const a of allies) union.delete(a); return { allies: [...allies], union: [...union], foes: [...new Set(foes)] };
+  },
+  // the country that is looked at now, or -1
+  now() {
+    if (!G || Start.on || R.preview || PeaceUI.view) return -1; if ($('modal').classList.contains('show')) return $('mbox').querySelector('.ctabs') ? UI.cdC : -1;
+    const h = R.selHex; return h >= 0 && !R.sel.size && View.mode === 0 && View.s / View.dpr < 1.1 && $('card').classList.contains('show') && !battles.has(h) && G.owner[h] !== G.player ? G.owner[h] : -1;
+  },
+  step() {
+    const c = this.now(), t = performance.now(), dt = Math.min(50, t - this.t); this.t = t; this.to = c >= 0 ? 1 : 0;
+    if (c >= 0) { const x = this.of(c), r = new Array(M.countries.length).fill(0); for (const k of x.union) r[k] = 3; for (const k of x.allies) r[k] = 2; for (const k of x.foes) r[k] = 4; r[c] = 1; const key = r.join(''); if (key !== this.key) { this.key = key; Look2.palette(landColours(), r); R.dirty = true; } }
+    if (this.c !== c) { this.c = c; R.ovDirty = R.jump = true; }
+    if (Look2.ties !== this.to) { Look2.ties = Math.max(0, Math.min(1, Look2.ties + (this.to ? dt : -dt) / 250)); R.dirty = true; wake(); }
+  },
+  off() { this.c = -1; this.key = ''; Look2.ties = 0; },
+  // the same in words, which is also the key to the colours
+  html(c) {
+    const x = this.of(c), l = FRIENDS.filter(([k]) => x[k].length).map(([k, t, col]) => { const n = x[k].map(cname).sort((a, b) => a.localeCompare(b)); return `<div><i style="background:${col}"></i><span><b>${t}</b> ${esc(n.length > 8 ? n.slice(0, 7).join(', ') + ` and ${n.length - 7} more` : n.join(', '))}</span></div>`; });
+    return `<div class="ties">${l.join('') || '<div><span>No allies and no wars</span></div>'}</div>`;
+  },
+};
+const landColours = () => (View.mode === 5 || View.mode === 7 ? countryKind(View.mode) : R.col);
 
 /* ---------------------------------------------------------------- start, size, state */
 function initRender(canvas, ov) {
@@ -96,7 +134,7 @@ function syncMap() {
   if (Start.on) { Start.sync(); R.groups = R.farGroups = []; return; }
   R._seen = null; const owner = G.owner.slice(), ctrl = R.preview ? G.owner.slice() : G.ctrl.slice(); if (R.preview) for (const [h, o] of R.preview) ctrl[h] = o;
   const m = View.mode, kind = m + '|' + (m >= 2 ? G.day : 0) + '|' + G.player + '|' + M.countries.length + '|' + (m === 2 || m === 5 ? R.kindN || 0 : 0);
-  if (kind !== R.kind) { R.kind = kind; const byHex = m === 1 || m === 2 || m === 3 || m === 4 || m === 6; Look2.palette(m === 5 || m === 7 ? countryKind(m) : R.col); Look2.setTint(byHex ? hexKind(m) : null); drawKey(); }
+  if (kind !== R.kind) { R.kind = kind; const byHex = m === 1 || m === 2 || m === 3 || m === 4 || m === 6; Look2.palette(landColours()); Look2.setTint(byHex ? hexKind(m) : null); drawKey(); }
   Look2.setState({ owner, ctrl, wars: R.preview ? [] : G.wars.map(w => ({ a: w.a, b: w.b, att: w.a })), player: G.player, day: G.day, tk: R.preview ? null : G.tk });
   R.groups = brigades();
 }
@@ -172,7 +210,7 @@ function scene() {
   if (Start.on) return Start.scene();
   const z = View.s / View.dpr, at = new Map(), fights = []; if (z >= 0.35) for (const [h, b] of battles) { const p = fights.find(o => Math.hypot(hx(o.h) - hx(h), hy(o.h) - hy(h)) * z < 34); if (!p) fights.push({ h }); }
   const L = Signs.list(); for (const [h, k] of L.caps) at.set(h, k);
-  return { groups: R.preview || (z < 0.3 && !R.sel.size) ? [] : z < 1 ? R.farGroups : R.groups, merge: z < 1 ? [58, 34] : null, minCells: z < 0.3 ? 14 : 5, noTowns: [], noFlags: !!R.preview, fights: R.preview ? [] : fights, caps: at, under, mid, after,
+  return { groups: R.preview || (z < 0.3 && !R.sel.size) ? [] : z < 1 ? R.farGroups : R.groups, merge: z < 1 ? [58, 34] : null, minCells: z < 0.3 ? 14 : 5, noTowns: [], geo: View.mode < 2 && !R.preview && Friends.c < 0, noFlags: !!R.preview, fights: R.preview ? [] : fights, caps: at, under, mid, after,
     signs: (c, d, boxes) => { drawWarnings(c, boxes); Signs.draw(c, M.HEX * View.s, boxes); } };
 }
 // where a finger finds the brigades and the names of the countries

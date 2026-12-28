@@ -7,7 +7,7 @@ in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
   const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform vec2 uView, uOff; uniform float uS, uPx; uniform ivec2 uDim; uniform float uCell, uHex;
-uniform sampler2D uDyn, uLand, uPal, uCoast, uGen, uDet, uHeld, uTint; uniform int uTinted, uPick; uniform float uFade; uniform ivec2 uGrid;
+uniform sampler2D uDyn, uLand, uPal, uCoast, uGen, uDet, uHeld, uTint; uniform int uTinted, uPick; uniform float uFade, uTies; uniform ivec2 uGrid;
 out vec4 o;
 vec3 pal(int i){ return texelFetch(uPal, ivec2(i,0), 0).rgb; }
 #define LINE(d,w) (1. - smoothstep((w) - .55, (w) + .55, (d)))
@@ -85,12 +85,18 @@ void main(){
       if(own == uPick) land = mix(land, vec3(.955,.945,.925), max(LINE(dA, 2.2*uPx), LINE(sd, 2.2*uPx) * (1. - SS(4., 9., (gen.g*255.-128.)/5.))) * uFade);
       else land = mix(land, mix(vec3(dot(land, vec3(.30,.59,.11))), land, .30) * .80, uFade);
     }
+    if(uTies > 0. && !off){                                                // a country looked at: its friends blue, its enemies red, all others step back
+      int r = int(texelFetch(uPal, ivec2(own-1,0), 0).a * 255. / 50. + .5); float g = dot(land, vec3(.30,.59,.11));
+      if(r == 1) land = mix(land, vec3(.955,.945,.925), max(LINE(dA, 2.2*uPx), LINE(sd, 2.2*uPx) * (1. - SS(4., 9., (gen.g*255.-128.)/5.))) * uTies);
+      else if(r > 1) land = mix(land, (r == 2 ? vec3(.310,.500,.660) : r == 3 ? vec3(.545,.690,.765) : vec3(.660,.260,.180)) * (.35 + .65 * g / .54), .92 * uTies);
+      else land = mix(land, mix(vec3(g), land, .28) * .88, uTies);
+    }
     land = mix(land, vec3(.155,.225,.285), LINE(sd, .62*uPx) * (off ? .6 : .9));
     col = mix(sea, land, la);
   }
   o = vec4(col, 1.);
 }`;
-  const L = { ready: false, dpr: 3, pick: 0, fade: 0, free: [], x: 0, y: 0, s: .4 };
+  const L = { ready: false, dpr: 3, pick: 0, fade: 0, ties: 0, free: [], x: 0, y: 0, s: .4 };
   const M = {}; let K = 1, gl, prog, u = {}, ctx, G = null;
   // the picture of the lands knows the 53 countries of the start as 1 to 53, 0 is water, 54 land outside the game. Younger countries come after that
   const OUT = 54, code = c => c < OUT - 1 ? c + 1 : c + 2, cid = k => k < 1 || k === OUT ? -1 : k < OUT ? k - 1 : k - 2;
@@ -114,7 +120,7 @@ void main(){
   let got = null;
   function load(base = 'data/') {
     return got || (got = (async () => {
-      const js = n => fetch(base + n).then(r => { if (!r.ok) throw new Error(n); return r.json(); }), q = {}; [q.seas, q.rivers] = await Promise.all(['seas.json', 'rivers.json'].map(js));
+      const js = n => fetch(base + n).then(r => { if (!r.ok) throw new Error(n); return r.json(); }), q = {}; [q.names, q.rivers] = await Promise.all(['mapnames.json', 'rivers.json'].map(js));
       for (const [n, ch] of [['coast'], ['coast1'], ['mid'], ['far'], ['wood'], ['detail', 2], ['valley'], ['shade'], ['green'], ['hills'], ['forms'], ['base', 3]]) q[n] = await pix(base + n + '.webp', ch);
       pix.c.width = pix.c.height = 0; return q;
     })().catch(e => { got = null; throw e; }));
@@ -123,13 +129,13 @@ void main(){
   async function start(cgl, c2d, game) {
     L.ready = false; L.cgl = cgl; L.c2d = c2d; ctx = c2d.getContext('2d'); const q = await load(); got = null;
     const { coast: near, coast1, mid, far, wood, detail: det, valley, shade, green, hills, forms, base: b2 } = q;
-    Object.assign(M, { cols: game.cols, rows: game.rows, HEX: game.HEX, S: game.HEX / Math.sqrt(3), DY: 1.5 * game.HEX / Math.sqrt(3), ctype: game.ctype, country: game.country, countries: game.countries, places: game.places, playable: game.playable, seas: q.seas, rivers: q.rivers });
+    Object.assign(M, { cols: game.cols, rows: game.rows, HEX: game.HEX, S: game.HEX / Math.sqrt(3), DY: 1.5 * game.HEX / Math.sqrt(3), ctype: game.ctype, country: game.country, countries: game.countries, places: game.places, playable: game.playable, names: q.names, rivers: q.rivers });
     M.N = M.cols * M.rows;
     gl = cgl.getContext('webgl2', { antialias: false, alpha: false, preserveDrawingBuffer: false }); if (!gl) throw new Error('no WebGL 2');
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)); gl.useProgram(prog);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['uView', 'uOff', 'uS', 'uPx', 'uDim', 'uCell', 'uDyn', 'uLand', 'uPal', 'uCoast', 'uGen', 'uDet', 'uHeld', 'uTint', 'uTinted', 'uHex', 'uGrid', 'uPick', 'uFade']) u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uView', 'uOff', 'uS', 'uPx', 'uDim', 'uCell', 'uDyn', 'uLand', 'uPal', 'uCoast', 'uGen', 'uDet', 'uHeld', 'uTint', 'uTinted', 'uHex', 'uGrid', 'uPick', 'uFade', 'uTies']) u[n] = gl.getUniformLocation(prog, n);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     const w = near.w, h = near.h, a = new Uint8Array(w * h * 4), gw = green.w; M.green = null;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const o = i * 4; a[o] = shade.d[i]; a[o + 1] = green.d[Math.min(y >> 1, green.h - 1) * gw + (x >> 1)]; a[o + 2] = hills.d[i]; a[o + 3] = valley.d[i]; }
@@ -147,7 +153,8 @@ void main(){
     L.ready = true; return L;
   }
   // the colours of the countries, one [r, g, b] for each
-  function palette(rgb) { M.rgb = rgb; const p = new Uint8Array(1024); rgb.forEach((c, i) => { if (code(i) < 256) p.set([...c, 255], (code(i) - 1) * 4); }); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, L.tPal); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); }
+  // roles: what each country is to the one that is looked at (Friends in render.js), 0 nothing, 1 itself, 2 ally, 3 partner in a union, 4 enemy. They travel in the fourth channel
+  function palette(rgb, roles = M.roles) { M.rgb = rgb; M.roles = roles; const p = new Uint8Array(1024); rgb.forEach((c, i) => { if (code(i) < 256) p.set([...c, (roles && roles[i] || 0) * 50], (code(i) - 1) * 4); }); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, L.tPal); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); }
   // a map kind that gives each hex its own colour: RGBA for every hex, alpha 0 where there is none. null: the countries
   function tint(d) { L.tint = d; if (!d) return; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, L.tTint); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, M.cols, M.rows, gl.RGBA, gl.UNSIGNED_BYTE, d); }
 
@@ -252,7 +259,7 @@ void main(){
   const px = () => L.dpr, X = x => (x - L.x) * L.s * L.dpr, Y = y => (y - L.y) * L.s * L.dpr;
   function size(w, h, dpr, glScale = 1) { L.vw = w; L.vh = h; L.dpr = dpr; L.glk = glScale; L.c2d.width = Math.round(w * dpr); L.c2d.height = Math.round(h * dpr); L.cgl.width = Math.round(w * dpr * glScale); L.cgl.height = Math.round(h * dpr * glScale); }
   function view(v) { if (v.cx != null) { L.s = v.s; L.x = v.cx - L.vw / 2 / v.s; L.y = v.cy - L.vh / 2 / v.s; } else { L.x = v.x; L.y = v.y; L.s = v.s; } }
-  function drawLand() { const k = L.dpr * L.glk; gl.viewport(0, 0, L.cgl.width, L.cgl.height); gl.useProgram(prog); gl.uniform2f(u.uView, L.cgl.width, L.cgl.height); gl.uniform2f(u.uOff, L.x, L.y); gl.uniform1f(u.uS, L.s * k); gl.uniform1f(u.uPx, k); gl.uniform2i(u.uDim, M.w, M.h); gl.uniform1f(u.uCell, 2); gl.uniform1i(u.uTinted, L.tint ? 1 : 0); gl.uniform1i(u.uPick, L.pick); gl.uniform1f(u.uFade, L.fade); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  function drawLand() { const k = L.dpr * L.glk; gl.viewport(0, 0, L.cgl.width, L.cgl.height); gl.useProgram(prog); gl.uniform2f(u.uView, L.cgl.width, L.cgl.height); gl.uniform2f(u.uOff, L.x, L.y); gl.uniform1f(u.uS, L.s * k); gl.uniform1f(u.uPx, k); gl.uniform2i(u.uDim, M.w, M.h); gl.uniform1f(u.uCell, 2); gl.uniform1i(u.uTinted, L.tint ? 1 : 0); gl.uniform1i(u.uPick, L.pick); gl.uniform1f(u.uFade, L.fade); gl.uniform1f(u.uTies, L.ties); gl.drawArrays(gl.TRIANGLES, 0, 3); }
   Object.assign(L, { M, load, start, palette, setTint: tint, code, cid, setState, hold, step, view, size, drawLand, hx, hy, nb, hexAt, who, atWar, sx: X, sy: Y });
   Object.defineProperties(L, { G: { get: () => G }, ctx: { get: () => ctx }, gl: { get: () => gl } }); return L;
 })();

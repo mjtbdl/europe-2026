@@ -71,7 +71,7 @@ const AI = {
         if ((G.day - (a.last ?? -99)) >= 2) { a.last = G.day; assignToFront(P, us, posts, { player: true, most: a.mode === 'offensive' ? STACK : Math.round(4 * STEP) }); if (a.mode === 'offensive') relieve(P, us, posts); }
         // an army on the offensive keeps the pressure up: brigades attack again at half organisation, and after three quiet days at worse odds and to the side
         if (a.mode === 'offensive') { const quiet = (a.still || 0) >= 3; this.waiting(a, us, posts, attackStep(P, us, front, { thr: (a.thr || 1) * (quiet ? 0.85 : 1), miss: 0, coordinate: true, target: a.target, only: a.enemy, press: true, side: quiet ? 1.6 : 0.6 })); }
-        else if (!a.st.on) { const S = new Set(front), n = us.filter(u => S.has(u.h)).length; if (n >= Math.min(us.length * 0.8, front.length)) { a.st.on = 1; if (G.day - a.st.d >= 5) Res.done(`${a.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${us.length}`, 1), repRow('Front', '', `${front.length} hexes`)], note: `The march took ${daysTxt(G.day - a.st.d)}.` }); } }
+        else if (!a.st.on) { const S = new Set(front), n = us.filter(u => S.has(u.h)).length; if (n >= Math.min(us.length * 0.8, front.length)) { a.st.on = 1; if (G.day - a.st.d >= 5) Res.done(`${a.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${us.length}`, 1), repRow('Front', '', `${hexesTxt(front.length)}`)], note: `The march took ${daysTxt(G.day - a.st.d)}.` }); } }
         if (a.mode !== 'offensive') for (const u of us) if (u.t === 'artillery') u.ord = u.ord && u.ord.k === 'move' ? u.ord : { k: 'support' };
       }
     }

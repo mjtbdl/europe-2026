@@ -209,7 +209,7 @@ const Peace = {
   fair(x, y, spec, land) {
     const w = findWar(x, y), l = []; if (!w || !(spec.cap || (Will.counts(w) && Will.broken(y)))) return { l };
     const mine = this.share(x, y); let n = 0; for (const [h, o] of land) if (o === x && G.owner[h] === y && G.ctrl[h] !== x && !mine(h)) { land.delete(h); n++; }
-    if (n) l.push(mine.none ? `${cname(y)} gives us no land: we hold none of it` : `${n} hexes of ${cname(y)} are not for us to take: we hold nothing in those districts`);
+    if (n) l.push(mine.none ? `${cname(y)} gives us no land: we hold none of it` : `${hexesTxt(n)} of ${cname(y)} ${n === 1 ? 'is' : 'are'} not for us to take: we hold nothing in those districts`);
     const most = this.top(x, y), rest = most !== x; if (rest && (spec.gov || spec.rep || spec.dmz || spec.rel != null)) l.push(most < 0 ? 'Only the land we hold counts now' : `${cname(most)} holds more of ${cname(y)} than we do: only the land is ours to settle`);
     return { l: x === G.player ? l : [], rest };
   },
@@ -274,7 +274,7 @@ const Peace = {
     if (deal.gov === 'puppet') installPuppet(x, y); else if (deal.gov === 'regime') imposeRegime(x, y);
     if (deal.rel) this.release(x, y, deal.rel);
     if (deal.rep && G.ec[y]) { const amt = deal.amt; G.dip.rep.push({ f: y, t: x, amt, until: G.day + 3650 }); logMsg(`${cname(y)} will pay ${cname(x)} ${money(amt)} a year for ten years`, x === G.player || y === G.player ? 'info' : 'info'); }
-    if (deal.dmz) { const n = this.addZone(x, y, null); if (n) logMsg(`${cname(y)} keeps its brigades out of ${n} hexes along the border with ${cname(x)} for ten years`, 'info'); }
+    if (deal.dmz) { const n = this.addZone(x, y, null); if (n) logMsg(`${cname(y)} keeps its brigades out of ${hexesTxt(n)} along the border with ${cname(x)} for ten years`, 'info'); }
     for (const k of deal.allies) if (findWar(k, y)) { makePeace(k, y, 'keep'); logMsg(`${cname(k)} makes peace with ${cname(y)} too, keeping what it holds`, k === G.player || y === G.player ? 'good' : 'info'); }
     // the leader of a side speaks for it: whoever only came to help goes home too
     this.goHome(band, x, y);
@@ -347,7 +347,7 @@ const Peace = {
     if (gx) L.push(`${cname(x)} takes ${gx} hex${gx > 1 ? 'es' : ''} of ${cname(y)}`);
     if (gy) L.push(`${cname(y)} keeps ${gy} hex${gy > 1 ? 'es' : ''} of ${cname(x)}`);
     if (!gx && !gy) L.push('Borders go back to how they were');
-    if (deal.rel) L.push(`${deal.rel.name} is set free (${deal.rel.hexes.length} hexes)`);
+    if (deal.rel) L.push(`${deal.rel.name} is set free (${hexesTxt(deal.rel.hexes.length)})`);
     if (deal.gov) L.push(deal.gov === 'puppet' ? `A government friendly to ${cname(x)} takes over in ${cname(y)} for ten years` : `${cname(y)} adopts a regime like ${cname(x)}'s`);
     if (deal.rep) L.push(`${cname(y)} pays ${cname(x)} ${money(deal.amt)} a year for ten years`);
     if (deal.dmz) L.push(`${cname(y)} keeps its brigades out of a strip along the border for ten years`);

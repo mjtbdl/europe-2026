@@ -287,7 +287,7 @@ const Soc = {
     if (G.dip) { Pol.setBase(i, c, -80); for (const k of Pol.neighbours(c)) if (Pol.rel(k, c) < -30) Pol.setBase(i, k, 40); }
     dirtyMap = true;
     logMsg(`Uprising in ${rn}: ${name} take up arms against ${cname(c)}`, c === G.player ? 'bad' : 'info', cap);
-    if (c === G.player) UI.eventCard({ title: `Uprising in ${rn}`, text: `${name} have seized ${hexes.length} hexes after months of unrest. How do we respond?`,
+    if (c === G.player) UI.eventCard({ title: `Uprising in ${rn}`, text: `${name} have seized ${hexesTxt(hexes.length)} after months of unrest. How do we respond?`,
       options: [
         { label: 'Offer autonomy and rights', effect: 'Unrest −40 across the region, and regional autonomy from now on: unrest target −15. Minorities +20, nationalists −15. Half the time the rebels accept peace.', fn: () => { for (const h of M.playable) if (M.region[h] === r) G.unrest[h] = Math.max(0, G.unrest[h] - 40); const has = Local.active(c, 'autonomy', r); if (!has) Local.add(c, 'autonomy', 'region', r); grp(c, 7, has ? 20 : 10); grp(c, 5, has ? -15 : -5); if (rnd() < 0.5) makePeace(c, i, 'white'); } },
         { label: 'Crush the rebellion', effect: `Fight it out. Until it is over their raids damage the land around them, up to ${RIOTMAX}% of its output. Relations with democracies −5.`, fn: () => { Pol.allAddRel(c, -5, k => G.pol[k] && G.pol[k].gov === 'dem'); } },
@@ -315,8 +315,8 @@ const Soc = {
     so.civil = { other: i, start: G.day };
     declareWar(i, c); const w = findWar(i, c); if (w) w.civil = true;
     dirtyMap = true;
-    logMsg(`Civil war in ${cname(c)}: ${name} take control of ${take.length} hexes`, c === G.player ? 'bad' : 'info', capR);
-    if (c === G.player) UI.eventCard({ title: 'Civil war', text: `The state has split. ${name} hold ${take.length} hexes and part of the army. You lead the government side.`, options: [{ label: 'Restore order', effect: 'Win the war to reunite the country.', fn: () => { } }], hex: capR });
+    logMsg(`Civil war in ${cname(c)}: ${name} take control of ${hexesTxt(take.length)}`, c === G.player ? 'bad' : 'info', capR);
+    if (c === G.player) UI.eventCard({ title: 'Civil war', text: `The state has split. ${name} hold ${hexesTxt(take.length)} and part of the army. You lead the government side.`, options: [{ label: 'Restore order', effect: 'Win the war to reunite the country.', fn: () => { } }], hex: capR });
   },
   // at peace between a state and its rebels: reunify or let them go
   onPeace(a, b, kind) {

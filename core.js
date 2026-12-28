@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '2.0';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '2.1';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -240,6 +240,7 @@ function atWar(a, b) {
   for (const w of G.wars) if ((w.a === a && w.b === b) || (w.a === b && w.b === a)) return true;
   return false;
 }
+const hexesTxt = n => `${n} hex${n === 1 ? '' : 'es'}`;
 function enemiesOf(c) { const e = []; for (const w of G.wars) { if (w.a === c) e.push(w.b); else if (w.b === c) e.push(w.a); } return e; }
 function findWar(a, b) { return G.wars.find(w => (w.a === a && w.b === b) || (w.a === b && w.b === a)); }
 

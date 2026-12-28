@@ -29,7 +29,7 @@ const Slip = {
   },
   UNDO: '<span class="ud" role="button">Undo</span>', BACK: 10000,   // marches and orders to armies can be taken back for ten seconds
   line(x, undo) {
-    if (x.week) { const n = String((x.l[0] || {}).to).match(/\d+/g) || [0, 0], none = !+n[0] && !+n[1]; return `<div class="rh">${MARK[Res.side(x.l[0] || { k: 't' })]}<b>War, this week</b><span class="rv"><b>${none ? 'no land moved' : `${n[0]} hex${+n[0] === 1 ? '' : 'es'} won, ${n[1]} lost`}</b></span></div>`; }
+    if (x.week) { const n = String((x.l[0] || {}).to).match(/\d+/g) || [0, 0], none = !+n[0] && !+n[1]; return `<div class="rh">${MARK[Res.side(x.l[0] || { k: 't' })]}<b>This week</b><span class="rv"><b>${none ? 'no land moved' : `${n[0]} hex${+n[0] === 1 ? '' : 'es'} won, ${n[1]} lost`}</b></span></div>`; }
     const r = x.l[0] || ((x.w || []).find(s => s.l && s.l.length) || { l: [] }).l[0]; const [a, b] = r ? Res.words(r) : ['', '']; return `<div class="rh">${r ? MARK[Res.side(r)] : this.icon(x)}<b>${esc(x.t)}</b>${undo ? this.UNDO : r ? `<span class="rv"><u>${esc(Res.name(r).replace(/ (a year|there|with .*)$|, .*$/, ''))}</u><b>${esc(b ?? '')}</b></span>` : ''}</div>`; },
   // a slip opens on top, the one before folds to one line. More than two folded ones: the oldest is in the Journal only
   show(x, o = {}) {
@@ -351,7 +351,7 @@ function localSpec(k, sc, a, off) {
 
 /* ---------------------------------------------------------------- orders on the map */
 Act.tell = (x, key, undo) => { const o = Slip.open && Slip.open.key === key ? Slip.open : null; Slip.show({ l: [], ...x }, { own: true, key, over: o, quiet: !!o, undo }); };   // no row in the Journal: orders are given again and again
-const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'army' + a.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => (a.last !== -99 || a.mode === 'none' ? null : [T('Orders', was, orders(a), 1), a.mode === 'front' ? T('Against', '', cname(a.enemy)) : T('Goal', '', nearPlaceName(a.target)), a.mode === 'front' ? T('Front', '', `${(a.zone || facing(G.player, [a.enemy])).length} hexes`) : T('Distance', '', `${Math.round(hexDist(G.units.filter(u => u.army === a.id && !u.sail).map(u => u.h).sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target))[0] ?? a.target, a.target) * M.HEX)} km`), T('Brigades', '', inArmy(a))]) }; };
+const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'army' + a.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => (a.last !== -99 || a.mode === 'none' ? null : [T('Orders', was, orders(a), 1), a.mode === 'front' ? T('Against', '', cname(a.enemy)) : T('Goal', '', nearPlaceName(a.target)), a.mode === 'front' ? T('Front', '', hexesTxt((a.zone || facing(G.player, [a.enemy])).length)) : T('Distance', '', `${Math.round(hexDist(G.units.filter(u => u.army === a.id && !u.sail).map(u => u.h).sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target))[0] ?? a.target, a.target) * M.HEX)} km`), T('Brigades', '', inArmy(a))]) }; };
 
 /* ---------------------------------------------------------------- sliders: the forecast follows the finger */
 const Slide = {

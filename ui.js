@@ -628,6 +628,7 @@ function showHex(h) {
   // in fog nothing of it: who takes a hex, and who stands next to it, are brigades too
   if (G.occ[h] && (G.occ[h].c === P || seesHex(h) || spiesIn(G.occ[h].c))) { const o = G.occ[h], dl = Math.max(1, Math.ceil(o.d)); if (o.st && o.c !== P && !seesAround(h) && !spiesIn(ctl)) h2 += `<span>Taking it</span><span>${esc(cname(o.c))}</span>`; else h2 += `<span>Taking it</span><span>${esc(cname(o.c))}, ${dl} day${dl > 1 ? 's' : ''} left${o.st === 2 ? `<br><small class="bad">Stopped: ${esc(cname(ctl))} has ${o.n} brigade${o.n > 1 ? 's' : ''} next to it, more than ${o.c === P ? 'we have there. Push them back or bring more.' : `${esc(cname(o.c))} has there.`}</small>` : o.st === 1 ? `<br><small class="muted">Slowed by ${o.n} ${esc(cname(ctl))} brigade${o.n > 1 ? 's' : ''} next to it: takes twice as long</small>` : ''}</span>`; }
   h2 += `</div>`;
+  if (own !== P) h2 += Friends.html(own);
   h2 += Signs.words(h).map(([k, t]) => `<div class="sgw">${Signs.icon(k)}<span>${esc(t)}</span></div>`).join('');
   const b = battles.get(h), known = seesHex(h);
   if (b && !known) h2 += `<div class="sub"><b>Battle, day ${b.days}</b> · ${esc(cname(b.ac))} attacks ${esc(cname(b.dc))}. Their strength is not known.</div>`;
@@ -982,7 +983,7 @@ function loop(t) {
     if (n) { R.ovDirty = true; if (FX.flips.length || R.sel.size || View.mode >= 2 || dateOf(G.day).getUTCDate() === 1) dirtyMap = true; FX.flips = []; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); } if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch && t - (UI.lastScroll || 0) > 1500) { lastPanel = t; UI.render(); } }
     if (acc > len * 3) acc = 0;
   } else acc = 0;
-  if (G || Start.on) draw();
+  if (G || Start.on) { Friends.step(); draw(); }
   if (loopRaf) return;                              // something woke the loop meanwhile
   if (document.hidden) return;                      // waking up again is handled when the game comes back to the front
   if (ptrs.size || t - lastActive < 350 || R.dirty || R.ovDirty || dirtyMap) { loopRaf = requestAnimationFrame(loop); return; }

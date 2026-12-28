@@ -121,7 +121,7 @@ Object.assign(Pol, {
     if (pass) {
       for (const h of take) { G.owner[h] = cl.c; G.integ[h] = 20; }
       this.addRel(cl.c, cl.t, -40, -30); this.allAddRel(cl.c, -15, k => G.pol[k] && G.pol[k].gov === 'dem'); tense(8); dirtyMap = true;
-      News.tell('vote', [cl.c, cl.t], `${cname(cl.c)} annexes the parts of ${claimName(cl)} (${cname(cl.t)}) that it holds: ${take.length} hexes. Reason: a vote under its army, ${Math.round(share)}% of its people live there. Most countries do not recognise it`, take[0], { quiet: cl.c === G.player, k: cl.t === G.player ? 'bad' : 'info' });
+      News.tell('vote', [cl.c, cl.t], `${cname(cl.c)} annexes the parts of ${claimName(cl)} (${cname(cl.t)}) that it holds: ${hexesTxt(take.length)}. Reason: a vote under its army, ${Math.round(share)}% of its people live there. Most countries do not recognise it`, take[0], { quiet: cl.c === G.player, k: cl.t === G.player ? 'bad' : 'info' });
     } else this.addRel(cl.c, cl.t, -10);
     return { ok: pass, share };
   },
@@ -150,7 +150,7 @@ Object.assign(Pol, {
       for (const u of G.units) if (u.c === cl.t && G.ctrl[u.h] !== cl.t) { const h = nearestOwn(cl.t, u.h); if (h >= 0) { moveUnit(u, h); u.ord = null; u.path = null; } }
       this.addRel(cl.c, cl.t, -20, -10); demRel(cl.c, 3); dirtyMap = true;
       if (whole && G.wars) for (const w of [...G.wars]) if (w.a === cl.t || w.b === cl.t) G.wars = G.wars.filter(x => x !== w);
-      News.tell('vote', [cl.c, cl.t], `${claimName(cl)} leaves ${cname(cl.t)} for ${cname(cl.c)}: ${Math.round(v)}% voted for it, and ${hs.length} hexes change hands`, hs[0], { quiet: true, k: cl.c === G.player ? 'good' : cl.t === G.player ? 'bad' : 'info' });
+      News.tell('vote', [cl.c, cl.t], `${claimName(cl)} leaves ${cname(cl.t)} for ${cname(cl.c)}: ${Math.round(v)}% voted for it, and ${hexesTxt(hs.length)} change${hs.length === 1 ? 's' : ''} hands`, hs[0], { quiet: true, k: cl.c === G.player ? 'good' : cl.t === G.player ? 'bad' : 'info' });
     } else {
       this.addRel(cl.c, cl.t, exposed ? -20 : 6);
       if (exposed) { this.allAddRel(cl.c, -15); if (G.pol[cl.c]) G.pol[cl.c].legit -= 10; }
@@ -193,7 +193,7 @@ Object.assign(Pol, {
     this.addRel(cl.c, cl.t, -30, -15, 'Breakaway'); demRel(cl.c, -6); G.dip.tension = Math.min(100, G.dip.tension + 5);
     G.dip.claims = G.dip.claims.filter(x => x !== cl);
     dirtyMap = true;
-    News.tell('born', [cl.t, cl.c], `${name} breaks away from ${cname(cl.t)} with ${hs.length} hexes. Reason: unrest of ${Math.round(unrest)}, and ${cname(cl.c)} backs it. The front is frozen`, hs[0], { quiet: true, k: cl.t === G.player ? 'bad' : cl.c === G.player ? 'good' : 'info' });
+    News.tell('born', [cl.t, cl.c], `${name} breaks away from ${cname(cl.t)} with ${hexesTxt(hs.length)}. Reason: unrest of ${Math.round(unrest)}, and ${cname(cl.c)} backs it. The front is frozen`, hs[0], { quiet: true, k: cl.t === G.player ? 'bad' : cl.c === G.player ? 'good' : 'info' });
     if (cl.t === G.player) UI.eventCard({ kind: 'war', title: `${name} breaks away`, hex: hs[0], text: `Backed by ${cname(cl.c)}, ${hs.length} of our hexes have declared independence as ${name}. ${cname(cl.c)} guarantees it. Nobody is shooting yet.`,
       options: [{ label: 'Accept the frozen front for now', effect: 'No war. We keep a reason for war to take it back for ten years.', fn: () => { } },
         { label: 'Retake it by force', effect: `War with ${name}, and most likely with ${cname(cl.c)}, which guarantees it.`, fn: () => Pol.declare(G.player, i) }] });
@@ -210,7 +210,7 @@ Object.assign(Pol, {
     G.dip.cb.push({ c: f.p, t: s, region: -1, scope: 'country', until: G.day + 3650 });
     this.addRel(s, f.p, -25, -15); this.allAddRel(s, -10, k => k !== b); G.dip.tension = Math.min(100, G.dip.tension + 6);
     rebuildIndex(); dirtyMap = true;
-    News.tell('vote', [s, f.p], `${cname(b)} joins ${cname(s)}, which has backed it since it broke away from ${cname(f.p)}. ${hs.length} hexes change hands. Most of Europe calls it an annexation`, hs[0] ?? -1, { quiet: s === G.player, k: f.p === G.player ? 'bad' : 'info' });
+    News.tell('vote', [s, f.p], `${cname(b)} joins ${cname(s)}, which has backed it since it broke away from ${cname(f.p)}. ${hexesTxt(hs.length)} change${hs.length === 1 ? 's' : ''} hands. Most of Europe calls it an annexation`, hs[0] ?? -1, { quiet: s === G.player, k: f.p === G.player ? 'bad' : 'info' });
     return { ok: true, n: hs.length };
   },
   // AI claimants choose their path at the crossroads
@@ -274,7 +274,7 @@ Object.assign(OPX, {
       const a = o.c === G.player ? Pol.claimLook(cl) : null, their = ownHexes(cl.t).length, r = Pol.breakaway(cl);
       if (!r.ok) { cl.path = null; if (a) Res.done(`Breakaway in ${claimName(cl)}: it failed`, null, null, 't', { c: cl.t, h: claimHexes(cl)[0], bad: true, l: [], note: `${r.why}.`.replace(/\.\.$/, '.') }); return Ops.say(o, r.why, 'bad', claimHexes(cl)[0]); }
       if (a) Res.done(`${cname(r.i)} breaks away`, null, null, 't', { c: r.i, h: M.countries[r.i].cap, l: [{ k: 't', n: 'Their land, hexes', from: `${their}`, to: `${their - r.n}`, g: 1 }, { k: 'rel:' + cl.t, from: a.r, to: Pol.rel(o.c, cl.t) }, { k: 'tension', from: a.t, to: G.dip.tension }], note: 'We guarantee it. After a year it can vote to join us.' });
-      Ops.say(o, `${cname(r.i)} has declared independence with our backing (${r.n} hexes). We guarantee it; the front is frozen.`, 'good', M.countries[r.i].cap);
+      Ops.say(o, `${cname(r.i)} has declared independence with our backing (${hexesTxt(r.n)}). We guarantee it; the front is frozen.`, 'good', M.countries[r.i].cap);
     },
   },
   finvest: {
@@ -289,7 +289,7 @@ Object.assign(OPX, {
   },
   union: {
     label: o => `Union vote in ${cname(o.t)}`,
-    run(o) { const a = o.c === G.player ? Res.snap() : null, h = M.countries[o.t].cap, r = Pol.unionVote(o.c, o.t); if (r.ok && a) { hexListsDirty(); Res.done(`${cname(o.t)} joins us`, a, Res.snap(), 'hexes', { h }); } if (r.ok) Ops.say(o, `${cname(o.t)} has joined us (${r.n} hexes). Expect anger abroad.`, 'good', h); },
+    run(o) { const a = o.c === G.player ? Res.snap() : null, h = M.countries[o.t].cap, r = Pol.unionVote(o.c, o.t); if (r.ok && a) { hexListsDirty(); Res.done(`${cname(o.t)} joins us`, a, Res.snap(), 'hexes', { h }); } if (r.ok) Ops.say(o, `${cname(o.t)} has joined us (${hexesTxt(r.n)}). Expect anger abroad.`, 'good', h); },
   },
 });
 
