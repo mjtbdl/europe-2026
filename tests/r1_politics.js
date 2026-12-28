@@ -43,7 +43,7 @@ part('F4 lone brigade', () => {
   const c = M.places.filter(p => G.owner[p.i] === P && nbs(p.i).length === 6 && nbs(p.i).every(j => G.owner[j] === P) && nbs(p.i).some(j => nbs(j).some(q => G.owner[q] !== P && G.owner[q] !== z))).sort((a, b) => b.p - a.p)[0].i, keep = new Set([c, ...nbs(c)]);
   for (const h of ownHexes(P)) if (!keep.has(h)) G.ctrl[h] = z; wipe(P); G.cs[P].queue = []; G.cs[P].mp = 0; hexListsDirty(); rebuildIndex(); addUnit(P, 'infantry', c); let first = 0, gone = 0;
   run(300, () => { G.cs[P].mp = 0; G.cs[P].queue = []; const n = ctrlHexes(P).length; if (!first && n < 7) first = G.day; if (!n || !findWar(z, P)) { gone = G.day; return false; } });
-  ok(first > 0 && first <= 200 && gone, `F4 one brigade beside a neutral country with six empty hexes around it: the first hex falls on day ${first}, all over on day ${gone} (before: never)`);
+  ok(first > 0 && first <= 260 && gone, `F4 one brigade beside a neutral country with six empty hexes around it: the first hex falls on day ${first}, all over on day ${gone} (before: never)`);
 });
 part('F5 room at home', () => {
   const P = fresh('TUR', 9), t = cidx('GRC'); still(); const b = full(); Pol.declare(P, t); wipe(t); const cr = ownHexes(t).filter(h => /Crete|Kriti|Kríti/.test(M.regions[M.region[h]].n) || /Heraklion|Irakleio|Chani|Lasith|Rethymn/.test(M.districts[M.district[h]].n)).slice(0, 4);

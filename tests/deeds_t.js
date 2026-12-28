@@ -15,8 +15,11 @@ const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t);
     dealSign: [{ a: GR, b: P, A: [{ k: 'money', v: 1, y: 0 }], B: [] }], dealOpen: [{ a: GR, b: P, A: [], B: [] }], promise: [GR, [{ k: 'money', v: 1, y: 0 }], true], callJoin: [GR, BG, []], callAid: [GR, BG], crisisWait: ['THEIRS'], crisisAnswer: ['THEIRS', true], crisisTake: [P, GR, [{ k: 'money', v: 1, y: 0 }]],
     stand: ['OTHERS', 'b'], warAsk: [GR], backDown: [GR], breakWord: [GR], joinSanc: [GR, BG], stayCalm: [GR], provokeBack: [GR], truth: ['court', P], forge: [GR, E(`M.region[M.countries[${GR}].cap]`)],
   });
+  // ceasefire, prisoners and the peace table of version 3.2: Greece and we fight Bulgaria
+  const both = war + `declareWar(${GR},${BG});G.dip.allies.push([G.player,${GR}]);Pow.add(G.player,${BG},1000);Pow.add(${BG},G.player,1000);`, sp = { preset: 'white', allies: true, table: 1 };
+  Object.assign(args, { swapNow: [BG], ceaseYes: [BG], brokerYes: [GR, BG], yieldLead: [BG], terms: [BG], tableYes: [GR, BG, sp], tableAsk: [GR, BG, sp, 1], tableNo: [GR, BG, sp] });
   const crisis = { THEIRS: [GR, P], OTHERS: [GR, BG] };
-  const before = { callJoin: `declareWar(${GR},${BG});`, callAid: `declareWar(${GR},${BG});`, joinSanc: `Pol.sanction(${GR},${BG});`, closeLand: `Pass.grant(${GR},G.player,null);Pass.grant(G.player,${GR},null);`, oldBorders: war, giveUp: war, seeTerms: war };
+  const before = { callJoin: `declareWar(${GR},${BG});`, callAid: `declareWar(${GR},${BG});`, joinSanc: `Pol.sanction(${GR},${BG});`, closeLand: `Pass.grant(${GR},G.player,null);Pass.grant(G.player,${GR},null);`, oldBorders: war, giveUp: war, seeTerms: war, swapNow: both, ceaseYes: war, brokerYes: war, yieldLead: war, terms: war, tableYes: both, tableAsk: both, tableNo: both };
   for (const k of E('Object.keys(DEED)')) {
     setG(deserialize(s0)); afterLoad(); let err = '';
     try {
@@ -24,7 +27,7 @@ const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t);
       // an incident that they caused, or that we caused
       const inc = (a0, v) => E(`Incident.make(${a0},${v},'border','a test',true).id`); if (a.includes('INC')) a = a.map(x => (x === 'INC' ? inc(GR, P) : x)); if (a.includes('OURS')) a = [inc(P, GR)];
       a = a.map(x => (crisis[x] ? E(`Crisis.start(${crisis[x]},[{k:'money',v:1,y:0}]).id`) : x));
-      const was = serialize(), x = JSON.parse(JSON.stringify(E('deed')(k, ...a).deed)); E('deed')(...x)(); if (serialize() === was && !['guide', 'noGuide', 'seeTerms', 'crush', 'dealOpen', 'warAsk', 'crisisWait'].includes(k)) err = 'nothing changed'; if (L.badNumbers(E('G')).length) err = 'bad numbers';
+      const was = serialize(), x = JSON.parse(JSON.stringify(E('deed')(k, ...a).deed)); E('deed')(...x)(); if (serialize() === was && !['guide', 'noGuide', 'seeTerms', 'terms', 'crush', 'dealOpen', 'warAsk', 'crisisWait'].includes(k)) err = 'nothing changed'; if (L.badNumbers(E('G')).length) err = 'bad numbers';
     } catch (e) { err = e.stack.split('\n').slice(0, 3).join(' '); }
     ok(!err, `${k} ${err}`);
   }

@@ -44,6 +44,7 @@ const PeaceUI = {
   },
   // why they refuse a deal, in one or two short sentences: what would have to change
   whyNot(c, ev) {
+    if (ev.veto) return `${cname(ev.veto.k)} leads the talks on our side and says no: ${lowFirst(worst(ev.veto.L))}.`;
     const w = findWar(G.player, c), l = []; if (ev.ok || !w) return '';
     if (ev.s === -99) return `${cname(c)} is ahead and wants to keep more of what it holds.`;
     const top = ev.items.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0], will = Math.round(Will.inWar(w, c));
@@ -106,25 +107,27 @@ const PeaceUI = {
     const giveP = Math.max(0, Math.round(ev.give)), askP = Math.max(0, Math.round(ev.ask)), top = Math.max(giveP, askP, 1);
     let h = '';
     if (D.cap) h += `<div class="dv ok"><b>They gave up: they accept these terms, but only our share is ours to take</b></div>`;
-    else h += `<div class="dv ${ev.ok ? 'ok' : 'no'}"><b>${ev.ok ? 'They would accept' : 'They would refuse'}</b><small>You ask ${askP} · they would give ${giveP}. Winning battles, holding land, their capital and ${WillUI.on(c) ? 'a low will to fight' : 'their exhaustion'} make them give more.${ev.ok ? '' : ' ' + this.whyNot(c, ev)}</small>
+    else h += `<div class="dv ${ev.ok ? 'ok' : 'no'}"><b>${ev.ok ? 'They would accept' : ev.veto ? 'Our own side says no' : 'They would refuse'}</b><small>You ask ${askP} · they would give ${giveP}. Winning battles, holding land, their capital and ${WillUI.on(c) ? 'a low will to fight' : 'their exhaustion'} make them give more.${ev.ok ? '' : ' ' + this.whyNot(c, ev)}</small>
       <div class="dbar"><i class="g" style="width:${Math.round(100 * giveP / top)}%"></i><i class="a" style="width:${Math.round(100 * askP / top)}%"></i></div></div>`;
     h += `<div class="dsum">${s.html}${this.infoLine(info)}${this.aimLine(deal)}</div>`;
     h += `<h3>Land</h3><div class="chips">${chip('preset', 'keep', 'Each keeps what it holds', sp.preset === 'keep')}${chip('preset', 'districts', 'Whole districts', sp.preset === 'districts')}${chip('preset', 'white', 'Borders as before', sp.preset === 'white')}</div>
-      <p class="hint">Tap their districts on the map to demand them or drop them. Tap your own districts they hold to take them back or let them keep them.${Object.keys(sp.d || {}).length ? ' <button class="link" data-g="clear">Undo district changes</button>' : ''}</p>`;
+      <p class="hint">Tap their districts on the map to demand them, once more ${allies.length ? 'to give them to an ally' : 'to drop them'}. Where our people live, one more tap asks for a vote. Tap your own districts they hold to take them back or let them keep them.${Object.keys(sp.d || {}).length ? ' <button class="link" data-g="clear">Undo district changes</button>' : ''}</p>`;
     h += `<h3>Government</h3><div class="chips">${chip('gov', '', 'Leave it', !sp.gov)}${chip('gov', 'puppet', 'Friendly government', sp.gov === 'puppet')}${chip('gov', 'regime', 'Regime like ours', sp.gov === 'regime')}</div>`;
     h += `<h3>Reparations</h3><div class="chips">${chip('rep', 0, 'None', !sp.rep)}${chip('rep', 1, `${money(Peace.repAmt(c, 1))} a year`, sp.rep === 1)}${chip('rep', 2, `${money(Peace.repAmt(c, 2))} a year`, sp.rep === 2)}</div><p class="hint">Paid to us for ten years.</p>`;
     h += `<h3>Demilitarised zone</h3><div class="chips">${chip('dmz', 0, 'No', !sp.dmz)}${chip('dmz', 1, 'Yes', !!sp.dmz)}</div><p class="hint">Their brigades stay out of a strip two hexes deep along the border for ten years.</p>`;
+    h += TableUI.chips(chip, sp, c, deal);
     if (rels.length || sp.rel != null) h += `<h3>Set a nation free</h3><div class="chips">${chip('rel', '', 'No', sp.rel == null)}${rels.map(r => chip('rel', r.cul, `${esc(r.name)} · ${hexesTxt(r.hexes.length)}`, sp.rel === r.cul)).join('')}</div><p class="hint">A new state, friendly to us, from their land where that people is the majority.</p>`;
-    if (allies.length) h += `<h3>Allies in this war</h3><div class="chips">${chip('allies', 1, `Peace for ${esc(allies.map(cname).join(', '))} too`, !!sp.allies)}${chip('allies', 0, 'Separate peace', !sp.allies)}</div><p class="hint">${sp.allies ? 'They keep what they hold.' : 'They fight on alone and resent it: relations −20.'}</p>`;
+    if (allies.length) h += `<h3>Allies in this war</h3><div class="chips">${chip('allies', 1, `Peace for ${esc(allies.map(cname).join(', '))} too`, !!sp.allies)}${chip('allies', 0, 'Separate peace', !sp.allies)}</div><p class="hint">${sp.allies ? 'Everybody who fought them sits at one table.' : 'They fight on alone and resent it: relations −20.'}</p>` + TableUI.seats(chip, sp, c, deal);
     h += `<h3>Terms</h3><ul class="terms">${Peace.terms(deal).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-    h += `<div class="btns dgo"><button class="pri" data-g="go">${D.cap ? 'Sign these terms' : ev.ok ? 'Propose' : 'Propose anyway'}</button><button data-g="cancel">Cancel</button></div>`;
+    h += `<div class="btns dgo"><button class="pri" data-g="go" ${no(D.cap && ev.veto ? `${cname(ev.veto.k)} says no` : '')}>${D.cap ? 'Sign these terms' : ev.ok ? 'Propose' : 'Propose anyway'}</button><button data-g="cancel">Cancel</button></div>`;
     const body = $('dealb'), st = body.scrollTop; body.innerHTML = h; Tap.scroll(body, st);
     body.querySelectorAll('[data-g]').forEach(b => b.onclick = e => {
       e.stopPropagation(); const g = b.dataset.g, v = b.dataset.v;
       if (g === 'go') { const spec = Object.assign({}, sp), cap = D.cap; this.closeDeal(); this.choose(c, spec, cap); return; }
       if (g === 'cancel') { this.closeDeal(); return; }
-      if (g === 'clear') sp.d = {};
-      else if (g === 'preset') { sp.preset = v; sp.d = {}; }
+      if (g === 'clear') { sp.d = {}; sp.who = {}; }
+      else if (TableUI.set(sp, g, v)) { }
+      else if (g === 'preset') { sp.preset = v; sp.d = {}; sp.who = {}; }
       else if (g === 'gov') sp.gov = v || null;
       else if (g === 'rep') sp.rep = +v;
       else if (g === 'dmz') sp.dmz = v === '1';
@@ -143,10 +146,9 @@ const PeaceUI = {
     const deal = Peace.build(P, c, D.spec); D.spec.d = D.spec.d || {};
     if (G.owner[h] === c) {
       const hs = Peace.distHexes(d).filter(x => G.owner[x] === c);
-      const all = hs.every(x => deal.land.get(x) === P);
+      const all = D.spec.d[d] === 3 || hs.every(x => deal.land.has(x) && deal.land.get(x) !== c);
       const shut = !all && Peace.closed(P, c, d); if (shut) { UI.notify(shut, 'info'); return; }
-      D.spec.d[d] = all ? 0 : 1;
-      UI.notify(all ? `Dropped ${dn}` : `Demanding all of ${dn}`, 'info');
+      TableUI.tap(D, deal, d, c, hs);
     } else if (G.owner[h] === P && G.ctrl[h] === c) {
       const hs = Peace.distHexes(d).filter(x => G.owner[x] === P && G.ctrl[x] === c);
       const kept = hs.some(x => deal.land.get(x) === c);
@@ -249,7 +251,7 @@ peaceTermsDialog = function (c, capitulated) {
   ].map(([k, s]) => [k, Object.assign({ d: {}, rep: 0, dmz: false, rel: null, allies: true, gov: null }, s)]);
   const deals = presets.map(([k, s]) => [k, s, Peace.build(P, c, Object.assign({}, s, { cap: !!capitulated }))]);
   const area = peaceArea(P, c, deals.slice(0, 2).map(x => x[2].land));
-  const allyLine = allies.length ? ` Our allies at war with them (${esc(allies.map(cname).join(', '))}) make peace too and keep what they hold.` : '';
+  const allyLine = allies.length ? ` Our allies at war with them (${esc(allies.map(cname).join(', '))}) sit at the table too.` : '';
   UI.dialog(`<h2>${capitulated ? `${esc(cname(c))} capitulates` : `Peace with ${esc(cname(c))}`}</h2><p class="muted">War score ${Math.round(wsFor(w, P) || 0)}. ${WillUI.on(c) ? WillUI.brief(c) : `Their exhaustion ${Math.round(G.cs[c].exh)}`}. You hold ${pct(occupiedShareOf(w, c) || 0)} of their land.${capitulated ? ' They accept our terms for our share: districts in which we hold land, and our own claims.' : ''}${allyLine} Every peace brings a five-year truce.</p>` +
     (Will.giveUp() ? `<button class="opt warn" id="giveup"><b>Give up</b><span>We have lost ${Math.round(Will.lost(P) * 100)}% of the country, too much to go on. ${esc(Will.giveUp())} This always works.</span></button>` : '') +
     `<button class="opt pri" id="own"><b>Build your own deal</b><span>Pick districts on the map, reparations, a demilitarised zone, a freed nation, and more.</span></button>` +

@@ -138,6 +138,7 @@ const Ops = {
       if (o.spec && typeof Peace !== 'undefined') {
         const d = Peace.build(c, t, o.spec), r = Peace.evaluate(d);
         if (r.ok) { Peace.apply(d); this.say(o, `Peace with ${cname(t)}: they accepted our terms`, 'good', M.countries[t].cap); Snd.play('goal'); }
+        else if (r.veto) this.say(o, `${cname(r.veto.k)} leads the talks on our side and says no: ${lowFirst(worst(r.veto.L))}`, 'bad', homeCap(r.veto.k));
         else this.say(o, `${cname(t)} rejected our terms (we asked ${Math.round(r.ask)}, they would give ${Math.round(r.give)}). The war goes on.`, 'bad', M.countries[t].cap);
         return;
       }

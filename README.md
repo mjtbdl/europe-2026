@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 3.2 | 28 December 2026 | peace: a peace conference for everybody who fought, shares by what each did, partners and supporters; ceasefires; prisoners; army limits, leaving alliances, energy and referendums as terms; making peace between others; resistance, refugees, rebuilding and revenge; voters and neighbours judge a war |
 | 3.1 | 28 December 2026 | deals and pressure: any deal of land, money, gas, passage and recognition; favours and calls for help; ultimatums and the crisis before a war; joint sanctions; Provoke; historians for claims; what to do with the truth about 2025 |
 | 3.0 | 28 December 2026 | why wars start: a game begins without alliances; wars, pacts, claims and incidents come from causes that you can read; neighbours notice your army; a forecast before a war |
 | 2.3 | 28 December 2026 | new names for cities you take; no more stop at the start of a month; the price of a war and what a bloc would answer before you decide; "Set taxes" with a way back |
