@@ -179,7 +179,7 @@ body:has(#panel.open) #card,body:has(#deal.on) #card{display:none}
 #key span,#mkey span{display:flex;align-items:center;gap:8px;font-size:13px;line-height:19px;white-space:nowrap}
 #key canvas{width:19.8px;height:18px;flex:none}
 #mkey i{width:16px;height:12px;border-radius:2px;box-shadow:0 0 0 1px #ffffff40;flex:none}
-body:has(#panel.open) :is(#mkey,#key),body:has(#card.show) #mkey,body:has(#key.on) #mkey,html.pv #mkey,body:has(#modal.show) :is(#mkey,#key){display:none}
+body:has(#panel.open) :is(#mkey,#key),body:has(#card.show) #mkey,body:has(#key.on) #mkey,html.pv #mkey,body:has(#modal.show:not(.fold)) :is(#mkey,#key){display:none}
 
 /* 5. What our taps changed: a slip under the reading line. It goes by itself */
 #res{position:absolute;top:calc(var(--st) + 37px);left:var(--sl);width:250px;z-index:12;display:flex;flex-direction:column;gap:4px;pointer-events:none}
@@ -213,6 +213,12 @@ html.pv #toasts{left:var(--sl);max-width:250px}html.pv .toast{border-radius:var(
 /* 7. Decisions and the pages of countries: in the place of the panel, over the keys */
 #modal{position:absolute;inset:0;display:none;justify-content:flex-end;z-index:9}
 #modal.show{display:flex}#modal::before{content:"";position:absolute;right:0;top:0;bottom:0;width:var(--pw);background:var(--slate)}#modal:has(.big)::before{width:min(744px,100%)}
+/* The map beside a card can be moved and tapped, the keys wait, but not the one for the kinds of map. fold: the card is put aside */
+#modal{pointer-events:none}#mbox,#modal:has(.big),html.start #modal{pointer-events:auto}
+html:not(.start) body:has(#modal.show) :is(#top,#war,#tabs>*,#time>*,#front,#selt,#selbar,#panel,#pvbar,#deal,#res>*,#toasts>*){pointer-events:none}
+#modal.fold{display:none}body:has(#modal.fold) :is(#tabs .k,#sp0,#date,#front,#selt,#selbar,#card button){display:none}
+#mback{position:absolute;right:var(--sr);bottom:var(--sb);height:48px;padding:0 18px;border-radius:var(--r);background:var(--light);color:var(--onlight);font-weight:600;z-index:9;display:none}#mback.on{display:block}#mback:active{filter:brightness(.88)}
+#mbox .look{margin-left:8px}
 #mbox{position:relative;width:var(--pw);height:100%;overflow-y:auto;scrollbar-width:none;padding:var(--st) var(--sr) calc(var(--sb) + 4px) 12px;touch-action:pan-y}
 #mbox h2{font-weight:600;min-height:44px;display:flex;align-items:center;gap:8px;padding-right:44px;line-height:19px}
 #mbox p{margin:0 0 8px}

@@ -24,7 +24,7 @@ const Capital = {
     if (c === G.player && opts.length > 1) {
       UI.eventCard({ kind: 'bad', title: forGood ? 'A new capital' : 'The government leaves the capital', hex: to.h,
         text: forGood ? `We no longer hold our old capital. Where should the government sit from now on?` : `${hexName(lost)} has fallen. The government has moved to ${to.n} for now. Choose where it sits until we retake the capital.`,
-        options: opts.slice(0, 3).map(o => ({ label: `Govern from ${o.n}`, effect: `${fmtPop(o.p)} people${o.s < o.p ? ', close to the front' : ''}`, fn: () => { if (G.ctrl[o.h] !== c) return; const was = hexName(M.countries[c].cap); this.set(c, o.h); if (forGood) G.caph[c] = o.h; Res.done('Seat of government', null, null, 't', { h: o.h, l: [{ k: 't', n: 'It sits in', from: was === hexName(o.h) ? '' : was, to: hexName(o.h), g: 0 }] }); } })) });
+        options: opts.slice(0, 3).map(o => ({ label: `Govern from ${o.n}`, effect: `${fmtPop(o.p)} people${o.s < o.p ? ', close to the front' : ''}`, fn: deed('seat', o.h, !!forGood) })) });
     }
   },
   // after a peace or a border change: a seat or home that is no longer ours is replaced for good
@@ -527,7 +527,7 @@ const Will = {
   // somebody else beat them: we hold none of their land and get none
   noShare(c) {
     const P = G.player, all = Peace.band(c, P); UI.eventCard({ kind: 'war', title: `${cname(c)} gives up`, hex: homeCap(c), text: `${cname(c)} gives up to everyone it fights. We hold none of its land, so we get none.`,
-      options: [{ label: 'Make peace', effect: `The old borders and a five-year truce.${all.length ? ` ${all.map(cname).join(', ')} only helped ${cname(c)} and make${all.length > 1 ? '' : 's'} peace too.` : ''}`, fn: () => { const band = Peace.band(c, P); if (findWar(P, c)) makePeace(P, c, 'white'); Peace.goHome(band, P, c, 'white'); this.tellEnd(); } }, { label: 'Keep fighting', effect: 'Our war with them goes on.', fn: () => { } }] });
+      options: [{ label: 'Make peace', effect: `The old borders and a five-year truce.${all.length ? ` ${all.map(cname).join(', ')} only helped ${cname(c)} and make${all.length > 1 ? '' : 's'} peace too.` : ''}`, fn: deed('oldBorders', c) }, { label: 'Keep fighting', effect: 'Our war with them goes on.', fn: () => { } }] });
   },
   // giving up, from the card or from the button on the war page: every enemy keeps what it holds
   end() { const P = G.player; for (const f of this.wars(P).map(w => this.foe(w, P))) if (findWar(P, f)) makePeace(P, f, 'keep'); this.tellEnd(null, 'lost'); },
@@ -538,11 +538,11 @@ const Will = {
   ask() {
     const P = G.player, cs = G.cs[P], lost = this.lost(P), foes = this.wars(P).map(w => this.foe(w, P)), s = this.begin(P), nothing = !ctrlHexes(P).length && !G.units.some(u => u.c === P) && !cs.queue.length;
     if (!nothing && lost < (s.asked ?? -1) + 0.1) return; s.asked = lost;
-    const end = () => this.end(), keep = this.keeps(foes);
-    if (nothing) return UI.eventCard({ kind: 'bad', title: 'The war is lost', hex: homeCap(P), text: 'Our state has lost its land and its army.', options: [{ label: 'The war is lost', effect: `${keep}.`, fn: end }] });
+    const keep = this.keeps(foes);
+    if (nothing) return UI.eventCard({ kind: 'bad', title: 'The war is lost', hex: homeCap(P), text: 'Our state has lost its land and its army.', options: [{ label: 'The war is lost', effect: `${keep}.`, fn: deed('giveUp') }] });
     UI.eventCard({ kind: 'bad', title: 'We cannot go on', hex: homeCap(P), text: `${Math.round(lost * 100)}% of the country is lost${capFallen(P) ? ', the capital too' : ''}. ${this.of(P) < WILL.weak ? 'The people have lost the will to fight. ' : ''}The generals say the war cannot be won.`,
-      options: [{ label: 'Give up', effect: `${keep}. A five-year truce follows.`, fn: end },
-        { label: 'Look at the terms', effect: 'Opens the peace window.', fn: () => { const f = foes.filter(x => findWar(P, x)).sort((x, y) => this.held(y, P) - this.held(x, P))[0]; if (f != null) peaceTermsDialog(f, false); } },
+      options: [{ label: 'Give up', effect: `${keep}. A five-year truce follows.`, fn: deed('giveUp') },
+        { label: 'Look at the terms', effect: 'Opens the peace window.', fn: deed('seeTerms') },
         { label: 'Fight on', effect: 'The war goes on. They ask again when another tenth of the country is lost.', fn: () => { } }] });
   },
   // every ten days: computer countries make peace with each other, or an offer to us

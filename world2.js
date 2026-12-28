@@ -107,12 +107,12 @@ const World2 = {
     for (const x of [f.a, f.b]) { const fam = Pol.fam(x); if ((fam === 'lib' || fam === 'green' || fam === 'cl') && rnd() < 0.4) { f.heat = Math.max(0, f.heat - 8); return; } }
   },
   flashCard(f, line) {
-    const P = G.player, o = f.a === P ? f.b : f.a, heat = was => Res.done(`Trouble over ${f.place}`, null, null, 'tension', { l: [{ k: 'tension', n: `Tension, ${f.place}`, from: was, to: f.heat }] });
+    const P = G.player, o = f.a === P ? f.b : f.a;
     UI.eventCard({ kind: 'war', title: `Trouble over ${f.place}`, hex: typeof borderHex === 'function' ? borderHex(P, o) : facing(P, [o])[0] ?? homeCap(P),
       text: `${line}. Tension between us and ${cname(o)} is at ${Math.round(f.heat)} of 100.${f.heat >= 75 ? ' Both armies are on alert.' : ''}`,
       options: [
-        { label: 'Answer firmly', effect: `Tension there +12; relations −8; nationalists +5. Closer to war, and to a reason for it.`, fn: () => { const was = f.heat; f.heat = Math.min(100, f.heat + 12); heat(was); Pol.addRel(P, o, -8); grp(P, 5, 5); if (f.heat >= 80 && !Pol.hasCB(P, o)) { G.dip.cb.push({ c: P, t: o, region: -1, until: G.day + 365 }); UI.notify(`The standoff gives us a reason for war on ${cname(o)} for a year`, 'info'); } } },
-        { label: 'Calm things down', effect: 'Tension there −15; relations +3; nationalists −4.', fn: () => { const was = f.heat; f.heat = Math.max(0, f.heat - 15); heat(was); Pol.addRel(P, o, 3); grp(P, 5, -4); } },
+        { label: 'Answer firmly', effect: `Tension there +12; relations −8; nationalists +5. Closer to war, and to a reason for it.`, fn: deed('standFirm', o) },
+        { label: 'Calm things down', effect: 'Tension there −15; relations +3; nationalists −4.', fn: deed('calmDown', o) },
       ] });
   },
 
@@ -248,7 +248,7 @@ function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
 function aimCard() {
   const P = G.player;
   UI.eventCard({ kind: 'story', title: 'What is our aim?', text: `Every government needs a goal for the long run. Our national ambition: ${Ambition.text(P)} You can change this later in the Journal.`,
-    options: Object.keys(AIMS).map(k => { const A = AIMS[k], done = A.prog(P) >= 1; return { label: A.n, effect: done ? 'Already true. Choose another aim.' : `${A.d} ${A.now(P)}`.trim(), off: done, fn: () => { if (done) return UI.notify('This is already true. Choose another one', 'info'); G.aim.k = k; G.aim.since = G.day; } }; }) });
+    options: Object.keys(AIMS).map(k => { const A = AIMS[k], done = A.prog(P) >= 1; return { label: A.n, effect: done ? 'Already true. Choose another aim.' : `${A.d} ${A.now(P)}`.trim(), off: done, fn: deed('aim', k) }; }) });
 }
 
 /* ---------------------------------------------------------------- ambitions */
@@ -342,8 +342,8 @@ saveStep('ambitions', () => { for (const k in G.amb || {}) { const a = G.amb[k],
     if (t === P && c !== P) {
       if (res.caught) UI.eventCard({ kind: 'diplomacy', title: `We caught spies from ${cname(c)}`, hex: M.countries[P].cap,
         text: `Our counter-intelligence arrested agents of ${cname(c)} who were working on: ${SPY_ACTS[o.a] ? SPY_ACTS[o.a].n.toLowerCase() : 'an operation'}. ${res.ok ? 'They had already done some damage.' : 'We stopped them in time.'}`,
-        options: [{ label: 'Expel their diplomats', effect: `Relations with ${cname(c)} −10; nationalists +4.`, fn: () => { Pol.addRel(P, c, -10); grp(P, 5, 4); } },
-          { label: 'Turn them into double agents', effect: `No public row. Our network in ${cname(c)} grows by 15.`, fn: () => { const was = G.dip.spy[P].net[c] || 0; G.dip.spy[P].net[c] = Math.min(100, was + 15); Res.done(`Double agents, ${cname(c)}`, null, null, 'net', { c, l: [{ k: 'net', from: was, to: G.dip.spy[P].net[c] }] }); } }] });
+        options: [{ label: 'Expel their diplomats', effect: `Relations with ${cname(c)} −10; nationalists +4.`, fn: deed('expel', c) },
+          { label: 'Turn them into double agents', effect: `No public row. Our network in ${cname(c)} grows by 15.`, fn: deed('doubleAgents', c) }] });
       else if (res.ok && ['sabotage', 'rebels', 'opp', 'vote', 'stir', 'kin', 'coup'].includes(o.a)) {
         const who = (G.dip.spy[P].ci || 0) > 0.45 ? cname(c) : 'a foreign service';
         UI.notify(`${{ sabotage: 'Sabotage at our factories', rebels: 'Armed groups funded from abroad stir unrest', opp: 'Foreign money backs our opposition', vote: 'Someone is buying votes in our elections', stir: 'Someone feeds us lies about a neighbour', kin: 'A foreign media campaign targets our minorities', coup: 'Plotters in the army have foreign friends' }[o.a]}. Our investigators suspect ${who}.`, 'bad');

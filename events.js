@@ -333,9 +333,9 @@ const Events = {
     G.seed = seed; try { ev = E.make(c); } catch (e) { } G.seed = keep;
     if (ev) { ev.kind = ev.kind || E.kind; ev.src = src; } return ev || null;
   },
-  // for a save while the card is open or waiting: its source, or null when it would not come out the same from the game as it is now
+  // for a save while the card is open or waiting: its source, or null when it would not come out the same from the game as it is now. Numbers in its words may have moved a little
   source(ev) {
-    const face = e => JSON.stringify([e.title, e.text, e.html, e.hex, e.list, e.options.map(o => [o.label, o.effect])]), x = ev.src ? this.again(ev.src) : null;
+    const face = e => JSON.stringify([e.title, e.hex, e.options.map(o => o.label)]), x = ev.src ? this.again(ev.src) : null;
     return x && face(x) === face(ev) ? ev.src : null;
   },
   fire(c, E, key) {

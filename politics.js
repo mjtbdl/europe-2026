@@ -250,17 +250,17 @@ const Pol = {
     if (a !== G.player && b !== G.player && this.allied(G.player, a) && !atWar(G.player, b) && typeof UI !== 'undefined' && G.day > 1) {
       const P = G.player;
       UI.eventCard({ kind: 'war', title: `${cname(a)} asks for help`, hex: M.countries[b].cap, text: `Our ally ${cname(a)} has gone to war with ${cname(b)} and asks us to stand with it. The alliance does not force us: it only binds us if ${cname(a)} is attacked.`,
-        options: [{ label: 'Join the war', effect: `War on ${cname(b)}. Joining an ally counts as a reason for war. Relations with ${cname(a)} +15.`, fn: () => { this.declare(P, b); this.addRel(P, a, 15); } },
-          { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(P))} a year and a volunteer brigade. Relations with ${cname(a)} +8, with ${cname(b)} −25.`, fn: () => { if (!G.dip.aid.some(x => x.f === P && x.t === a)) G.dip.aid.push({ f: P, t: a, amt: Econ.aid(P) }); if (G.cs[P].mp >= 3000) { G.cs[P].mp -= 3000; Ops.start({ k: 'volunteers', c: P, t: a, foe: b, days: 21 }); } this.addRel(P, a, 8); } },
-          { label: 'Stay out', effect: `Relations with ${cname(a)} −8.`, fn: () => this.addRel(P, a, -8) }] });
+        options: [{ label: 'Join the war', effect: `War on ${cname(b)}. Joining an ally counts as a reason for war. Relations with ${cname(a)} +15.`, fn: deed('joinAlly', a, b) },
+          { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(P))} a year and a volunteer brigade. Relations with ${cname(a)} +8, with ${cname(b)} −25.`, fn: deed('aidAlly', a, b) },
+          { label: 'Stay out', effect: `Relations with ${cname(a)} −8.`, fn: deed('rel', a, -8) }] });
     }
     // the victim's allies join
     const join = []; for (const d of this.defenders(b)) {
       if (d === a || atWar(d, a)) continue;
       if (d === G.player) {
         UI.eventCard({ kind: 'war', title: `${cname(b)} calls for help`, text: `${cname(a)} has attacked ${cname(b)}, your ally. Will you honour the alliance and join the war?`,
-          options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: () => { if (typeof Peace !== 'undefined') Peace.endTruce(d, a); declareWar(d, a); this.addRel(d, b, 15); } },
-            { label: 'Stay out', effect: `Relations with ${cname(b)} collapse and the alliance ends.`, fn: () => { this.addRel(d, b, -45, -20); this.breakAlliance(d, b); } }], hex: M.countries[b].cap });
+          options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: deed('defend', a, b) },
+            { label: 'Stay out', effect: `Relations with ${cname(b)} collapse and the alliance ends.`, fn: deed('abandon', b) }], hex: M.countries[b].cap });
       } else if ((this.rel(d, b) >= 20 || this.allied(d, b)) && (landSize(d) >= 8 || this.allied(d, b))) {
         Peace.endTruce(d, a);   // standing by an attacked ally breaks no word
         join.push([d, this.allied(d, b)]); declareWar(d, a, '');
@@ -430,8 +430,8 @@ const Pol = {
       if (caught) {
         G.dip.spy[c].net[t] = 0;
         UI.eventCard({ title: `Our agents arrested in ${cname(t)}`, kind: 'bad', hex: M.countries[t].cap, text: `${success ? msg + '. But' : 'The operation failed, and'} ${cname(t)}'s security service arrested our agents. Our network there is gone.${kind === 'frame' ? ' The fake evidence has been exposed to the world.' : ''}`,
-          options: [{ label: 'Deny everything', effect: `Relations with ${cname(t)} fall another 15.`, fn: () => this.addRel(c, t, -15) },
-            { label: 'Apologise and trade prisoners', effect: 'Relations recover a little; legitimacy −4, nationalists unhappy.', fn: () => { this.addRel(c, t, 8); G.pol[c].legit -= 4; grp(c, 5, -6); } }] });
+          options: [{ label: 'Deny everything', effect: `Relations with ${cname(t)} fall another 15.`, fn: deed('rel', t, -15) },
+            { label: 'Apologise and trade prisoners', effect: 'Relations recover a little; legitimacy −4, nationalists unhappy.', fn: deed('tradeSpies', t) }] });
       } else logMsg(msg, success && !vain ? 'good' : 'bad', hex);   // the numbers come with the report (world2.js, Pol.spyResolve)
     }
     return res;

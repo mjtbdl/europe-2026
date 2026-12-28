@@ -30,8 +30,8 @@ const Society2 = {
   afterFailedCoup(c) {
     if (c !== G.player) { for (const u of G.units) if (u.c === c) u.org *= 0.92; grp(c, 0, 8); return; }
     UI.eventCard({ kind: 'politics', title: 'After the failed coup', hex: M.countries[c].cap, text: 'The plotters are under arrest. Our security chiefs want to clean out the officer corps.',
-      options: [{ label: 'Purge the army', effect: 'Coups become unlikely for a while (armed forces loyalty restored), but brigades lose 8% organisation; urban professionals −6; democracies −5.', fn: () => { for (const u of G.units) if (u.c === c) u.org *= 0.92; if (G.so[c].grp[0] < 5) grp(c, 0, 5 - G.so[c].grp[0]); grp(c, 6, -6); demRel(c, -5); } },
-        { label: 'Try only the ringleaders', effect: 'Legitimacy +4; the officers stay restless.', fn: () => { G.pol[c].legit += 4; } }] });
+      options: [{ label: 'Purge the army', effect: 'Coups become unlikely for a while (armed forces loyalty restored), but brigades lose 8% organisation; urban professionals −6; democracies −5.', fn: deed('purge') },
+        { label: 'Try only the ringleaders', effect: 'Legitimacy +4; the officers stay restless.', fn: deed('ringleaders') }] });
   },
   monthly() {
     const P = G.player;
