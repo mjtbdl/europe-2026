@@ -362,15 +362,12 @@ const Peace = {
    One number from 0 to 100 for each country at war. It is always the start value plus the lines below it, worked out new from
    the state of the country; nothing in it counts days. Low will makes brigades weaker, deals cheaper and collapse easier.
    Civil wars and rebels are outside of it and keep their own ends. */
-const WILL = {
-  start: { home: ['We defend our home', 80], claim: ['We attack with a reason', 60], attack: ['We attack without a reason', 50], near: ['We help a friend next door', 50], far: ['We help a friend far away', 35] },
-  kin: 10, gov: 5, mood: 0.2, tired: 0.3, min: 20, max: 95,                    // what is added to the reason, and the limits of the start value
-  land: 50, capital: 10, men: 55, battles: 15, eco: 0.7, ecoMax: 20, army: 5, pool: 8, gain: 25, gainMax: 10, aim: 8,
-  held: 1.4, more: 2.5,                                                         // price of land in a peace, for each percent of the country: land that the other side holds, and land that it only asks for
-  worn: 20, idle: 30, still: 0.03, slope: 1.2, part: 0.2, partWill: 0.006,                             // worn out, and the same when neither side holds 3% of the other; price of peace for each point of will; the least a side that is clearly ahead wants to keep
-  weak: 40, weakMax: 0.2, careful: 0.4,                                         // brigades fight worse under this will, by so much at will 0; better odds a worn out computer country waits for
-  people: 0.7, capitalX: 3, line0: 0.5, line: 0.003,                            // share lost: weight of the people, the capital counts three times; the line of collapse at will 0, and for each point
-};
+// start: the reason and its points. kin, gov, mood, tired: what is added to it; min, max: its limits
+// held, more: price of land in a peace, for each percent of the country: land that the other side holds, and land that it only asks for
+// worn: worn out; idle: the same when neither side holds 3% (still) of the other; slope: price of peace for each point of will; part, partWill: the least a side that is clearly ahead wants to keep
+// weak, weakMax: brigades fight worse under this will, by so much at will 0; careful: better odds a worn out computer country waits for
+// people: share lost, weight of the people; capitalX: the capital counts three times; line0, line: the line of collapse at will 0, and for each point
+let WILL; fromData(({ rules: R }) => { WILL = R.will; });
 const Will = {
   counts: w => !w.civil && !w.rebel,
   wars(c) { return G.wars.filter(w => this.counts(w) && (w.a === c || w.b === c)); },
@@ -383,7 +380,7 @@ const Will = {
   // why c fights in this war and with how much will it starts: { k, v, l: [[text, points]] }. Fixed when it is first asked for
   role(w, c) {
     const key = w.a === c ? 'ra' : 'rb'; if (w[key]) return w[key];
-    const o = this.foe(w, c), first = w.start < 0 ? { RUS: 57, UKR: 82 }[M.countries[c].a3] : undefined;
+    const o = this.foe(w, c), first = w.start < 0 ? (defOf(c).atWar || NODEF).will : undefined;
     let k, l, friend;
     if (first !== undefined) { k = w.a === c ? 'attack' : 'home'; l = [['After four years of war', first]]; }
     else {
@@ -646,7 +643,7 @@ saveStep('will', () => {
   for (const w of G.wars) if (Will.counts(w)) for (const c of [w.a, w.b]) {
     const key = w.a === c ? 'ra' : 'rb'; if (w[key]) continue; w.r0 = [w.routA || 0, w.routB || 0];
     const exh = G.cs[c].exh || 0; G.cs[c].exh = 0; const r = Will.role(w, c); G.cs[c].exh = exh;
-    const t = Math.round(0.4 * Math.max(0, exh - (w.start < 0 ? { RUS: 35, UKR: 55 }[M.countries[c].a3] || 0 : 0))); if (t) { r.l.push(['The war so far', -t]); r.v = Math.max(WILL.min, r.v - t); }
+    const t = Math.round(0.4 * Math.max(0, exh - (w.start < 0 ? (defOf(c).atWar || NODEF).exhaustion || 0 : 0))); if (t) { r.l.push(['The war so far', -t]); r.v = Math.max(WILL.min, r.v - t); }
   }
 });
 

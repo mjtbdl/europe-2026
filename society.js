@@ -1,17 +1,12 @@
 /* Europe 2026 — society: stability, interest groups, unrest, rebels, civil war, coups, emergency powers, conscription */
 'use strict';
 
-const LAWS = [
-  // mp: men, as a share of the people. pen: share of output it costs
-  { n: 'Volunteer army', mp: 0.01, pen: 0 },
-  { n: 'Limited conscription', mp: 0.02, pen: 0.01 },
-  { n: 'Extensive conscription', mp: 0.04, pen: 0.04 },
-  { n: 'Total mobilisation', mp: 0.08, pen: 0.1 },
-];
+let LAWS;   // conscription. mp: men, as a share of the people. pen: share of output it costs
 // How growth feels to people: the real change of output, but at most FELT points away from the trend and inside -8 to +8,
 // so that one jump of output does not shake the whole country
-const FELT = 1;
-const GRPSTEP = 0.12, STABSTEP = 0.1, MODSTEP = 0.92;   // the part of their way that the groups and stability go in a month; what is left of an opinion about one deed
+let FELT;
+let GRPSTEP, STABSTEP, MODSTEP;   // the part of their way that the groups and stability go in a month; what is left of an opinion about one deed
+fromData(({ rules: { society: S } }) => { ({ conscription: LAWS, growthFelt: FELT, groupStep: GRPSTEP, stabilityStep: STABSTEP, opinionStays: MODSTEP } = S); });
 // unrest five days later: 6% of the way, at least one point, until it is there
 const unrestStep = (u, goal) => { const d = goal - u; return d ? u + Math.sign(d) * Math.min(Math.abs(d), Math.max(1, Math.round(Math.abs(d) * 0.06))) : u; };
 // what a hex of o gains in integration on the 1st of a month
@@ -29,10 +24,8 @@ const Soc = {
     this.monthly(true);
   },
   initCountry(c) {
-    const a3 = M.countries[c].a3;
-    const law = a3 === 'UKR' || a3 === 'RUS' ? 2 : ['TUR', 'GRC', 'CYP', 'FIN', 'EST', 'LTU', 'LVA', 'NOR', 'SWE', 'DNK', 'AUT', 'CHE', 'ARM', 'AZE', 'GEO', 'BLR', 'CYN', 'MDA', 'ISR'].includes(a3) ? 1 : 0;
-    const stab = { UKR: 55, RUS: 60, TUR: 55, SRB: 45, GEO: 45, BGR: 48, FRA: 50, GBR: 52, ESP: 50, BEL: 50, ROU: 50, HUN: 60 }[a3] ?? 62;
-    G.so[c] = { stab, warSup: a3 === 'UKR' ? 70 : a3 === 'RUS' ? 60 : 40, grp: new Array(8).fill(0), law, ohal: 0, nation: 50, civil: null, mobil: 0, rebelRegion: {} };
+    const { stability: stab, warSupport: warSup, conscription: law } = { ...DATA.rules.countryDefaults.society, ...defOf(c).society };
+    G.so[c] = { stab, warSup, grp: new Array(8).fill(0), law, ohal: 0, nation: 50, civil: null, mobil: 0, rebelRegion: {} };
   },
   // ---- how unrest finds its target, in parts that only read and answer: a forecast uses the same
   // investment calms a place while it runs: district programmes most, national ones a little

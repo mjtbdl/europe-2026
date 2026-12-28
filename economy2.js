@@ -3,15 +3,12 @@
    Loaded after military2.js. */
 'use strict';
 
-const LINES = {
-  mil:  { n: 'Military equipment', needs: ['iron', 'metals', 'coal'], d: 'Equipment for brigades: more of it lets the army be better equipped than its budget alone allows.' },
-  cons: { n: 'Consumer goods', needs: ['coal', 'oil', 'gas'], d: 'Goods for our own people: keeps workers and urban professionals happy and prices down. Below 35% each point missing costs 0.15 stability.' },
-  exp:  { n: 'Export goods', needs: ['metals', 'rare', 'iron'], d: 'Goods for the world market: faster growth, more so with trade agreements. Above 50% each point brings less than a third.' },
-};
+let LINES;
 
-const JOBSTEP = 0.08;   // the part of its way that unemployment goes in a month
+let JOBSTEP;   // the part of its way that unemployment goes in a month
+fromData(({ rules: { economy: E } }) => { LINES = E.lines; JOBSTEP = E.jobStep; });
 const Econ2 = {
-  ensure(c) { const e = G.ec[c]; if (!e) return null; if (!e.lines) e.lines = { mil: 0.15, cons: 0.55, exp: 0.3 }; if (e.unemp == null) e.unemp = M.countries[c].a3 === 'ESP' ? 10.5 : M.countries[c].a3 === 'GRC' ? 9 : 6; return e; },
+  ensure(c) { const e = G.ec[c]; if (!e) return null; if (!e.lines) e.lines = { mil: 0.15, cons: 0.55, exp: 0.3 }; if (e.unemp == null) e.unemp = (defOf(c).economy || NODEF).unemployment ?? DATA.rules.countryDefaults.economy.unemployment; return e; },
   // how well each line's inputs are covered: our own mines, energy, and what trade partners bring
   inputs(c, have, n) {
     const e = G.ec[c]; if (!have) { have = {}; n = 0; for (const h of M.playable) if (G.ctrl[h] === c) { n++; for (let k = 0; k < M.resNames.length; k++) if (M.res[h * M.resNames.length + k]) have[M.resNames[k]] = (have[M.resNames[k]] || 0) + 1; } }

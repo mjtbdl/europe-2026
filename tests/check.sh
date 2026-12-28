@@ -20,6 +20,7 @@ part() {
 all() { while [ "$(jobs -rp | wc -l)" -gt 0 ]; do wait -n; done; }
 echo "$MODE checks of $GAME"
 part base   node "$T/base_t.js" "$GAME"
+part data   node "$T/data_t.js" "$GAME"
 part saves  node "$T/saves_t.js" "$GAME"
 part peace  node "$T/peace_t.js"
 part review node "$T/review_t.js"

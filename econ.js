@@ -1,19 +1,7 @@
 /* Europe 2026 — economy: output, budget, debt, trade, programmes, national plans, research, mercenaries */
 'use strict';
 
-const PLANS = {
-  industry:  { n: 'Industrialisation', d: 'Growth +0.6 points, industry programmes 20% cheaper', down: 'farmers −8, food −5%', g: [0, 10, 0, -8, 0, 0, 0, 0] },
-  military:  { n: 'Military build-up', d: 'Training a third faster, upkeep −15%, armed forces +12', down: 'workers −6, relations with neighbours −5', g: [12, 0, -6, 0, 0, 5, 0, 0] },
-  infra:     { n: 'Infrastructure', d: 'Output +3%, supply reach +10%', down: 'costs 0.5% of GDP a year', g: [0, 4, 2, 2, 0, 0, 0, 0] },
-  education: { n: 'Education and science', d: 'Research +25%, growth +0.4 points from year 4', down: 'armed forces −5, business −3', g: [-5, -3, 0, 0, 0, 0, 10, 0] },
-  energy:    { n: 'Energy independence', d: 'Own energy +12% of our demand', down: 'costs 0.4% of GDP a year; relations with the three largest energy sellers −5', g: [0, 3, 0, 0, 0, 3, 0, 0] },
-  rural:     { n: 'Rural development', d: 'Food +15%, farmers +12', down: 'business −6', g: [0, -6, 0, 12, 3, 0, 0, 0] },
-  tourism:   { n: 'Tourism and services', d: 'Tourism income +20%', down: 'tourism halves in war or emergency', g: [0, 4, 2, 0, -3, 0, 3, 0] },
-  welfare:   { n: 'Welfare', d: 'Stability +6, workers +12', down: 'costs 1% of GDP a year, business −8', g: [0, -8, 12, 3, 0, 0, 2, 3] },
-  unity:     { n: 'National unity', d: 'Integration twice as fast, unrest target −8, minorities +12', down: 'nationalists −10', g: [0, 0, 0, 0, 0, -10, 2, 12] },
-  kin:       { n: 'Kin outreach', d: 'Claims take 40% less time', down: 'relations with neighbours −10', g: [3, 0, 0, 0, 3, 10, -3, -5] },
-  fiscal:    { n: 'Fiscal discipline', d: 'Interest −1 point, spending −1% of GDP', down: 'growth −0.5 points, workers −10', g: [0, 6, -10, -3, 0, 0, 2, 0] },
-};
+let PLANS;   // national plans. g: what the eight groups think of it
 const PROG = {
   industry: { n: 'Industry', fit: h => (M.terrain[h] === 5 ? 1 : 0.2) + resAt(h, 0) * 0.3 + resAt(h, 1) * 0.3 + resAt(h, 2) * 0.3 },
   infra:    { n: 'Infrastructure', fit: h => 1 },
@@ -21,49 +9,13 @@ const PROG = {
   tourism:  { n: 'Tourism', fit: h => M.tour[h] > 0 ? 1 : 0.1 },
   energy:   { n: 'Energy', fit: h => 0 },   // power plants: own energy instead of output, see applyProg
 };
-const PROJECTS = {
-  fort: { n: 'Fortified line', d: 'Defenders in this hex get +40%', cost: 0.0004, def: 1.4 },
-  port: { n: 'Port', d: 'Brigades can sail from here', cost: 0.0006 },
-  mine: { n: 'Mine expansion', d: 'More output from the resources of this hex', cost: 0.0008 },
-  univ: { n: 'University', d: 'Research +2%, output of the hex +5%', cost: 0.0006 },
-};
+let PROJECTS;
 // how well a hex suits a programme, 0 to 1: it sets the price and the gain
 function progFit(type, h) { return Math.min(1, PROG[type].fit(h)); }
-const EQUIP = 1.1;            // the most equipment that money alone buys, see equipMax()
-const PROGS = 3, UNIS = 10;   // programmes at the same time; universities in a country
-const TECH = [
-  { id: 'inf1', tree: 'mil', n: 'Body armour and night vision', y: 2026, cost: 300, fx: { infD: 0.15 } },
-  { id: 'inf2', tree: 'mil', n: 'Networked infantry', y: 2030, cost: 700, req: 'inf1', fx: { infA: 0.15, infD: 0.15 } },
-  { id: 'inf3', tree: 'mil', n: 'Powered infantry equipment', y: 2040, cost: 1400, req: 'inf2', fx: { infA: 0.2, infD: 0.2 } },
-  { id: 'arm1', tree: 'mil', n: 'Modernised tanks', y: 2026, cost: 300, fx: { armA: 0.1 } },
-  { id: 'arm2', tree: 'mil', n: 'Active protection systems', y: 2029, cost: 700, req: 'arm1', fx: { armA: 0.15, armD: 0.15 } },
-  { id: 'arm3', tree: 'mil', n: 'Next-generation tanks', y: 2036, cost: 1400, req: 'arm2', fx: { armA: 0.2, armD: 0.1 } },
-  { id: 'art1', tree: 'mil', n: 'Precision shells', y: 2026, cost: 300, fx: { artA: 0.15 } },
-  { id: 'art2', tree: 'mil', n: 'Counter-battery radar', y: 2030, cost: 700, req: 'art1', fx: { artA: 0.1, allD: 0.05 } },
-  { id: 'art3', tree: 'mil', n: 'Long-range fires', y: 2035, cost: 1400, req: 'art2', fx: { artA: 0.2 } },
-  { id: 'log1', tree: 'mil', n: 'Supply efficiency', y: 2026, cost: 300, fx: { supply: 0.15 } },
-  { id: 'log2', tree: 'mil', n: 'Rapid reinforcement', y: 2030, cost: 700, req: 'log1', fx: { reinf: 0.5 } },
-  { id: 'log3', tree: 'mil', n: 'Sea lift', d: 'Sea transport 30% cheaper and faster', y: 2028, cost: 500, req: 'log1', fx: { sea: 0.3 } },
-  { id: 'docM', tree: 'mil', n: 'Doctrine: mobile warfare', y: 2027, cost: 500, doc: true, fx: { mobA: 0.12, mobS: 0.2 } },
-  { id: 'docD', tree: 'mil', n: 'Doctrine: defence in depth', y: 2027, cost: 500, doc: true, fx: { allD: 0.1, ent: 0.2 } },
-  { id: 'docS', tree: 'mil', n: 'Doctrine: mass mobilisation', y: 2027, cost: 500, doc: true, fx: { train: 0.25, mp: 0.25 } },
-  { id: 'rec1', tree: 'mil', n: 'Recon and electronic warfare', y: 2027, cost: 400, fx: { allA: 0.05, fog: 1 } },
-  { id: 'rec2', tree: 'mil', n: 'Electronic dominance', y: 2032, cost: 900, req: 'rec1', fx: { allA: 0.08, allD: 0.05 } },
-  { id: 'ind1', tree: 'eco', n: 'Automation', y: 2027, cost: 400, fx: { out: 0.04 } },
-  { id: 'ind2', tree: 'eco', n: 'Advanced manufacturing', y: 2033, cost: 900, req: 'ind1', fx: { out: 0.06 } },
-  { id: 'en1', tree: 'eco', n: 'Energy efficiency', y: 2026, cost: 300, fx: { eDem: -0.1 } },
-  { id: 'en2', tree: 'eco', n: 'Renewables', y: 2028, cost: 600, req: 'en1', fx: { eDom: 0.15 } },
-  { id: 'en3', tree: 'eco', n: 'New nuclear power', y: 2032, cost: 1100, req: 'en2', fx: { eDom: 0.2 } },
-  { id: 'agr1', tree: 'eco', n: 'Higher crop yields', y: 2026, cost: 300, fx: { food: 0.1 } },
-  { id: 'inf_r', tree: 'eco', n: 'Modern roads and rail', y: 2027, cost: 500, fx: { out: 0.02, supply: 0.1 } },
-  { id: 'fin1', tree: 'eco', n: 'Tax efficiency', y: 2026, cost: 300, fx: { tax: 0.05 } },
-  { id: 'fin2', tree: 'eco', n: 'Digital finance', y: 2030, cost: 700, req: 'fin1', fx: { rate: -1 } },
-  { id: 'edu1', tree: 'eco', n: 'Research universities', y: 2026, cost: 300, fx: { res: 0.1 } },
-  { id: 'edu2', tree: 'eco', n: 'Professional training', d: 'New soldiers start with 25% experience', y: 2029, cost: 600, req: 'edu1', fx: { exp: 0.25 } },
-];
-// what a technology changes, in words. fog has no number
-const TECHFX = { infA: 'Infantry attack', infD: 'Infantry defence', armA: 'Tank attack', armD: 'Tank defence', artA: 'Artillery attack', allA: 'Attack', allD: 'Defence', supply: 'Supply reach', reinf: 'Replacements', mobA: 'Attack on the move', mobS: 'Speed', ent: 'Digging in', train: 'Training speed', mp: 'Men', out: 'Output', eDem: 'Energy we need', eDom: 'Own energy', food: 'Food', tax: 'Tax income', rate: 'Interest rate, points', res: 'Research', exp: 'New brigades, experience', sea: 'Ships, cheaper and faster' };
-const TECHI = Object.fromEntries(TECH.map(t => [t.id, t]));
+let EQUIP;         // the most equipment that money alone buys, see equipMax()
+let PROGS, UNIS;   // programmes at the same time; universities in a country
+let TECH, TECHFX, TECHI;   // TECHFX: what a technology changes, in words. fog has no number
+fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, programmes: PROGS, universities: UNIS } = R.economy); TECH = R.technologies; TECHFX = R.techEffects; TECHI = Object.fromEntries(TECH.map(t => [t.id, t])); });
 function resAt(h, k) { return M.res[h * M.resNames.length + k] / 10; }
 const _fx = [];
 function techFx(c, key) {
@@ -100,9 +52,9 @@ const Econ = {
     const w = M.countries[c].w;
     const gdp = w.gdp * (share ?? 1);
     const brig = G.units ? upkWeight(c) : 0;
-    const mil = w.mil, edu = w.a3 === 'TUR' ? 3.5 : 4.5, infra = 2.5, intel = 0.15;
+    const mil = w.mil, edu = w.edu, infra = 2.5, intel = 0.15;
     const rate = w.rate;
-    const deficit0 = w.a3 === 'UKR' ? 22 : 2.5, before = mil + edu + infra + intel - deficit0;
+    const deficit0 = w.deficit, before = mil + edu + infra + intel - deficit0;
     G.ec[c] = {
       gdp, gdp0: gdp, prod: 1, debt: gdp * w.debt / 100, tax: w.rev, tax0: w.rev, mil, mil0: mil, wel: 0, wel0: 0, edu, edu0: edu, infra, intel,
       infl: w.inf, gro: w.gro, rate, rating: 'BBB', print: false, bankrupt: 0, progs: [], plans: [], tech: [], research: null, rp: 0, doc: null,

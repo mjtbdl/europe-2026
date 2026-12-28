@@ -10,9 +10,8 @@ Last checked with Python 3.13, numpy 2.5.3, shapely 2.2.0, pyproj 3.8.0 and Pill
 
 | Script | Reads | Makes |
 |---|---|---|
-| `build_map.py [out folder]` | `tools/data/` | `map.json` (hexes, countries, regions, cities, brigades) and two small preview pictures |
-| `build_world.py [map.json] [out folder]` | a `map.json` | `world.json` (economy, politics, cultures, relations) |
-| `facts_world.py [world.json]` | a `world.json` | The same file with the governments, parties, shares and election dates of 20 December 2026 |
+| `build_map.py [out folder] [game folder]` | `tools/data/`, `data/countries.json` | `map.json` (hexes, countries, regions, cities, brigades) and two small preview pictures |
+| `build_world.py [map.json] [out folder] [game folder]` | a `map.json`, `data/countries.json`, `data/cultures.json` | `world.json` (what the hexes hold: cultures, resources, output, food, energy) |
 | `build_site.py WORKING_COPY [website folder]` | a working copy of the game | The website files, the phone app lines in `index.html`, and `sw.js` |
 
 `build_map.py` and `build_world.py` write to `tools/out/`. That folder is not saved in git. They never write into the game.
@@ -30,28 +29,11 @@ the live website after a push. It runs no test. Try it on a copy first.
 
     python3 tools/build_map.py
     python3 tools/build_world.py tools/out/map.json
-    python3 tools/facts_world.py tools/out/world.json
 
-**Do not forget the third line.** `build_world.py` still has the parties and governments of before. `facts_world.py` changes only the
-politics of the countries it names. A second run changes nothing. `node tests/r1_facts.js` finds it when the line was left out.
+The facts of the countries stand in the data files of the game, see `design/data-files.md`. The tools read them there.
+The result is equal to the game's `map.json` and `world.json`, byte for byte. The message `culture regions not found` always lists `Bender` and `KAZ x`.
 
-Then correct the region name (see below), test, and copy the two files into the game by hand.
-
-A new map with other hexes does not fit old saved games, and the game does not warn about it.
-
-## The region name that was corrected by hand
-
-The source data writes "Repuplika Srpska". In the game's `map.json` this was corrected by hand to "Republika Srpska".
-The tools still use the old spelling:
-
-- `build_map.py` makes a map with the wrong spelling. Everything else is equal to the game's `map.json`.
-- `build_world.py` looks for the wrong spelling (in its list of culture regions).
-  - On a fresh map from `build_map.py` it finds the region. After `facts_world.py` the result is equal to the game's `world.json`.
-  - On the game's own corrected `map.json` it does **not** find it. The region then gets the wrong culture, and the
-    result is **not** equal to the game's `world.json`.
-
-So make `world.json` first, and correct the name in `map.json` after that.
-The message `culture regions not found` always lists `Bender` and `KAZ x`. If it also lists `Repuplika Srpska`, the result is wrong.
+Test, then copy the two files into the game by hand. A new map with other hexes does not fit old saved games, and the game does not warn about it.
 
 ## Source data in `data/`
 
@@ -62,8 +44,8 @@ The message `culture regions not found` always lists `Bender` and `KAZ x`. If it
 
 The `.xz` files are the original files, only compressed. To unpack one: `xz -dk FILE`.
 
-The numbers in `build_world.py` (economy, governments, parties, cultures) are written in the script itself.
-Its first lines name the sources. Many are estimates.
+The numbers of the countries stand in `data/countries.json`. GDP: IMF, estimates for 2026. Debt: IMF, 2025. Governments and parties: 20 December 2026.
+Radical parties: The PopuList 4.0. Shares of cultures and sites of resources: in `build_world.py`. Many are estimates.
 
 ## `old/`
 

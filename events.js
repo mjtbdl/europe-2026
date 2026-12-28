@@ -3,11 +3,6 @@
    and resolve them themselves; notable ones appear in the news. */
 'use strict';
 
-const SEISMIC = ['TUR', 'GRC', 'ITA', 'ROU', 'ALB', 'ARM', 'GEO', 'MNE', 'MKD', 'BGR', 'CYP', 'ISL', 'PRT'];
-const TOURC = ['ESP', 'ITA', 'FRA', 'GRC', 'TUR', 'PRT', 'HRV', 'CYP', 'MLT', 'AUT', 'CHE', 'MNE', 'ALB', 'GEO', 'CZE', 'HUN', 'BGR', 'ISL', 'NOR'];
-const FARMC = ['UKR', 'FRA', 'POL', 'ROU', 'HUN', 'BGR', 'SRB', 'DEU', 'ESP', 'TUR', 'RUS', 'DNK', 'IRL', 'LTU', 'MDA', 'NLD', 'ITA', 'GRC'];
-const MEDC = ['ITA', 'GRC', 'ESP', 'MLT', 'CYP', 'TUR', 'HRV', 'ALB', 'FRA'];
-const DIASPORA = ['TUR', 'POL', 'ROU', 'UKR', 'ALB', 'SRB', 'BIH', 'MDA', 'ARM', 'GEO', 'MKD', 'KOS', 'BGR', 'LTU', 'LVA', 'PRT'];
 const a3 = c => M.countries[c].a3;
 const isA = (c, list) => list.includes(a3(c));
 const month = () => dateOf(G.day).getUTCMonth();
@@ -62,7 +57,8 @@ function govText(c, v) { const p = G.pol[c].parties, was = p.map(x => x.s), a = 
 function regionDmg(c, r, v) { const hs = Local.hexes(c, 'region', r); Tell.out(c, M.regions[r].n, hs, () => { for (const h of hs) Dmg.add(h, v); }, Dmg.gone(v)); }
 const dmgText = v => `−${v}%, healing by ${Dmg.HEAL} points a month (about ${Math.ceil(v / Dmg.HEAL)} months)`;
 function regionMul(c, r, f) { const hs = Local.hexes(c, 'region', r); Tell.out(c, M.regions[r].n, hs, () => { for (const h of hs) G.hm[h] *= f; }); }
-const QUAKE = 20, FLOOD = 15, FIRE = 10;   // damage in percent of the output of the region
+let QUAKE, FLOOD, FIRE;   // damage in percent of the output of the region
+fromData(({ rules: { disasters: D } }) => { ({ earthquake: QUAKE, flood: FLOOD, wildfire: FIRE } = D); });
 function quakeFx(c, h, costF, help) {
   const r = M.region[h];
   const hs = M.playable.filter(j => M.region[j] === r); Tell.out(c, M.regions[r].n, hs, () => { for (const j of hs) { G.pop[j] *= 0.999; Dmg.add(j, QUAKE); } }, Dmg.gone(QUAKE));
@@ -76,25 +72,25 @@ const sancEither = (a, b) => G.dip.sanc.some(s => (s[0] === a && s[1] === b) || 
 
 const EVENTS = [
   /* ------------------------------------------------ disasters */
-  { id: 'quake', kind: 'disaster', news: true, w: c => isA(c, SEISMIC) ? 0.15 : 0, cd: 365 * 25,
+  { id: 'quake', kind: 'disaster', news: true, w: c => tagged(c, 'earthquake') ? 0.15 : 0, cd: 365 * 25,
     make: c => { const h = bigCityOf(c); return { title: `Earthquake near ${hexName(h)}`, hex: h,
       text: `A strong earthquake has hit ${hexName(h)}. Buildings collapsed and thousands need shelter. Output in ${M.regions[M.region[h]].n} ${dmgText(QUAKE)}. Stability −4.`,
       options: [
         { label: 'Accept international help', effect: 'Costs 0.9% of GDP; relations with neighbours +8; nationalists −4.', fn: () => quakeFx(c, h, 0.6, true) },
         { label: 'Handle it ourselves', effect: 'Costs 1.5% of GDP; nationalists +6.', fn: () => quakeFx(c, h, 1.0, false) }] }; } },
-  { id: 'flood', kind: 'disaster', news: true, w: c => isA(c, ['DEU', 'POL', 'CZE', 'AUT', 'HUN', 'ROU', 'SVK', 'SVN', 'HRV', 'SRB', 'BIH', 'ITA', 'FRA', 'BEL', 'NLD', 'GBR']) ? 0.5 : 0.05, cd: 365 * 5,
+  { id: 'flood', kind: 'disaster', news: true, w: c => tagged(c, 'flood') ? 0.5 : 0.05, cd: 365 * 5,
     make: c => { const r = regionOf(c); return { title: `Floods in ${M.regions[r].n}`, text: 'Rivers burst their banks after days of rain. Roads and farms are under water.',
       options: [{ label: 'Pay for full rebuilding', effect: 'Costs 0.2% of GDP; no output is lost.', fn: () => { spend(c, 0.002); } },
         { label: 'Minimum repairs', effect: `Output in ${M.regions[r].n} ${dmgText(FLOOD)}; farmers −8, workers −4.`, fn: () => { regionDmg(c, r, FLOOD); grp(c, 3, -8); grp(c, 2, -4); } }] }; } },
-  { id: 'fire', kind: 'disaster', news: true, w: c => isA(c, ['GRC', 'TUR', 'ESP', 'PRT', 'ITA', 'CYP', 'FRA', 'HRV', 'ALB', 'MKD', 'BGR']) && month() >= 5 && month() <= 8 ? 1.2 : 0, cd: 365 * 2,
+  { id: 'fire', kind: 'disaster', news: true, w: c => tagged(c, 'wildfire') && month() >= 5 && month() <= 8 ? 1.2 : 0, cd: 365 * 2,
     make: c => { const r = regionOf(c); return { title: `Wildfires in ${M.regions[r].n}`, text: 'Fires spread across forests and villages in the summer heat.',
       options: [{ label: 'Send the army to help', effect: 'Our brigades there lose 40% of their organisation; armed forces +5, stability +2.', fn: () => { const us = G.units.filter(u => u.c === c && M.region[u.h] === r), avg = () => us.reduce((s, u) => s + u.org / typeOf(u).org, 0) / us.length, a = us.length && avg(); for (const u of us) u.org *= 0.6; if (us.length) Tell.say(c, [{ k: 'org', n: `Organisation, ${us.length} brigade${us.length > 1 ? 's' : ''} there`, from: a, to: avg() }]); grp(c, 0, 5); stab(c, 2); } },
         { label: 'Leave it to the fire service', effect: `Output and tourism in ${M.regions[r].n} ${dmgText(FIRE)}.`, fn: () => { regionDmg(c, r, FIRE); } }] }; } },
-  { id: 'drought', kind: 'disaster', w: c => isA(c, ['ESP', 'PRT', 'ITA', 'GRC', 'TUR', 'CYP', 'ROU', 'BGR', 'UKR', 'MDA', 'HUN', 'SRB']) && month() >= 5 && month() <= 8 ? 0.5 : 0, cd: 365 * 3,
+  { id: 'drought', kind: 'disaster', w: c => tagged(c, 'drought') && month() >= 5 && month() <= 8 ? 0.5 : 0, cd: 365 * 3,
     make: c => ({ title: 'Drought', text: 'A hot, dry summer ruins much of the harvest. Food gets dearer on the world market.', pre: () => { G.world.fPrice = Math.min(2.5, G.world.fPrice + 0.1); },
       options: [{ label: 'Compensate farmers', effect: 'Costs 0.3% of GDP; farmers +10.', fn: () => { spend(c, 0.003); grp(c, 3, 10); } },
         { label: 'Import food instead', effect: 'Inflation +1 point; farmers −10.', fn: () => { G.ec[c].infl += 1; grp(c, 3, -10); } }] }) },
-  { id: 'heat', kind: 'disaster', w: c => month() >= 5 && month() <= 7 ? (isA(c, MEDC) ? 0.35 : 0.15) : 0, cd: 365 * 2,
+  { id: 'heat', kind: 'disaster', w: c => month() >= 5 && month() <= 7 ? (tagged(c, 'mediterranean') ? 0.35 : 0.15) : 0, cd: 365 * 2,
     make: c => ({ title: 'Heatwave', text: 'Temperatures above 40 degrees for a week. Hospitals fill up and the power grid strains.',
       options: [{ label: 'Open cooling centres, cap power prices', effect: 'Costs 0.06% of GDP; stability +1.', fn: () => { spend(c, 0.0006); stab(c, 1); } },
         { label: 'Tell people to stay indoors', effect: 'Stability −3; farmers −4.', fn: () => { stab(c, -3); grp(c, 3, -4); } }] }) },
@@ -120,11 +116,11 @@ const EVENTS = [
     make: c => { const r = regionOf(c); return { title: 'A big investment offer', text: `A large manufacturer offers to build a factory in ${M.regions[r].n} if we cut its taxes.`,
       options: [{ label: 'Accept', effect: `Output in ${M.regions[r].n} +8%; taxes −0.2 points; business +6.`, fn: () => { regionMul(c, r, 1.08); Tell.bud(c, 'tax', -0.2); grp(c, 1, 6); } },
         { label: 'Decline', effect: 'Nothing changes.', fn: () => { } }] }; } },
-  { id: 'harvest', kind: 'good', w: c => isA(c, FARMC) && month() >= 6 && month() <= 8 ? 0.5 : 0, cd: 365 * 2,
+  { id: 'harvest', kind: 'good', w: c => tagged(c, 'farming') && month() >= 6 && month() <= 8 ? 0.5 : 0, cd: 365 * 2,
     make: c => ({ title: 'A record harvest', text: 'Good weather: farmers bring in the best harvest in years, and food gets a little cheaper on the world market.', pre: () => { G.world.fPrice = Math.max(0.6, G.world.fPrice - 0.05); },
       options: [{ label: 'Export the surplus', effect: 'Debt falls by 0.08% of GDP; farmers +6.', fn: () => { earn(c, 0.0008); grp(c, 3, 6); } },
         { label: 'Build up state reserves', effect: 'Stability +2; inflation −0.3 points.', fn: () => { stab(c, 2); G.ec[c].infl = Math.max(0, G.ec[c].infl - 0.3); } }] }) },
-  { id: 'tourism', kind: 'good', w: c => isA(c, TOURC) && month() >= 4 && month() <= 7 && !enemiesOf(c).length ? 0.5 : 0, cd: 365 * 2,
+  { id: 'tourism', kind: 'good', w: c => tagged(c, 'tourism') && month() >= 4 && month() <= 7 && !enemiesOf(c).length ? 0.5 : 0, cd: 365 * 2,
     make: c => ({ title: 'Tourists are back', text: 'Hotels and flights are fully booked. The season could beat all records.',
       options: [{ label: 'Spend on promotion abroad', effect: 'Costs 0.05% of GDP; output +0.4%.', fn: () => { spend(c, 0.0005); G.ec[c].prod *= 1.004; } },
         { label: 'Bank the tax windfall', effect: 'Debt falls by 0.06% of GDP.', fn: () => { earn(c, 0.0006); } }] }) },
@@ -136,7 +132,7 @@ const EVENTS = [
     make: c => ({ title: 'The young are leaving', text: 'Graduates are moving abroad for better pay. Hospitals and tech firms cannot fill jobs.',
       options: [{ label: 'Raise education spending', effect: 'Education +0.3% of GDP; urban professionals +6.', fn: () => { Tell.bud(c, 'edu', 0.3); grp(c, 6, 6); } },
         { label: 'Do nothing', effect: 'Urban professionals −6; output −0.3%.', fn: () => { grp(c, 6, -6); G.ec[c].prod *= 0.997; } }] }) },
-  { id: 'remit', kind: 'good', w: c => isA(c, DIASPORA) ? 0.2 : 0, cd: 365 * 3,
+  { id: 'remit', kind: 'good', w: c => tagged(c, 'workersAbroad') ? 0.2 : 0, cd: 365 * 3,
     make: c => { const r = regionOf(c); return { title: 'Money from abroad', text: 'Our people working abroad sent home record sums this year.',
       options: [{ label: 'Offer tax breaks to invest it', effect: 'Business +3; debt falls by 0.05% of GDP.', fn: () => { grp(c, 1, 3); earn(c, 0.0005); } },
         { label: `Invest in ${M.regions[r].n}`, effect: `Output in ${M.regions[r].n} +3%; workers +4.`, fn: () => { regionMul(c, r, 1.03); grp(c, 2, 4); } }] }; } },
@@ -144,11 +140,11 @@ const EVENTS = [
     make: c => { const hs = M.playable.filter(h => G.owner[h] === c && (M.flags[h] & 1)); const h = pickOf(hs); const r = M.region[h]; return { title: 'Gas found offshore', hex: h, text: `Drilling off ${nearPlaceName(h)} found a large gas field.`,
       options: [{ label: 'Develop it ourselves', effect: `Costs 0.3% of GDP; output in ${M.regions[r].n} +8%.`, fn: () => { spend(c, 0.003); regionMul(c, r, 1.08); } },
         { label: 'Sell the rights', effect: 'Debt falls by 0.2% of GDP; business +4.', fn: () => { earn(c, 0.002); grp(c, 1, 4); } }] }; } },
-  { id: 'cars', kind: 'economy', w: c => isA(c, ['DEU', 'CZE', 'SVK', 'ITA', 'FRA', 'ESP', 'HUN', 'ROU', 'GBR', 'SWE', 'POL']) ? 0.25 : 0, cd: 365 * 3,
+  { id: 'cars', kind: 'economy', w: c => tagged(c, 'cars') ? 0.25 : 0, cd: 365 * 3,
     make: c => ({ title: 'Car makers cut jobs', text: 'Big car makers announce thousands of job cuts as they lose markets abroad.',
       options: [{ label: 'Subsidise the plants', effect: 'Costs 0.2% of GDP; workers +6, business +4.', fn: () => { spend(c, 0.002); grp(c, 2, 6); grp(c, 1, 4); } },
         { label: 'Let the market adjust', effect: 'Workers −8; output −0.3%.', fn: () => { grp(c, 2, -8); G.ec[c].prod *= 0.997; } }] }) },
-  { id: 'pensions', kind: 'politics', w: c => isA(c, ['FRA', 'ITA', 'ESP', 'BEL', 'GRC', 'PRT', 'AUT', 'DEU']) && G.ec[c].debt / G.ec[c].gdp > 0.7 ? 0.25 : 0, cd: 365 * 4,
+  { id: 'pensions', kind: 'politics', w: c => tagged(c, 'pensions') && G.ec[c].debt / G.ec[c].gdp > 0.7 ? 0.25 : 0, cd: 365 * 4,
     make: c => ({ title: 'Pension reform', text: 'The finance ministry says pensions cannot be paid without raising the retirement age.',
       options: [{ label: 'Push the reform through', effect: 'Debt falls by 0.4% of GDP; stability −4; workers −10.', fn: () => { earn(c, 0.004); stab(c, -4); grp(c, 2, -10); } },
         { label: 'Shelve it', effect: 'Workers +6; business −4.', fn: () => { grp(c, 2, 6); grp(c, 1, -4); } }] }) },
@@ -194,7 +190,7 @@ const EVENTS = [
     make: c => ({ title: 'War profits', text: 'Arms makers and fuel traders report record profits while families pay more for everything.',
       options: [{ label: 'Windfall tax', effect: 'Debt falls by 0.2% of GDP; business −6.', fn: () => { earn(c, 0.002); grp(c, 1, -6); } },
         { label: 'Leave them alone', effect: 'Business +5; workers −3.', fn: () => { grp(c, 1, 5); grp(c, 2, -3); } }] }) },
-  { id: 'fatigue', kind: 'war', w: c => isA(c, ['RUS', 'UKR']) && enemiesOf(c).length ? 0.5 : 0, cd: 365,
+  { id: 'fatigue', kind: 'war', w: c => defOf(c).atWar && enemiesOf(c).length ? 0.5 : 0, cd: 365,
     make: c => ({ title: 'Families of soldiers protest', text: 'Wives and mothers of soldiers demand that their men come home after years at the front.',
       options: [{ label: 'Rotate units home', effect: 'War support +4; brigades lose 5% organisation.', fn: () => { G.so[c].warSup += 4; for (const u of G.units) if (u.c === c) u.org *= 0.95; } },
         { label: 'Ignore them', effect: 'War support −6; stability −2.', fn: () => { G.so[c].warSup -= 6; stab(c, -2); } }] }) },
@@ -212,7 +208,7 @@ const EVENTS = [
     make: c => { const n = nbs(c).find(x => enemiesOf(x).length); return { title: `Refugees from ${cname(n)}`, text: `People fleeing the war in ${cname(n)} reach our border.`,
       options: [{ label: 'Open the border', effect: `Relations with ${cname(n)} +10; costs 0.1% of GDP; nationalists −6, workers −3. Some refugees stay and settle near the border.`, fn: () => { Pol.addRel(c, n, 10); spend(c, 0.001); grp(c, 5, -6); grp(c, 2, -3); Local.refugees(c, n, 6); } },
         { label: 'Close the border', effect: `Relations with ${cname(n)} −10; nationalists +6.`, fn: () => { Pol.addRel(c, n, -10); grp(c, 5, 6); } }] }; } },
-  { id: 'boats', kind: 'diplomacy', w: c => isA(c, MEDC) && month() >= 3 && month() <= 9 ? 0.35 : 0, cd: 365,
+  { id: 'boats', kind: 'diplomacy', w: c => tagged(c, 'mediterranean') && month() >= 3 && month() <= 9 ? 0.35 : 0, cd: 365,
     make: c => ({ title: 'Boats in the sea', text: 'Overcrowded boats carrying migrants are drifting toward our coast. Some have already sunk.',
       options: [{ label: 'Rescue them and take them in', effect: 'Costs 0.04% of GDP; nationalists −6; relations with democracies +2.', fn: () => { spend(c, 0.0004); grp(c, 5, -6); demRel(c, 2); } },
         { label: 'Turn them back', effect: 'Nationalists +6; legitimacy −2; relations with democracies −3.', fn: () => { grp(c, 5, 6); G.pol[c].legit -= 2; demRel(c, -3); } }] }) },
@@ -298,7 +294,7 @@ const EVENTS = [
         { label: 'Demand Russian troops leave', effect: 'Relations with Russia −8; nationalists +4.', fn: () => { if (ru >= 0) Pol.addRel(c, ru, -8); grp(c, 5, 4); } }] }; } },
 
   /* ------------------------------------------------ the whole world (monthly roll, shown to the player) */
-  { id: 'energy', kind: 'economy', global: true, w: c => G.wars.some(w => ['RUS', 'NOR', 'AZE'].includes(a3(w.a)) || ['RUS', 'NOR', 'AZE'].includes(a3(w.b))) ? 0.5 : 0.08, cd: 365 * 2,
+  { id: 'energy', kind: 'economy', global: true, w: c => G.wars.some(w => tagged(w.a, 'energySeller') || tagged(w.b, 'energySeller')) ? 0.5 : 0.08, cd: 365 * 2,
     make: c => ({ title: 'Energy prices jump', text: 'Gas and oil prices jump as supply routes are disrupted.',
       options: [{ label: 'Subsidise household bills', effect: 'Costs 1% of GDP; stability +2.', fn: () => { spend(c, 0.01); stab(c, 2); } },
         { label: 'Let prices rise', effect: 'Inflation +2 points; workers −8.', fn: () => { G.ec[c].infl += 2; grp(c, 2, -8); } }], pre: () => { G.world.ePrice = Math.min(2.5, G.world.ePrice + 0.4); } }) },
@@ -310,7 +306,7 @@ const EVENTS = [
       options: [{ label: 'Demand an investigation', effect: 'World tension +4; our investigation of 2025 advances 10%.', fn: () => { tense(4); const m = G.dip.mystery; m.prog[c] = (m.prog[c] || 0) + 10; } },
         { label: 'Stay calm', effect: 'No effect.', fn: () => { } }], pre: () => { G.world.ePrice = Math.min(2.5, G.world.ePrice + 0.2); } }) },
   { id: 'tradeUnion', kind: 'diplomacy', global: true, oncePerGame: true, w: () => G.dip.blocs.filter(b => b.kind === 'union').length === 0 && G.day > 90 ? 0.6 : 0, cd: 365 * 30,
-    make: c => { const founders = ['DEU', 'FRA', 'NLD', 'BEL', 'LUX', 'AUT'].map(cidx).filter(x => x >= 0 && !enemiesOf(x).length && x !== G.player); if (founders.length < 3) return null; return { title: 'A new trade union in Europe', text: `${founders.map(cname).join(', ')} found a new economic union to rebuild the single market the EU left behind. Members trade more easily.`,
+    make: c => { const founders = DATA.start.newUnion.map(cidx).filter(x => x >= 0 && !enemiesOf(x).length && x !== G.player); if (founders.length < 3) return null; return { title: 'A new trade union in Europe', text: `${founders.map(cname).join(', ')} found a new economic union to rebuild the single market the EU left behind. Members trade more easily.`,
       options: [{ label: 'We take note', effect: 'You can ask to join in Diplomacy.', fn: () => { G.dip.blocs.push({ id: 3, name: 'Western European Economic Union', kind: 'union', members: founders }); logMsg('A Western European Economic Union is founded', 'info'); } }] }; } },
 ];
 const EVI = {}; for (const E of EVENTS) EVI[E.id] = E;

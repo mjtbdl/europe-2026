@@ -17,7 +17,7 @@ They are not part of the game. The game never loads them.
 The default folder is `/home/claude/dev/game`, the source of the next version. The command ends with code 0 when all passes
 and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
 
-- **quick:** the ground (`base_t.js`), the four old saves (`saves_t.js`), the rule checks (76 older ones and all `r1_*.js` that say **checks** below), and opening the game in a browser (`open_t.py`).
+- **quick:** the ground (`base_t.js`), the data files (`data_t.js`), the four old saves (`saves_t.js`), the rule checks (76 older ones and all `r1_*.js` that say **checks** below), and opening the game in a browser (`open_t.py`).
 - **full:** quick, the screen tests, what the closed test version left on the phone (`site_t.py`), speed against the game before release 1, and the balance check.
 
 Every part waits by itself for one of the two places for heavy work on the machine (`/tmp/heavy.lock1` and `2`, see `slot.sh`).

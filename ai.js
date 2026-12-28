@@ -1,8 +1,6 @@
 /* Europe 2026 — military AI (rival countries) and automation for the player's armies */
 'use strict';
 
-// standing posture: higher means the country attacks only with better odds (Ukraine fights mainly on the defensive in 2026)
-const POSTURE = { UKR: 0.8, RUS: 1.1 };
 const AI = {
   lastAssign: {},     // country -> day
   tick() {
@@ -20,7 +18,7 @@ const AI = {
       pullBack(c, mine);
       if (due) { this.lastAssign[c] = G.day; assignToFront(c, X ? mine.filter(u => !X.team.has(u)) : mine, supplied(c, front), { keepCapital: true }); if (X) assignToFront(c, [...X.team], X.front, { paths: 3, nodes: 10000, fail: X.fail }); }
       withdrawFromSalients(c, mine, D);
-      attackStep(c, mine, X ? front.concat(X.front) : front, { thr: D.thr + (POSTURE[M.countries[c].a3] || 0) + (Will.of(c) < WILL.worn ? WILL.careful : 0), miss: D.miss, coordinate: G.diff !== 'easy' });
+      attackStep(c, mine, X ? front.concat(X.front) : front, { thr: D.thr + (defOf(c).caution || 0) + (Will.of(c) < WILL.worn ? WILL.careful : 0), miss: D.miss, coordinate: G.diff !== 'easy' });
       this.recruit(c);
     }
     this.plans(); Mass.tick();

@@ -1,0 +1,64 @@
+# The data files
+
+Countries, peoples, rules and the first day stand in four files in `data/`, not in the code. `data.js` reads them when the game opens.
+`node tests/data_t.js` finds names that do not exist, and plays 90 days with a new country made of data alone.
+
+| File | What it holds |
+|---|---|
+| `data/countries.json` | One entry for each country, by its three letters |
+| `data/cultures.json` | Peoples: name, family, religion, their country, and the names of their people |
+| `data/rules.json` | Numbers and texts of the rules: brigades, terrain, supply, plans, technologies, parties, regimes, spies |
+| `data/start.json` | The first day: date, wars, aid, sanctions, alliances, relations, disputes, the sabotage of 2025 |
+
+Two files hold what depends on the hexes. The tools in `tools/` make them from the files above:
+
+- `map.json`: hexes, regions, towns, brigades, and for each country its capital and number of hexes
+- `world.json`: what each hex holds (culture, resources, output, food, energy), and for each country its needs of energy and food
+
+**Other hexes, same countries:** a new size of hexes changes only `map.json` and `world.json`. The four data files stay as they are.
+
+## A country
+
+Optional parts can be left out. What then counts stands in `rules.json`, `countryDefaults`.
+
+| Word | Meaning |
+|---|---|
+| `name`, `story` | Its name, and the sentence on the start screen |
+| `colour`, `mapColour` | Bright colour for the Culture map; quiet colour on the map. Neighbours need different ones |
+| `population`, `soldiers`, `reserves` | On the first day. The map tool makes the brigades from the soldiers |
+| `culture`, `faith` | `culture` is a name from `cultures.json` |
+| `economy` | `gdp` in billion dollars. `debt`, `revenue`, `military`, `education`, `deficit`, `tourism` in percent of GDP. `growth`, `inflation`, `interest`, `unemployment` in percent. `ownEnergy`, `ownFood`: share of its need that it makes itself (1 = all) |
+| `government` | `type`: `dem`, `hyb` or `aut`. `election`: year and month, `none`, or `war` (after the war). `term`: years. Optional: `crown`, `monarchists` (0 to 1), `note`, `handover` |
+| `parties` | `family` is a key of `politics.families` in `rules.json`. `support` adds up to 100. One party `leads`, the governing ones have `governs`. An empty `leader` means: not known, the game shows no name. Without `leader`, the leading party gets the head of government. `radical`: `left` or `right` |
+| `society` | Optional: `stability`, `warSupport`, `conscription` (0 to 3) |
+| `atWar` | Only for a country at war on the first day: `will`, `exhaustion`, `strength` of its brigades |
+| `caution` | Optional. A higher number attacks only with better odds |
+| `brokeFrom` | The country it broke away from |
+| `ambition` | Optional. `kind`: `restore`, `dominate`, `kin`, `land`, `take`, `hold`, `free`, `bloc` or `economy`, with `countries` or `regions` |
+| `is` | What is true for it: `exEU`, `exNATO`, `euro`, `euFunds`, `earthquake`, `flood`, `wildfire`, `drought`, `mediterranean`, `tourism`, `farming`, `cars`, `pensions`, `workersAbroad`, `energySeller`, `nuclear`, `blackSea`, `straits` |
+| `flag` | Shapes on a field of 30 by 20: `["r", x, y, width, height, colour]`, `["p", path, colour]`, `["l", path, colour, width]` |
+
+## Relations on the first day
+
+`start.json`, `relations`: every pair starts with `usual`, plus the number in `both` when both countries have that word in `is`.
+A pair in `pairs` has its own number instead. So a new country needs only the pairs that are special.
+
+## Add a country
+
+1. Write its entry in `countries.json`. The order of the file is the number of the country on the map: add new ones at the end.
+2. Add its people to `cultures.json` if they are new, also at the end, and its special pairs to `start.json`.
+3. Make the map again, see `tools/README.md`. `build_map.py` finds the borders by the three letters.
+4. Run `node tests/data_t.js`.
+
+Saved games fit only the list of countries and the hexes they began with.
+
+## Short words in rules.json
+
+`n` name, `d` text, `g` what the eight groups think of it (order: `society.groups`), `fx` effects of a technology (words: `techEffects`).
+Brigades: `atk` attack, `def` defence, `spd` speed, `org` organisation, `sup` supply, `upk` upkeep, `s` short name.
+`terrain` keeps its order, because the hexes name it by number.
+
+## Still in the code
+
+What an event card, a national plan, a mission or a bonus action *does* is code. So are the seven cards about one place (Cyprus, the Aegean,
+North Kosovo, Transnistria, the border of Belarus, Scotland, Catalonia). A text in `rules.json` that names an effect does not change it.

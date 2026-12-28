@@ -1,0 +1,406 @@
+{
+  "army": {
+    "men": 4000,
+    "stack": 6,
+    "start": { "experience": 0.25, "dugIn": 0.4, "pool": 0.02 },
+    "veterans": { "experience": 0.5, "dugIn": 0.8, "pool": 0.03 },
+    "types": {
+      "infantry": { "n": "Infantry", "s": "INF", "atk": 6, "def": 10, "spd": 1, "org": 60, "sup": 1, "days": 45, "men": 4000, "cost": 0.6, "upk": 0.75 },
+      "mech": { "n": "Mechanised", "s": "MECH", "atk": 9, "def": 9, "spd": 1.8, "org": 50, "sup": 1.5, "days": 75, "men": 3500, "cost": 1.3, "upk": 1.25 },
+      "armour": { "n": "Armour", "s": "ARM", "atk": 16, "def": 7, "spd": 1.8, "org": 40, "sup": 2, "days": 100, "men": 2500, "cost": 2.2, "upk": 1.7 },
+      "artillery": { "n": "Artillery", "s": "ART", "atk": 14, "def": 4, "spd": 0.9, "org": 40, "sup": 1.5, "days": 75, "men": 2000, "cost": 1.1, "upk": 1 },
+      "sf": { "n": "Special forces", "s": "SF", "atk": 10, "def": 9, "spd": 1.4, "org": 70, "sup": 1, "days": 90, "men": 2000, "cost": 1.2, "upk": 1.1 }
+    },
+    "commanders": {
+      "Offensive": "Attacks 12% harder.",
+      "Defensive": "Defends 12% better.",
+      "Logistics": "Brigades recover organisation faster and fight 4% better.",
+      "Mountains": "Fights 20% better in hills and mountains.",
+      "Forests": "Fights 20% better in forests and marsh.",
+      "Cities": "Fights 20% better in cities."
+    }
+  },
+  "terrain": [
+    { "n": "Plains", "cost": 1, "def": 1, "arm": 1 },
+    { "n": "Forest", "cost": 1.5, "def": 1.25, "arm": 0.7 },
+    { "n": "Hills", "cost": 1.5, "def": 1.3, "arm": 0.8 },
+    { "n": "Mountains", "cost": 2.5, "def": 1.7, "arm": 0.5 },
+    { "n": "Marsh", "cost": 2.2, "def": 1.4, "arm": 0.5 },
+    { "n": "City", "cost": 1.2, "def": 1.8, "arm": 0.6 }
+  ],
+  "difficulty": {
+    "easy": { "n": "Easy", "thr": 1.8, "every": 6, "miss": 0.25 },
+    "normal": { "n": "Normal", "thr": 1.4, "every": 3, "miss": 0.08 },
+    "hard": { "n": "Hard", "thr": 1.2, "every": 1, "miss": 0 }
+  },
+  "supply": { "range": 40, "enclave": 20, "roads": [14, 40], "pocket": 30, "stores": [60, 90] },
+  "will": {
+    "start": {
+      "home": ["We defend our home", 80],
+      "claim": ["We attack with a reason", 60],
+      "attack": ["We attack without a reason", 50],
+      "near": ["We help a friend next door", 50],
+      "far": ["We help a friend far away", 35]
+    },
+    "kin": 10,
+    "gov": 5,
+    "mood": 0.2,
+    "tired": 0.3,
+    "min": 20,
+    "max": 95,
+    "land": 50,
+    "capital": 10,
+    "men": 55,
+    "battles": 15,
+    "eco": 0.7,
+    "ecoMax": 20,
+    "army": 5,
+    "pool": 8,
+    "gain": 25,
+    "gainMax": 10,
+    "aim": 8,
+    "held": 1.4,
+    "more": 2.5,
+    "worn": 20,
+    "idle": 30,
+    "still": 0.03,
+    "slope": 1.2,
+    "part": 0.2,
+    "partWill": 0.006,
+    "weak": 40,
+    "weakMax": 0.2,
+    "careful": 0.4,
+    "people": 0.7,
+    "capitalX": 3,
+    "line0": 0.5,
+    "line": 0.003
+  },
+  "peace": {
+    "keep": ["Each keeps what it holds", "Hexes you occupy become yours (integration starts at 0%). Hexes they occupy become theirs."],
+    "districts": ["Take whole districts", "Every district where you hold half or more of its hexes becomes yours entirely; you give back the rest."],
+    "puppet": [
+      "Install a friendly government",
+      "Borders go back to before the war, but a government friendly to us takes over for ten years: it helps us when we are attacked and accepts deals more easily."
+    ],
+    "regime": ["Impose a new regime", "Borders go back to before the war, and they must adopt a regime like ours."],
+    "white": ["White peace", "Everyone goes back to the borders before the war."]
+  },
+  "economy": {
+    "plans": {
+      "industry": { "n": "Industrialisation", "d": "Growth +0.6 points, industry programmes 20% cheaper", "down": "farmers −8, food −5%", "g": [0, 10, 0, -8, 0, 0, 0, 0] },
+      "military": {
+        "n": "Military build-up",
+        "d": "Training a third faster, upkeep −15%, armed forces +12",
+        "down": "workers −6, relations with neighbours −5",
+        "g": [12, 0, -6, 0, 0, 5, 0, 0]
+      },
+      "infra": { "n": "Infrastructure", "d": "Output +3%, supply reach +10%", "down": "costs 0.5% of GDP a year", "g": [0, 4, 2, 2, 0, 0, 0, 0] },
+      "education": { "n": "Education and science", "d": "Research +25%, growth +0.4 points from year 4", "down": "armed forces −5, business −3", "g": [-5, -3, 0, 0, 0, 0, 10, 0] },
+      "energy": {
+        "n": "Energy independence",
+        "d": "Own energy +12% of our demand",
+        "down": "costs 0.4% of GDP a year; relations with the three largest energy sellers −5",
+        "g": [0, 3, 0, 0, 0, 3, 0, 0]
+      },
+      "rural": { "n": "Rural development", "d": "Food +15%, farmers +12", "down": "business −6", "g": [0, -6, 0, 12, 3, 0, 0, 0] },
+      "tourism": { "n": "Tourism and services", "d": "Tourism income +20%", "down": "tourism halves in war or emergency", "g": [0, 4, 2, 0, -3, 0, 3, 0] },
+      "welfare": { "n": "Welfare", "d": "Stability +6, workers +12", "down": "costs 1% of GDP a year, business −8", "g": [0, -8, 12, 3, 0, 0, 2, 3] },
+      "unity": { "n": "National unity", "d": "Integration twice as fast, unrest target −8, minorities +12", "down": "nationalists −10", "g": [0, 0, 0, 0, 0, -10, 2, 12] },
+      "kin": { "n": "Kin outreach", "d": "Claims take 40% less time", "down": "relations with neighbours −10", "g": [3, 0, 0, 0, 3, 10, -3, -5] },
+      "fiscal": { "n": "Fiscal discipline", "d": "Interest −1 point, spending −1% of GDP", "down": "growth −0.5 points, workers −10", "g": [0, 6, -10, -3, 0, 0, 2, 0] }
+    },
+    "projects": {
+      "fort": { "n": "Fortified line", "d": "Defenders in this hex get +40%", "cost": 0.0004, "def": 1.4 },
+      "port": { "n": "Port", "d": "Brigades can sail from here", "cost": 0.0006 },
+      "mine": { "n": "Mine expansion", "d": "More output from the resources of this hex", "cost": 0.0008 },
+      "univ": { "n": "University", "d": "Research +2%, output of the hex +5%", "cost": 0.0006 }
+    },
+    "projectDays": { "fort": 90, "port": 150, "mine": 210, "univ": 300 },
+    "programmes": 3,
+    "universities": 10,
+    "equipment": 1.1,
+    "totalWar": { "step": 0.01, "max": 0.5 },
+    "lines": {
+      "mil": {
+        "n": "Military equipment",
+        "needs": ["iron", "metals", "coal"],
+        "d": "Equipment for brigades: more of it lets the army be better equipped than its budget alone allows."
+      },
+      "cons": {
+        "n": "Consumer goods",
+        "needs": ["coal", "oil", "gas"],
+        "d": "Goods for our own people: keeps workers and urban professionals happy and prices down. Below 35% each point missing costs 0.15 stability."
+      },
+      "exp": {
+        "n": "Export goods",
+        "needs": ["metals", "rare", "iron"],
+        "d": "Goods for the world market: faster growth, more so with trade agreements. Above 50% each point brings less than a third."
+      }
+    },
+    "jobStep": 0.08
+  },
+  "technologies": [
+    { "id": "inf1", "tree": "mil", "n": "Body armour and night vision", "y": 2026, "cost": 300, "fx": { "infD": 0.15 } },
+    { "id": "inf2", "tree": "mil", "n": "Networked infantry", "y": 2030, "cost": 700, "req": "inf1", "fx": { "infA": 0.15, "infD": 0.15 } },
+    { "id": "inf3", "tree": "mil", "n": "Powered infantry equipment", "y": 2040, "cost": 1400, "req": "inf2", "fx": { "infA": 0.2, "infD": 0.2 } },
+    { "id": "arm1", "tree": "mil", "n": "Modernised tanks", "y": 2026, "cost": 300, "fx": { "armA": 0.1 } },
+    { "id": "arm2", "tree": "mil", "n": "Active protection systems", "y": 2029, "cost": 700, "req": "arm1", "fx": { "armA": 0.15, "armD": 0.15 } },
+    { "id": "arm3", "tree": "mil", "n": "Next-generation tanks", "y": 2036, "cost": 1400, "req": "arm2", "fx": { "armA": 0.2, "armD": 0.1 } },
+    { "id": "art1", "tree": "mil", "n": "Precision shells", "y": 2026, "cost": 300, "fx": { "artA": 0.15 } },
+    { "id": "art2", "tree": "mil", "n": "Counter-battery radar", "y": 2030, "cost": 700, "req": "art1", "fx": { "artA": 0.1, "allD": 0.05 } },
+    { "id": "art3", "tree": "mil", "n": "Long-range fires", "y": 2035, "cost": 1400, "req": "art2", "fx": { "artA": 0.2 } },
+    { "id": "log1", "tree": "mil", "n": "Supply efficiency", "y": 2026, "cost": 300, "fx": { "supply": 0.15 } },
+    { "id": "log2", "tree": "mil", "n": "Rapid reinforcement", "y": 2030, "cost": 700, "req": "log1", "fx": { "reinf": 0.5 } },
+    { "id": "log3", "tree": "mil", "n": "Sea lift", "d": "Sea transport 30% cheaper and faster", "y": 2028, "cost": 500, "req": "log1", "fx": { "sea": 0.3 } },
+    { "id": "docM", "tree": "mil", "n": "Doctrine: mobile warfare", "y": 2027, "cost": 500, "doc": true, "fx": { "mobA": 0.12, "mobS": 0.2 } },
+    { "id": "docD", "tree": "mil", "n": "Doctrine: defence in depth", "y": 2027, "cost": 500, "doc": true, "fx": { "allD": 0.1, "ent": 0.2 } },
+    { "id": "docS", "tree": "mil", "n": "Doctrine: mass mobilisation", "y": 2027, "cost": 500, "doc": true, "fx": { "train": 0.25, "mp": 0.25 } },
+    { "id": "rec1", "tree": "mil", "n": "Recon and electronic warfare", "y": 2027, "cost": 400, "fx": { "allA": 0.05, "fog": 1 } },
+    { "id": "rec2", "tree": "mil", "n": "Electronic dominance", "y": 2032, "cost": 900, "req": "rec1", "fx": { "allA": 0.08, "allD": 0.05 } },
+    { "id": "ind1", "tree": "eco", "n": "Automation", "y": 2027, "cost": 400, "fx": { "out": 0.04 } },
+    { "id": "ind2", "tree": "eco", "n": "Advanced manufacturing", "y": 2033, "cost": 900, "req": "ind1", "fx": { "out": 0.06 } },
+    { "id": "en1", "tree": "eco", "n": "Energy efficiency", "y": 2026, "cost": 300, "fx": { "eDem": -0.1 } },
+    { "id": "en2", "tree": "eco", "n": "Renewables", "y": 2028, "cost": 600, "req": "en1", "fx": { "eDom": 0.15 } },
+    { "id": "en3", "tree": "eco", "n": "New nuclear power", "y": 2032, "cost": 1100, "req": "en2", "fx": { "eDom": 0.2 } },
+    { "id": "agr1", "tree": "eco", "n": "Higher crop yields", "y": 2026, "cost": 300, "fx": { "food": 0.1 } },
+    { "id": "inf_r", "tree": "eco", "n": "Modern roads and rail", "y": 2027, "cost": 500, "fx": { "out": 0.02, "supply": 0.1 } },
+    { "id": "fin1", "tree": "eco", "n": "Tax efficiency", "y": 2026, "cost": 300, "fx": { "tax": 0.05 } },
+    { "id": "fin2", "tree": "eco", "n": "Digital finance", "y": 2030, "cost": 700, "req": "fin1", "fx": { "rate": -1 } },
+    { "id": "edu1", "tree": "eco", "n": "Research universities", "y": 2026, "cost": 300, "fx": { "res": 0.1 } },
+    { "id": "edu2", "tree": "eco", "n": "Professional training", "d": "New soldiers start with 25% experience", "y": 2029, "cost": 600, "req": "edu1", "fx": { "exp": 0.25 } }
+  ],
+  "techEffects": {
+    "infA": "Infantry attack",
+    "infD": "Infantry defence",
+    "armA": "Tank attack",
+    "armD": "Tank defence",
+    "artA": "Artillery attack",
+    "allA": "Attack",
+    "allD": "Defence",
+    "supply": "Supply reach",
+    "reinf": "Replacements",
+    "mobA": "Attack on the move",
+    "mobS": "Speed",
+    "ent": "Digging in",
+    "train": "Training speed",
+    "mp": "Men",
+    "out": "Output",
+    "eDem": "Energy we need",
+    "eDom": "Own energy",
+    "food": "Food",
+    "tax": "Tax income",
+    "rate": "Interest rate, points",
+    "res": "Research",
+    "exp": "New brigades, experience",
+    "sea": "Ships, cheaper and faster"
+  },
+  "society": {
+    "groups": [
+      "Armed forces",
+      "Industry and business",
+      "Workers and unions",
+      "Farmers and rural",
+      "Religious conservatives",
+      "Nationalists",
+      "Urban professionals",
+      "Cultural minorities"
+    ],
+    "conscription": [
+      { "n": "Volunteer army", "mp": 0.01, "pen": 0 },
+      { "n": "Limited conscription", "mp": 0.02, "pen": 0.01 },
+      { "n": "Extensive conscription", "mp": 0.04, "pen": 0.04 },
+      { "n": "Total mobilisation", "mp": 0.08, "pen": 0.1 }
+    ],
+    "growthFelt": 1,
+    "groupStep": 0.12,
+    "stabilityStep": 0.1,
+    "opinionStays": 0.92,
+    "unrestStages": ["Calm", "Protests", "Strikes", "Riots", "Armed insurgency"],
+    "riotDamage": { "3": 1, "4": 2 },
+    "rebelDamage": 1,
+    "riotDamageMax": 20
+  },
+  "disasters": { "earthquake": 20, "flood": 15, "wildfire": 10 },
+  "politics": {
+    "families": { "nat": "national-conservative", "cr": "centre-right", "lib": "liberal", "cl": "centre-left", "left": "left", "green": "green", "reg": "regional" },
+    "government": {
+      "nat": { "aggr": 15, "claim": 1.5, "trade": -0.03, "ohal": 0.7, "war": 15, "groups": [10, 0, -3, 5, 10, 15, -10, -15] },
+      "cr": { "aggr": 0, "claim": 1, "trade": 0, "ohal": 1, "war": 5, "groups": [5, 10, -5, 5, 10, 0, 0, -5] },
+      "lib": { "aggr": -20, "claim": 0.6, "trade": 0.05, "ohal": 2, "war": -10, "groups": [-5, 10, 0, -3, -10, -10, 10, 10] },
+      "cl": { "aggr": -15, "claim": 0.8, "trade": 0.02, "ohal": 1.5, "war": -5, "groups": [-3, -5, 10, 0, -5, -5, 5, 10] },
+      "left": { "aggr": -10, "claim": 0.8, "trade": -0.02, "ohal": 1.5, "war": -5, "groups": [-5, -15, 12, 3, -10, -5, 3, 10] },
+      "green": { "aggr": -20, "claim": 0.6, "trade": 0.03, "ohal": 2, "war": -15, "groups": [-10, -3, 3, -5, -10, -10, 10, 10] },
+      "reg": { "aggr": -5, "claim": 0.8, "trade": 0, "ohal": 1.2, "war": 0, "groups": [0, 0, 0, 3, 0, -5, 0, 15] }
+    },
+    "partners": {
+      "nat": ["cr"],
+      "cr": ["nat", "lib", "reg"],
+      "lib": ["cr", "cl", "green"],
+      "cl": ["lib", "left", "green", "reg"],
+      "left": ["cl", "green"],
+      "green": ["cl", "left", "lib"],
+      "reg": ["cr", "cl", "lib"]
+    },
+    "voters": {
+      "nat": [0.2, 0.1, 0.2, 0.3, 0.3, 0.6, 0, -0.2],
+      "cr": [0.2, 0.5, 0.1, 0.4, 0.4, 0.2, 0.2, 0],
+      "lib": [0, 0.4, 0, 0, 0, -0.1, 0.6, 0.2],
+      "cl": [0, 0, 0.6, 0.1, 0, 0, 0.3, 0.3],
+      "left": [0, -0.2, 0.7, 0.1, -0.1, 0, 0.2, 0.3],
+      "green": [-0.1, 0, 0.1, 0, 0, -0.1, 0.6, 0.2],
+      "reg": [0, 0, 0, 0.1, 0, -0.2, 0, 0.9]
+    },
+    "traits": {
+      "Hardliner": "War support rises a little each month; a state of emergency costs less legitimacy.",
+      "Populist": "The governing parties gain a little support each month; business is wary.",
+      "Technocrat": "Research +5%; output grows about 0.4 points a year faster.",
+      "Dealmaker": "Other governments accept deals at 5 points lower relations.",
+      "Reformer": "Investment programmes cost 10% less; urban professionals approve a little more each month, up to +15.",
+      "Idealist": "Democracies warm to us a little each month; dictatorships cool."
+    },
+    "familyTraits": {
+      "nat": ["Hardliner", "Populist"],
+      "cr": ["Dealmaker", "Technocrat"],
+      "lib": ["Technocrat", "Reformer"],
+      "cl": ["Dealmaker", "Reformer"],
+      "left": ["Populist", "Reformer"],
+      "green": ["Idealist", "Reformer"],
+      "reg": ["Dealmaker", "Idealist"]
+    },
+    "newRadicals": {
+      "right": ["National Renewal", "Homeland Front", "Sovereignty Party", "Patriotic Union"],
+      "left": ["People's Front", "Workers' Alternative", "Radical Left Union", "Bread and Justice"]
+    },
+    "goals": {
+      "party": {
+        "nat": ["milspend", "army", "claim"],
+        "cr": ["budget", "growth", "taxcut"],
+        "lib": ["market", "friend", "science"],
+        "cl": ["welfare", "invest"],
+        "left": ["welfare", "invest"],
+        "green": ["science", "invest"],
+        "reg": ["rights", "invest"]
+      },
+      "group": [
+        ["army", "milspend"],
+        ["taxcut", "market", "growth"],
+        ["welfare", "invest"],
+        ["market", "invest"],
+        ["calm", "order"],
+        ["army", "claim", "take"],
+        ["science", "friend"],
+        ["rights"]
+      ],
+      "sit": ["calm", "order", "budget", "eyes", "truth", "bloc", "election", "hold", "take", "friend", "growth"]
+    },
+    "groupBonus": [
+      "brigades train 25% faster for a year",
+      "output +0.5%",
+      "stability +3",
+      "stability +2",
+      "legitimacy +4",
+      "war support +8",
+      "research faster for a year",
+      "unrest −5 everywhere, fading within a month"
+    ],
+    "letdown": 1.5,
+    "regimes": {
+      "democracy": {
+        "n": "Democracy",
+        "gov": "dem",
+        "d": "Elections and coalitions, a free press. A trade deal with another democracy gives 0.6% output instead of 0.4%. War needs public support."
+      },
+      "cmonarchy": { "n": "Constitutional monarchy", "gov": "dem", "d": "A democracy with a crown above politics: steadier stability." },
+      "hybrid": {
+        "n": "Hybrid regime",
+        "gov": "hyb",
+        "d": "Elections tilted toward the government. Media pressure costs half the legitimacy; rigging comes out in 15% of cases, 35% in a democracy. Democracies grow wary."
+      },
+      "autocracy": {
+        "n": "Personalist autocracy",
+        "gov": "aut",
+        "d": "One leader and his circle; managed votes at most. Arrests cost 1 legitimacy instead of 3, a state of emergency half."
+      },
+      "onepartyR": {
+        "n": "One-party state (right)",
+        "gov": "aut",
+        "d": "No elections; hardliners and reformers inside the party instead. Arrests cost 1 legitimacy instead of 3, a state of emergency half; a stricter conscription law costs half the stability."
+      },
+      "onepartyL": {
+        "n": "One-party state (left)",
+        "gov": "aut",
+        "d": "No elections; the party plans the economy. Arrests cost 1 legitimacy instead of 3, a state of emergency half; a stricter conscription law costs half the stability."
+      },
+      "junta": {
+        "n": "Military junta",
+        "gov": "aut",
+        "d": "The army is content and war support +10 when it takes power, but legitimacy is low, rival officers plot, and a return to democracy is promised by a date."
+      },
+      "amonarchy": { "n": "Absolute monarchy", "gov": "aut", "d": "Legitimacy from tradition; a royal court instead of parties; succession can shake the country." },
+      "theocracy": { "n": "Theocracy", "gov": "aut", "d": "Religious conservatives rule; urban professionals and other faiths are restless; friends among countries of the same faith." }
+    }
+  },
+  "diplomacy": {
+    "ties": { "trade": ["Trade deal", 8], "pact": ["Alliance or common pact", 10], "aid": ["Aid", 8], "guar": ["Guarantee", 10], "sanc": ["Sanctions", -15] },
+    "deals": {
+      "trade": ["a trade agreement", 10],
+      "nap": ["a non-aggression pact", 14],
+      "alliance": ["an alliance", 21],
+      "join": ["bloc membership", 14],
+      "pass": ["a request for passage", 8]
+    },
+    "claimSteps": [
+      { "n": "Voice concern", "d": "Statements about your kin abroad. Barely noticed.", "days": 30, "rel": -3, "ten": 1 },
+      { "n": "Demand rights", "d": "Demand language and minority rights for them.", "days": 45, "rel": -8, "ten": 2 },
+      { "n": "Fund groups and media", "d": "Pay local groups and media. Unrest rises in their hexes.", "days": 60, "rel": -10, "ten": 3, "unrest": 10 },
+      {
+        "n": "Push for autonomy",
+        "d": "Back an autonomy movement. When this step is done you choose: demand a referendum, back a breakaway, or prepare to intervene.",
+        "days": 60,
+        "rel": -12,
+        "ten": 4,
+        "unrest": 15
+      },
+      { "n": "Prepare to intervene", "d": "Gives you a reason for war over the claim for two years.", "days": 30, "rel": -15, "ten": 6 }
+    ],
+    "claimScopes": {
+      "district": { "n": "district", "speed": 1.4, "rel": 0.6 },
+      "region": { "n": "region", "speed": 1, "rel": 1 },
+      "country": { "n": "whole country", "speed": 0.35, "rel": 1.8 }
+    },
+    "ranks": ["great power", "regional power", "middle power", "minor power"],
+    "rankBonus": [
+      "Great powers get +10 on every deal they propose, but not on alliances, and +5 stability while it lasts.",
+      "Regional powers get +5 on every deal they propose.",
+      "Middle powers get no bonus.",
+      "Minor powers get no bonus, but are seldom seen as a threat."
+    ]
+  },
+  "spies": {
+    "acts": {
+      "intel": { "n": "Gather intelligence", "d": "See their army, its strength and their war plans.", "net": 15, "cost": 0.0001 },
+      "tech": { "n": "Steal technology", "d": "Half of a technology they have and you lack.", "net": 35, "cost": 0.0002 },
+      "sabotage": { "n": "Sabotage industry", "d": "Their output falls in a region for six months.", "net": 30, "cost": 0.0002 },
+      "opp": { "n": "Fund the opposition", "d": "Their opposition gains support; stability falls.", "net": 25, "cost": 0.0002 },
+      "rebels": { "n": "Fund rebels", "d": "Unrest rises sharply in one of their regions.", "net": 35, "cost": 0.0003 },
+      "vote": { "n": "Influence an election", "d": "Shift votes toward a party you choose.", "net": 30, "cost": 0.0003 },
+      "frame": { "n": "Fabricate evidence", "d": "Blame them for the 2025 sabotage. If believed, the world turns on them and you get a reason for war.", "net": 45, "cost": 0.0004 },
+      "coup": { "n": "Support a coup", "d": "Only works where their army is unhappy.", "net": 60, "cost": 0.0006 },
+      "probe": { "n": "Investigate the 2025 sabotage", "d": "Progress toward finding out who did it.", "net": 0, "cost": 0.0001, "self": true },
+      "kin": {
+        "n": "Media campaign for our people",
+        "d": "Raises support for joining us in an area you claim, and speeds up the claim. Unrest rises there.",
+        "net": 20,
+        "cost": 0.0002
+      },
+      "stir": {
+        "n": "Stir up trouble",
+        "d": "Turn them against their worst neighbour: border incidents, leaks and fake news. Relations between them fall and tension rises.",
+        "net": 30,
+        "cost": 0.0002
+      }
+    },
+    "days": { "intel": 20, "tech": 60, "sabotage": 45, "opp": 60, "rebels": 75, "vote": 45, "frame": 90, "coup": 120, "probe": 30, "kin": 40, "stir": 50 }
+  },
+  "countryDefaults": { "economy": { "education": 4.5, "deficit": 2.5, "unemployment": 6 }, "society": { "stability": 62, "warSupport": 40, "conscription": 0 }, "term": 4 }
+}

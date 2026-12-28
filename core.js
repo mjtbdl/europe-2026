@@ -1,37 +1,20 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '1.2';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '1.3';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
-const START = { y: 2026, m: 11, d: 20 };      // 20 December 2026 (month is 0-based)
-const MEN = 4000;                              // soldiers in a full infantry brigade (other types: TYPES.men)
-const STACK = 6;                               // brigades per hex
-const TYPES = {
-  // men: soldiers in a full brigade; cost: price against the average; upk: yearly upkeep against the average
-  infantry:  { n: 'Infantry',        s: 'INF', atk: 6,  def: 10, spd: 1.0, org: 60, sup: 1.0, days: 45,  men: 4000, cost: 0.6, upk: 0.75 },
-  mech:      { n: 'Mechanised',      s: 'MECH', atk: 9, def: 9,  spd: 1.8, org: 50, sup: 1.5, days: 75,  men: 3500, cost: 1.3, upk: 1.25 },
-  armour:    { n: 'Armour',          s: 'ARM', atk: 16, def: 7,  spd: 1.8, org: 40, sup: 2.0, days: 100, men: 2500, cost: 2.2, upk: 1.7 },
-  artillery: { n: 'Artillery',       s: 'ART', atk: 14, def: 4,  spd: 0.9, org: 40, sup: 1.5, days: 75,  men: 2000, cost: 1.1, upk: 1.0 },
-  sf:        { n: 'Special forces',  s: 'SF',  atk: 10, def: 9,  spd: 1.4, org: 70, sup: 1.0, days: 90,  men: 2000, cost: 1.2, upk: 1.1 },
-};
-const TYPE_KEYS = Object.keys(TYPES);
+let START;                                     // the first day { y, m, d } (month is 0-based)
+let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
+let STACK;                                     // brigades per hex
+// kinds of brigades. men: soldiers in a full one; cost: price against the average; upk: yearly upkeep against the average
+let TYPES, TYPE_KEYS;
 const fullMen = u => TYPES[u.t].men;
 // what a new brigade costs, and what the whole army costs a year in shares of an average brigade
 const trainCost = (c, t) => G.ec[c].upk * 0.5 * TYPES[t].cost;
 function upkWeight(c) { let w = 0; for (const u of G.units) if (u.c === c) w += TYPES[u.t].upk; return w; }
-const TERRAIN = [
-  { n: 'Plains',    cost: 1.0, def: 1.0,  arm: 1.0 },
-  { n: 'Forest',    cost: 1.5, def: 1.25, arm: 0.7 },
-  { n: 'Hills',     cost: 1.5, def: 1.3,  arm: 0.8 },
-  { n: 'Mountains', cost: 2.5, def: 1.7,  arm: 0.5 },
-  { n: 'Marsh',     cost: 2.2, def: 1.4,  arm: 0.5 },
-  { n: 'City',      cost: 1.2, def: 1.8,  arm: 0.6 },
-];
-const DIFF = {
-  easy:   { n: 'Easy',   thr: 1.8, every: 6, miss: 0.25 },
-  normal: { n: 'Normal', thr: 1.4, every: 3, miss: 0.08 },
-  hard:   { n: 'Hard',   thr: 1.2, every: 1, miss: 0.0 },
-};
+let TERRAIN;
+let DIFF;
+fromData(({ rules: R, start }) => { START = start.date; ({ men: MEN, stack: STACK, types: TYPES } = R.army); TYPE_KEYS = Object.keys(TYPES); TERRAIN = R.terrain; DIFF = R.difficulty; });
 const SPEEDS = [0, 6.6, 3.3, 1.6, 0.8, 0.3];   // real seconds per in-game day
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -43,7 +26,7 @@ function b64(s, T) {
   return new T(u.buffer);
 }
 async function loadMap(onProgress) {
-  const res = await fetch('map.json');
+  const [res] = await Promise.all([fetch('map.json'), loadData()]);
   if (!res.ok) throw new Error('map.json ' + res.status);
   let text;
   if (res.body && res.body.getReader) {
@@ -57,9 +40,10 @@ async function loadMap(onProgress) {
     cols: d.cols, rows: d.rows, HEX: d.hex, S: d.hex / Math.sqrt(3), DY: 1.5 * d.hex / Math.sqrt(3),
     ctype: b64(d.ctype, Uint8Array), country: b64(d.country, Uint8Array), controller0: b64(d.controller, Uint8Array),
     region: b64(d.region, Uint16Array), district: b64(d.district, Uint16Array), terrain: b64(d.terrain, Uint8Array),
-    pop: b64(d.pop, Uint32Array), flags: b64(d.flags, Uint8Array), countries: d.countries, regions: d.regions,
-    districts: d.districts, places: d.places, units0: d.units, wars0: d.wars,
+    pop: b64(d.pop, Uint32Array), flags: b64(d.flags, Uint8Array), countries: d.countries.map(countryOf), regions: d.regions,
+    districts: d.districts, places: d.places, units0: d.units,
   });
+  M.wars0 = DATA.start.wars.map(w => [cidx(w.attacker), cidx(w.defender), w.day]).filter(w => w[0] >= 0 && w[1] >= 0);
   M.N = M.cols * M.rows; M.rim = new Uint8Array(M.N);   // rim: hexes next to land outside the map
   // neighbours (only playable)
   const N = M.N, nb = new Int32Array(N * 6).fill(-1);
@@ -149,20 +133,19 @@ function newGame(playerA3, diff, seed) {
   };
   Timed.load(); Dmg.load(); News.load(); Res.load(); oldFronts();
   for (let i = 0; i < M.N; i++) G.integ[i] = M.ctype[i] === 2 ? 100 : 0;
-  for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: -1027 });
+  for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: w[2] });
+  const { start: ready, veterans } = DATA.rules.army;
   rebuildIndex();   // no more than six brigades in a hex from the first day on
-  for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(TYPES[u.t].men * u.s), org: 1, exp: 0.25, ent: 0.4 });
+  for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(TYPES[u.t].men * u.s), org: 1, exp: ready.experience, ent: ready.dugIn });
   // Russia and Ukraine have fought since 2022: veterans, worn, dug in
   for (const u of G.units) {
-    const a3 = M.countries[u.c].a3;
-    if (a3 === 'RUS' || a3 === 'UKR') { u.exp = 0.5; u.ent = 0.8; u.men = Math.round(u.men * (a3 === 'UKR' ? 0.78 : 0.85)); }
+    const w = defOf(u.c).atWar; if (w) { u.exp = veterans.experience; u.ent = veterans.dugIn; u.men = Math.round(u.men * w.strength); }
   }
   M.countries.forEach((c, ci) => {
     const army = G.units.filter(u => u.c === ci).reduce((a, u) => a + u.men, 0);
-    G.cs[ci].mp = Math.max(0, Math.round(c.pop * (c.a3 === 'UKR' || c.a3 === 'RUS' ? 0.03 : 0.02) - army)) + Math.round(c.res * 0.3);
+    G.cs[ci].mp = Math.max(0, Math.round(c.pop * (defOf(ci).atWar ? veterans : ready).pool - army)) + Math.round(c.res * 0.3);
   });
-  const ru = cidx('RUS'), ua = cidx('UKR');
-  if (ru >= 0) G.cs[ru].exh = 35; if (ua >= 0) G.cs[ua].exh = 55;
+  M.countries.forEach((c, ci) => { const w = defOf(ci).atWar; if (w) G.cs[ci].exh = w.exhaustion; });
   Local.reset(); if (typeof Peace !== 'undefined') Peace.reset();
   Econ.init(); Pol.init(); if (typeof Pass !== 'undefined') Pass.bases(); Soc.init(); Events.init();
   Ops.ensure(); Goals.ensure(); G.story = {};
@@ -301,15 +284,15 @@ function findPath(c, a, b, maxNodes = 40000, ownOnly = false) {
 
 /* ---------------------------------------------------------------- supply */
 // per-country distance (in terrain-cost units) from a supply hub through own-controlled hexes
-const SUPPLY_RANGE = 40;   // in quarter terrain-cost units; home land moves supply almost freely (roads and rail)
+let SUPPLY_RANGE;          // in quarter terrain-cost units; home land moves supply almost freely (roads and rail)
 let supplyCache = new Map();   // c -> Uint8Array dist (255 = none)
 function supplyRange(c) { return Math.round(SUPPLY_RANGE * (1 + (G.ec ? techFx(c, 'supply') + 0.1 * planRamp(c, 'infra') : 0))); }
 const supplyBuf = new Map();
-const ENCLAVE = 20;    // how far goods have come when they reach us through a neutral neighbour
+let ENCLAVE;               // how far goods have come when they reach us through a neutral neighbour
 const NOHOSTS = [];
 // Taken land: supply moves slowly at first, then the roads are repaired. G.tk: the day a hex changed hands; without a day its roads are whole
-const ROADS = [14, 40];                        // days until the first and the last repair
-const STEPS = [0, 1, 2, 3, 4].map(r => Uint8Array.from(TERRAIN, t => Math.max(1, Math.round(t.cost * r))));   // a step through land that is not really ours, in quarters: STEPS[roads][terrain]
+let ROADS;                 // days until the first and the last repair
+let STEPS;                 // a step through land that is not really ours, in quarters: STEPS[roads][terrain]
 function roads(h) { const t = G.tk[h]; if (t === undefined) return 1; const d = G.day - t; return d < ROADS[0] ? 4 : d < ROADS[1] ? 2 : 1; }
 // days until the roads of a hex get better, 0: nothing left to repair
 function roadWait(h) { const t = G.tk[h]; if (t === undefined) return 0; const d = G.day - t; return d < ROADS[0] ? ROADS[0] - d : d < ROADS[1] ? ROADS[1] - d : 0; }
@@ -318,7 +301,8 @@ function oldFronts() { G.tk = {}; G.sto = {}; G.stoD = {}; for (const h of M.pla
 
 // Surrounded: a connected area we hold, smaller than POCKET, without a port, that touches only land of our enemies. A neutral or
 // friendly neighbour, or land outside the map, lets goods through. Its cities live on their stores: G.sto[hex] = [days left, surrounded now]
-const POCKET = 30, STORES = [60, 90];          // days of stores: a city; the seat of government or a city of 500,000
+let POCKET, STORES;        // STORES: days of stores of a city, and of the seat of government or a city of 500,000
+fromData(({ rules: { supply: S } }) => { ({ range: SUPPLY_RANGE, enclave: ENCLAVE, roads: ROADS, pocket: POCKET, stores: STORES } = S); STEPS = [0, 1, 2, 3, 4].map(r => Uint8Array.from(TERRAIN, t => Math.max(1, Math.round(t.cost * r)))); });
 const isHub = (c, h) => M.terrain[h] === 5 || (M.flags[h] & 4) !== 0 || h === M.countries[c].cap;
 const maxStores = (c, h) => h === M.countries[c].cap || M.pop[h] >= 500000 ? STORES[1] : STORES[0];
 // days of stores left in a surrounded city, or -1 when goods get through
@@ -506,7 +490,7 @@ function afterLoad() {
   Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load(); if (typeof Peace !== 'undefined') Peace.load(); if (typeof World2 !== 'undefined') World2.ensure();
   // older saves: party leaders with names
   for (let c = 0; c < NC(); c++) {
-    const p = G.pol && G.pol[c]; if (!p) continue; const real = PARTY_LEADERS[M.countries[c].w.a3] || {};
+    const p = G.pol && G.pol[c]; if (!p) continue; const real = M.countries[c].w.leaders;
     p.parties.forEach((x, i) => { if (x.n === 'Others' || x.ln) return; x.ln = real[x.n] ?? (i === p.lead && !/^Leader of /.test(p.leader.n) ? p.leader.n : makeName(c)); });
     if (/^Leader of /.test(p.leader.n)) p.leader.n = (p.parties[p.lead] || {}).ln || makeName(c);
   }
