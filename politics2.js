@@ -101,7 +101,7 @@ const Parties = {
       // AI governments use their bonus actions too
       if (c !== P && rnd() < 0.06) { const ks = this.actsFor(c).filter(k => this.canAct(c, k).ok); if (ks.length) this.act(c, ks[Math.floor(rnd() * ks.length)]); }
       // AI backs sister parties next door
-      if (c !== P && rnd() < 0.008 && !M.countries[c].dyn && M.countries[c].hexes > 20) {
+      if (c !== P && rnd() < 0.008 && !M.countries[c].dyn && landSize(c) > 20) {
         const f = Pol.fam(c);
         for (const t of Pol.neighbours(c)) { if (t >= NC() || !G.pol[t] || G.pol[t].gov === 'aut' || Pol.fam(t) === f || G.backing.some(b => b.t === t)) continue; const x = G.pol[t].parties.find(y => y.f === f && !y.g && y.n !== 'Others'); if (x && Pol.rel(c, t) < 10) { this.back(c, t, x.n); break; } }
       }

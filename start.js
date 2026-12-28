@@ -30,7 +30,7 @@ const Start = {
   PAGES: {
     home() {
       const S = Start, s = S.saved && S.old();
-      return { name: 1, title: 'Europe 2026', sub: s ? 'Go on, or lead another country' : 'Press a country on the map, or choose here',
+      return { name: 1, title: 'Europe 2026', sub: s ? 'Go on, or lead another country' : S.ended ? 'The map is new, so your old game has ended' : 'Press a country on the map, or choose here',
         body: `<div class="list">${DATA.start.suggested.slice(0, s ? 4 : 5).map(([a, t]) => S.key('pick', cidx(a), flag(cidx(a)), esc(cname(cidx(a))), t)).join('')}</div><button class="act flat" data-a="push" data-v="all"><span>All ${M.baseCount} countries</span>${sign('next', 'nx')}</button>`,
         go: s ? `<button class="go paper two" data-a="continue" ${S.wait || S.broken ? 'disabled' : ''}>${s.flag}<span>${S.wait ? 'Loading' : S.broken ? 'The save could not be read' : `Continue${s.n ? ' as ' + esc(s.n) : ''}`}<small>${s.when}</small></span></button>` : '' };
     },
@@ -107,7 +107,7 @@ const Start = {
     addEventListener('keydown', e => { if (this.on && e.key === 'Escape' && this.stack.length > 1) this.DO.back(); });
   },
   // the saved game of the phone shows at once, a newer one from the account follows
-  async find() { this.saved = null; this.broken = false; this.offer(Save.readLocal()); this.offer(await Save.readCloud()); },
+  async find() { this.saved = null; this.broken = false; if (Save.dropOld()) { this.ended = true; this.render(); } this.offer(Save.readLocal()); this.offer(await Save.readCloud()); },
   offer(s) { if (!this.on || !s || (this.saved && this.saved.t >= s.t)) return; this.saved = s; this.broken = false; this.render(); },
   open() {
     UI.reset(); G = null; resetDynamic(); Object.assign(this, { on: true, stack: ['home'], pick: -1, diff: 'normal', wait: false }); Look2.fade = 0; R.sel.clear(); R.selHex = -1; View.mode = 0; R.preview = null; document.documentElement.classList.add('start'); $('start').hidden = false; dirtyMap = true; this.render(); if (booted) { resize(); this.europe(true); } this.find();

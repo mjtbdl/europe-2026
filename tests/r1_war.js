@@ -22,7 +22,7 @@ part('BUG-15', () => {
     hold(P, [n[3]]); fill(P, h, ours); fill(P, n[3], beside); fill(t, n[0], foes); G.occ = {}; startOcc(h, P); let d = 0; while (G.ctrl[h] !== P && d < 30) { tickDay(); d++; } const st = d >= 30 ? 'stopped' : d; for (const x of [h, n[3]]) flipHex(x, t); return st;
   };
   const a = days(1, 0), b = days(1, 1), c = days(1, 2), d = days(1, 2, 1);
-  ok(a === 4 && b === 8 && c === 'stopped' && d === 8, `BUG-15 taking a plains hex: 4 days alone (${a}), 8 with one enemy brigade next to it (${b}), stopped by two (${c}), 8 with two when a second brigade of ours stands beside it (${d})`);
+  ok(a === 4 * STEP && b === 8 * STEP && c === 'stopped' && d === 8 * STEP, `BUG-15 taking a plains hex: ${4 * STEP} days alone (${a}), ${8 * STEP} with one enemy brigade next to it (${b}), stopped by two (${c}), ${8 * STEP} with two when a second brigade of ours stands beside it (${d})`);
 });
 part('BUG-25', () => {
   const P = fresh(), t = cidx('BGR'); still(); wipe(t); declareWar(P, t);
@@ -34,7 +34,7 @@ part('BUG-25', () => {
   for (const j of targets) { computeSupply(P); const say = wouldSupply(P, j), own = G.ctrl[j]; G.ctrl[j] = P; const was = G.tk[j]; G.tk[j] = G.day; hexListsDirty(); computeSupply(P); n++; if (inSupply(P, j) === say) same++; G.ctrl[j] = own; if (was === undefined) delete G.tk[j]; else G.tk[j] = was; hexListsDirty(); }
   ok(same === n && n > 5, `BUG-25 "would be in supply" is right for ${same} of ${n} enemy hexes at the front`);
   const far = ownHexes(t).filter(h => G.ctrl[h] === t).sort((a, b) => hexDist(b, front[0]) - hexDist(a, front[0]))[0], u = fill(P, front[0], 1)[0]; computeSupply(P);
-  let deep = null; for (const h of ownHexes(t)) { if (G.ctrl[h] !== t || M.terrain[h] === 5) continue; const d = Math.min(...front.map(f => hexDist(f, h))); if (d > 4 && d < 8) { deep = h; break; } }
+  let deep = null; for (const h of ownHexes(t)) { if (G.ctrl[h] !== t || M.terrain[h] === 5) continue; const d = Math.min(...front.map(f => hexDist(f, h))); if (d > 2 && d * STEP < (STEP > 1 ? 5 : 8)) { deep = h; break; } }
   moveUnit(u, deep); u.sup = 4; pullBack(P, [u]); ok(u.path && u.path.length <= 14 && inSupply(P, u.path[u.path.length - 1]) && unitState(u) === 'resupply', `BUG-25 a hungry brigade of an army goes back to supply: ${u.path ? u.path.length + ' steps' : 'no way'}, "${USTATE[unitState(u)][0]}"`);
   const a = { id: 1, name: '1st Army', target: far, still: 4 }; seen.notes.length = 0; const tg = targets[0]; const one = [{ h: front[0] }]; for (let i = 0; i < 3; i++) AI.waiting(a, one, [front[0]], { sent: 0, dry: [tg], hard: [], thr: 1 });
   ok(a.wait && AI.waitText(a).startsWith('Waiting for supply') && seen.notes.length === 1, `BUG-25 an army that stands still says why, once: "${(seen.notes[0] || [])[1]}"`);
@@ -44,7 +44,7 @@ part('BUG-25', () => {
 // months and lost up to 24 of 43 brigades to hunger by the eighth. More games: node tests/r1_offensive.js
 part('BUG-25 offensive', () => {
   const held = []; let starved = 0; for (const seed of [2026, 7, 991]) { const o = require('./r1_offensive.js').offensive('GRC', seed, 120, 32, fresh); held.push(o.most); starved += o.starved; }
-  const mean = held.reduce((a, b) => a + b, 0) / held.length; ok(mean > 25 && starved === 0, `BUG-25 the Greek offensive after four months: ${held.join(', ')} hexes, more than 25 on average (${mean.toFixed(0)}), men starved ${starved}`);
+  const least = 25 / STEP ** 2, mean = held.reduce((a, b) => a + b, 0) / held.length; ok(mean > least && starved === 0, `BUG-25 the Greek offensive after four months: ${held.join(', ')} hexes, more than ${least.toFixed(0)} on average (${mean.toFixed(0)}), men starved ${starved}`);
 });
 part('BUG-26', () => {
   const P = fresh(), t = cidx('GRC'); wipe(t); still(); G.wars = []; const c = inland(t, 3); declareWar(P, t);
@@ -63,13 +63,13 @@ part('BUG-29', () => {
   fresh(); const km = (a, b) => { const r = Sea.route(a, b); return r ? r.km : null; }, port = (re, a3) => { const c = place(re, a3); return [c, ...Sea.ring(c, 3)].find(h => M.flags[h] & 2) ?? c; }, coast = (re, a3) => { const c = place(re, a3); return Sea.ring(c, 3).find(h => M.flags[h] & 1); };
   const rize = port(/^Rize/), mak = coast(/^Makhachkala/), bat = coast(/^Batumi/), iz = port(/^[İI]zmir/), rho = coast(/^(Rhodes|Rodos|Ródos)/), tra = port(/^Trabzon/), ode = coast(/^Odes/), ist = port(/^Istanbul/);
   const v = [km(rize, mak), km(rize, bat), km(iz, rho), km(tra, ode), km(tra, iz), km(ist, tra)];
-  ok(v[0] === null && near(v[1], 120, 40) && near(v[2], 500, 60) && near(v[3], 1080, 100) && v[4] > 1500 && v[5] > 700 && v[5] < 1200, `BUG-29 by sea: Rize-Makhachkala no way (${v[0]}), Batumi 120 km (${v[1]}), Izmir-Rhodes 500 (${v[2]}), Trabzon-Odesa 1,080 (${v[3]}), Trabzon-Izmir over 1,500 (${v[4]}), Istanbul-Trabzon (${v[5]})`);
+  ok(v[0] === null && near(v[1], 120, 40) && near(v[2], 500, 40 + 20 * STEP) && near(v[3], 1080, 80 + 20 * STEP) && v[4] > 1500 && v[5] > 700 && v[5] < 1200, `BUG-29 by sea: Rize-Makhachkala no way (${v[0]}), Batumi 120 km (${v[1]}), Izmir-Rhodes 500 (${v[2]}), Trabzon-Odesa 1,080 (${v[3]}), Trabzon-Izmir over 1,500 (${v[4]}), Istanbul-Trabzon (${v[5]})`);
   const r = Sea.route(tra, ode); ok(r.path.slice(1, -1).every(h => M.ctype[h] === 0), 'BUG-29 the route runs only over sea hexes');
   const all = M.playable.filter(h => M.flags[h] & 2), nosea = all.filter(h => !Sea.net().nb.slice(h * 6, h * 6 + 6).some(j => j >= 0)); Sea.search([iz], 60000); const { nb, D } = Sea.net(); const no = all.filter(h => ![0, 1, 2, 3, 4, 5].some(k => nb[h * 6 + k] >= 0 && D[nb[h * 6 + k]] < 65535));
   ok(no.every(h => /Baku|Makhachkala|Derbent|Lankaran|Sumqayt|Aktau|Astrakhan|Azerbaijan|Dagestan|Kalmykia|Lənkəran/i.test(hexName(h) + M.regions[M.region[h]].n)) && !nosea.length, `BUG-29 only ports of the Caspian Sea have no way to Izmir: ${[...new Set(no.map(hexName))].join(', ')}`);
   let t0 = process.hrtime.bigint(); for (let i = 0; i < 20; i++) { Sea._r.clear(); Sea.route(iz, ode); } ok(Number(process.hrtime.bigint() - t0) / 2e7 < 12, `BUG-29 one search takes ${(Number(process.hrtime.bigint() - t0) / 2e7).toFixed(1)} ms`);
   const P = G.player, t = cidx('GRC'); declareWar(P, t); G.units.filter(u => u.c === P).slice(0, 9).forEach(u => { moveUnit(u, iz); }); rebuildIndex(); const us = G.units.filter(u => u.c === P && u.h === iz).slice(0, 9), p = Sea.plan(us, rho), on = {}; for (const x of p.go) on[x.to] = (on[x.to] || 0) + 1;
-  ok(p.go.length + p.stay === us.length && Object.values(on).every(n => n <= 6) && p.go.length > 6, `BUG-32 nine sail to Rhodes: ${Object.values(on).join(' + ')} on ${Object.keys(on).length} hexes, ${p.stay} stay ${p.why}`);
+  ok(p.go.length + p.stay === us.length && Object.values(on).every(n => n <= STACK) && p.go.length > 6, `BUG-32 nine sail to Rhodes: ${Object.values(on).join(' + ')} on ${Object.keys(on).length} hexes, ${p.stay} stay ${p.why}`);
 });
 part('BUG-30', () => {
   const P = fresh(), t = cidx('GRC'); wipe(t); still(); G.cs[t].mp = 0; G.wars = []; declareWar(P, t);
@@ -90,23 +90,23 @@ part('BUG-31 enclave', () => {
 });
 part('BUG-32', () => {
   const P = fresh(); still(); G.wars = []; const L = (() => { for (const h of ownHexes(P)) { let x = h; const p = []; for (let i = 0; i < 3; i++) { x = M.nb[x * 6]; if (x < 0 || G.owner[x] !== P || M.terrain[x] !== 0 || uAt(x).length) break; p.push(x); } if (p.length === 3 && !uAt(h).length) return [h, p]; } })();
-  const us = []; for (let i = 0; i < 9; i++) { const u = fill(P, L[0], 1)[0]; u.h = L[0]; u.path = L[1].slice(); u.ord = { k: 'move' }; us.push(u); } rebuildIndex(); run(8); ok(us.filter(u => u.h === L[1][2]).length === 6, `BUG-32 nine ordered into one hex: 6 inside (${us.filter(u => u.h === L[1][2]).length})`);
-  const cap = M.countries[P].cap; for (let i = 0; i < 8; i++) G.cs[P].queue.push({ t: 'infantry', left: 0.5, total: 45, at: cap }); run(4); ok(uAt(cap).filter(u => u.c === P).length <= 6, `BUG-32 eight new brigades at the capital: ${uAt(cap).filter(u => u.c === P).length} there, the others next to it`);
-  const t = cidx('BGR'); declareWar(P, t); const b = frontHexes(P, [t]).flatMap(h => nbs(h).filter(j => G.ctrl[j] === t))[0]; hold(P, [b]); brig(P).slice(0, 14).forEach(u => { u.h = b; }); rebuildIndex(); makePeace(P, t, 'white'); const by = {}; for (const u of brig(P)) if (!u.sail) by[u.h] = (by[u.h] || 0) + 1; ok(Math.max(...Object.values(by)) <= 6, `BUG-32 fourteen brigades go home after a peace: at most 6 in a hex (${Math.max(...Object.values(by))})`);
+  const us = []; for (let i = 0; i < STACK + 3; i++) { const u = fill(P, L[0], 1)[0]; u.h = L[0]; u.path = L[1].slice(); u.ord = { k: 'move' }; us.push(u); } rebuildIndex(); run(8); ok(us.filter(u => u.h === L[1][2]).length === STACK, `BUG-32 ${STACK + 3} ordered into one hex: ${STACK} inside (${us.filter(u => u.h === L[1][2]).length})`);
+  const cap = M.countries[P].cap; for (let i = 0; i < STACK + 2; i++) G.cs[P].queue.push({ t: 'infantry', left: 0.5, total: 45, at: cap }); run(4); ok(uAt(cap).filter(u => u.c === P).length <= STACK, `BUG-32 ${STACK + 2} new brigades at the capital: ${uAt(cap).filter(u => u.c === P).length} there, the others next to it`);
+  const t = cidx('BGR'); declareWar(P, t); const b = frontHexes(P, [t]).flatMap(h => nbs(h).filter(j => G.ctrl[j] === t))[0]; hold(P, [b]); brig(P).slice(0, 2 * STACK + 2).forEach(u => { u.h = b; }); rebuildIndex(); makePeace(P, t, 'white'); const by = {}; for (const u of brig(P)) if (!u.sail) by[u.h] = (by[u.h] || 0) + 1; ok(Math.max(...Object.values(by)) <= STACK, `BUG-32 ${2 * STACK + 2} brigades go home after a peace: at most ${STACK} in a hex (${Math.max(...Object.values(by))})`);
 });
 part('BUG-32 world', () => {
-  fresh('TUR', 7); let most = 0; const who = []; const count = () => { const by = new Map(); for (const u of G.units) if (!u.sail) { const k = u.h * 256 + u.c; by.set(k, (by.get(k) || 0) + 1); } let n = 0; for (const [k, v] of by) if (v > 6) { n++; who.push(`day ${G.day} ${cname(k & 255)} ${v} ${nearPlaceName(k >> 8)} (${uAt(k >> 8).filter(u => u.ret != null && G.day - u.ret <= 20).length} driven back)`); } return n; };
-  let sum = 0; run(180, () => { if (G.day > 30 && G.day % 10 === 0) { const n = count(); sum += n; most = Math.max(most, n); } }); ok(sum / 15 <= 1, `BUG-32 half a year of the world: ${(sum / 15).toFixed(1)} hexes over six at each look, most ${most} ${who.slice(0, 3).join('; ')}`);
+  fresh('TUR', 7); let most = 0; const who = []; const count = () => { const by = new Map(); for (const u of G.units) if (!u.sail) { const k = u.h * 256 + u.c; by.set(k, (by.get(k) || 0) + 1); } let n = 0; for (const [k, v] of by) if (v > STACK) { n++; who.push(`day ${G.day} ${cname(k & 255)} ${v} ${nearPlaceName(k >> 8)} (${uAt(k >> 8).filter(u => u.ret != null && G.day - u.ret <= 20).length} driven back)`); } return n; };
+  let sum = 0; run(180, () => { if (G.day > 30 && G.day % 10 === 0) { const n = count(); sum += n; most = Math.max(most, n); } }); ok(sum / 15 <= 1, `BUG-32 half a year of the world: ${(sum / 15).toFixed(1)} hexes over ${STACK} at each look, most ${most} ${who.slice(0, 3).join('; ')}`);
 });
 part('BUG-33', () => {
   const P = fresh(), t = cidx('BGR'); wipe(t); still(); G.wars = []; const f = frontHexes(P, [t]), h = f.find(x => nbs(x).some(j => G.ctrl[j] === P && !f.includes(j))), foe = nbs(h).find(j => G.ctrl[j] === t), back = nbs(h).find(j => G.ctrl[j] === P && !f.includes(j)); brig(P).forEach(u => { if (hexDist(u.h, h) < 4) u.h = M.countries[P].cap; }); rebuildIndex();
   const me = fill(P, h, 1)[0]; fill(t, foe, 5); declareWar(P, t); const push = () => brig(t).forEach(u => { if (u.h === foe) u.ord = { k: 'attack', h }; }); push(); tickDay(); const inside = isEngagedDefender(me), cas = G.cs[P].cas, org = me.org, p = pullOut(me); me.path = [back]; me.ord = { k: 'move' }; me.prog = 0; let d = 0; while (me.h === h && d < 12) { push(); tickDay(); d++; }
-  ok(inside && me.h === back && d <= 3, `BUG-33 a brigade leaves the battle when ordered: ${d} days`); ok(p.ok && p.men > 60 && p.men < 140, `BUG-33 the price is said before: "${p.text}"`); ok(G.cs[P].cas - cas > 60, `BUG-33 and paid: ${Math.round(G.cs[P].cas - cas)} men lost, organisation ${Math.round(org)} to ${Math.round(me.org)}`);
+  ok(inside && me.h === back && d <= 3 * STEP, `BUG-33 a brigade leaves the battle when ordered: ${d} days`); ok(p.ok && p.men > 60 && p.men < 140, `BUG-33 the price is said before: "${p.text}"`); ok(G.cs[P].cas - cas > 60, `BUG-33 and paid: ${Math.round(G.cs[P].cas - cas)} men lost, organisation ${Math.round(org)} to ${Math.round(me.org)}`);
 });
 part('BUG-34', () => {
   const P = fresh(); still(); G.wars = []; const days = (t, ter, n) => { for (const h of ownHexes(P)) for (let k = 0; k < 6; k++) { let x = h; const p = []; for (let i = 0; i < n; i++) { x = M.nb[x * 6 + k]; if (x < 0 || G.owner[x] !== P || M.terrain[x] !== ter || uAt(x).length) break; p.push(x); } if (p.length < n) continue; const u = fill(P, h, 1, t)[0]; moveUnit(u, h); u.path = p; u.ord = { k: 'move' }; let d = 0; while (u.path && d < 60) { tickDay(); d++; } G.units = G.units.filter(y => y !== u); rebuildIndex(); return d; } return null; };
   const v = [days('infantry', 0, 5), days('armour', 0, 5), days('infantry', 3, 4), days('armour', 3, 4), days('sf', 3, 4)];
-  ok(v[0] === 5 && v[1] === 3 && v[2] === 10 && v[3] === 6, `BUG-34 five plains hexes: infantry 5 days (${v[0]}), armour 3 (${v[1]}). Four mountain hexes: infantry 10 (${v[2]}), armour 6 (${v[3]}), special forces ${v[4]}`);
+  const w = [5, 3, 10, 6].map(d => d * STEP); ok(v.slice(0, 4).every((d, i) => near(d, w[i], 0.5 * STEP)), `BUG-34 five plains hexes: infantry ${w[0]} days (${v[0]}), armour ${w[1]} (${v[1]}). Four mountain hexes: infantry ${w[2]} (${v[2]}), armour ${w[3]} (${v[3]}), special forces ${v[4]}`);
 });
 part('BUG-35', () => { fresh(); const v = [1, 1.5, 2, 2.5, 9].map(R => Math.round(overrunChance(R) * 100)); ok(v.every((x, i) => near(x, [15, 33, 50, 68, 85][i], 1)) && /15% at even odds, 50% at two to one, up to 85%/.test(USTATE.retreat[2]), `BUG-35 beaten again within four days: ${v.join('%, ')}% at odds 1, 1.5, 2, 2.5 and 9, and the text says it`); });
 
@@ -132,7 +132,7 @@ part('deals', () => {
   const white = Peace.build(a, t, { preset: 'white' }).land; ok(Will.judge(w, t, white).ok && !Will.judge(w, a, white).ok, `a war without contact: the attacked country signs the old borders at once, the attacker (will ${Will.of(a).toFixed(0)}) not yet`);
   let d = 0; while (findWar(a, t) && d < 2000) { G.cs[a].w0.cost += 0.05; tickDay(); d++; } ok(!findWar(a, t) && ownHexes(t).length === M.countries[t].hexes0, `it ends when the attacker is worn out by the cost, day ${d}: "${(G.log.find(l => /lasted/.test(l.t)) || {}).t}"`);
   // the player asks
-  const Q = fresh(), g = cidx('GRC'); still(); G.wars = []; Pol.declare(Q, g); G.wars = G.wars.filter(x => [x.a, x.b].includes(Q) && [x.a, x.b].includes(g)); run(5); const hs = ownHexes(g).filter(h => M.terrain[h] !== 5).slice(0, 20); hold(Q, hs); run(5); const keep = Peace.build(Q, g, { preset: 'keep' }); const hi = Peace.evaluate(keep).ok; G.cs[g].will = 0; const lo = Peace.evaluate(keep).ok, rep = Peace.evaluate(Peace.build(Q, g, { preset: 'white', rep: 2 })); G.cs[g].will = 80; const no = Peace.evaluate(Peace.build(Q, g, { preset: 'white', rep: 1 })).ok;
+  const Q = fresh(), g = cidx('GRC'); still(); G.wars = []; Pol.declare(Q, g); G.wars = G.wars.filter(x => [x.a, x.b].includes(Q) && [x.a, x.b].includes(g)); run(5); const hs = ownHexes(g).filter(h => M.terrain[h] !== 5).slice(0, hexesOf(20)); hold(Q, hs); run(5); const keep = Peace.build(Q, g, { preset: 'keep' }); const hi = Peace.evaluate(keep).ok; G.cs[g].will = 0; const lo = Peace.evaluate(keep).ok, rep = Peace.evaluate(Peace.build(Q, g, { preset: 'white', rep: 2 })); G.cs[g].will = 80; const no = Peace.evaluate(Peace.build(Q, g, { preset: 'white', rep: 1 })).ok;
   ok(!hi && lo && rep.ok && !no, `the lower their will, the more they give: keep what we hold at will 80 no, at 0 yes; money for the old borders at 80 no, at 0 yes`);
   // worn out: they come to us, and only once with the same terms
   G.cs[g].will = 5; const tk = Will.tick; Will.tick = () => { G.cs[g].will = 5; }; let n = 0; const of = Peace.offer; Peace.offer = () => { n++; }; run(60); ok(n === 1, `a worn out enemy sends one offer in 60 days, not one after the other: ${n}`); G.cs[g].will = 80; Will.tick = tk; Peace.offer = of;

@@ -1,5 +1,5 @@
 # The update from a published version: python3 tests/up_t.py [commit of the old version, 1.1 if not given]
-# A game saved there must go on in this version, and the old offline copy must leave the phone.
+# A game saved there must go on in this version, or end cleanly when the map has other hexes, and the old offline copy must leave the phone.
 from screen import PORT, SEED, READY, CONT  # a free port and the fixed game number
 import asyncio, os, shutil, subprocess, sys, time
 from playwright.async_api import async_playwright
@@ -31,9 +31,12 @@ async def main():
                 if new != old[0]: break
             ok(new != old[0], f'version {old[0]} becomes {new} by itself, after opening it {n} time(s)')
             await pg.wait_for_function(READY, timeout=60000); names, size = await pg.evaluate(STORE); ok(len(names) == 1, f'one offline copy on the phone: {names}, {size / 1e6:.1f} MB')
-            await pg.click(CONT); await pg.wait_for_function("!Start.on&&!!G", timeout=30000)
-            r = await pg.evaluate("[cname(G.player),G.day]"); ok(r[0] == old[2] and r[1] >= old[1], f'Continue opens the old game: {r}')
-            await pg.evaluate("UI.eventCard=()=>{};for(let i=0;i<40;i++)tickDay();dirtyMap=true;Save.save()"); await pg.wait_for_timeout(2000); ok(await pg.evaluate("G.day") >= r[1] + 40 and await pg.evaluate("Save.readLocal().day") >= r[1] + 40, 'it runs on for 40 days and saves')
+            if await pg.evaluate("Start.ended===true"):   # another map: the old game ends, leaves the phone and the start screen says so
+                left = await pg.evaluate("Object.keys(localStorage).filter(k=>/save/.test(k))"); said = await pg.inner_text('#shd'); ok(not left and 'old game has ended' in said and not await pg.query_selector(CONT), f'the old game is off the phone {left}, and the start screen says it: {said!r}')
+            else:
+                await pg.click(CONT); await pg.wait_for_function("!Start.on&&!!G", timeout=30000)
+                r = await pg.evaluate("[cname(G.player),G.day]"); ok(r[0] == old[2] and r[1] >= old[1], f'Continue opens the old game: {r}')
+                await pg.evaluate("UI.eventCard=()=>{};for(let i=0;i<40;i++)tickDay();dirtyMap=true;Save.save()"); await pg.wait_for_timeout(2000); ok(await pg.evaluate("G.day") >= r[1] + 40 and await pg.evaluate("Save.readLocal().day") >= r[1] + 40, 'it runs on for 40 days and saves')
             ok(not errs, f'no errors {errs[:3]}'); await pg.screenshot(path='/tmp/t/up.png'); await b.close()
     finally: srv.terminate()
 asyncio.run(main()); sys.exit(1 if bad else 0)

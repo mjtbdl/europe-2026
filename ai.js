@@ -67,8 +67,8 @@ const AI = {
           front.sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target));
         }
         pullBack(P, us);
-        let posts = supplied(P, front); if (a.mode === 'offensive') posts = posts.slice(0, Math.max(3, Math.ceil(us.length / 2)));
-        if ((G.day - (a.last ?? -99)) >= 2) { a.last = G.day; assignToFront(P, us, posts, { player: true, most: a.mode === 'offensive' ? STACK : 4 }); if (a.mode === 'offensive') relieve(P, us, posts); }
+        let posts = supplied(P, front); if (a.mode === 'offensive') posts = posts.slice(0, Math.max(ringsOf(3), Math.ceil(us.length / (2 * STEP))));
+        if ((G.day - (a.last ?? -99)) >= 2) { a.last = G.day; assignToFront(P, us, posts, { player: true, most: a.mode === 'offensive' ? STACK : Math.round(4 * STEP) }); if (a.mode === 'offensive') relieve(P, us, posts); }
         // an army on the offensive keeps the pressure up: brigades attack again at half organisation, and after three quiet days at worse odds and to the side
         if (a.mode === 'offensive') { const quiet = (a.still || 0) >= 3; this.waiting(a, us, posts, attackStep(P, us, front, { thr: (a.thr || 1) * (quiet ? 0.85 : 1), miss: 0, coordinate: true, target: a.target, only: a.enemy, press: true, side: quiet ? 1.6 : 0.6 })); }
         else if (!a.st.on) { const S = new Set(front), n = us.filter(u => S.has(u.h)).length; if (n >= Math.min(us.length * 0.8, front.length)) { a.st.on = 1; if (G.day - a.st.d >= 5) Res.done(`${a.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${us.length}`, 1), repRow('Front', '', `${front.length} hexes`)], note: `The march took ${daysTxt(G.day - a.st.d)}.` }); } }
@@ -134,11 +134,11 @@ const Mass = {
       if (!x.back) { x.back = 1; this.say(x); } return this.walkBack(x, mine);
     });
   },
-  // twice as many as they have, with half of their friends' brigades, but only its share and four for each hex of the border. The nearest go
+  // twice as many as they have, with half of their friends' brigades, but only its share and four for every 20 km of the border. The nearest go
   send(x, mine, by) {
     const B = facing(x.c, [x.t]); if (!B.length || !mine.length) { x.r = 0; return; }
     const n = k => (by.get(k) || []).length; let foes = n(x.t); for (const k of Pol.defenders(x.t)) foes += n(k) * 0.5;
-    const most = Math.max(1, Math.min(Math.ceil(mine.length * this.SHARE[x.k]), Math.ceil(foes * 2) + 2, B.length * 4)), S = new Set(B), mid = B[B.length >> 1], alive = new Set(mine.map(u => u.id));
+    const most = Math.max(1, Math.min(Math.ceil(mine.length * this.SHARE[x.k]), Math.ceil(foes * 2) + 2, Math.round(B.length * 4 * STEP))), S = new Set(B), mid = B[B.length >> 1], alive = new Set(mine.map(u => u.id));
     for (const id in x.home) if (!alive.has(+id)) delete x.home[id];
     const busy = new Set((G.mass || []).filter(y => y !== x && y.c === x.c).flatMap(y => Object.keys(y.home).map(Number))), team = mine.filter(u => x.home[u.id] != null);
     if (team.length < most) for (const u of mine.filter(u => x.home[u.id] == null && !busy.has(u.id)).map(u => [S.has(u.h) ? 0 : 1 + hexDist(u.h, mid), u]).sort((a, b) => a[0] - b[0] || a[1].id - b[1].id).slice(0, most - team.length).map(a => a[1])) { x.home[u.id] = u.h; team.push(u); }
@@ -200,12 +200,12 @@ function withdrawFromSalients(c, units, D) {
 }
 // the hexes of a front where brigades can be fed
 function supplied(c, front) { const r = supplyRange(c); return front.filter(h => inSupply(c, h, r)); }
-// brigades under orders of the computer or of an army that ran out of supply go back to the nearest hex that has it, at most 14 steps away
+// brigades under orders of the computer or of an army that ran out of supply go back to the nearest hex that has it, at most 280 km away
 function pullBack(c, units) {
   for (const u of units) {
     if (u.sail || u.landing || u.sup > 5 || (u.back != null && G.day - u.back < 6) || isEngagedDefender(u) || inSupply(c, u.h)) continue;
     const from = new Map([[u.h, -1]]); let q = [u.h], to = -1; u.back = G.day;
-    for (let d = 0; d < 14 && q.length && to < 0; d++) {
+    for (let d = 0; d < ringsOf(14) && q.length && to < 0; d++) {
       const n = [];
       for (const h of q) for (let k = 0; k < 6 && to < 0; k++) {
         const j = M.nb[h * 6 + k]; if (j < 0 || from.has(j) || !canEnter(c, j) || uAt(j).some(x => atWar(x.c, c))) continue;
@@ -217,14 +217,14 @@ function pullBack(c, units) {
     const p = []; for (let x = to; x !== u.h; x = from.get(x)) p.push(x); u.path = p.reverse(); u.ord = { k: 'move' }; u.prog = 0; u.goal = to; u.rest = 0;
   }
 }
-// a full hex at the front holds only six: tired brigades of an offensive step back and rested ones from behind take their place
+// a full hex at the front holds only STACK: tired brigades of an offensive step back and rested ones from behind take their place
 function relieve(c, units, posts) {
   const line = new Set(posts), idle = u => !u.sail && !u.landing && u.t !== 'artillery' && !(u.ord && u.ord.k === 'attack') && !isEngagedDefender(u), fresh = units.filter(u => !line.has(u.h) && idle(u) && u.org >= typeOf(u).org * 0.9 && u.men >= fullMen(u) * 0.5);
   for (const h of posts) {
     if (!fresh.length) return; if (room(c, h) > 0 || !nearFoe(c, h)) continue;
     const back = [0, 1, 2, 3, 4, 5].map(k => M.nb[h * 6 + k]).filter(j => j >= 0 && !line.has(j) && G.ctrl[j] === c), tired = uAt(h).filter(u => u.army && units.includes(u) && idle(u) && !(u.path && u.path.length) && u.org < typeOf(u).org * 0.5);
     for (const u of tired) {
-      const to = back.find(j => room(c, j) > 0), r = fresh.filter(x => hexDist(x.h, h) <= 4).sort((x, y) => hexDist(x.h, h) - hexDist(y.h, h))[0]; if (to == null || !r) break;
+      const to = back.find(j => room(c, j) > 0), r = fresh.filter(x => hexDist(x.h, h) * STEP <= 4).sort((x, y) => hexDist(x.h, h) - hexDist(y.h, h))[0]; if (to == null || !r) break;
       const p = findPath(c, r.h, h, 2000, true); fresh.splice(fresh.indexOf(r), 1); if (!p) continue;
       u.path = [to]; u.goal = to; u.ord = { k: 'move' }; u.prog = 0; r.path = p; r.goal = h; r.ord = { k: 'move' }; r.prog = 0;
     }
@@ -275,7 +275,7 @@ function assignToFront(c, units, front, opts = {}) {
     }
     return !u.rest;
   });
-  const most = opts.most || 4, pr = front.map(h => ({ h, p: 1 + threatAt(c, h) * 0.6 + M.value[h] * 0.04, want: 0, have: 0 }));
+  const most = opts.most || Math.round(4 * STEP), pr = front.map(h => ({ h, p: 1 + threatAt(c, h) * 0.6 + M.value[h] * 0.04, want: 0, have: 0 }));
   pr.sort((a, b) => b.p - a.p);
   let U = pool.length;
   for (const f of pr) { if (U <= 0) break; f.want = 1; U--; }
@@ -345,11 +345,12 @@ function attackStep(c, units, front, o) {
     // encirclement potential: how many of the target's neighbours we hold
     let held = 0; for (let k = 0; k < 6; k++) { const q = M.nb[j * 6 + k]; if (q >= 0 && G.ctrl[q] === c) held++; }
     score += held * 0.15;
-    if (o.target !== undefined) score += 2 / (1 + hexDist(j, o.target));
+    if (o.target !== undefined) score += 2 / (1 + hexDist(j, o.target) * STEP);
     return { j, defs, score };
   }).sort((a, b) => b.score - a.score);
+  const miss = 1 - (1 - (o.miss || 0)) / STEP;   // attacks on wider hexes take longer to prepare
   for (const t of order) {
-    if (o.miss && rnd() < o.miss) continue;
+    if (miss > 0 && rnd() < miss) continue;
     let cand = targets.get(t.j).filter(u => !used.has(u));
     if (!o.coordinate) { const h0 = cand.length ? cand[0].h : -1; cand = cand.filter(u => u.h === h0); }
     if (!cand.length) continue;
@@ -359,7 +360,7 @@ function attackStep(c, units, front, o) {
     for (const [h, us] of byH) {
       const home = uAt(h).filter(x => x.c === c);
       const threatened = threatAt(c, h) > 0.1;
-      const keep = (threatened && home.length === us.length && t.defs.length && !o.press) ? 1 : 0;
+      const keep = (threatened && home.length === us.length && t.defs.length && !o.press) ? Math.round(STEP) : 0;
       if (us.length > 1) { const p = new Map(us.map(u => [u, attackPower(u, t.j)])); us.sort((a, b) => p.get(b) - p.get(a)); }
       att = att.concat(us.slice(0, Math.max(0, us.length - keep)));
     }

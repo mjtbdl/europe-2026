@@ -50,7 +50,7 @@ const Slip = {
   big: new WeakSet(), last: null,
   week(x) {
     const P = G.player, foes = new Set(enemiesOf(P)), city = new Set(M.playable.filter(h => M.terrain[h] === 5 && G.ctrl[h] === P)), w = this.last && this.last.g === G ? this.last : null, other = (a, b) => [...a].some(y => !b.has(y)), fell = x.city || (w && (other(city, w.city) || other(w.city, city))); this.last = { g: G, foes, city, up: w && w.up };
-    if ((fell || (x.men && G.day - ((w && w.up) ?? -99) >= 10)) && (x.big || (String((x.l[0] || {}).to).match(/\d+/g) || []).some(n => +n >= 3) || (!x.calm && x.l.some(r => /will/i.test(r.n || '') && Math.abs(r.to - r.from) >= 5)) || (w && other(foes, w.foes)) || fell)) { this.last.up = G.day; this.big.add(x); this.waiting.push(x); this.next(); this.run(); }
+    if ((fell || (x.men && G.day - ((w && w.up) ?? -99) >= 10)) && (x.big || (String((x.l[0] || {}).to).match(/\d+/g) || []).some(n => +n >= hexesOf(3)) || (!x.calm && x.l.some(r => /will/i.test(r.n || '') && Math.abs(r.to - r.from) >= 5)) || (w && other(foes, w.foes)) || fell)) { this.last.up = G.day; this.big.add(x); this.waiting.push(x); this.next(); this.run(); }
     else this.flat(x);
   },
   flat(x) { const el = document.createElement('div'), ms = this.fast() ? this.FAST : this.MS, s = { x, el, ms, left: ms, t: performance.now() }; el.className = 'rs rc fold'; el.innerHTML = this.line(x); this.hands(s); if (this.open) this.open.el.after(el); else $('res').prepend(el); this.folded.unshift(s); this.trim(); resRoom(); this.run(); },

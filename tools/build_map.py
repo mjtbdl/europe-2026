@@ -17,7 +17,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 D = IMG = os.path.join(HERE, 'data', '')
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'out')
 DATA = json.load(open(os.path.join(sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..'), 'data', 'countries.json'), encoding='utf-8'))
-HEX = 20.0                      # km between hex centres
+HEX = float(os.environ.get('HEX', 30))   # km between hex centres. HEX=20 in front of the command makes the map of version 1
+STEP = HEX / 20                          # the rules of this map were chosen for hexes of 20 km: districts and ports keep their size in km
 S = HEX / math.sqrt(3)          # centre-to-corner
 DY = 1.5 * S
 LON_MIN, LON_MAX, LAT_MIN, LAT_MAX = -25.0, 60.0, 34.0, 71.5
@@ -342,7 +343,7 @@ coastal = np.zeros(N, bool)
 for i in np.nonzero(ctype == 2)[0]:
     if any(ctype[j] == 0 for j in neighbours(i)): coastal[i] = True
 flags[coastal] |= 1
-port = coastal & (cityhex | (pop > 60_000))
+port = coastal & (cityhex | (pop > 60_000 * STEP * STEP))
 flags[port] |= 2
 CAPS = {'ABK':'Sukhumi','SOS':'Tskhinvali','PMR':'Tiraspol','CYN':'Nicosia','KOS':'Pristina'}
 capital = {}
@@ -375,7 +376,7 @@ for pc in places:
 for ri, rg in enumerate(regions):
     idx = np.nonzero(region == ri)[0]
     if len(idx) == 0: continue
-    k = max(1, int(round(len(idx) / 10)))
+    k = max(1, int(round(len(idx) * STEP * STEP / 10)))
     cands = sorted(pl_by_region.get(ri, []), key=lambda p: -p['p'])
     seen = set(); seeds = []
     for p in cands:
@@ -463,12 +464,12 @@ for ci, a3 in enumerate(ORDER):
         rest = types[nf:]
         others = border_hexes(ci)
         others = [h for h in others if controller[[j for j in neighbours(h) if controller[j] not in (255, ci)][0]] != enemy] or [capital[a3]]
-        pool = [capital[a3]] * 4 + others
+        pool = [capital[a3]] * round(4 / STEP) + others
         sel = [pool[int(rng.integers(len(pool)))] for _ in rest]
         for t_, h in zip(rest, sel): units.append({'c': ci, 't': t_, 'h': int(h), 's': 1.0})
         continue
     bh = border_hexes(ci) or [capital[a3]]
-    pool = [capital[a3]] * max(2, len(bh) // 6) + bh
+    pool = [capital[a3]] * max(2, int(len(bh) * STEP) // 6) + bh
     for t_ in types:
         h = pool[int(rng.integers(len(pool)))]
         units.append({'c': ci, 't': t_, 'h': int(h), 's': frac})

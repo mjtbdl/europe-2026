@@ -5,7 +5,7 @@ let PLANS;   // national plans. g: what the eight groups think of it
 const PROG = {
   industry: { n: 'Industry', fit: h => (M.terrain[h] === 5 ? 1 : 0.2) + resAt(h, 0) * 0.3 + resAt(h, 1) * 0.3 + resAt(h, 2) * 0.3 },
   infra:    { n: 'Infrastructure', fit: h => 1 },
-  farm:     { n: 'Agriculture', fit: h => M.food[h] > 0 ? Math.min(1.2, M.food[h] * 50 + 0.2) : 0.05 },
+  farm:     { n: 'Agriculture', fit: h => M.food[h] > 0 ? Math.min(1.2, M.food[h] / STEP ** 2 * 50 + 0.2) : 0.05 },
   tourism:  { n: 'Tourism', fit: h => M.tour[h] > 0 ? 1 : 0.1 },
   energy:   { n: 'Energy', fit: h => 0 },   // power plants: own energy instead of output, see applyProg
 };
@@ -16,7 +16,7 @@ let EQUIP;         // the most equipment that money alone buys, see equipMax()
 let PROGS, UNIS;   // programmes at the same time; universities in a country
 let TECH, TECHFX, TECHI;   // TECHFX: what a technology changes, in words. fog has no number
 fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, programmes: PROGS, universities: UNIS } = R.economy); TECH = R.technologies; TECHFX = R.techEffects; TECHI = Object.fromEntries(TECH.map(t => [t.id, t])); });
-function resAt(h, k) { return M.res[h * M.resNames.length + k] / 10; }
+function resAt(h, k) { return M.res[h * M.resNames.length + k] / 10 / STEP ** 2; }
 const _fx = [];
 function techFx(c, key) {
   const e = G.ec && G.ec[c]; if (!e) return 0;

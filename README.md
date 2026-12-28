@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 2.0 | 28 December 2026 | a new map with hexes of 30 km; saved games of version 1 end |
 | 1.3 | 28 December 2026 | countries and rules in data files (`data/`); it plays the same as 1.2 |
 | 1.2 | 28 December 2026 | the new look and the new start screen |
 | 1.1 | 28 December 2026 | `19c75f0` |
@@ -22,6 +23,8 @@ back, take `test/`, `tools/build_site.py`, `tools/test_icons/` and `tests/site_t
 
 To go back to release 0: put the files in the root of the project back to `86624a1`. The first time version 1.0 opens a game
 from release 0, it keeps the old save on the phone as `eu2026-save-old`.
+
+To go back to 1.3: put the files in the root of the project back to `f42d5ce`. Saved games of 2.0 do not open there.
 
 To go back to 1.2: put the files in the root of the project back to `0dea67d`, and take away `data.js` and `data/countries.json`,
 `data/cultures.json`, `data/rules.json` and `data/start.json`.

@@ -18,10 +18,14 @@ const Sea = {
     for (let i = 0; i < N; i++) if (M.ctype[i] === 0 && part[i] < 0) { const q = [i], w = waters.length; part[i] = w; for (let x = 0; x < q.length; x++) for (let k = 0; k < 6; k++) { const j = nb[q[x] * 6 + k]; if (j >= 0 && part[j] < 0) { part[j] = w; q.push(j); } } waters.push(q); }
     const link = new Map(), tie = (a, b) => { const d = Math.max(1, Math.round(hexDist(a, b))); for (const [x, y] of [[a, b], [b, a]]) { if (!link.has(x)) link.set(x, []); link.get(x).push([y, d]); } };
     const near = (h, ok) => { let b = -1, bd = 1e9; for (let i = 0; i < N; i++) if (part[i] >= 0 && ok(part[i])) { const d = hexDist(h, i); if (d < bd) { bd = d; b = i; } } return b; };
-    const open = w => waters[w].length >= 500;
-    waters.forEach((q, w) => { if (open(w)) return; let a = -1, b = -1, bd = 7; for (const h of q) { const j = near(h, open), d = hexDist(h, j); if (d < bd) { bd = d; a = h; b = j; } } if (a >= 0) tie(a, b); });
-    const at = re => (M.places.find(p => re.test(p.n)) || {}).i, ist = at(/^Istanbul/), sev = at(/^Trabzon/);
-    if (ist != null && sev != null) { const black = part[near(sev, open)], south = part[near(ist, w => open(w) && w !== black)]; tie(near(ist, w => w === black), near(ist, w => w === south)); }
+    const open = w => waters[w].length >= hexesOf(500);
+    waters.forEach((q, w) => { if (open(w)) return; let a = -1, b = -1, bd = 7 / STEP; for (const h of q) { const j = near(h, open), d = hexDist(h, j); if (d < bd) { bd = d; a = h; b = j; } } if (a >= 0) tie(a, b); });
+    // straits: a town beside the strait, and a town on the sea behind it. Wide hexes can close the way past Copenhagen as well
+    const at = re => (M.places.find(p => re.test(p.n)) || {}).i;
+    for (const [town, behind] of [[/^Istanbul/, /^Trabzon/], [/^København/, /^Stockholm/]]) {
+      const s = at(town), b = at(behind); if (s == null || b == null) continue; const inner = part[near(b, open)], x = near(s, w => w === inner), y = near(s, w => open(w) && w !== inner);
+      if (x >= 0 && y >= 0 && hexDist(s, y) * M.HEX < 300) tie(x, y);
+    }
     return this._t = { map: M.ctype, nb, link, D: new Uint16Array(N), from: new Int32Array(N) };
   },
   // steps of one hex over the sea from any of these coast hexes, up to max; stops at the coast hex goal. Returns the steps to goal, or -1
@@ -50,7 +54,7 @@ const Sea = {
   reach(ports) { this.search(ports, Math.floor(this.KM / M.HEX) - 1); const { nb, D } = this._t; return h => { for (let k = h * 6, e = k + 6; k < e; k++) if (nb[k] >= 0 && D[nb[k]] < 65535) return true; return false; }; },
   // brigades of c already on their way to a hex
   coming(c, h) { let n = 0; for (const u of G.units) if (u.c === c && u.sail && u.sail.to === h) n++; return n; },
-  // who can sail to the coast hex t, and where each brigade lands: six brigades a hex, the others up to two hexes further along the coast.
+  // who can sail to the coast hex t, and where each brigade lands: STACK brigades a hex, the others up to two hexes further along the coast.
   // { go: [{ u, to, km, days, path, cost }], stay, km, days (of the longest trip), cost in $bn, men: lost on the way out of a battle, why: why nobody, or not everybody, sails }
   plan(us, t) {
     const list = us.filter(u => !u.sail && (M.flags[u.h] & 2)), out = { go: [], stay: list.length, km: 0, days: 0, cost: 0, men: 0, why: '' };
@@ -91,12 +95,12 @@ const Sea = {
   // will brigades be supplied where they land? { ok, port: the nearest city or port, km } for the question before sailing
   landing(c, t) {
     const good = h => isHub(c, h) || (M.flags[h] & 2) !== 0; if (G.ctrl[t] === c || friendly(c, G.ctrl[t]) || this.ring(t, 1).some(good)) return { ok: true };
-    const h = this.ring(t, 12).find(good); return { ok: false, port: h ?? -1, km: h == null ? 0 : Math.round(hexDist(t, h) * M.HEX) };
+    const h = this.ring(t, ringsOf(12)).find(good); return { ok: false, port: h ?? -1, km: h == null ? 0 : Math.round(hexDist(t, h) * M.HEX) };
   },
   // hexes around a place, nearest first
   ring(h, n) { const l = [h], seen = new Set(l); let from = 0; for (let d = 0; d < n; d++) { const to = l.length; for (; from < to; from++) for (let k = 0; k < 6; k++) { const j = M.nb[l[from] * 6 + k]; if (j >= 0 && !seen.has(j)) { seen.add(j); l.push(j); } } } return l; },
   // where a brigade that arrives now comes ashore: its hex, or the nearest coast hex with room
   shore(c, t) { return room(c, t) > 0 ? t : this.ring(t, 2).find(h => (M.flags[h] & 1) && room(c, h) > 0 && canEnter(c, h) && !uAt(h).some(x => atWar(c, x.c))) ?? this.further(c, t); },
   // all full there: further along the coast, else home
-  further(c, t) { const h = this.ring(t, 12).find(h => (M.flags[h] & 1) && room(c, h) > 0 && (G.ctrl[h] === c || friendly(c, G.ctrl[h])) && !uAt(h).some(x => atWar(c, x.c))); return h ?? wayHome(c, t); },
+  further(c, t) { const h = this.ring(t, ringsOf(12)).find(h => (M.flags[h] & 1) && room(c, h) > 0 && (G.ctrl[h] === c || friendly(c, G.ctrl[h])) && !uAt(h).some(x => atWar(c, x.c))); return h ?? wayHome(c, t); },
 };

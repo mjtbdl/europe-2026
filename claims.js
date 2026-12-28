@@ -170,7 +170,7 @@ Object.assign(Pol, {
   // a breakaway state that we back but do not annex: a frozen conflict
   breakaway(cl) {
     const hs = claimHexes(cl).filter(h => G.ctrl[h] === cl.t && kinShare(cl.c, h) >= 35);
-    if (hs.length < 2) return { ok: false, why: `Too few of our people live in ${claimName(cl)} to hold a breakaway` };
+    if (hs.length < hexesOf(2)) return { ok: false, why: `Too few of our people live in ${claimName(cl)} to hold a breakaway` };
     const unrest = hs.reduce((a, h) => a + G.unrest[h], 0) / hs.length;
     if (unrest < 35 && rnd() < 0.6) return { ok: false, why: `Not enough anger in ${claimName(cl)} yet (unrest ${Math.round(unrest)}). Fund groups and media or run a media campaign first.` };
     if (NC() >= 118) return { ok: false, why: 'The map cannot hold another state' };
@@ -182,7 +182,7 @@ Object.assign(Pol, {
     for (const h of hs) { G.owner[h] = i; G.ctrl[h] = i; G.integ[h] = 60; G.unrest[h] = Math.max(0, G.unrest[h] - 30); }
     rebuildIndex();
     for (const u of G.units) if (u.c === cl.t && G.ctrl[u.h] === i) { const h = nearestOwn(cl.t, u.h); if (h >= 0) { moveUnit(u, h); u.ord = null; u.path = null; } }
-    const n = Math.max(1, Math.min(5, Math.round(hs.length / 4)));
+    const n = Math.max(1, Math.min(5, Math.round(hs.length * STEP * STEP / 4)));
     for (let k = 0; k < n; k++) addUnit(i, 'infantry', hs[k % hs.length], { men: 3500, org: 0.85, exp: 0.15 });
     G.cs[i].mp = 15000;
     this.setBase(i, cl.t, -75); this.setBase(i, cl.c, 85);

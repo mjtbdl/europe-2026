@@ -261,7 +261,7 @@ const Pol = {
         UI.eventCard({ kind: 'war', title: `${cname(b)} calls for help`, text: `${cname(a)} has attacked ${cname(b)}, your ally. Will you honour the alliance and join the war?`,
           options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: () => { if (typeof Peace !== 'undefined') Peace.endTruce(d, a); declareWar(d, a); this.addRel(d, b, 15); } },
             { label: 'Stay out', effect: `Relations with ${cname(b)} collapse and the alliance ends.`, fn: () => { this.addRel(d, b, -45, -20); this.breakAlliance(d, b); } }], hex: M.countries[b].cap });
-      } else if ((this.rel(d, b) >= 20 || this.allied(d, b)) && (M.countries[d].hexes >= 8 || this.allied(d, b))) {
+      } else if ((this.rel(d, b) >= 20 || this.allied(d, b)) && (landSize(d) >= 8 || this.allied(d, b))) {
         Peace.endTruce(d, a);   // standing by an attacked ally breaks no word
         join.push([d, this.allied(d, b)]); declareWar(d, a, '');
       }
@@ -623,7 +623,7 @@ const Pol = {
       }
       // claims ladder for nationalist governments with kin abroad
       if ((fam === 'nat' || gov === 'aut') && rnd() < 0.04 && !d.claims.some(x => x.c === c)) {
-        if (M.countries[c].hexes > 25 && !M.countries[c].dyn) for (const t of this.neighbours(c)) { if (t >= NC() || t === c || this.rel(c, t) > 5 || this.allied(c, t)) continue; if (gov === 'dem' && G.pol[t] && G.pol[t].gov === 'dem' && !(typeof World2 !== 'undefined' && World2.flash(c, t)) && !(typeof Ambition !== 'undefined' && Ambition.targets(c).includes(t))) continue; const kr = this.kinRegions(c, t); if (kr.length && kr[0].share >= 30) { this.startClaim(c, t, kr[0].r); break; } }
+        if (landSize(c) > 25 && !M.countries[c].dyn) for (const t of this.neighbours(c)) { if (t >= NC() || t === c || this.rel(c, t) > 5 || this.allied(c, t)) continue; if (gov === 'dem' && G.pol[t] && G.pol[t].gov === 'dem' && !(typeof World2 !== 'undefined' && World2.flash(c, t)) && !(typeof Ambition !== 'undefined' && Ambition.targets(c).includes(t))) continue; const kr = this.kinRegions(c, t); if (kr.length && kr[0].share >= 30) { this.startClaim(c, t, kr[0].r); break; } }
       }
       // target countering a ladder against it
       for (const cl of d.claims) if (cl.t === c && cl.step >= 2 && rnd() < 0.15) this.counterClaim(c, cl);

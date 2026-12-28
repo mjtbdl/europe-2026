@@ -19,7 +19,7 @@ const Guide = {
   // a stack of ours that is easy to see: a big one near the capital, but not under a city's name
   stack() {
     const by = {}; for (const u of G.units) if (u.c === G.player && !u.sail) by[u.h] = (by[u.h] || 0) + 1;
-    const cap = M.countries[G.player].cap, score = h => hexDist(h, cap) - by[h] * 4 + (M.flags[h] & 4 ? 6 : 0);
+    const cap = M.countries[G.player].cap, score = h => hexDist(h, cap) * STEP - by[h] * 4 + (M.flags[h] & 4 ? 6 : 0);
     let best = -1, bs = 1e9; for (const k in by) { const v = score(+k); if (v < bs) { bs = v; best = +k; } } return best;
   },
   start(i = 0) { UI.close(); UI.closeDialog(); this.go(i); },

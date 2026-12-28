@@ -11,12 +11,12 @@ const L = {   // the limits of release1/tech_check.md, part 4
   drop: 8,          // stability at the end of a year: at most this much under the old game with the same number
   floor: 25,        // and never under this
   all: 3,           // average stability of all countries: at most this far from the old game
-  protest: 800,     // hexes with protests in the world
+  protest: 800,     // hexes with protests in the world, counted in hexes of 20 km
   wars: [1, 6],     // wars started by computer countries in three years
   atOnce: 3,        // enemies of one country at the same time
   withHelp: 5,      // the same with the allies that help a country it attacked (CPO, 24 Dec 2026)
   starved: 0,       // brigades lost to hunger
-  overfull: 1,      // hexes with more than six brigades of one country, at one look
+  overfull: 1,      // hexes with more brigades of one country than fit, at one look
   save: 15,         // the save grows by at most this many KB
   lostLand: 0.03,   // attacked, and at some time this share of the land gone: the game is counted apart
 };
@@ -45,7 +45,7 @@ async function one(dir, a3, seed, cards) {
       if (d % 10 === 0) { if (more.hits.length) { let k = 0; for (const h of own0) if (G.ctrl[h] !== P) k++; lost = Math.max(lost, k / own0.size); } ruMost = Math.max(ruMost, enemiesOf(ru).filter(x => !rebel(x)).length); }
     }
     if (d % 10 === 0) {
-      const n = new Map(); for (const u of G.units) if (!u.sail) { const k = u.h * 256 + u.c; n.set(k, (n.get(k) || 0) + 1); } let o = 0; for (const v of n.values()) if (v > 6) o++; overfull = Math.max(overfull, o);
+      const n = new Map(); for (const u of G.units) if (!u.sail) { const k = u.h * 256 + u.c; n.set(k, (n.get(k) || 0) + 1); } let o = 0; for (const v of n.values()) if (v > (typeof STACK === "undefined" ? 6 : STACK)) o++; overfull = Math.max(overfull, o);
       for (let c = 0; c < NC(); c++) if (!rebel(c)) { const e = enemiesOf(c).filter(x => !rebel(x)); if (e.length > atOnce[0]) atOnce = [e.length, cname(c)];
         // a helper came into the war on the day c attacked its friend
         const main = e.filter(x => { const w = findWar(c, x); return !(w.attacker == null && w.a === x && attacks.has(c + ' ' + w.start)); }).length; if (main > noHelp[0]) noHelp = [main, cname(c)]; }
@@ -56,7 +56,7 @@ async function one(dir, a3, seed, cards) {
       for (let c = 0; c < NC(); c++) if (G.ec[c] && !rebel(c)) { st += G.so[c].stab; k++; }
       for (const h of M.playable) { if (G.unrest[h] >= 40) pr++; if (G.owner[h] === P) { un += G.unrest[h]; un2++; } }
       if (typeof Pol.sanctionWeight === 'function') for (let c = 0; c < NC(); c++) if (G.ec[c] && !rebel(c) && gdp0[c]) more.sanc.push([d / 365, M.countries[c].a3, +Pol.sanctionWeight(c).toFixed(3), +(G.ec[c].gdp / gdp0[c]).toFixed(3), +G.so[c].stab.toFixed(1), Math.round(G.cs[c].exh || 0)]);
-      years.push({ stab: +so.stab.toFixed(1), growth: +(e.growth || 0).toFixed(2), gdp: +e.gdp.toFixed(1), unrest: +(un / (un2 || 1)).toFixed(1), all: +(st / k).toFixed(1), protest: pr });
+      years.push({ stab: +so.stab.toFixed(1), growth: +(e.growth || 0).toFixed(2), gdp: +e.gdp.toFixed(1), unrest: +(un / (un2 || 1)).toFixed(1), all: +(st / k).toFixed(1), protest: Math.round(pr * (typeof STEP === 'undefined' ? 1 : STEP ** 2)) });
     }
   }
   const bad = badNumbers(G), pack = (await packString(serialize())).length / 1024;

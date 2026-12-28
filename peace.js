@@ -5,7 +5,7 @@
 const Capital = {
   // where the government can go: the biggest cities still held, away from the front
   options(c) {
-    const foeNear = h => { const seen = new Set([h]); let q = [h]; for (let d = 0; d < 3; d++) { const nq = []; for (const x of q) for (let k = 0; k < 6; k++) { const j = M.nb[x * 6 + k]; if (j < 0 || seen.has(j)) continue; seen.add(j); if (G.ctrl[j] !== c && atWar(c, G.ctrl[j])) return true; nq.push(j); } q = nq; } return false; };
+    const foeNear = h => { const seen = new Set([h]); let q = [h]; for (let d = 0; d < ringsOf(3); d++) { const nq = []; for (const x of q) for (let k = 0; k < 6; k++) { const j = M.nb[x * 6 + k]; if (j < 0 || seen.has(j)) continue; seen.add(j); if (G.ctrl[j] !== c && atWar(c, G.ctrl[j])) return true; nq.push(j); } q = nq; } return false; };
     let list = M.places.filter(p => G.ctrl[p.i] === c && G.owner[p.i] === c).map(p => ({ h: p.i, n: p.n, p: p.p, s: p.p * (foeNear(p.i) ? 0.25 : 1) }));
     if (!list.length) list = ownHexes(c).filter(h => G.ctrl[h] === c).map(h => ({ h, n: hexName(h), p: G.pop[h] || 0, s: (G.pop[h] || 0) * (foeNear(h) ? 0.25 : 1) }));
     return list.sort((a, b) => b.s - a.s);
@@ -110,7 +110,7 @@ const Peace = {
     rebuildIndex();
     return hexes.length;
   },
-  outside(c, from, s) { const seen = new Set([from]); let q = [from]; for (let d = 0; d < 12 && q.length; d++) { const nq = []; for (const h of q) for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j < 0 || seen.has(j)) continue; seen.add(j); if (G.ctrl[j] === c && !s.has(j) && room(c, j) > 0) return j; nq.push(j); } q = nq; } return nearestOwn(c, from); },
+  outside(c, from, s) { const seen = new Set([from]); let q = [from]; for (let d = 0; d < ringsOf(12) && q.length; d++) { const nq = []; for (const h of q) for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j < 0 || seen.has(j)) continue; seen.add(j); if (G.ctrl[j] === c && !s.has(j) && room(c, j) > 0) return j; nq.push(j); } q = nq; } return nearestOwn(c, from); },
 
   /* -------- reparations: the amount that the deal names is the amount that is paid, also when the land it takes makes them poorer (deal.amt) */
   repAmt(y, lvl) { return Math.round(G.ec[y].gdp * (lvl === 2 ? 0.015 : 0.005) * 100) / 100; },
@@ -154,14 +154,14 @@ const Peace = {
       // largest connected block
       const seen = new Set(); let best = [];
       for (const h of set) { if (seen.has(h)) continue; const comp = [h]; seen.add(h); for (let i = 0; i < comp.length; i++) for (let q = 0; q < 6; q++) { const j = M.nb[comp[i] * 6 + q]; if (j >= 0 && set.has(j) && !seen.has(j)) { seen.add(j); comp.push(j); } } if (comp.length > best.length) best = comp; }
-      if (best.length < 3) continue;
+      if (best.length < hexesOf(3)) continue;
       const name = `${culName(k)} Republic`;
       out.push({ cul: k, hexes: best, name: M.countries.some(c => c.n === name) ? `Free ${culName(k)} State` : name, pop: best.reduce((s, h) => s + (G.pop[h] || 0), 0) });
     }
     return out.sort((a, b) => b.pop - a.pop).slice(0, 4);
   },
   release(x, y, rel) {
-    const hs = rel.hexes.filter(h => G.owner[h] === y && (G.ctrl[h] === y || G.ctrl[h] === x)); if (hs.length < 2 || NC() >= 118) return -1;
+    const hs = rel.hexes.filter(h => G.owner[h] === y && (G.ctrl[h] === y || G.ctrl[h] === x)); if (hs.length < hexesOf(2) || NC() >= 118) return -1;
     hs.sort((a, b) => (G.pop[b] || 0) - (G.pop[a] || 0));
     const cols = ['#6f8f6a', '#8a7aa8', '#a8876a', '#6a8fa0', '#9a6a7a', '#7f8f5a'];
     const i = addCountry({ parent: y, name: rel.name, col: cols[NC() % cols.length], cap: hs[0], pop: Math.round(hs.reduce((a, h) => a + (G.pop[h] || 0), 0)), cul: rel.cul, gov: 'hyb', kind: 'released', gdpShare: Math.max(0.005, hs.length / Math.max(1, M.countries[y].hexes) * 0.6), leaderTitle: 'President', leader: makeName(y), party: rel.name + ' Front', fam: 'nat' });
@@ -169,7 +169,7 @@ const Peace = {
     for (const h of hs) { G.owner[h] = i; G.ctrl[h] = i; G.integ[h] = 60; G.unrest[h] = Math.max(0, G.unrest[h] - 25); }
     hexListsDirty(); rebuildIndex();
     for (const u of G.units) if (u.c === y && G.ctrl[u.h] === i) { const h = nearestOwn(y, u.h); if (h >= 0) { moveUnit(u, h); u.ord = null; u.path = null; } }
-    const n = Math.max(1, Math.min(4, Math.round(hs.length / 5)));
+    const n = Math.max(1, Math.min(4, Math.round(hs.length * STEP * STEP / 5)));
     for (let k = 0; k < n; k++) addUnit(i, 'infantry', hs[k % hs.length], { men: 3500, org: 0.85, exp: 0.15 });
     G.cs[i].mp = 15000;
     Pol.setBase(i, y, -60); Pol.setBase(i, x, 80); G.dip.allies.push([x, i]);

@@ -216,7 +216,7 @@ const EVENTS = [
     make: c => { const n = nbs(c).filter(x => Pol.rel(c, x) < -30 && !atWar(c, x))[0]; return { title: `Border incident with ${cname(n)}`, text: `Soldiers exchanged fire on the border with ${cname(n)}. Both sides blame the other.`,
       options: [{ label: 'Escalate', effect: `Relations with ${cname(n)} −15; tension +3; war support +10, nationalists +5.`, fn: () => { Pol.addRel(c, n, -15); tense(3); G.so[c].warSup += 10; grp(c, 5, 5); } },
         { label: 'De-escalate', effect: `Relations with ${cname(n)} +5; nationalists −5.`, fn: () => { Pol.addRel(c, n, 5); grp(c, 5, -5); } }] }; } },
-  { id: 'diaspora', kind: 'diplomacy', w: c => nbs(c).some(n => Pol.kinRegions(c, n).length) ? 0.25 : 0, cd: 365 * 2, ai: c => (Pol.fam(c) === 'nat' || G.pol[c].gov !== 'dem') && M.countries[c].hexes > 15 && rnd() < 0.5 ? 0 : 1,
+  { id: 'diaspora', kind: 'diplomacy', w: c => nbs(c).some(n => Pol.kinRegions(c, n).length) ? 0.25 : 0, cd: 365 * 2, ai: c => (Pol.fam(c) === 'nat' || G.pol[c].gov !== 'dem') && landSize(c) > 15 && rnd() < 0.5 ? 0 : 1,
     make: c => { const n = nbs(c).find(x => Pol.kinRegions(c, x).length); const kr = Pol.kinRegions(c, n)[0]; return { title: `Our people in ${M.regions[kr.r].n}`, text: `${culName(natCul(c))} speakers in ${M.regions[kr.r].n} (${cname(n)}) say they face discrimination and ask for our help.`,
       options: [{ label: 'Speak up for them', effect: 'Our claim on this region begins with step 1 of 5; nationalists +6.', fn: () => { Pol.startClaim(c, n, kr.r); Tell.say(c, [Tell.row(`Claim on ${M.regions[kr.r].n}`, 'none', 'step 1 of 5')]); grp(c, 5, 6); } },
         { label: 'Stay quiet', effect: 'Nationalists −4.', fn: () => { grp(c, 5, -4); } }] }; } },

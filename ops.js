@@ -273,7 +273,7 @@ function regionUnrest(c, r) { let s = 0, n = 0; for (const h of M.playable) if (
 const deficitNow = (c = G.player) => -(G.ec[c].last.balance || 0) / G.ec[c].gdp * 100;   // in percent of GDP
 const GOALS = {
   friend: { n: 'Win a friend', days: 300,
-    setup(c) { const ns = Pol.neighbours(c).filter(k => !atWar(c, k) && Pol.rel(c, k) > -15 && Pol.rel(c, k) < 55 && M.countries[k].hexes > 20); if (!ns.length) return null; const t = ns[Math.floor(rnd() * ns.length)]; const r = Pol.rel(c, t); return { t, from: r, to: Math.min(85, r + 25) }; },
+    setup(c) { const ns = Pol.neighbours(c).filter(k => !atWar(c, k) && Pol.rel(c, k) > -15 && Pol.rel(c, k) < 55 && landSize(k) > 20); if (!ns.length) return null; const t = ns[Math.floor(rnd() * ns.length)]; const r = Pol.rel(c, t); return { t, from: r, to: Math.min(85, r + 25) }; },
     text: d => `Raise relations with ${cname(d.t)} to ${d.to} (now ${Pol.rel(G.player, d.t)})`, hint: 'Improve relations, trade, aid',
     prog: (c, d) => (Pol.rel(c, d.t) - d.from) / (d.to - d.from),
     reward: 'Legitimacy +4, and they stay friendlier for good', win(c, d) { G.pol[c].legit += 4; Pol.addRel(c, d.t, 0, 10); } },
@@ -303,7 +303,7 @@ const GOALS = {
     prog: (c, d) => (G.ec[c].tech.length - d.from) / 2,
     reward: '300 research points; urban professionals +5', win(c) { Tell.points(c, 300); grp(c, 6, 5); } },
   eyes: { n: 'Eyes abroad', days: 240,
-    setup(c) { const ns = Pol.neighbours(c).filter(k => M.countries[k].hexes > 20).sort((a, b) => Pol.rel(c, a) - Pol.rel(c, b)); const t = ns[0]; if (t === undefined) return null; const net = (G.dip.spy[c].net[t] || 0); return net < 30 ? { t } : null; },
+    setup(c) { const ns = Pol.neighbours(c).filter(k => landSize(k) > 20).sort((a, b) => Pol.rel(c, a) - Pol.rel(c, b)); const t = ns[0]; if (t === undefined) return null; const net = (G.dip.spy[c].net[t] || 0); return net < 30 ? { t } : null; },
     text: d => `Build a spy network of 40 in ${cname(d.t)} (now ${Math.round(G.dip.spy[G.player].net[d.t] || 0)})`, hint: 'Intelligence budget, then assign agents on their page',
     prog: (c, d) => (G.dip.spy[c].net[d.t] || 0) / 40,
     reward: 'A full intelligence picture of them for a year', win(c, d) { (G.intel = G.intel || {})[d.t] = G.day + 365; } },

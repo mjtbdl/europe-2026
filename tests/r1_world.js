@@ -10,7 +10,7 @@ const { boot, start, seen, opt, badNumbers } = require('./lib.js'); const [, , d
     for (let d = 0; d < +days; d++) {
       tickDay(); for (const k in G.aiPlan || {}) { const p = G.aiPlan[k], q = k + ':' + p.t; if (!plans.has(q) || plans.get(q).l < G.day - 1) plans.set(q, { c: +k, t: p.t, s: G.day, j: p.j }); plans.get(q).l = G.day; }
       for (const w of G.wars) { const e = [...W.values()].reverse().find(x => x.a === w.a && x.b === w.b); if (e) e.l = G.day; else W.set(w.a + ':' + w.b + ':' + G.day, { a: w.a, b: w.b, s: G.day, l: G.day }); }
-      if (G.day % 30 === 0) { looks++; const m = {}; for (const u of G.units) if (!u.sail) m[u.c + ':' + u.h] = (m[u.c + ':' + u.h] || 0) + 1; for (const k in m) if (m[k] > 6) over++; moved += (G.mass || []).reduce((s, x) => s + x.n, 0); }
+      if (G.day % 30 === 0) { looks++; const m = {}; for (const u of G.units) if (!u.sail) m[u.c + ':' + u.h] = (m[u.c + ':' + u.h] || 0) + 1; for (const k in m) if (m[k] > STACK) over++; moved += (G.mass || []).reduce((s, x) => s + x.n, 0); }
       if (G.day % 365 === 0) { const l = G.so.filter((x, c) => x && G.ec[c]); st.push(`${Math.round(G.so[P].stab)}/${Math.round(l.reduce((s, x) => s + x.stab, 0) / l.length)}`); }
     }
     Pol.declare = dec; const L = [...W.values()];

@@ -15,7 +15,7 @@ OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, 'out')
 DATA = os.path.join(sys.argv[3] if len(sys.argv) > 3 else os.path.join(HERE, '..'), 'data')
 MAP = json.load(open(MAP_FILE, encoding='utf-8'))
 LAND = json.load(open(os.path.join(DATA, 'countries.json'), encoding='utf-8')); CULT = list(json.load(open(os.path.join(DATA, 'cultures.json'), encoding='utf-8'))['cultures'])
-cols, rows = MAP['cols'], MAP['rows']; N = cols * rows; HEX = MAP['hex']; S = HEX / math.sqrt(3); DY = 1.5 * S
+cols, rows = MAP['cols'], MAP['rows']; N = cols * rows; HEX = MAP['hex']; AREA = (HEX / 20) ** 2; S = HEX / math.sqrt(3); DY = 1.5 * S
 def dec(k, t): return np.frombuffer(base64.b64decode(MAP[k]), dtype=t).copy()
 ctype = dec('ctype', np.uint8); country = dec('country', np.uint8); region = dec('region', np.uint16)
 terrain = dec('terrain', np.uint8); pop = dec('pop', np.uint32).astype(np.float64); flags = dec('flags', np.uint8)
@@ -127,7 +127,7 @@ NUC = [(2.1,51.0),(0.6,49.86),(-1.88,49.54),(0.17,47.23),(1.58,47.72),(2.52,47.7
  (-1.04,39.21),(-2.62,40.7),(4.26,51.33),(5.27,50.53),(3.72,51.43),(7.96,47.37),(8.18,47.6),(8.23,47.55),(14.37,49.18),(16.15,49.08),
  (18.46,48.26),(17.68,48.49),(18.86,46.57),(28.06,44.32),(23.77,43.75),(15.52,45.94),(44.15,40.18),(33.54,36.14)]
 for name, lo, la, km, amt in SITES:
-    for i in near(lo, la, km): resv[i, RES.index(name)] += amt
+    for i in near(lo, la, km): resv[i, RES.index(name)] += amt * AREA   # the amounts of the sites are for a hex of 20 km
 for lo, la in NUC:
     for i in near(lo, la, 8)[:1]: resv[i, RES.index('nuclear')] += 4
 # farmland: plains and hills outside the far north, scaled to food self-sufficiency per country later
@@ -154,7 +154,7 @@ for k, a3 in enumerate(A3):
     E = LAND[a3]['economy']; gdp = E['gdp']
     if len(idx) == 0: cmeta.append(None); continue
     w = pop[idx] * np.where(terrain[idx] == 5, 1.7, 1.0) + 1.0
-    w += resv[idx][:, :3].sum(1) * pop[idx].mean() * 0.4 + resv[idx][:, 3:5].sum(1) * pop[idx].mean() * 0.8
+    w += resv[idx][:, :3].sum(1) / AREA * pop[idx].mean() * 0.4 + resv[idx][:, 3:5].sum(1) / AREA * pop[idx].mean() * 0.8
     t_share = E['tourism'] / 100
     tw = tour[idx]; tws = tw.sum()
     base = gdp * (1 - t_share)

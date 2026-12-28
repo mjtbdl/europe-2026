@@ -186,7 +186,7 @@ const WarEnd = {
     this.day = G.day; Slip.waiting = Slip.waiting.filter(x => x.d !== G.day); const peace = m => /peace with/i.test(m[0] || ''); UI.held = UI.held.filter(m => !peace(m)); UI.later = UI.later.filter(x => !peace(x.m)); for (const t of [...$('toasts').children]) if (t._d && peace(t._d)) t.remove();
     const at = s.hex >= 0 && M.ctype[s.hex] === 2 ? s.hex : -1;
     UI.eventCard({ title: this.title(s), kind: s.how === 'won' ? 'good' : 'info', sound: s.how === 'won' ? 'goal' : 'card', hex: -1, text: '', page: this.html(s), after: box => this.play(box, s),
-      options: [{ label: 'Continue', pri: 1, look: 1, fn: () => { } }, ...(at >= 0 ? [{ label: s.moved && s.moved.length ? 'Show the land on the map' : 'Show the front on the map', look: 1, fn: () => { UI.close(); centerOn(at, Math.max(View.s, 16 * View.dpr / M.HEX)); } }] : [])] });
+      options: [{ label: 'Continue', pri: 1, look: 1, fn: () => { } }, ...(at >= 0 ? [{ label: s.moved && s.moved.length ? 'Show the land on the map' : 'Show the front on the map', look: 1, fn: () => { UI.close(); centerOn(at, Math.max(View.s, 16 * STEP * View.dpr / M.HEX)); } }] : [])] });
   },
   html(s) {
     const P = G.player, H = s.hexes || {}, N = s.people || {}, m = s.men, max = m ? Math.max(1, m.we, m.they) : 1, big = [], rows = (s.home || []).filter(r => Res.shows(r)).slice(0, 3);
@@ -206,7 +206,7 @@ const WarEnd = {
   // the map: every hex that changed hands turns from the old colour to the new one, the first ones where they are closest to its new owner
   play(box, s) {
     const cv = box.querySelector('.wm'), d = Math.min(3, devicePixelRatio || 1), W = cv.width = cv.clientWidth * d, H = cv.height = cv.clientHeight * d, c = cv.getContext('2d'), mv = new Map(s.moved || []), still = matchMedia('(prefers-reduced-motion: reduce)').matches || !mv.size;
-    const hs = mv.size ? [...mv.keys()] : [s.hex >= 0 ? s.hex : M.countries[G.player].cap], X = hs.map(hx), Y = hs.map(hy), pad = mv.size ? 4 * M.HEX : 9 * M.HEX, x0 = Math.min(...X) - pad, x1 = Math.max(...X) + pad, y0 = Math.min(...Y) - pad, y1 = Math.max(...Y) + pad;
+    const hs = mv.size ? [...mv.keys()] : [s.hex >= 0 ? s.hex : M.countries[G.player].cap], X = hs.map(hx), Y = hs.map(hy), pad = mv.size ? 80 : 180, x0 = Math.min(...X) - pad, x1 = Math.max(...X) + pad, y0 = Math.min(...Y) - pad, y1 = Math.max(...Y) + pad;
     const k = Math.min(W / (x1 - x0), H / (y1 - y0), 2.2 * d), ox = W / 2 - (x0 + x1) / 2 * k, oy = H / 2 - (y0 + y1) / 2 * k, r = M.HEX * k / Math.sqrt(3) * 1.05, P = G.player, us = new Set([P, s.foe, ...(s.foes || [])]);
     const at = h => [ox + hx(h) * k, oy + hy(h) * k];
     const base = document.createElement('canvas'); base.width = W; base.height = H; const live = c, b = base.getContext('2d');

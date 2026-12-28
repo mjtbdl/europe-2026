@@ -84,12 +84,12 @@ const Look = {
     if (G.owner[h] === P || G.ctrl[h] === P) return h;
     // trouble with a neighbour is shown on our side of the border, not in their capital
     if (/^Trouble over|makes demands$|threatens us|coalition/.test(ev.title)) return borderHex(P, G.owner[h]);
-    return atWar(P, G.ctrl[h]) && G.units.some(u => u.c === P && !u.sail && hexDist(u.h, h) <= 8) ? h : -1;
+    return atWar(P, G.ctrl[h]) && G.units.some(u => u.c === P && !u.sail && hexDist(u.h, h) * STEP <= 8) ? h : -1;
   },
   show(h, box) {
     this.hex = h; $('modal').classList.toggle('place', h >= 0); R.ovDirty = true; if (h < 0) return;
     const d = View.dpr, x0 = $('sp0').offsetLeft, x1 = box.offsetLeft - 6, y0 = 36, y1 = View.h / d - 64, [x, y] = w2s(hx(h), hy(h)).map(v => v / d); if (x1 - x0 < 80) return;
-    const s = Math.max(View.s, 14 * d / M.HEX); if (s === View.s && x > x0 + 24 && x < x1 - 24 && y > y0 + 24 && y < y1 - 24) return;   // it can be seen already
+    const s = Math.max(View.s, 14 * STEP * d / M.HEX); if (s === View.s && x > x0 + 24 && x < x1 - 24 && y > y0 + 24 && y < y1 - 24) return;   // it can be seen already
     this.was = this.was || [View.x, View.y, View.s]; this.centre(h, (x0 + x1) / 2, (y0 + y1) / 2, s); this.at = [View.x, View.y, View.s];
   },
   // the hex h at this place of the screen (CSS px)
@@ -662,12 +662,12 @@ const Front = {
     const P = G.player, es = enemiesOf(P), v = new Map(), add = (h, n) => v.set(h, (v.get(h) || 0) + n), out = []; if (!es.length) return out;
     for (const [h, b] of battles) if (b.ac === P || b.dc === P) add(h, 20 + b.att.length + b.def.length);
     for (const h of frontHexes(P, es)) add(h, 1 + 3 * uAt(h).filter(u => u.c === P).length);
-    for (const [h] of [...v].sort((a, b) => b[1] - a[1])) if (out.length < 4 && out.every(o => hexDist(o, h) > 9)) out.push(h);
+    for (const [h] of [...v].sort((a, b) => b[1] - a[1])) if (out.length < 4 && out.every(o => hexDist(o, h) * STEP > 9)) out.push(h);
     if (out.length) return out;
     // nobody faces anybody: the brigade of ours closest to an enemy capital, else that capital
     const caps = es.map(e => homeCap(e)), us = G.units.filter(u => u.c === P && !u.sail), d = u => Math.min(...caps.map(c => hexDist(u.h, c))); return [us.length ? us.reduce((a, u) => (d(u) < d(a) ? u : a)).h : caps[0]];
   },
-  go() { const l = this.places(); if (!l.length) return; this.i = performance.now() - this.t < 6000 ? this.i + 1 : 0; this.t = performance.now(); UI.close(); centerOn(l[this.i % l.length], Math.max(View.s, 22 * View.dpr / M.HEX)); },
+  go() { const l = this.places(); if (!l.length) return; this.i = performance.now() - this.t < 6000 ? this.i + 1 : 0; this.t = performance.now(); UI.close(); centerOn(l[this.i % l.length], Math.max(View.s, 22 * STEP * View.dpr / M.HEX)); },
 };
 // what the signs on the map mean, at the right side until the map is touched
 function showKey() { UI.close(); hideCard(); Signs.key($('key')); $('key').classList.add('on'); }
@@ -713,7 +713,7 @@ function orderTo(target, preview, sure) {
     if (!p) continue;
     path0 = path0 || p;
     let cost = 0; for (const h of p) cost += TERRAIN[M.terrain[h]].cost * (G.ctrl[h] === P || friendly(P, G.ctrl[h]) ? 1 : 1.4);
-    days = Math.max(days, Math.ceil(cost / TYPES[u.t].spd));
+    days = Math.max(days, Math.ceil(cost * STEP / TYPES[u.t].spd));
     go(u, { k: 'move' }, p); moved++;
   }
   if (preview) return path0;
