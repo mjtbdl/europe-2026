@@ -1,19 +1,8 @@
 /* Europe 2026 — world data: economy, politics, cultures, resources (loaded with the map) */
 'use strict';
 
-const GROUPS = ['Armed forces', 'Industry and business', 'Workers and unions', 'Farmers and rural', 'Religious conservatives', 'Nationalists', 'Urban professionals', 'Cultural minorities'];
-const FAM = { nat: 'national-conservative', cr: 'centre-right', lib: 'liberal', cl: 'centre-left', left: 'left', green: 'green', reg: 'regional' };
-const IDEO = {   // what a government of this family changes
-  nat:   { aggr: 15, claim: 1.5, trade: -0.03, ohal: 0.7, war: 15, groups: [10, 0, -3, 5, 10, 15, -10, -15] },
-  cr:    { aggr: 0,  claim: 1.0, trade: 0,     ohal: 1.0, war: 5,  groups: [5, 10, -5, 5, 10, 0, 0, -5] },
-  lib:   { aggr: -20, claim: 0.6, trade: 0.05, ohal: 2.0, war: -10, groups: [-5, 10, 0, -3, -10, -10, 10, 10] },
-  cl:    { aggr: -15, claim: 0.8, trade: 0.02, ohal: 1.5, war: -5, groups: [-3, -5, 10, 0, -5, -5, 5, 10] },
-  left:  { aggr: -10, claim: 0.8, trade: -0.02, ohal: 1.5, war: -5, groups: [-5, -15, 12, 3, -10, -5, 3, 10] },
-  green: { aggr: -20, claim: 0.6, trade: 0.03, ohal: 2.0, war: -15, groups: [-10, -3, 3, -5, -10, -10, 10, 10] },
-  reg:   { aggr: -5, claim: 0.8, trade: 0, ohal: 1.2, war: 0, groups: [0, 0, 0, 3, 0, -5, 0, 15] },
-};
-const ADJ = { nat: ['cr'], cr: ['nat', 'lib', 'reg'], lib: ['cr', 'cl', 'green'], cl: ['lib', 'left', 'green', 'reg'], left: ['cl', 'green'], green: ['cl', 'left', 'lib'], reg: ['cr', 'cl', 'lib'] };
-const TERM = { TUR: 5, FRA: 5, GBR: 5, ITA: 5, IRL: 5, RUS: 6, BLR: 5, AZE: 7, CYP: 5, MLT: 5, LUX: 5, BEL: 5, AUT: 5, POL: 4 };
+let GROUPS, FAM, IDEO, ADJ;   // the eight groups; families of parties; what a government of each family changes; which families work together
+fromData(({ rules: { society: S, politics: P } }) => { GROUPS = S.groups; ({ families: FAM, government: IDEO, partners: ADJ } = P); });
 
 async function loadWorld() {
   const res = await fetch('world.json');
@@ -21,12 +10,12 @@ async function loadWorld() {
   const d = await res.json();
   const N = M.N, pl = M.playable;
   const full = (s, T, per = 1) => { const a = b64(s, T); const o = new T(N * per); for (let k = 0; k < pl.length; k++) for (let j = 0; j < per; j++) o[pl[k] * per + j] = a[k * per + j]; return o; };
-  M.W = d;
   M.cul1 = full(d.cul1, Uint8Array); M.cul2 = full(d.cul2, Uint8Array); M.csh = full(d.csh, Uint8Array);
-  M.res = full(d.res, Uint8Array, d.resNames.length); M.resNames = d.resNames; M.exeu = d.exeu || []; M.exnato = d.exnato || [];
+  M.res = full(d.res, Uint8Array, d.resNames.length); M.resNames = d.resNames;
   M.out = full(d.out, Float32Array); M.food = full(d.food, Float32Array); M.energy = full(d.energy, Float32Array); M.tour = full(d.tour, Float32Array);
-  M.cultures = d.cultures;
-  d.countries.forEach((w, i) => { Object.assign(M.countries[i], { w }); });
+  // the hexes name their culture by its place in d.cultures. kin: its country, or -1
+  M.cultures = d.cultures.map(k => { const c = DATA.cultures.cultures[k]; if (!c) throw new Error('no culture ' + k + ' in data/cultures.json'); return { k, n: c.name, f: c.family, r: c.religion, kin: c.country ? cidx(c.country) : -1, names: c.names }; });
+  for (const c of M.countries) c.w = worldOf(c.a3, d.needs[c.a3], d.cultures.indexOf(c.def.culture));
   // culture closeness
   const C = M.cultures, n = C.length; M.close = new Float32Array(n * n);
   for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) {

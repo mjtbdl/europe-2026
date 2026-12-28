@@ -2,15 +2,8 @@
    (whole districts, a friendly government, a change of regime). Loaded after society2.js. */
 'use strict';
 
-const GENTRAIT = {
-  Offensive: 'Attacks 12% harder.',
-  Defensive: 'Defends 12% better.',
-  Logistics: 'Brigades recover organisation faster and fight 4% better.',
-  Mountains: 'Fights 20% better in hills and mountains.',
-  Forests: 'Fights 20% better in forests and marsh.',
-  Cities: 'Fights 20% better in cities.',
-};
-const GENKEYS = Object.keys(GENTRAIT);
+let GENTRAIT, GENKEYS, PEACE;   // what a commander is good at; the terms of a peace
+fromData(({ rules: R }) => { GENTRAIT = R.army.commanders; GENKEYS = Object.keys(GENTRAIT); PEACE = R.peace; });
 function newGeneral(c) { const n = makeName(c); return { n: n.split(' ').slice(-1)[0] === n ? n : n, t: GENKEYS[Math.floor(rnd() * GENKEYS.length)], xp: 0, rank: 1 }; }
 // what a unit's commander adds in a battle in hex h
 function genMul(u, h, att) {
@@ -70,13 +63,6 @@ const Mil2 = {
 };
 
 /* ---------------------------------------------------------------- peace terms */
-const PEACE = {
-  keep: ['Each keeps what it holds', 'Hexes you occupy become yours (integration starts at 0%). Hexes they occupy become theirs.'],
-  districts: ['Take whole districts', 'Every district where you hold half or more of its hexes becomes yours entirely; you give back the rest.'],
-  puppet: ['Install a friendly government', 'Borders go back to before the war, but a government friendly to us takes over for ten years: it helps us when we are attacked and accepts deals more easily.'],
-  regime: ['Impose a new regime', 'Borders go back to before the war, and they must adopt a regime like ours.'],
-  white: ['White peace', 'Everyone goes back to the borders before the war.'],
-};
 (function () {
   const peace = makePeace;
   makePeace = function (a, b, kind) {

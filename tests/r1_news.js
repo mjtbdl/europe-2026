@@ -85,7 +85,7 @@ part('5 diplomats', () => {
   ok(w.then === w.now + 12 && six === w.then && day === w.day, `5 the promise is true: ${w.now} now, ${w.then} on ${dateStr(w.day)}, measured ${six} on ${dateStr(day)}`); ok(l[0] === six - 1 && l[2] === six - 3 && Pol.rel(P, t) === w.now + w.stay, `5 it fades slowly: ${l.join(', ')} in the months after, ${Pol.rel(P, t)} in the end`);
 });
 part('8 and 9 one place', () => {
-  const src = f => fs.readFileSync(path.join(dir, f), 'utf8'); ok((src('politics.js') + src('claims.js')).match(/Push for autonomy'/g).length === 1 && LADDER.length === 5, '8 the steps of a claim stand in one place'); ok(!/[^.\d](1\.4|2\.5)( \* 100| :|\))/.test(src('peace.js')) && WILL.held === 1.4 && WILL.more === 2.5, '9 the price of land stands in one place (WILL.held, WILL.more)');
+  const src = f => fs.readFileSync(path.join(dir, f), 'utf8'); ok(src('data/rules.json').match(/Push for autonomy"/g).length === 1 && !/Push for autonomy',/.test(src('politics.js') + src('claims.js')) && LADDER.length === 5, '8 the steps of a claim stand in one place'); ok(!/[^.\d](1\.4|2\.5)( \* 100| :|\))/.test(src('peace.js')) && WILL.held === 1.4 && WILL.more === 2.5, '9 the price of land stands in one place (WILL.held, WILL.more)');
 });
 
 (async () => {

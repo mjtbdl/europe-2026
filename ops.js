@@ -37,9 +37,8 @@ const Snd = {
 };
 
 /* ---------------------------------------------------------------- timed operations */
-const SPY_DAYS = { intel: 20, tech: 60, sabotage: 45, opp: 60, rebels: 75, vote: 45, frame: 90, coup: 120, probe: 30 };
-const PROJ_DAYS = { fort: 90, port: 150, mine: 210, univ: 300 };
-const DEAL = { trade: ['a trade agreement', 10], nap: ['a non-aggression pact', 14], alliance: ['an alliance', 21], join: ['bloc membership', 14] };
+let SPY_DAYS, PROJ_DAYS, DEAL;   // days of each act of spies and of each building; deals: name and days until the answer
+fromData(({ rules: R }) => { SPY_DAYS = R.spies.days; PROJ_DAYS = R.economy.projectDays; DEAL = R.diplomacy.deals; });
 const Ops = {
   ensure() { if (!G.ops) G.ops = []; if (!G.cool) G.cool = {}; if (!G.opSeq) G.opSeq = 1; if (G.res && !G.res.sl && G.ec && G.ec[G.player]) Slow.see(); },
   start(o) {
@@ -437,12 +436,12 @@ const Story = {
     if (p >= 25 && !S.s25) {
       S.s25 = 1;
       UI.eventCard({ title: 'Anchor marks on the seabed', kind: 'story', text: 'Divers found long drag marks next to a cut cable: a ship dragged its anchor for kilometres. Its tracking signal was switched off that night.',
-        options: [{ label: 'Share the find with Europe', effect: 'Countries hit by the attacks like us more.', fn: () => { for (const a3 of ['SWE', 'FIN', 'DNK', 'NOR', 'DEU', 'POL', 'EST', 'LVA', 'LTU']) { const k = cidx(a3); if (k >= 0 && k !== P) Pol.addRel(P, k, 4); } } },
+        options: [{ label: 'Share the find with Europe', effect: 'Countries hit by the attacks like us more.', fn: () => { for (const a3 of DATA.start.sabotage2025.thankful) { const k = cidx(a3); if (k >= 0 && k !== P) Pol.addRel(P, k, 4); } } },
           { label: 'Keep it secret and dig deeper', effect: 'Investigation +8%.', fn: () => { m.prog[P] = (m.prog[P] || 0) + 8; } }] });
     }
     if (p >= 50 && !S.s50) {
       S.s50 = 1;
-      const pool = MYSTERY_POOL.map(cidx).filter(x => x >= 0 && x !== m.culprit && x !== P);
+      const pool = DATA.start.sabotage2025.suspects.map(cidx).filter(x => x >= 0 && x !== m.culprit && x !== P);
       const decoy = pool[Math.floor(rnd() * pool.length)];
       const two = rnd() < 0.5 ? [m.culprit, decoy] : [decoy, m.culprit];
       const accuse = k => () => {

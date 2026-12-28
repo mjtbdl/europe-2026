@@ -3,64 +3,7 @@
 'use strict';
 
 // One sentence for every country: what kind of game it is. Written from the numbers of the first day (relations, brigades, output, prices)
-const STORY = {
-  UKR: 'At war with Russia since 2022. Hold the line, and find money and friends.',
-  TUR: 'The third largest army in Europe. But prices rise 30% a year, and Greece is cold.',
-  DEU: 'The largest economy in Europe, and only 20 brigades to guard it.',
-  SRB: 'A small country with old quarrels: Kosovo, Croatia, Albania.',
-  POL: 'Between Germany and Russia. It gets on well with Ukraine and Lithuania.',
-  RUS: 'The largest army by far. At war with Ukraine, and with few friends left.',
-  GBR: 'Rich, and safe behind the sea. No longer in any alliance.',
-  FRA: 'Rich and strong, with good neighbours. The debt is larger than the economy.',
-  ITA: 'A large army and a long coast. The debt is the heaviest load.',
-  ESP: 'A quiet corner of Europe, with time to build.',
-  NLD: 'Small and rich, with four brigades and no quarrel nearby.',
-  CHE: 'Rich, with two brigades and no quarrel.',
-  SWE: 'Rich, with close friends all around and only two brigades.',
-  GRC: 'A good army for its size. Türkiye is across the water, and the debt is high.',
-  NOR: 'Rich and friendly, with a border to Russia in the far north.',
-  IRL: 'Rich, with one brigade and one neighbour.',
-  BEL: 'Good neighbours on every side, and a heavy debt.',
-  AUT: 'In the middle of everything, with an army of two brigades.',
-  ROU: 'Eight brigades beside the war. Moldova is close, Hungary is not.',
-  DNK: 'Rich and calm. One brigade guards the way into the Baltic.',
-  FIN: 'A long border with Russia, three brigades, and good friends in the west.',
-  CZE: 'No border with an enemy. Slovakia is its closest friend.',
-  PRT: 'The far end of Europe. Only Spain is near.',
-  HUN: 'On good terms with Serbia, on bad terms with Ukraine.',
-  BGR: 'Four brigades between larger armies, and a quarrel with North Macedonia.',
-  SVK: 'Small and calm, close to Czechia. The war is next door.',
-  BLR: 'Russia is the only friend. Every other neighbour is cold.',
-  LTU: 'Two brigades between Russia and Belarus. Poland is close.',
-  HRV: 'A long coast to defend, and an old quarrel with Serbia.',
-  AZE: 'Eight brigades, no democracy, and an old enemy: Armenia.',
-  LUX: 'Very rich for its size, with one brigade.',
-  SVN: 'Four neighbours and no quarrel.',
-  LVA: 'One brigade, and Russia behind the border.',
-  ISL: 'No army and no neighbours.',
-  EST: 'One brigade on the border of Russia.',
-  GEO: 'Two parts of the country broke away, and Russia stands behind them.',
-  CYP: 'An island cut in two. Türkiye stands behind the north.',
-  BIH: 'One brigade in the middle of old quarrels.',
-  ARM: 'Between Azerbaijan and Türkiye, and cold with both.',
-  ALB: 'One brigade. Kosovo is family, Serbia is not.',
-  MLT: 'One island, one brigade, and nobody near.',
-  MDA: 'Transnistria broke away. Romania and Ukraine are friends.',
-  MKD: 'Small, and in a quarrel with Bulgaria.',
-  KOS: 'Serbia is hostile. Albania is the closest friend.',
-  MNE: 'One brigade, five neighbours.',
-  LIE: 'No army. Switzerland is the friend.',
-  MCO: 'One town with no army. France is close.',
-  CYN: 'A small state on half an island. Prices rise 30% a year.',
-  AND: 'No army, between France and Spain, friends with both.',
-  PMR: 'A strip of land that broke away from Moldova.',
-  SMR: 'A few hills inside Italy, and no army.',
-  ABK: 'Broke away from Georgia. Russia is the only friend.',
-  SOS: 'The smallest economy of all. Russia is the only friend.',
-};
-const FIRST = [['UKR', 'At war for its land'], ['TUR', 'A big army, a weak currency'], ['DEU', 'Rich, with a small army'], ['SRB', 'Small, with old quarrels'], ['POL', 'On guard against Russia']];
 // what happened before the first day
-const BEFORE = [['2025', 'Somebody cuts cables and gas pipes in the Baltic and the North Sea. Nobody knows who.'], ['Early 2026', 'NATO splits over how to answer. The USA turns away, and NATO is gone.'], ['2026', 'Energy runs short. Countries accuse each other of cheating. The euro splits, and the EU is gone.'], ['Dec 2026', 'Hard times. Old border disputes are back, and the war in Ukraine goes on.']];
 const LEVEL = { easy: 'Easy', normal: 'Normal', hard: 'Hard' };
 
 const Start = {
@@ -88,13 +31,13 @@ const Start = {
     home() {
       const S = Start, s = S.saved && S.old();
       return { name: 1, title: 'Europe 2026', sub: s ? 'Go on, or lead another country' : 'Press a country on the map, or choose here',
-        body: `<div class="list">${FIRST.slice(0, s ? 4 : 5).map(([a, t]) => S.key('pick', cidx(a), flag(cidx(a)), esc(cname(cidx(a))), t)).join('')}</div><button class="act flat" data-a="push" data-v="all"><span>All ${M.baseCount} countries</span>${sign('next', 'nx')}</button>`,
+        body: `<div class="list">${DATA.start.suggested.slice(0, s ? 4 : 5).map(([a, t]) => S.key('pick', cidx(a), flag(cidx(a)), esc(cname(cidx(a))), t)).join('')}</div><button class="act flat" data-a="push" data-v="all"><span>All ${M.baseCount} countries</span>${sign('next', 'nx')}</button>`,
         go: s ? `<button class="go paper two" data-a="continue" ${S.wait || S.broken ? 'disabled' : ''}>${s.flag}<span>${S.wait ? 'Loading' : S.broken ? 'The save could not be read' : `Continue${s.n ? ' as ' + esc(s.n) : ''}`}<small>${s.when}</small></span></button>` : '' };
     },
     country() {
       const S = Start, i = S.pick, c = M.countries[i], r = S.day0()[i];
       return { title: flag(i) + `<span>${esc(c.n)}</span>`, sub: `${S.people(c.pop)}, rank ${r.rank} of ${M.baseCount}`,
-        body: `<p class="story">${esc(STORY[c.a3] || '')}</p>` + S.row('Output a year', S.output(r.gdp)) + S.row('Brigades', r.brig || 'None') + S.row('Stability, out of 100', r.stab) + (r.war.length ? S.row('At war with', S.names(r.war)) : S.row('Cold with', S.names(r.cold))),
+        body: `<p class="story">${esc(c.def.story || '')}</p>` + S.row('Output a year', S.output(r.gdp)) + S.row('Brigades', r.brig || 'None') + S.row('Stability, out of 100', r.stab) + (r.war.length ? S.row('At war with', S.names(r.war)) : S.row('Cold with', S.names(r.cold))),
         go: `<div class="seg" role="group" aria-label="Difficulty">${Object.entries(LEVEL).map(([k, t]) => `<button data-a="diff" data-v="${k}" class="${S.diff === k ? 'on' : ''}" aria-pressed="${S.diff === k}">${t}</button>`).join('')}</div><p class="note mid">Harder: smarter enemies, not stronger</p><button class="go paper" data-a="lead">Lead ${esc(c.n)}</button>` };
     },
     // a new game writes over the old one: said before it happens, and the key that does it is not where the finger was
@@ -103,7 +46,7 @@ const Start = {
       return { title: 'Your old game ends', sub: 'There is room for one game', body: `<p class="story">If you start as ${n}, your game${s.n ? ' as ' + esc(s.n) : ''} from ${dateStr(S.saved.day)} is gone.</p>`,
         go: `<button class="go plain" data-a="play">Start as ${n}</button><button class="go paper" data-a="back">Keep my game</button>` };
     },
-    before: () => ({ title: 'What happened', sub: 'Before the first day, 20 December 2026', body: BEFORE.map(([d, t]) => `<div class="ev"><b>${d}</b><p>${t}</p></div>`).join('') }),
+    before: () => ({ title: 'What happened', sub: 'Before the first day, 20 December 2026', body: DATA.start.before.map(([d, t]) => `<div class="ev"><b>${d}</b><p>${t}</p></div>`).join('') }),
     all: () => ({ wide: true, title: 'All countries', sub: 'Press one to see it', body: `<div class="grid">${M.countries.slice(0, M.baseCount).map((c, i) => [c.n, i]).sort((a, b) => a[0].localeCompare(b[0], 'en')).map(([n, i]) => `<button data-a="pick" data-v="${i}">${flag(i)}<span>${esc(n)}</span></button>`).join('')}</div>` }),
   },
   render() {

@@ -2,6 +2,7 @@
 
 Sources: Natural Earth 10m vectors (countries, disputed areas, provinces, places, land,
 lakes, geography regions) and basemap-data's ETOPO1 colour relief and Blue Marble images.
+Which countries, their people and soldiers: data/countries.json of the game, or of the folder given as second argument.
 Output: map.json and two preview pictures, in tools/out or in the folder given as first argument.
 It never writes into the game itself.
 """
@@ -15,6 +16,7 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = IMG = os.path.join(HERE, 'data', '')
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'out')
+DATA = json.load(open(os.path.join(sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..'), 'data', 'countries.json'), encoding='utf-8'))
 HEX = 20.0                      # km between hex centres
 S = HEX / math.sqrt(3)          # centre-to-corner
 DY = 1.5 * S
@@ -28,37 +30,32 @@ def load(name):
     return json.load(lzma.open(D + name + '.geojson.xz', 'rt', encoding='utf-8'))['features']
 
 # ---------------------------------------------------------------- countries
-INCLUDE = ['ALB','AND','AUT','BLR','BEL','BIH','BGR','HRV','CZE','DNK','EST','FIN','FRA','DEU','GRC',
-           'HUN','ISL','IRL','ITA','KOS','LVA','LIE','LTU','LUX','MLT','MDA','MCO','MNE','NLD','MKD',
-           'NOR','POL','PRT','ROU','RUS','SMR','SRB','SVK','SVN','ESP','SWE','CHE','UKR','GBR','TUR',
-           'CYP','CYN','ARM','AZE','GEO']
+ORDER = list(DATA)                # the place of a country in this list is its number on the map
 MERGE = {'FRO':'DNK','ALD':'FIN','GGY':'GBR','JEY':'GBR','IMN':'GBR','CNM':'CYP','WSB':'GBR','ESB':'GBR','GIB':'GBR'}
-NAMES = {'TUR':'Türkiye','BIH':'Bosnia and Herzegovina','CYN':'Northern Cyprus','CZE':'Czechia','MKD':'North Macedonia',
-         'GBR':'United Kingdom','ABK':'Abkhazia','SOS':'South Ossetia','PMR':'Transnistria','KOS':'Kosovo','MDA':'Moldova'}
 
 feats = load('ne_10m_admin_0_countries')
 geoms = {}
-names = {}
+names = {a: c['name'] for a, c in DATA.items()}
 for f in feats:
     p = f['properties']; a3 = p['ADM0_A3']
     a3 = MERGE.get(a3, a3)
-    if a3 not in INCLUDE: continue
+    if a3 not in ORDER: continue
     g = shape(f['geometry'])
     geoms[a3] = g if a3 not in geoms else geoms[a3].union(g)
-    if p['ADM0_A3'] == a3: names[a3] = NAMES.get(a3, p['NAME'])
 # breakaway states from the disputed-areas layer
 BREAK = {'Abkhazia':'ABK','South Ossetia':'SOS','Transnistria':'PMR'}
 crimea = None
 for f in load('ne_10m_admin_0_disputed_areas'):
     p = f['properties']; n = p.get('BRK_NAME')
     if n in BREAK:
-        geoms[BREAK[n]] = shape(f['geometry']); names[BREAK[n]] = NAMES[BREAK[n]]
+        geoms[BREAK[n]] = shape(f['geometry'])
     if n == 'Crimea':
         crimea = shape(f['geometry'])
 # Crimea: owner Ukraine (internationally recognised), controlled by Russia at start
 geoms['UKR'] = geoms['UKR'].union(crimea)
 geoms['RUS'] = geoms['RUS'].difference(crimea)
-ORDER = INCLUDE + ['ABK','SOS','PMR']
+missing = [a for a in ORDER if a not in geoms]
+if missing: sys.exit(f'no borders found for {missing}')
 for a3 in ['GEO','MDA']:
     for b in ['ABK','SOS','PMR']:
         geoms[a3] = geoms[a3].difference(geoms[b])
@@ -162,7 +159,7 @@ a1 = load('ne_10m_admin_1_states_provinces')
 by_c = {}
 for f in a1:
     p = f['properties']; a3 = MERGE.get(p['adm0_a3'], p['adm0_a3'])
-    if a3 not in INCLUDE: continue
+    if a3 not in ORDER: continue
     by_c.setdefault(a3, []).append(f)
 regions = []     # {n, c}
 region = np.full(N, 65535, np.uint16)
@@ -189,7 +186,7 @@ for a3, fl in by_c.items():
         ins = contains_xy(g, flon[idx], flat_[idx])
         if ins.sum() == 0: continue
         region[idx[ins]] = len(regions)
-        regions.append({'n': key, 'c': ci})
+        regions.append({'n': {'Repuplika Srpska': 'Republika Srpska'}.get(key, key), 'c': ci})
 # breakaway states / unassigned hexes: one region per country, or nearest region
 for ci, a3 in enumerate(ORDER):
     idx = np.nonzero((country == ci) & (region == 65535))[0]
@@ -302,13 +299,7 @@ for f in load('ne_10m_geography_regions_polys'):
         print('marsh region', p['NAME'], ins.sum())
 
 # ---------------------------------------------------------------- cities and population
-POP = {'RUS':112_000_000,'TUR':85_664_944,'DEU':83_510_950,'GBR':68_265_209,'FRA':69_082_000,'ITA':58_974_433,'ESP':49_801_559,
-       'UKR':36_000_000,'POL':37_552_000,'ROU':19_064_409,'NLD':18_005_142,'BEL':11_763_650,'SWE':10_576_145,'CZE':10_909_500,
-       'PRT':11_424_031,'AZE':10_180_800,'GRC':10_248_505,'HUN':9_584_627,'AUT':9_154_514,'BLR':9_155_978,'CHE':8_931_306,
-       'BGR':6_447_710,'SRB':6_641_197,'DNK':6_014_000,'FIN':5_599_869,'NOR':5_571_634,'SVK':5_426_248,'IRL':5_149_139,'HRV':3_879_074,
-       'GEO':3_688_600,'BIH':3_219_415,'MDA':2_423_300,'ARM':3_075_800,'LTU':2_889_888,'ALB':2_793_592,'SVN':2_107_180,'LVA':1_862_700,
-       'MKD':1_836_713,'KOS':1_602_515,'CYP':966_400,'EST':1_369_285,'LUX':645_397,'MNE':617_683,'MLT':520_971,'ISL':396_960,
-       'AND':80_120,'LIE':40_900,'MCO':39_150,'SMR':33_785,'CYN':380_000,'PMR':350_000,'ABK':243_000,'SOS':54_000}
+POP = {a: c['population'] for a, c in DATA.items()}
 pop = np.zeros(N, np.float64)
 cityhex = np.zeros(N, bool)
 for pc in places:
@@ -421,28 +412,10 @@ controller[idx[ins]] = ru
 print('Russian-held Ukrainian hexes', ins.sum())
 
 # ---------------------------------------------------------------- countries meta, colours
-COL = {'TUR':'#c9483c','RUS':'#6f8f62','UKR':'#e2c35b','DEU':'#8b8f98','FRA':'#5677b8','GBR':'#c76b93','ITA':'#79b06f',
-       'ESP':'#d9a24a','POL':'#d07a7a','ROU':'#8a6fb8','SWE':'#6aa3c9','NOR':'#a3706a','FIN':'#e8eef2','GRC':'#79a9d6',
-       'BLR':'#9c7a5c','AUT':'#e09a8e','HUN':'#7fa88f','CZE':'#7c86b8','NLD':'#e0904a','BEL':'#c9b07a','PRT':'#5f9e7a',
-       'CHE':'#c2585d','SRB':'#a66a7a','BGR':'#88b090','AZE':'#5aa0a8','GEO':'#d6d6a0','ARM':'#e0a070','CYN':'#d98a82',
-       'CYP':'#c9a86a','IRL':'#8ccf7e','DNK':'#c9746a','ISL':'#9fb8d6','HRV':'#6f8fc0','BIH':'#d8c27a','ALB':'#b05a5a',
-       'MKD':'#e6b06a','MNE':'#9a8ab8','KOS':'#7ab0c9','SVK':'#6aa0b0','SVN':'#b58ac9','LTU':'#c9c26a','LVA':'#9a6a6a',
-       'EST':'#6a9ac0','MDA':'#c9a0c0','PMR':'#a05a4a','ABK':'#8fae7a','SOS':'#c9c9c9','LUX':'#7ac0c9','MLT':'#d9a0a0',
-       'AND':'#c0a0d9','LIE':'#a0d9c0','MCO':'#d9d0a0','SMR':'#a0b0d9'}
-ACTIVE = {'ALB':7500,'ARM':42900,'AUT':22200,'AZE':68200,'BLR':48600,'BEL':23500,'BIH':10650,'BGR':36950,'HRV':16800,'CYP':12000,
-          'CZE':26600,'DNK':13100,'EST':7100,'FIN':23850,'FRA':203900,'GEO':20650,'DEU':179850,'GRC':131650,'HUN':32150,'ISL':0,
-          'IRL':9500,'ITA':160400,'KOS':3000,'LVA':6600,'LTU':16100,'LUX':1100,'MLT':1700,'MDA':5150,'MNE':2885,'NLD':33650,
-          'MKD':8000,'NOR':25400,'POL':173000,'PRT':26050,'ROU':69900,'RUS':1264000,'SRB':28150,'SVK':15850,'SVN':6200,'ESP':122200,
-          'SWE':14850,'CHE':21300,'TUR':355200,'UKR':677000,'GBR':141100,'CYN':9000,'PMR':5000,'ABK':2500,'SOS':2000,
-          'AND':0,'LIE':0,'MCO':0,'SMR':0}
-RESERVE = {'ARM':210000,'AUT':109200,'AZE':300000,'BLR':289500,'BEL':5900,'BIH':6000,'BGR':3000,'HRV':2100,'CYP':60000,'DNK':44200,
-           'EST':41200,'FIN':233000,'FRA':38100,'DEU':34100,'GRC':264500,'HUN':20000,'IRL':4050,'ITA':14500,'LVA':16000,'LTU':12950,
-           'MLT':260,'MDA':58000,'MNE':2800,'NLD':6350,'MKD':4850,'NOR':40000,'POL':37500,'PRT':23500,'ROU':55000,'RUS':1500000,
-           'SRB':50150,'SVN':950,'ESP':13800,'SWE':21500,'CHE':196450,'TUR':378700,'GBR':70450}
+COL = {a: c['colour'] for a, c in DATA.items()}; ACTIVE = {a: c['soldiers'] for a, c in DATA.items()}
 countries = []
 for ci, a3 in enumerate(ORDER):
-    countries.append({'a3': a3, 'n': names.get(a3, a3), 'col': COL.get(a3, '#aaaaaa'), 'cap': int(capital[a3]),
-                      'pop': POP[a3], 'act': ACTIVE.get(a3, 0), 'res': RESERVE.get(a3, 0), 'hexes': int((country == ci).sum())})
+    countries.append({'a3': a3, 'cap': int(capital[a3]), 'hexes': int((country == ci).sum())})
 
 # ---------------------------------------------------------------- starting brigades
 rng = np.random.default_rng(2026)
@@ -517,7 +490,6 @@ out = {
     'ctype': b64(ctype), 'country': b64(country), 'controller': b64(controller), 'region': b64(region),
     'district': b64(district), 'terrain': b64(terrain), 'pop': b64(pop), 'flags': b64(flags),
     'countries': countries, 'regions': regions, 'districts': districts, 'places': lab_places, 'units': units,
-    'wars': [[ru, ukr]],
 }
 os.makedirs(OUT, exist_ok=True)
 json.dump(out, open(os.path.join(OUT, 'map.json'), 'w'), separators=(',', ':'), ensure_ascii=False)

@@ -3,7 +3,7 @@
    and frozen conflicts. Loaded after politics.js and ops.js. */
 'use strict';
 
-const SCOPE = { district: { n: 'district', speed: 1.4, rel: 0.6 }, region: { n: 'region', speed: 1, rel: 1 }, country: { n: 'whole country', speed: 0.35, rel: 1.8 } };
+let SCOPE; fromData(({ rules: R }) => { SCOPE = R.diplomacy.claimScopes; });
 
 // operations registered by modules outside ops.js
 const OPX = {};
@@ -294,8 +294,6 @@ Object.assign(OPX, {
 });
 
 // a media campaign for our kin: a spy operation that only works where we press a claim
-SPY_ACTS.kin = { n: 'Media campaign for our people', d: 'Raises support for joining us in an area you claim, and speeds up the claim. Unrest rises there.', net: 20, cost: 0.0002 };
-SPY_DAYS.kin = 40;
 (function () {
   const plan = Pol.spyPlan.bind(Pol), resolve = Pol.spyResolve.bind(Pol);
   Pol.spyPlan = function (c, t, kind) {

@@ -3,8 +3,9 @@
    purges after a failed coup, and what a civil war's outcome does to the regime. Loaded after regimes.js. */
 'use strict';
 
-const STAGES = ['Calm', 'Protests', 'Strikes', 'Riots', 'Armed insurgency'];
-const RIOT = { 3: 1, 4: 2 }, RAID = 1, RIOTMAX = 20;   // damage a month in percent of the output of a hex: riots, insurgency, a brigade of rebels next to it; and the most it can reach
+let STAGES;
+let RIOT, RAID, RIOTMAX;   // damage a month in percent of the output of a hex: riots, insurgency, a brigade of rebels next to it; and the most it can reach
+fromData(({ rules: { society: S } }) => { ({ unrestStages: STAGES, riotDamage: RIOT, rebelDamage: RAID, riotDamageMax: RIOTMAX } = S); });
 function unrestStage(u) { return u >= 90 ? 4 : u >= 75 ? 3 : u >= 60 ? 2 : u >= 40 ? 1 : 0; }
 
 const Society2 = {

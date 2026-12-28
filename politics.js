@@ -1,29 +1,9 @@
 /* Europe 2026 — diplomacy, claims ladder, espionage, elections, world tension, AI diplomacy */
 'use strict';
 
-const LADDER = [
-  { n: 'Voice concern', d: 'Statements about your kin abroad. Barely noticed.', days: 30, rel: -3, ten: 1 },
-  { n: 'Demand rights', d: 'Demand language and minority rights for them.', days: 45, rel: -8, ten: 2 },
-  { n: 'Fund groups and media', d: 'Pay local groups and media. Unrest rises in their hexes.', days: 60, rel: -10, ten: 3, unrest: 10 },
-  { n: 'Push for autonomy', d: 'Back an autonomy movement. When this step is done you choose: demand a referendum, back a breakaway, or prepare to intervene.', days: 60, rel: -12, ten: 4, unrest: 15 },
-  { n: 'Prepare to intervene', d: 'Gives you a reason for war over the claim for two years.', days: 30, rel: -15, ten: 6 },
-];
-const SPY_ACTS = {
-  intel:    { n: 'Gather intelligence', d: 'See their army, its strength and their war plans.', net: 15, cost: 0.0001 },
-  tech:     { n: 'Steal technology', d: 'Half of a technology they have and you lack.', net: 35, cost: 0.0002 },
-  sabotage: { n: 'Sabotage industry', d: 'Their output falls in a region for six months.', net: 30, cost: 0.0002 },
-  opp:      { n: 'Fund the opposition', d: 'Their opposition gains support; stability falls.', net: 25, cost: 0.0002 },
-  rebels:   { n: 'Fund rebels', d: 'Unrest rises sharply in one of their regions.', net: 35, cost: 0.0003 },
-  vote:     { n: 'Influence an election', d: 'Shift votes toward a party you choose.', net: 30, cost: 0.0003 },
-  frame:    { n: 'Fabricate evidence', d: 'Blame them for the 2025 sabotage. If believed, the world turns on them and you get a reason for war.', net: 45, cost: 0.0004 },
-  coup:     { n: 'Support a coup', d: 'Only works where their army is unhappy.', net: 60, cost: 0.0006 },
-  probe:    { n: 'Investigate the 2025 sabotage', d: 'Progress toward finding out who did it.', net: 0, cost: 0.0001, self: true },
-};
-const INQUIRY = ['DEU', 'GBR', 'FRA', 'POL', 'SWE', 'FIN', 'NOR', 'NLD'];   // countries that investigate the 2025 sabotage by themselves
-const MYSTERY_POOL = ['RUS', 'RUS', 'BLR', 'HUN', 'SRB', 'TUR', 'POL', 'GBR', 'FRA', 'DEU', 'AZE', 'GEO'];
+let LADDER, SPY_ACTS, TIES;   // the steps of a claim; what spies can do; what stands between two countries and holds their relations up or down as long as it lasts, each once per pair
+fromData(({ rules: R }) => { LADDER = R.diplomacy.claimSteps; TIES = R.diplomacy.ties; SPY_ACTS = R.spies.acts; });
 
-// What stands between two countries and holds their relations up or down as long as it lasts, each once per pair
-const TIES = { trade: ['Trade deal', 8], pact: ['Alliance or common pact', 10], aid: ['Aid', 8], guar: ['Guarantee', 10], sanc: ['Sanctions', -15] };
 const tieLists = (d, f) => { for (const x of d.trade) f(x[0], x[1], 'trade'); for (const x of d.allies) f(x[0], x[1], 'pact'); for (const B of d.blocs) if (B.kind === 'defence') for (const a of B.members) for (const b of B.members) if (a < b) f(a, b, 'pact'); for (const x of d.aid) f(x.f, x.t, 'aid'); for (const x of d.guar) f(x[0], x[1], 'guar'); for (const x of d.sanc) f(x[0], x[1], 'sanc'); };
 function ties(a, b) { const s = new Set(); tieLists(G.dip, (x, y, k) => { if ((x === a && y === b) || (x === b && y === a)) s.add(k); }); return Object.keys(TIES).filter(k => s.has(k)); }
 // the same for all pairs at once: a * 128 + b with a < b -> points
@@ -39,32 +19,21 @@ const Pol = {
     const n = 128;
     G.dip = { rel: new Int16Array(n * n), base: new Int16Array(n * n), allies: [], nap: [], guar: [], sanc: [], aid: [], trade: [], blocs: [], tension: 45,
       claims: [], cb: [], spy: [], improve: [], mystery: null, lastAIWar: -150, gap: 0.75 + 0.75 * seedShare((G.seed0 ?? G.seed) + 17), decl: {}, recog: [], straits: [], once: {}, intel: {}, why: {} };
-    for (const k in M.W.rel) { const [a, b] = k.split(',').map(Number); this.setBase(a, b, M.W.rel[k]); }
+    firstRelations((a, b, v) => this.setBase(a, b, v));
     G.pol = []; G.so = G.so || [];
     for (let c = 0; c < NC(); c++) this.initCountry(c);
     // the mystery culprit is random in every save, but never the player
     G.dip.mystery = { culprit: this.drawCulprit(G.seed0 ?? G.seed), prog: {}, revealed: false, framed: [] };
-    // aid to Ukraine continues from friendly countries (approximate; no USA or EU in this scenario)
-    const ua = cidx('UKR');
-    for (const a3 of ['DEU', 'GBR', 'POL', 'NLD', 'SWE', 'NOR', 'DNK', 'FIN', 'FRA', 'ITA', 'ESP', 'BEL', 'CZE', 'LTU', 'LVA', 'EST', 'PRT', 'IRL', 'AUT']) {
-      const c = cidx(a3); if (c < 0) continue;
-      G.dip.aid.push({ f: c, t: ua, amt: Econ.aid(c) });
-      if (this.rel(c, ua) < 45) this.setBase(c, ua, 45);
-    }
-    // sanctions on Russia continue from most of its critics
-    const ru = cidx('RUS');
-    for (const a3 of ['DEU', 'GBR', 'POL', 'NLD', 'SWE', 'NOR', 'DNK', 'FIN', 'FRA', 'ITA', 'ESP', 'BEL', 'CZE', 'LTU', 'LVA', 'EST', 'PRT', 'IRL', 'AUT', 'ROU', 'CHE', 'UKR']) {
-      const c = cidx(a3); if (c >= 0) G.dip.sanc.push([c, ru]);
-    }
-    // old partnerships that survive the collapse
-    const pairs = [['RUS', 'BLR'], ['TUR', 'AZE'], ['TUR', 'CYN'], ['GRC', 'CYP'], ['RUS', 'ABK'], ['RUS', 'SOS'], ['RUS', 'PMR'], ['ALB', 'KOS']];
-    for (const [a, b] of pairs) { const x = cidx(a), y = cidx(b); if (x >= 0 && y >= 0) G.dip.allies.push([x, y]); }
-    G.dip.blocs.push({ id: 1, name: 'Nordic Defence Cooperation', kind: 'defence', members: ['SWE', 'NOR', 'DNK', 'FIN', 'ISL'].map(cidx).filter(x => x >= 0) });
-    G.dip.blocs.push({ id: 2, name: 'Baltic Defence Pact', kind: 'defence', members: ['LTU', 'LVA', 'EST', 'POL'].map(cidx).filter(x => x >= 0) });
+    // aid, sanctions and partnerships that survive the collapse (approximate; no USA or EU in this scenario)
+    const S = DATA.start, all = l => l.map(cidx).filter(x => x >= 0);
+    for (const A of S.aid) { const t = cidx(A.to); if (t >= 0) for (const c of all(A.from)) { G.dip.aid.push({ f: c, t, amt: Econ.aid(c) }); if (this.rel(c, t) < A.relation) this.setBase(c, t, A.relation); } }
+    for (const A of S.sanctions) { const t = cidx(A.on); if (t >= 0) for (const c of all(A.from)) G.dip.sanc.push([c, t]); }
+    for (const p of S.alliances) { const l = all(p); if (l.length === 2) G.dip.allies.push(l); }
+    S.blocs.forEach((b, i) => G.dip.blocs.push({ id: i + 1, name: b.name, kind: b.kind, members: all(b.members) }));
     this.markPartners(); tiesOffBase();
     this.recompute();
   },
-  drawCulprit(n) { const pool = MYSTERY_POOL.map(cidx).filter(x => x >= 0 && x !== G.player); return pool[Math.floor(seedShare(n) * pool.length)]; },
+  drawCulprit(n) { const pool = DATA.start.sabotage2025.suspects.map(cidx).filter(x => x >= 0 && x !== G.player); return pool[Math.floor(seedShare(n) * pool.length)]; },
   // the player may lead the guilty country in an older save, or take it over: then it was somebody else
   notUs() { const m = G.dip.mystery; if (m && !m.revealed && m.culprit === G.player) m.culprit = this.drawCulprit((G.seed0 ?? G.seed) + G.day + 1); },
   initCountry(c) {
@@ -75,9 +44,9 @@ const Pol = {
     let next = -1, susp = false;
     if (p.next === 'war') susp = true;
     else if (p.next && p.next !== 'none') { const [y, m] = p.next.split('-').map(Number); next = Math.round((Date.UTC(y, m - 1, 15) - Date.UTC(START.y, START.m, START.d)) / 864e5); if (next < 30) next = 30 + c * 3; }
-    const real = PARTY_LEADERS[w.a3] || {};
+    const real = w.leaders;
     parties.forEach((x, i) => { if (x.n !== 'Others') x.ln = real[x.n] ?? (i === lead ? p.leader[1] : ''); });   // '': nobody known, no name on the screen
-    G.pol[c] = { gov: w.gov || 'dem', parties, lead, leader: { t: p.leader[0], n: p.leader[1] }, next, susp, term: (TERM[w.a3] || 4), legit: 60, note: p.note || '', campaign: null };
+    G.pol[c] = { gov: w.gov || 'dem', parties, lead, leader: { t: p.leader[0], n: p.leader[1] }, next, susp, term: w.term, legit: 60, note: p.note || '', campaign: null };
     // a caretaker government: on this day it hands over without a vote (Parties.handover)
     if (p.hand) { const [y, m, d] = p.hand.on.split('-').map(Number); G.pol[c].hand = { d: Math.round((Date.UTC(y, m - 1, d) - Date.UTC(START.y, START.m, START.d)) / 864e5), from: parties[lead].n, lead: p.hand.lead, gov: p.hand.gov, t: p.hand.title || '' }; }
     if (!G.dip.spy[c]) G.dip.spy[c] = { net: {}, ci: 0.3 };
@@ -124,7 +93,7 @@ const Pol = {
     let w = 0, nb = null; const tot = this.europeGDP || 1, add = a => { if (G.ec[a]) w += G.ec[a].gdp / tot * ((nb = nb || this.neighbours(c)).includes(a) ? 4 : 1.5); };
     for (const [a, b] of G.dip.sanc) if (b === c) add(a);
     if (more >= 0 && !this.sanctions(more, c)) add(more);
-    if (G.dip.straits.includes(c) && ['RUS', 'UKR', 'ROU', 'BGR', 'GEO', 'ABK'].includes(M.countries[c].a3)) w += 0.375;
+    if (G.dip.straits.includes(c) && tagged(c, 'blackSea')) w += 0.375;
     return Math.min(0.8, w);
   },
   sanctions: (a, b) => G.dip.sanc.some(s => s[0] === a && s[1] === b),
@@ -506,12 +475,12 @@ const Pol = {
   /* ------------------------------------------------ the race for the truth about 2025 */
   probeGain(c) { return 8 + Math.sqrt(G.ec[c].gdp) * 0.15; },   // points of one finished investigation, the same for everybody
   // which foreign country is ahead, to the nearest 10: { c, v }, or null
-  probeLead() { const m = G.dip.mystery; let b = null; for (const a3 of INQUIRY) { const c = cidx(a3), v = m.prog[c] || 0; if (c >= 0 && c !== G.player && v > 0 && (!b || v > b.v)) b = { c, v }; } return b && { c: b.c, v: Math.min(90, Math.max(10, Math.round(b.v / 10) * 10)) }; },
+  probeLead() { const m = G.dip.mystery; let b = null; for (const a3 of DATA.start.sabotage2025.investigators) { const c = cidx(a3), v = m.prog[c] || 0; if (c >= 0 && c !== G.player && v > 0 && (!b || v > b.v)) b = { c, v }; } return b && { c: b.c, v: Math.min(90, Math.max(10, Math.round(b.v / 10) * 10)) }; },
   probeText() { const l = this.probeLead(); return l ? `Others: ${cname(l.c)} leads with about ${l.v}%` : 'Others: nobody has found anything yet'; },
   // each investigating country finishes one investigation in ten months on average. The guilty one only pretends: it stops at 60
   inquiry() {
-    const m = G.dip.mystery; if (m.revealed) return; const at = v => INQUIRY.some(a3 => { const c = cidx(a3); return c >= 0 && c !== G.player && (m.prog[c] || 0) >= v; }), was = [at(50), at(80)];
-    for (const a3 of INQUIRY) {
+    const m = G.dip.mystery; if (m.revealed) return; const at = v => DATA.start.sabotage2025.investigators.some(a3 => { const c = cidx(a3); return c >= 0 && c !== G.player && (m.prog[c] || 0) >= v; }), was = [at(50), at(80)];
+    for (const a3 of DATA.start.sabotage2025.investigators) {
       const c = cidx(a3); if (c < 0 || c === G.player || !G.ec[c]) continue; if (rnd() < 0.1) m.prog[c] = (m.prog[c] || 0) + this.probeGain(c);
       if (c === m.culprit) m.prog[c] = Math.min(60, m.prog[c] || 0); else if (m.prog[c] >= 100) return this.reveal(c);
     }
@@ -542,7 +511,7 @@ const Pol = {
   reveal(by) {
     const m = G.dip.mystery; if (m.revealed) return; m.revealed = true; m.by = by;
     const cu = m.culprit;
-    const hit = ['SWE', 'FIN', 'DNK', 'NOR', 'DEU', 'POL', 'EST', 'LVA', 'LTU', 'NLD', 'GBR'].map(cidx);
+    const hit = DATA.start.sabotage2025.victims.map(cidx);
     for (let k = 0; k < NC(); k++) if (k !== cu) this.addRel(cu, k, hit.includes(k) ? -50 : -30, hit.includes(k) ? -30 : -15);
     G.dip.tension = Math.min(100, G.dip.tension + 15);
     for (const f of m.framed) if (f.t !== cu) { this.allAddRel(f.by, -25); this.addRel(f.t, f.by, -30); }
@@ -569,7 +538,7 @@ const Pol = {
     }
     this.normalise(c);
     p.legit = Math.max(0, Math.min(100, p.legit + this.legitDrift(c)));
-    if (p.susp && M.countries[c].a3 === 'UKR' && !enemiesOf(c).length) { p.susp = false; p.next = G.day + 180; }
+    if (p.susp && !enemiesOf(c).length) { p.susp = false; p.next = G.day + 180; }
   },
   election(c, rigged) {
     const p = G.pol[c];

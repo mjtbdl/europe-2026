@@ -16,8 +16,8 @@ const INK = '#f3f1ec', DARK = '#17191c', SLATE = '#2b2d2f', WAR = '#c62f1f';
 
 /* ---------------------------------------------------------------- colours */
 // The colour of each country on the map. Quiet ones, neighbours never alike. Our country always has the warmest one
-const LANDCOL = { ALB: '#7c9a8e', AND: '#768b80', AUT: '#8d7d87', BLR: '#688881', BEL: '#889170', BIH: '#718e95', BGR: '#768f79', HRV: '#a39173', CZE: '#8c977c', DNK: '#768b7e', EST: '#82949f', FIN: '#778d78', FRA: '#778ea7', DEU: '#8b8376', GRC: '#7492a8', HUN: '#6e887d', ISL: '#8295a0', IRL: '#79907b', ITA: '#7e8469', KOS: '#9a7e6b', LVA: '#8d9679', LIE: '#9d9372', LTU: '#ad8d76', LUX: '#749495', MLT: '#9e8470', MDA: '#729093', MCO: '#958281', MNE: '#7e8463', NLD: '#878693', MKD: '#9c9377', NOR: '#82939f', POL: '#8094a0', PRT: '#788e7a', ROU: '#997c66', RUS: '#868079', SMR: '#749296', SRB: '#8a8994', SVK: '#9e9187', SVN: '#868f9d', ESP: '#9d846a', SWE: '#a98f74', CHE: '#7a9a91', UKR: '#969573', GBR: '#9d856f', TUR: '#94837f', CYP: '#87917a', CYN: '#8395a1', ARM: '#958e84', AZE: '#759291', GEO: '#8d8999', ABK: '#748c80', SOS: '#798e77', PMR: '#948284' };
-const OURCOL = '#a87564', SPARE = [...new Set(Object.values(LANDCOL))].map(hexOf);
+const OURCOL = '#a87564', SPARE = [];
+fromData(d => SPARE.push(...[...new Set(Object.values(d.countries).map(c => c.mapColour))].map(hexOf)));
 const labOf = c => { const [r, g, b] = c.map(v => { v /= 255; return v > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92; }), f = t => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116), x = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.9505), y = f(0.2126 * r + 0.7152 * g + 0.0722 * b), z = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.089); return [116 * y - 16, 500 * (x - y), 200 * (y - z)]; };
 const apart = (a, b) => { const p = labOf(a), q = labOf(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
 function baseBorders() {
@@ -26,10 +26,10 @@ function baseBorders() {
   return nb;
 }
 function mapColours() {
-  const nb = baseBorders(), P = G ? G.player : -1, col = M.countries.map(c => hexOf(LANDCOL[c.a3] || '#8a8a86')), set = new Set();
+  const nb = baseBorders(), P = G ? G.player : -1, col = M.countries.map((c, i) => hexOf(defOf(i).mapColour || '#8a8a86')), set = new Set();
   const pick = (c, around) => { let best = col[c], bd = -1; for (const s of SPARE) { const e = Math.min(60, ...around.map(k => apart(s, col[k]))); if (e > bd) { bd = e; best = s; } } col[c] = best; };
   if (P >= 0) { col[P] = hexOf(OURCOL); if (P < M.baseCount) for (const c of nb[P]) if (apart(col[c], col[P]) < 14) pick(c, [...nb[c]]); }
-  if (P < 0) { const t = cidx('TUR'); if (t >= 0) col[t] = hexOf(OURCOL); }   // on the start screen nobody leads yet
+  if (P < 0) { const t = cidx(DATA.start.titleCountry); if (t >= 0) col[t] = hexOf(OURCOL); }   // on the start screen nobody leads yet
   // a country born in the game: unlike the one it comes from and that one's neighbours, and unlike its sisters
   for (let c = M.baseCount; c < M.countries.length; c++) { if (c === P) continue; let p = M.countries[c].parent, n = 0; while (p >= M.baseCount && n++ < 9) p = M.countries[p].parent; const kin = [...set]; pick(c, [p, ...(nb[p] || []), ...kin.slice(-4), P].filter(k => k >= 0 && k !== c && col[k])); set.add(c); }
   R.col = col; M.countries.forEach((c, i) => { c.tone = `rgb(${col[i]})`; });

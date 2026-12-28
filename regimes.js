@@ -4,37 +4,22 @@
    restorations, democratisation, changes imposed by a war's winner). Loaded after politics2.js. */
 'use strict';
 
-const REGIMES = {
-  democracy: { n: 'Democracy', gov: 'dem', d: 'Elections and coalitions, a free press. A trade deal with another democracy gives 0.6% output instead of 0.4%. War needs public support.' },
-  cmonarchy: { n: 'Constitutional monarchy', gov: 'dem', d: 'A democracy with a crown above politics: steadier stability.' },
-  hybrid:    { n: 'Hybrid regime', gov: 'hyb', d: 'Elections tilted toward the government. Media pressure costs half the legitimacy; rigging comes out in 15% of cases, 35% in a democracy. Democracies grow wary.' },
-  autocracy: { n: 'Personalist autocracy', gov: 'aut', d: 'One leader and his circle; managed votes at most. Arrests cost 1 legitimacy instead of 3, a state of emergency half.' },
-  onepartyR: { n: 'One-party state (right)', gov: 'aut', d: 'No elections; hardliners and reformers inside the party instead. Arrests cost 1 legitimacy instead of 3, a state of emergency half; a stricter conscription law costs half the stability.' },
-  onepartyL: { n: 'One-party state (left)', gov: 'aut', d: 'No elections; the party plans the economy. Arrests cost 1 legitimacy instead of 3, a state of emergency half; a stricter conscription law costs half the stability.' },
-  junta:     { n: 'Military junta', gov: 'aut', d: 'The army is content and war support +10 when it takes power, but legitimacy is low, rival officers plot, and a return to democracy is promised by a date.' },
-  amonarchy: { n: 'Absolute monarchy', gov: 'aut', d: 'Legitimacy from tradition; a royal court instead of parties; succession can shake the country.' },
-  theocracy: { n: 'Theocracy', gov: 'aut', d: 'Religious conservatives rule; urban professionals and other faiths are restless; friends among countries of the same faith.' },
-};
-const CROWNS = ['GBR', 'ESP', 'NLD', 'BEL', 'DNK', 'NOR', 'SWE', 'LUX', 'LIE', 'MCO', 'AND'];
+let REGIMES, ARMS;   // ARMS: equipment that a total war adds each month to what money buys, and the most of it
+fromData(({ rules: R }) => { REGIMES = R.politics.regimes; ARMS = R.economy.totalWar; });
 // how much a restored monarchy appeals, 0..1: royal families, recent history, monarchist movements
-const MONARCHIST = { ROU: 0.35, BGR: 0.3, SRB: 0.35, MNE: 0.25, GRC: 0.12, GEO: 0.25, ITA: 0.06, FRA: 0.05, PRT: 0.08, AUT: 0.05, DEU: 0.03, RUS: 0.08, ALB: 0.12, HUN: 0.08, CZE: 0.03, POL: 0.03 };
-// main faith by country, for theocracies
-const FAITH = { TUR: 'sunni', AZE: 'shia', ALB: 'sunni', KOS: 'sunni', BIH: 'sunni', CYN: 'sunni', POL: 'catholic', ITA: 'catholic', ESP: 'catholic', PRT: 'catholic', IRL: 'catholic', HRV: 'catholic', SVK: 'catholic', SVN: 'catholic', LTU: 'catholic', AUT: 'catholic', MLT: 'catholic', BEL: 'catholic', FRA: 'catholic', HUN: 'catholic', LUX: 'catholic', LIE: 'catholic', MCO: 'catholic', SMR: 'catholic', AND: 'catholic', VAT: 'catholic',
-  RUS: 'orthodox', UKR: 'orthodox', BLR: 'orthodox', SRB: 'orthodox', MNE: 'orthodox', MKD: 'orthodox', BGR: 'orthodox', ROU: 'orthodox', MDA: 'orthodox', GRC: 'orthodox', CYP: 'orthodox', GEO: 'orthodox', ARM: 'apostolic',
-  DEU: 'protestant', GBR: 'protestant', NLD: 'protestant', DNK: 'protestant', NOR: 'protestant', SWE: 'protestant', FIN: 'protestant', ISL: 'protestant', EST: 'protestant', LVA: 'protestant', CHE: 'protestant', CZE: 'secular' };
+const monarchists = c => (defOf(c).government || NODEF).monarchists;
 
-const ARMS = { step: 0.01, max: 0.5 };   // equipment that a total war adds each month to what money buys, and the most of it
 const Regime = {
   ensure() {
     for (let c = 0; c < NC(); c++) {
       const p = G.pol[c]; if (!p || p.regime) continue;
-      const a3 = M.countries[c].a3, kind = M.countries[c].kind;
-      p.regime = kind === 'rebel' || kind === 'civil' || kind === 'breakaway' ? (p.gov === 'aut' ? 'autocracy' : 'hybrid') : p.gov === 'dem' ? (CROWNS.includes(a3) ? 'cmonarchy' : 'democracy') : p.gov === 'hyb' ? 'hybrid' : 'autocracy';
+      const kind = M.countries[c].kind;
+      p.regime = kind === 'rebel' || kind === 'civil' || kind === 'breakaway' ? (p.gov === 'aut' ? 'autocracy' : 'hybrid') : p.gov === 'dem' ? ((defOf(c).government || NODEF).crown ? 'cmonarchy' : 'democracy') : p.gov === 'hyb' ? 'hybrid' : 'autocracy';
     }
   },
   of(c) { this.ensure(); return (G.pol[c] && G.pol[c].regime) || 'democracy'; },
   name(c) { const r = this.of(c); return (REGIMES[r] || REGIMES.democracy).n + (G.so[c] && G.so[c].total ? ' · total war' : ''); },
-  faith(c) { return FAITH[M.countries[c].a3] || (M.countries[c].parent != null ? FAITH[M.countries[M.countries[c].parent].a3] : null) || 'secular'; },
+  faith(c) { return defOf(c).faith || (M.countries[c].parent != null ? defOf(M.countries[c].parent).faith : null) || 'secular'; },
   // change regime: gov, parties, leader title and the world's reaction
   set(c, r, why) {
     const p = G.pol[c], so = G.so[c], old = this.of(c); if (old === r || !REGIMES[r]) return;
@@ -61,7 +46,7 @@ const Regime = {
   // which constitutional changes are on the table, and how likely they are to pass
   routes(c) {
     const r = this.of(c), p = G.pol[c], so = G.so[c]; const out = [];
-    const mon = MONARCHIST[M.countries[c].a3] ?? 0.02;
+    const mon = monarchists(c) ?? 0.02;
     const add = (to, chance, d) => out.push({ to, chance: Math.max(0.03, Math.min(0.92, chance)), d });
     const rel = so.grp[4] / 100, nat = so.grp[5] / 100, urb = so.grp[6] / 100, army = so.grp[0] / 100;
     if (r === 'democracy' || r === 'cmonarchy') {
@@ -136,7 +121,7 @@ const Regime = {
     if ((r === 'democracy') && Parties.radical(c) === 'right' && Parties.majority(c) && so.stab < 45 && rnd() < 0.006) this.set(c, 'hybrid', 'the governing majority reshapes the courts and the media');
     if (r === 'hybrid' && Pol.fam(c) === 'nat' && so.grp[6] < -20 && p.legit > 55 && rnd() < 0.002) this.set(c, 'onepartyR', 'the opposition is banned');
     if (r === 'hybrid' && so.grp[6] > 20 && p.legit < 40 && rnd() < 0.004) this.set(c, 'democracy', 'mass protests force free elections');
-    const mon = MONARCHIST[M.countries[c].a3] || 0;
+    const mon = monarchists(c) || 0;
     if (mon && (r === 'democracy' || r === 'hybrid') && Parties.crisis(c) > 1.5 && (Pol.fam(c) === 'nat' || Pol.fam(c) === 'cr') && rnd() < mon * 0.01) this.set(c, 'cmonarchy', 'a referendum restores the monarchy');
   },
   succession(c) {

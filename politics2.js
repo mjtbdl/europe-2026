@@ -5,36 +5,9 @@
 'use strict';
 
 // which groups vote for each family: army, business, workers, farmers, religious, nationalists, urban, minorities
-const VOTERS = {
-  nat:   [0.2, 0.1, 0.2, 0.3, 0.3, 0.6, 0, -0.2],
-  cr:    [0.2, 0.5, 0.1, 0.4, 0.4, 0.2, 0.2, 0],
-  lib:   [0, 0.4, 0, 0, 0, -0.1, 0.6, 0.2],
-  cl:    [0, 0, 0.6, 0.1, 0, 0, 0.3, 0.3],
-  left:  [0, -0.2, 0.7, 0.1, -0.1, 0, 0.2, 0.3],
-  green: [-0.1, 0, 0.1, 0, 0, -0.1, 0.6, 0.2],
-  reg:   [0, 0, 0, 0.1, 0, -0.2, 0, 0.9],
-};
-const TRAITS = {
-  Hardliner:  'War support rises a little each month; a state of emergency costs less legitimacy.',
-  Populist:   'The governing parties gain a little support each month; business is wary.',
-  Technocrat: 'Research +5%; output grows about 0.4 points a year faster.',
-  Dealmaker:  'Other governments accept deals at 5 points lower relations.',
-  Reformer:   'Investment programmes cost 10% less; urban professionals approve a little more each month, up to +15.',
-  Idealist:   'Democracies warm to us a little each month; dictatorships cool.',
-};
-const FAMTRAITS = { nat: ['Hardliner', 'Populist'], cr: ['Dealmaker', 'Technocrat'], lib: ['Technocrat', 'Reformer'], cl: ['Dealmaker', 'Reformer'], left: ['Populist', 'Reformer'], green: ['Idealist', 'Reformer'], reg: ['Dealmaker', 'Idealist'] };
+let VOTERS, TRAITS, FAMTRAITS, NEWRAD;
+fromData(({ rules: { politics: P } }) => { ({ voters: VOTERS, traits: TRAITS, familyTraits: FAMTRAITS, newRadicals: NEWRAD, goals: GOALSRC, groupBonus: GROUPBONUS, letdown: LETDOWN } = P); });
 
-// radical parties: The PopuList 4.0 (Rooduijn et al.), parties classified far right or far left today, borderline cases left out
-const RADICAL = {
-  AUT: { 'FPÖ': 'right' }, BEL: { 'Vlaams Belang': 'right', 'PVDA-PTB': 'left' }, BGR: { Vazrazhdane: 'right' }, HRV: { 'Homeland Movement': 'right' },
-  CYP: { ELAM: 'right' }, CZE: { SPD: 'right' }, EST: { EKRE: 'right' }, FRA: { 'Rassemblement National': 'right', 'La France Insoumise': 'left' },
-  DEU: { AfD: 'right' }, GRC: { 'Greek Solution': 'right', KKE: 'left' }, HUN: { 'Fidesz–KDNP': 'right', 'Mi Hazánk': 'right' },
-  ITA: { 'Brothers of Italy': 'right', League: 'right' }, LVA: { 'National Alliance': 'right' }, LTU: { 'Dawn of Nemunas': 'right' },
-  NLD: { PVV: 'right' }, POL: { Confederation: 'right' }, PRT: { Chega: 'right' }, ROU: { AUR: 'right' }, SVK: { Republika: 'right', SNS: 'right' },
-  SVN: { SDS: 'right', 'New Slovenia': 'right' }, ESP: { Vox: 'right' }, SWE: { 'Sweden Democrats': 'right' }, CHE: { "Swiss People's Party": 'right' },
-  GBR: { 'Reform UK': 'right' },
-};
-const NEWRAD = { right: ['National Renewal', 'Homeland Front', 'Sovereignty Party', 'Patriotic Union'], left: ["People's Front", 'Workers\' Alternative', 'Radical Left Union', 'Bread and Justice'] };
 
 // bonus actions of each ruling family
 const FAMACT = {
@@ -62,8 +35,8 @@ const Parties = {
     if (!G.backing) G.backing = [];
     for (let c = 0; c < NC(); c++) {
       const p = G.pol[c]; if (!p || p.radInit) continue; p.radInit = 1;
-      const r = RADICAL[M.countries[c].a3] || {};
-      for (const x of p.parties) if (r[x.n]) x.rad = r[x.n];
+      const real = defOf(c).parties || [];
+      for (const x of p.parties) { const d = real.find(q => q.name === x.n); if (d && d.radical) x.rad = d.radical; }
     }
   },
   lead(c) { const p = G.pol[c]; return p && p.parties[p.lead]; },
@@ -225,7 +198,7 @@ const Parties = {
   },
 };
 
-const LETDOWN = 1.5;   // points that a party loses at the vote for each of its goals that the government missed
+let LETDOWN;   // points that a party loses at the vote for each of its goals that the government missed
 /* ---------------------------------------------------------------- elections with consequences */
 (function () {
   const elect = Pol.election.bind(Pol);
@@ -305,12 +278,7 @@ Object.assign(GOALS, {
   claim: { n: 'Stand up for our people', days: 365, setup(c) { const ok = Pol.neighbours(c).some(t => t < NC() && Pol.kinRegions(c, t).length); if (!ok) return null; const top = G.dip.claims.filter(x => x.c === c).reduce((m, x) => Math.max(m, x.step), 0); return top >= 3 ? null : { to: top + 2 }; }, text: d => `Take a claim on our kin abroad to step ${Math.min(5, d.to + 1)} (now ${G.dip.claims.filter(x => x.c === G.player).reduce((m, x) => Math.max(m, x.step), 0)})`, hint: 'Diplomacy: open a neighbour with our people and start a claim', prog: (c, d) => G.dip.claims.filter(x => x.c === c).reduce((m, x) => Math.max(m, x.step), 0) / d.to, reward: 'Nationalists +8, legitimacy +3', win(c) { grp(c, 5, 8); G.pol[c].legit += 3; } },
   rights: { n: 'Rights for minorities', days: 300, setup(c) { const r = minorityRegion(c); return r >= 0 ? { r } : null; }, text: d => `Start minority-language schools or grant autonomy in ${M.regions[d.r].n}`, hint: 'Tap a hex there: Local measures', prog: (c, d) => G.local.some(m => m.c === c && m.a === d.r && (m.k === 'schools' || m.k === 'autonomy')) ? 1 : 0, reward: 'Minorities +8, unrest falls there', win(c, d) { grp(c, 7, 8); regionUnrestAdd(c, d.r, -10); } },
 });
-const GOALSRC = {
-  party: { nat: ['milspend', 'army', 'claim'], cr: ['budget', 'growth', 'taxcut'], lib: ['market', 'friend', 'science'], cl: ['welfare', 'invest'], left: ['welfare', 'invest'], green: ['science', 'invest'], reg: ['rights', 'invest'] },
-  group: [['army', 'milspend'], ['taxcut', 'market', 'growth'], ['welfare', 'invest'], ['market', 'invest'], ['calm', 'order'], ['army', 'claim', 'take'], ['science', 'friend'], ['rights']],
-  sit: ['calm', 'order', 'budget', 'eyes', 'truth', 'bloc', 'election', 'hold', 'take', 'friend', 'growth'],
-};
-const GROUPBONUS = ['brigades train 25% faster for a year', 'output +0.5%', 'stability +3', 'stability +2', 'legitimacy +4', 'war support +8', 'research faster for a year', 'unrest −5 everywhere, fading within a month'];
+let GOALSRC, GROUPBONUS;   // where a goal can come from; what a content group gives
 (function () {
   const end = Goals.end.bind(Goals);
   Goals.pick = function (src, grpK) {

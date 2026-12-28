@@ -5,62 +5,9 @@
 'use strict';
 
 /* ---------------------------------------------------------------- flashpoints */
-const FLASH = [
-  ['SRB', 'KOS', 50, 'Kosovo', ['Serbian and Kosovo police face off at a crossing in the north', 'Kosovo special police raid a Serb-run office in Mitrovica', 'Serbia moves troops closer to the Kosovo line']],
-  ['AZE', 'ARM', 55, 'the Armenian border', ['Shots fired across the Armenia–Azerbaijan border near Syunik', 'Azerbaijan demands the Zangezur corridor again', 'Drones spotted over Armenian border villages']],
-  ['GEO', 'ABK', 35, 'Abkhazia', ['Georgian police detain people crossing from Abkhazia', 'Abkhaz forces move the boundary fences again']],
-  ['GEO', 'SOS', 35, 'South Ossetia', ['South Ossetian guards push the boundary line deeper into Georgia', 'A Georgian farmer is detained at the South Ossetian line']],
-  ['MDA', 'PMR', 30, 'Transnistria', ['Transnistria blocks Moldovan officials at the Dniester bridges', 'Moldova cuts customs privileges for Transnistrian firms']],
-  ['GRC', 'TUR', 28, 'the Aegean', ['Greek and Turkish jets dogfight over the Aegean', 'A Turkish survey ship sails into waters Greece claims', 'Coast guards clash near a disputed islet']],
-  ['CYP', 'CYN', 25, 'Cyprus', ['Troops face off in the Cyprus buffer zone', 'Northern Cyprus opens a new crossing without asking the UN']],
-  ['RUS', 'EST', 25, 'the Narva border', ['Russian jets breach Estonian airspace', 'Russia removes buoys marking the Narva river border']],
-  ['RUS', 'LVA', 22, 'the Latvian border', ['Russian drones crash inside Latvia', 'Latvia expels Russian diplomats over sabotage plots']],
-  ['RUS', 'LTU', 25, 'the Kaliningrad transit', ['Lithuania tightens checks on Kaliningrad transit trains', 'Russia jams GPS over Lithuania for days']],
-  ['RUS', 'FIN', 15, 'the Finnish border', ['Russia pushes migrants toward the closed Finnish border', 'Finland reports a Russian ship dragging its anchor over a cable']],
-  ['RUS', 'GEO', 18, 'the Caucasus', ['Russia hands out passports in Georgian border villages', 'Georgia accuses Russia of moving the South Ossetian line']],
-  ['BLR', 'POL', 22, 'the Belarusian border', ['Belarus pushes migrants at the Polish fence', 'Balloons from Belarus close Vilnius and Białystok airports']],
-  ['BLR', 'LTU', 20, 'the Belarusian border', ['Smugglers\' balloons from Belarus close Vilnius airport again', 'Lithuania closes its border crossings with Belarus']],
-  ['RUS', 'MDA', 15, 'Moldova', ['Russia warns Moldova over Transnistria', 'Moldova expels Russian diplomats over election meddling']],
-  ['HUN', 'ROU', 8, 'Transylvania', ['A row over Hungarian-language signs in Transylvania', 'Hungarian ministers campaign openly in Székely towns']],
-  ['HUN', 'SVK', 8, 'southern Slovakia', ['Slovakia protests a Hungarian passport drive in its south']],
-  ['HUN', 'UKR', 12, 'Zakarpattia', ['Hungary blocks Ukraine over the rights of Hungarians in Zakarpattia']],
-  ['ALB', 'SRB', 12, 'the Presevo valley', ['Albanians in the Presevo valley protest against Belgrade']],
-  ['MKD', 'BGR', 10, 'the Bulgarian border', ['Bulgaria blocks North Macedonia again over history and language']],
-  ['TUR', 'CYP', 15, 'the waters off Cyprus', ['Turkish warships shadow a drilling ship off Cyprus']],
-  ['SRB', 'BIH', 15, 'Republika Srpska', ['Republika Srpska threatens to leave Bosnia', 'Bosnian Serb leaders boycott state institutions']],
-  ['UKR', 'BLR', 15, 'the northern border', ['Belarusian troops exercise near the Ukrainian border']],
-];
 
 /* ---------------------------------------------------------------- national ambitions */
 // k: kind of ambition; t: target countries; r: [country, region] pairs; text for the player
-const AMB = {
-  RUS: { k: 'restore', t: ['UKR', 'MDA', 'GEO', 'EST', 'LVA', 'LTU'], text: 'Restore Russia\'s sphere: Ukraine, Moldova, Georgia and the Baltics allied with Moscow, ruled by friends, or beaten.' },
-  TUR: { k: 'dominate', t: ['CYP', 'GRC', 'ARM'], text: 'Be the regional power: Cyprus, Greece and Armenia allied with us, ruled by friends, or beaten.' },
-  HUN: { k: 'kin', t: ['ROU', 'SVK', 'SRB', 'UKR'], text: 'Unite the Hungarian nation: bring the Hungarians of Romania, Slovakia, Serbia and Ukraine home.' },
-  SRB: { k: 'kin', t: ['KOS', 'BIH', 'MNE'], text: 'Kosovo is Serbia: bring the Serbs of Kosovo, Bosnia and Montenegro into one state.' },
-  ALB: { k: 'kin', t: ['KOS', 'MKD', 'MNE', 'SRB'], text: 'Bring all Albanians into one state.' },
-  AZE: { k: 'land', r: [['ARM', 'Syunik']], text: 'Open the Zangezur corridor: take Syunik and link Nakhchivan to the rest of Azerbaijan.' },
-  ARM: { k: 'land', r: [['AZE', 'Yukhari Garabakh Economic Region'], ['AZE', 'Kalbajar-Lachin Economic Region']], text: 'Take back Karabakh.' },
-  GEO: { k: 'take', t: ['ABK', 'SOS'], text: 'Restore Georgia\'s borders: Abkhazia and South Ossetia.' },
-  CYP: { k: 'take', t: ['CYN'], text: 'Reunite Cyprus.' },
-  CYN: { k: 'hold', text: 'Keep Northern Cyprus free of Greek Cypriot rule for five years, with stability of 60 or more.' },
-  MDA: { k: 'take', t: ['PMR'], text: 'Bring Transnistria back.' },
-  ROU: { k: 'take', t: ['MDA'], text: 'Unite with Moldova.' },
-  UKR: { k: 'free', text: 'Liberate every occupied town, Crimea included.' },
-  GRC: { k: 'dominate', t: ['TUR', 'CYN', 'ALB'], text: 'Hold the Aegean: Türkiye, Northern Cyprus and Albania allied with us, ruled by friends, or beaten.' },
-  ITA: { k: 'dominate', t: ['ALB', 'MLT', 'SVN'], text: 'Lead the Adriatic: Albania, Malta and Slovenia in our camp.' },
-  BGR: { k: 'dominate', t: ['MKD'], text: 'Bring North Macedonia into our camp.' },
-  KOS: { k: 'hold', text: 'Secure Kosovo\'s independence: keep all our land for five years, with stability of 60 or more.' },
-  ESP: { k: 'hold', text: 'Keep Spain whole for five years, with stability of 60 or more.' },
-  BLR: { k: 'hold', text: 'Keep the regime and its borders safe for five years, with stability of 60 or more.' },
-  FIN: { k: 'hold', text: 'Never again: keep every Finnish town for five years, with stability of 60 or more.' },
-  POL: { k: 'bloc', text: 'Lead Central and Eastern Europe in a defence pact of eight or more.' },
-  FRA: { k: 'bloc', text: 'Lead Europe: a union of eight or more around Paris.' },
-  SWE: { k: 'bloc', text: 'Lead the Nordic and Baltic countries in a pact of eight or more.' },
-  DEU: { k: 'economy', text: 'Stay Europe\'s engine: grow the economy by 25%.' },
-  GBR: { k: 'economy', text: 'Global Britain: grow the economy by 25%.' },
-  NLD: { k: 'economy', text: 'Trade with all of Europe: grow the economy by 25%.' },
-};
 // An aim asks for more than a country has on the first day. The start comes from the map data, so older saves know it too.
 const First = {
   share(c) { let n = 0; for (const h of M.playable) if (M.controller0[h] === c) n++; return n / M.playable.length; },   // land held on the first day
@@ -88,7 +35,7 @@ const World2 = {
     if (!d.aggr) d.aggr = {};
     if (!d.fp) {
       d.fp = [];
-      for (const [a, b, heat, place, lines] of FLASH) { const x = cidx(a), y = cidx(b); if (x >= 0 && y >= 0) d.fp.push({ a: x, b: y, heat: heat + Math.round(rnd() * 10), base: heat, place, lines, last: -999 }); }
+      for (const { between: [a, b], heat, place, news: lines } of DATA.start.disputes) { const x = cidx(a), y = cidx(b); if (x >= 0 && y >= 0) d.fp.push({ a: x, b: y, heat: heat + Math.round(rnd() * 10), base: heat, place, lines, last: -999 }); }
     }
     if (!G.rank) G.rank = {};
     if (!G.aim) G.aim = { k: null, topDays: 0 };
@@ -296,8 +243,7 @@ const World2 = {
   },
 };
 const truceOn = (a, b) => typeof Peace !== 'undefined' && !!Peace.truce(a, b);
-const RANKN = ['great power', 'regional power', 'middle power', 'minor power'];
-const RANKB = ['Great powers get +10 on every deal they propose, but not on alliances, and +5 stability while it lasts.', 'Regional powers get +5 on every deal they propose.', 'Middle powers get no bonus.', 'Minor powers get no bonus, but are seldom seen as a threat.'];
+let RANKN, RANKB; fromData(({ rules: R }) => { ({ ranks: RANKN, rankBonus: RANKB } = R.diplomacy); });
 function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
 function aimCard() {
   const P = G.player;
@@ -308,8 +254,8 @@ function aimCard() {
 /* ---------------------------------------------------------------- ambitions */
 const Ambition = {
   setup(c) {
-    const def = AMB[M.countries[c].a3];
-    if (def) return { k: def.k, t: (def.t || []).map(cidx).filter(x => x >= 0), rr: (def.r || []).map(([a3, n]) => M.regions.findIndex(r => r.n === n && M.countries[r.c] && M.countries[r.c].a3 === a3)).filter(x => x >= 0), text: def.text, gdp0: G.ec[c] ? G.ec[c].gdp : 1, n0: M.playable.filter(h => G.owner[h] === c).length };
+    const def = defOf(c).ambition;
+    if (def) return { k: def.kind, t: (def.countries || []).map(cidx).filter(x => x >= 0), rr: (def.regions || []).map(([a3, n]) => M.regions.findIndex(r => r.n === n && M.countries[r.c] && M.countries[r.c].a3 === a3)).filter(x => x >= 0), text: def.text, gdp0: G.ec[c] ? G.ec[c].gdp : 1, n0: M.playable.filter(h => G.owner[h] === c).length };
     // others: our people next door, or simply a richer country
     const kin = Pol.neighbours(c).filter(t => t < NC() && Pol.kinRegions(c, t).some(k => k.share >= 45 && k.hexes >= 3));
     if (kin.length && !M.countries[c].dyn) return { k: 'kin', t: kin, rr: [], text: `Bring our people in ${kin.map(cname).join(' and ')} home.`, gdp0: G.ec[c].gdp, n0: 0 };
@@ -349,13 +295,13 @@ const Ambition = {
       if (c !== P && (c + Math.floor(G.day / 30)) % 6 !== 0) continue;
       if (!a.done && this.progress(c) >= 1) {
         a.done = G.day;
-        if (c === P || AMB[M.countries[c].a3]) logMsg(`${cname(c)} fulfils its national ambition`, c === P ? 'good' : 'info', M.countries[c].cap);
+        if (c === P || defOf(c).ambition) logMsg(`${cname(c)} fulfils its national ambition`, c === P ? 'good' : 'info', M.countries[c].cap);
         stab(c, 8); G.pol[c].legit += 10; grp(c, 5, 20);
         if (c === P) UI.eventCard({ kind: 'good', title: 'Our national ambition is fulfilled', text: `${a.text} It is done.`, options: [{ label: 'A great day', effect: 'Stability +8, legitimacy +10, nationalists +20.', fn: () => { } }] });
       }
       // AI: ambitions start claims on their targets now and then
       const hawk = Pol.fam(c) === 'nat' || G.pol[c].gov !== 'dem';
-      if (c !== P && !a.done && hawk && (AMB[M.countries[c].a3] || Pol.fam(c) === 'nat') && ['kin', 'take', 'land', 'dominate', 'restore'].includes(a.k) && rnd() < 0.03 && !G.dip.claims.some(x => x.c === c) && M.countries[c].hexes > 25) {
+      if (c !== P && !a.done && hawk && (defOf(c).ambition || Pol.fam(c) === 'nat') && ['kin', 'take', 'land', 'dominate', 'restore'].includes(a.k) && rnd() < 0.03 && !G.dip.claims.some(x => x.c === c) && M.countries[c].hexes > 25) {
         if (a.k === 'land') { const r = a.rr.find(r => M.playable.some(h => M.region[h] === r && G.owner[h] !== c)); if (r != null) { const t = G.owner[M.playable.find(h => M.region[h] === r && G.owner[h] !== c)]; if (!atWar(c, t) && !Pol.allied(c, t)) Pol.startClaim(c, t, r, true); } continue; }
         for (const t of a.t) {
           if (t >= NC() || atWar(c, t) || Pol.allied(c, t) || M.countries[t].hexes <= 0) continue;
@@ -371,11 +317,9 @@ const Ambition = {
 };
 
 // older saves: the days that the bar of a "keep our land" ambition showed stay, the text says the new rule
-saveStep('ambitions', () => { for (const k in G.amb || {}) { const a = G.amb[k], c = +k; if (a.k !== 'hold') continue; if (a.days == null) a.days = ownHexes(c).length >= a.n0 * 0.98 ? Math.min(1825, G.day) : 0; const t = AMB[M.countries[c].a3]; if (t) a.text = t.text; } });
+saveStep('ambitions', () => { for (const k in G.amb || {}) { const a = G.amb[k], c = +k; if (a.k !== 'hold') continue; if (a.days == null) a.days = ownHexes(c).length >= a.n0 * 0.98 ? Math.min(1825, G.day) : 0; const t = defOf(c).ambition; if (t) a.text = t.text; } });
 
 /* ---------------------------------------------------------------- stirring trouble between others */
-SPY_ACTS.stir = { n: 'Stir up trouble', d: 'Turn them against their worst neighbour: border incidents, leaks and fake news. Relations between them fall and tension rises.', net: 30, cost: 0.0002 };
-SPY_DAYS.stir = 50;
 (function () {
   const resolve = Pol.spyResolve.bind(Pol);
   Pol.spyResolve = function (o, quiet) {

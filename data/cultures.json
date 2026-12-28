@@ -1,0 +1,325 @@
+{
+  "cultures": {
+    "turkish": { "name": "Turkish", "family": "turkic", "religion": "sunni", "country": "TUR", "names": "tr" },
+    "kurdish": { "name": "Kurdish", "family": "iranic", "religion": "sunni", "names": "ku" },
+    "azerbaijani": { "name": "Azerbaijani", "family": "turkic", "religion": "shia", "country": "AZE", "names": "az" },
+    "armenian": { "name": "Armenian", "family": "armenian", "religion": "apostolic", "country": "ARM", "names": "hy" },
+    "georgian": { "name": "Georgian", "family": "kartvelian", "religion": "orthodox", "country": "GEO", "names": "ka" },
+    "abkhaz": { "name": "Abkhaz", "family": "caucasian", "religion": "orthodox", "country": "ABK", "names": "ab" },
+    "ossetian": { "name": "Ossetian", "family": "iranic", "religion": "orthodox", "country": "SOS", "names": "os" },
+    "russian": { "name": "Russian", "family": "eslavic", "religion": "orthodox", "country": "RUS", "names": "ru" },
+    "ukrainian": { "name": "Ukrainian", "family": "eslavic", "religion": "orthodox", "country": "UKR", "names": "uk" },
+    "belarusian": { "name": "Belarusian", "family": "eslavic", "religion": "orthodox", "country": "BLR", "names": "be" },
+    "polish": { "name": "Polish", "family": "wslavic", "religion": "catholic", "country": "POL", "names": "pl" },
+    "lithuanian": { "name": "Lithuanian", "family": "baltic", "religion": "catholic", "country": "LTU", "names": "lt" },
+    "latvian": { "name": "Latvian", "family": "baltic", "religion": "protestant", "country": "LVA", "names": "lv" },
+    "estonian": { "name": "Estonian", "family": "finnic", "religion": "protestant", "country": "EST", "names": "et" },
+    "finnish": { "name": "Finnish", "family": "finnic", "religion": "protestant", "country": "FIN", "names": "fi" },
+    "swedish": { "name": "Swedish", "family": "nordic", "religion": "protestant", "country": "SWE", "names": "sv" },
+    "norwegian": { "name": "Norwegian", "family": "nordic", "religion": "protestant", "country": "NOR", "names": "no" },
+    "danish": { "name": "Danish", "family": "nordic", "religion": "protestant", "country": "DNK", "names": "da" },
+    "icelandic": { "name": "Icelandic", "family": "nordic", "religion": "protestant", "country": "ISL", "names": "is" },
+    "german": { "name": "German", "family": "germanic", "religion": "mixed", "country": "DEU", "names": "de" },
+    "austrian": { "name": "Austrian", "family": "germanic", "religion": "catholic", "country": "AUT", "names": "at" },
+    "swiss": { "name": "Swiss German", "family": "germanic", "religion": "mixed", "country": "CHE", "names": "ch" },
+    "dutch": { "name": "Dutch", "family": "germanic", "religion": "mixed", "country": "NLD", "names": "nl" },
+    "flemish": { "name": "Flemish", "family": "germanic", "religion": "catholic", "country": "BEL", "names": "vl" },
+    "luxembourgish": { "name": "Luxembourgish", "family": "germanic", "religion": "catholic", "country": "LUX", "names": "lb" },
+    "french": { "name": "French", "family": "romance", "religion": "catholic", "country": "FRA", "names": "fr" },
+    "italian": { "name": "Italian", "family": "romance", "religion": "catholic", "country": "ITA", "names": "it" },
+    "spanish": { "name": "Spanish", "family": "romance", "religion": "catholic", "country": "ESP", "names": "es" },
+    "catalan": { "name": "Catalan", "family": "romance", "religion": "catholic", "names": "ca" },
+    "basque": { "name": "Basque", "family": "basque", "religion": "catholic", "names": "eu" },
+    "galician": { "name": "Galician", "family": "romance", "religion": "catholic", "names": "gl" },
+    "portuguese": { "name": "Portuguese", "family": "romance", "religion": "catholic", "country": "PRT", "names": "pt" },
+    "english": { "name": "English", "family": "germanic", "religion": "protestant", "country": "GBR", "names": "en" },
+    "scottish": { "name": "Scottish", "family": "celtic", "religion": "protestant", "names": "sc" },
+    "welsh": { "name": "Welsh", "family": "celtic", "religion": "protestant", "names": "cy" },
+    "irish": { "name": "Irish", "family": "celtic", "religion": "catholic", "country": "IRL", "names": "ga" },
+    "czech": { "name": "Czech", "family": "wslavic", "religion": "mixed", "country": "CZE", "names": "cs" },
+    "slovak": { "name": "Slovak", "family": "wslavic", "religion": "catholic", "country": "SVK", "names": "sk" },
+    "hungarian": { "name": "Hungarian", "family": "hungarian", "religion": "catholic", "country": "HUN", "names": "hu" },
+    "romanian": { "name": "Romanian", "family": "romance", "religion": "orthodox", "country": "ROU", "names": "ro" },
+    "bulgarian": { "name": "Bulgarian", "family": "sslavic", "religion": "orthodox", "country": "BGR", "names": "bg" },
+    "serbian": { "name": "Serbian", "family": "sslavic", "religion": "orthodox", "country": "SRB", "names": "sr" },
+    "croatian": { "name": "Croatian", "family": "sslavic", "religion": "catholic", "country": "HRV", "names": "hr" },
+    "bosniak": { "name": "Bosniak", "family": "sslavic", "religion": "sunni", "country": "BIH", "names": "bs" },
+    "slovenian": { "name": "Slovenian", "family": "sslavic", "religion": "catholic", "country": "SVN", "names": "sl" },
+    "macedonian": { "name": "Macedonian", "family": "sslavic", "religion": "orthodox", "country": "MKD", "names": "mk" },
+    "albanian": { "name": "Albanian", "family": "albanian", "religion": "sunni", "country": "ALB", "names": "sq" },
+    "montenegrin": { "name": "Montenegrin", "family": "sslavic", "religion": "orthodox", "country": "MNE", "names": "me" },
+    "greek": { "name": "Greek", "family": "greek", "religion": "orthodox", "country": "GRC", "names": "el" },
+    "maltese": { "name": "Maltese", "family": "maltese", "religion": "catholic", "country": "MLT", "names": "mt" },
+    "tatar": { "name": "Tatar", "family": "turkic", "religion": "sunni", "names": "tt" },
+    "bashkir": { "name": "Bashkir", "family": "turkic", "religion": "sunni", "names": "tt" },
+    "chuvash": { "name": "Chuvash", "family": "turkic", "religion": "orthodox", "names": "ru" },
+    "chechen": { "name": "Chechen and Ingush", "family": "caucasian", "religion": "sunni", "names": "ce" },
+    "ncaucasian": { "name": "North Caucasian", "family": "caucasian", "religion": "sunni", "names": "ce" },
+    "volgafinnic": { "name": "Volga Finnic", "family": "finnic", "religion": "orthodox", "names": "ru" },
+    "kalmyk": { "name": "Kalmyk", "family": "mongolic", "religion": "buddhist", "names": "ka2" },
+    "gagauz": { "name": "Gagauz", "family": "turkic", "religion": "orthodox", "names": "ga2" },
+    "moldovan": { "name": "Romanian (Moldovan)", "family": "romance", "religion": "orthodox", "country": "MDA", "names": "ro" }
+  },
+  "names": {
+    "tr": {
+      "men": "Mehmet Ahmet Mustafa Emre Murat Burak Kerem Selim",
+      "women": "Ayşe Zeynep Elif Esra Selin Derya Gül Nilay",
+      "surnames": "Yılmaz Kaya Demir Şahin Çelik Aydın Öztürk Arslan Doğan Kılıç Aslan Koç"
+    },
+    "ku": { "men": "Azad Rojhat Serhat Baran Welat Diyar", "women": "Berfin Rojda Zelal Dilan Hêvî Jiyan", "surnames": "Zana Aydar Baysal Ekinci Tunç Demirtaş Kaplan Bozkurt" },
+    "az": {
+      "men": "Elnur Rashad Farid Tural Orkhan Kamran",
+      "women": "Leyla Aynur Gunel Nigar Sevinj Aysel",
+      "surnames": "Aliyev Mammadov Huseynov Hasanov Guliyev Ismayilov Rzayev Babayev",
+      "rule": "ov"
+    },
+    "hy": {
+      "men": "Armen Davit Tigran Aram Hayk Vahe",
+      "women": "Anna Lilit Ani Mariam Nare Gayane",
+      "surnames": "Grigoryan Sargsyan Harutyunyan Hovhannisyan Petrosyan Avetisyan Mkrtchyan Karapetyan"
+    },
+    "ka": {
+      "men": "Giorgi Davit Levan Nikoloz Irakli Zurab",
+      "women": "Nino Tamar Ana Mariam Salome Eka",
+      "surnames": "Beridze Kapanadze Gelashvili Lomidze Tsiklauri Maisuradze Abashidze Japaridze"
+    },
+    "ab": { "men": "Aslan Beslan Daur Astamur Inal Adgur", "women": "Zarina Madina Diana Amra Saida Lana", "surnames": "Ardzinba Gunba Bzhania Lakoba Khajimba Ankvab Tarba Ashuba" },
+    "os": {
+      "men": "Alan Soslan Taimuraz Vadim Eduard Zaur",
+      "women": "Madina Zarina Fatima Alina Diana Lana",
+      "surnames": "Gagloev Kokoev Tibilov Bibilov Dzhioev Tskhovrebov Kochiev Gassiev",
+      "rule": "ov"
+    },
+    "ru": {
+      "men": "Alexei Dmitry Sergei Andrei Mikhail Nikolai Pavel Igor",
+      "women": "Elena Olga Natalia Tatiana Irina Anna Maria Svetlana",
+      "surnames": "Ivanov Smirnov Kuznetsov Popov Sokolov Volkov Morozov Lebedev Kozlov Novikov Orlov Belov",
+      "rule": "ov"
+    },
+    "uk": {
+      "men": "Oleksandr Andriy Taras Yuriy Bohdan Mykola Dmytro Vasyl",
+      "women": "Olena Iryna Oksana Natalia Yulia Halyna Kateryna Tetiana",
+      "surnames": "Shevchenko Kovalenko Bondarenko Tkachenko Kravchenko Melnyk Boyko Moroz Lysenko Savchenko Rudenko Marchenko"
+    },
+    "be": {
+      "men": "Aliaksandr Siarhei Andrei Pavel Ihar Dzmitry",
+      "women": "Volha Natallia Tatsiana Hanna Iryna Sviatlana",
+      "surnames": "Kavalenka Navumchyk Lukashevich Karpovich Sidarenka Shushkevich Barysevich Hrynevich"
+    },
+    "pl": {
+      "men": "Piotr Krzysztof Andrzej Tomasz Paweł Marcin Jakub Michał",
+      "women": "Anna Katarzyna Małgorzata Agnieszka Magdalena Joanna Ewa Zofia",
+      "surnames": "Nowak Kowalski Wiśniewski Wójcik Kamiński Lewandowski Zieliński Szymański Woźniak Dąbrowski Kozłowski Mazur",
+      "rule": "ski"
+    },
+    "lt": {
+      "men": "Jonas Tomas Mantas Darius Paulius Andrius",
+      "women": "Rūta Ieva Agnė Lina Eglė Indrė",
+      "surnames": "Kazlauskas Jankauskas Petrauskas Stankevičius Vasiliauskas Žukauskas Butkus Paulauskas",
+      "rule": "lt"
+    },
+    "lv": {
+      "men": "Jānis Andris Mārtiņš Edgars Kārlis Artūrs",
+      "women": "Anna Ilze Līga Inese Kristīne Laura",
+      "surnames": "Bērziņš Kalniņš Ozoliņš Jansons Liepiņš Krūmiņš Balodis Zariņš",
+      "rule": "lv"
+    },
+    "et": { "men": "Jaan Andres Tõnis Mart Priit Kristjan", "women": "Kadri Liis Kati Maarja Triin Anu", "surnames": "Tamm Saar Sepp Mägi Kask Kukk Rebane Ilves Pärn Koppel" },
+    "fi": {
+      "men": "Mikko Juha Antti Jari Ville Timo",
+      "women": "Anna Liisa Sanna Minna Tiina Hanna",
+      "surnames": "Korhonen Virtanen Mäkinen Nieminen Mäkelä Hämäläinen Laine Heikkinen Koskinen Järvinen"
+    },
+    "sv": {
+      "men": "Erik Lars Anders Johan Magnus Per",
+      "women": "Anna Eva Karin Maria Sara Elin",
+      "surnames": "Andersson Johansson Karlsson Nilsson Eriksson Larsson Olsson Persson Lindqvist Berg"
+    },
+    "no": {
+      "men": "Ola Lars Knut Jon Trond Erik",
+      "women": "Ingrid Kari Marit Hilde Silje Ingvild",
+      "surnames": "Hansen Johansen Olsen Larsen Andersen Pedersen Nilsen Berg Haugen Solberg"
+    },
+    "da": {
+      "men": "Lars Jens Mads Søren Rasmus Henrik",
+      "women": "Mette Anne Camilla Pia Louise Sofie",
+      "surnames": "Jensen Nielsen Hansen Pedersen Andersen Christensen Larsen Sørensen Rasmussen Madsen"
+    },
+    "is": {
+      "men": "Jón Sigurður Guðmundur Gunnar Ólafur Einar",
+      "women": "Guðrún Anna Sigríður Kristín Helga Katrín",
+      "surnames": "Jóns Sigurðs Guðmunds Gunnars Ólafs Einars Magnús Björns Kristjáns Stefáns",
+      "rule": "is"
+    },
+    "de": {
+      "men": "Thomas Michael Andreas Stefan Markus Jan Felix Lukas",
+      "women": "Anna Julia Katrin Sabine Laura Lea Nina Claudia",
+      "surnames": "Müller Schmidt Schneider Fischer Weber Meyer Wagner Becker Schulz Hoffmann Koch Richter"
+    },
+    "at": {
+      "men": "Florian Markus Thomas Stefan Lukas Andreas",
+      "women": "Anna Sarah Katharina Julia Lisa Elisabeth",
+      "surnames": "Gruber Huber Bauer Wagner Pichler Steiner Moser Mayer Hofer Leitner"
+    },
+    "ch": {
+      "men": "Daniel Marco Beat Reto Urs Martin",
+      "women": "Sandra Corinne Nicole Andrea Barbara Petra",
+      "surnames": "Müller Meier Schmid Keller Weber Huber Brunner Baumann Frei Gerber"
+    },
+    "nl": {
+      "men": "Jan Pieter Willem Daan Bram Joost",
+      "women": "Anna Lotte Sanne Femke Eva Marieke",
+      "surnames": "de_Jong Jansen de_Vries van_den_Berg Bakker Visser Smit Meijer de_Boer Mulder"
+    },
+    "vl": {
+      "men": "Jan Pieter Wout Bart Koen Tom",
+      "women": "An Els Sofie Lien Ine Katrien",
+      "surnames": "Peeters Janssens Maes Jacobs Mertens Willems Claes Goossens Wouters De Smet"
+    },
+    "lb": {
+      "men": "Luc Paul Marc Jean Claude Georges",
+      "women": "Anne Marie Sophie Martine Carole Nathalie",
+      "surnames": "Schmit Muller Weber Hoffmann Wagner Thill Schroeder Kremer Reuter Faber"
+    },
+    "fr": {
+      "men": "Jean Pierre Nicolas Julien Thomas Antoine Louis Hugo",
+      "women": "Marie Sophie Camille Claire Julie Isabelle Léa Manon",
+      "surnames": "Martin Bernard Dubois Durand Lefebvre Moreau Laurent Simon Michel Garnier Roux Fournier"
+    },
+    "it": {
+      "men": "Marco Giuseppe Luca Andrea Francesco Matteo Paolo Giovanni",
+      "women": "Giulia Francesca Chiara Sara Elena Valentina Laura Anna",
+      "surnames": "Rossi Russo Ferrari Esposito Bianchi Romano Colombo Ricci Marino Greco Bruno Gallo"
+    },
+    "es": {
+      "men": "Antonio José Manuel Javier Carlos David Pablo Alejandro",
+      "women": "María Carmen Lucía Laura Marta Elena Sara Paula",
+      "surnames": "García Fernández González Rodríguez López Martínez Sánchez Pérez Gómez Martín Ruiz Díaz"
+    },
+    "ca": { "men": "Jordi Joan Pere Marc Oriol Pau", "women": "Montserrat Núria Laia Mireia Anna Marta", "surnames": "Puig Vila Soler Ferrer Roca Serra Pujol Vidal Font Mas" },
+    "eu": {
+      "men": "Iñaki Aitor Jon Mikel Unai Gorka",
+      "women": "Ane Maite Itziar Nerea Amaia Leire",
+      "surnames": "Etxeberria Agirre Zubiri Goikoetxea Aranburu Urkullu Arrieta Elorza"
+    },
+    "gl": { "men": "Xosé Manuel Brais Xoán Anxo Martiño", "women": "Uxía Antía Iria Sabela Noa Lúa", "surnames": "Castro Otero Vázquez Pereira Novoa Lorenzo Fraga Lema" },
+    "pt": {
+      "men": "João José António Pedro Miguel Rui Tiago Duarte",
+      "women": "Maria Ana Inês Joana Sofia Beatriz Rita Catarina",
+      "surnames": "Silva Santos Ferreira Pereira Oliveira Costa Rodrigues Martins Sousa Fernandes Gomes Lopes"
+    },
+    "en": {
+      "men": "James John David Michael Daniel Thomas Oliver Richard",
+      "women": "Sarah Emma Rachel Helen Charlotte Lucy Olivia Rebecca",
+      "surnames": "Smith Jones Taylor Brown Williams Wilson Johnson Davies Evans Thomas Roberts Walker"
+    },
+    "sc": {
+      "men": "Alasdair Callum Euan Fraser Hamish Ross",
+      "women": "Morag Fiona Kirsty Eilidh Isla Catriona",
+      "surnames": "MacDonald Campbell Stewart Robertson MacLeod Murray Fraser Ross Reid Paterson"
+    },
+    "cy": {
+      "men": "Dafydd Rhys Gareth Owain Huw Iwan",
+      "women": "Siân Cerys Ffion Nia Rhiannon Eleri",
+      "surnames": "Jones Davies Evans Williams Thomas Roberts Hughes Lewis Morgan Griffiths"
+    },
+    "ga": {
+      "men": "Seán Ciarán Pádraig Eoin Darragh Cathal",
+      "women": "Siobhán Aoife Niamh Ciara Róisín Orla",
+      "surnames": "Murphy Kelly O'Sullivan Walsh Byrne Ryan O'Brien Doyle Kennedy Lynch"
+    },
+    "cs": {
+      "men": "Jan Petr Jiří Tomáš Martin Pavel",
+      "women": "Jana Eva Lucie Petra Tereza Hana",
+      "surnames": "Novák Svoboda Novotný Dvořák Černý Procházka Kučera Veselý Horák Němec",
+      "rule": "cz"
+    },
+    "sk": {
+      "men": "Peter Martin Juraj Marek Tomáš Michal",
+      "women": "Mária Zuzana Jana Katarína Lucia Eva",
+      "surnames": "Horváth Kováč Varga Tóth Nagy Baláž Szabó Molnár Lukáč Kollár",
+      "rule": "cz"
+    },
+    "hu": {
+      "men": "László István Gábor Zoltán Péter Tamás Attila Balázs",
+      "women": "Katalin Erzsébet Anna Zsófia Eszter Judit Réka Krisztina",
+      "surnames": "Nagy Kovács Tóth Szabó Horváth Varga Kiss Molnár Németh Farkas Balogh Papp"
+    },
+    "ro": {
+      "men": "Andrei Mihai Alexandru Ion Gabriel Cristian Bogdan Radu",
+      "women": "Maria Elena Ioana Andreea Ana Cristina Mihaela Raluca",
+      "surnames": "Popescu Ionescu Popa Radu Dumitru Stan Stoica Gheorghe Matei Constantin Rusu Marin"
+    },
+    "bg": {
+      "men": "Georgi Ivan Dimitar Nikolay Petar Stoyan",
+      "women": "Maria Elena Ivana Desislava Gergana Tsvetelina",
+      "surnames": "Ivanov Georgiev Dimitrov Petrov Nikolov Stoyanov Todorov Angelov Kolev Iliev",
+      "rule": "ov"
+    },
+    "sr": {
+      "men": "Marko Nikola Stefan Miloš Aleksandar Nemanja",
+      "women": "Jelena Milica Ana Ivana Marija Jovana",
+      "surnames": "Jovanović Petrović Nikolić Marković Đorđević Stojanović Ilić Pavlović Stanković Popović"
+    },
+    "hr": {
+      "men": "Ivan Marko Luka Ante Tomislav Josip",
+      "women": "Ana Marija Ivana Petra Martina Katarina",
+      "surnames": "Horvat Kovačević Babić Marić Jurić Novak Kovačić Knežević Vuković Perić"
+    },
+    "bs": {
+      "men": "Amar Emir Adnan Haris Kenan Mirza",
+      "women": "Amina Lejla Ajla Emina Selma Merima",
+      "surnames": "Hodžić Begić Delić Hadžić Mehmedović Kovačević Salihović Alić Husić Omerović"
+    },
+    "sl": { "men": "Luka Matej Rok Jan Žiga Anže", "women": "Maja Nina Eva Ana Špela Katja", "surnames": "Novak Horvat Krajnc Kovačič Zupančič Potočnik Kovač Mlakar Kos Vidmar" },
+    "mk": {
+      "men": "Aleksandar Nikola Stefan Goran Zoran Dimitar",
+      "women": "Elena Marija Ana Biljana Ivana Jasmina",
+      "surnames": "Stojanovski Nikolovski Trajkovski Petrovski Jovanovski Dimitrovski Ristovski Georgievski",
+      "rule": "mk"
+    },
+    "sq": {
+      "men": "Arben Besnik Ilir Gëzim Dritan Erion",
+      "women": "Elira Ardita Blerta Mimoza Albana Teuta",
+      "surnames": "Hoxha Krasniqi Berisha Gashi Shehu Kelmendi Leka Dervishi Rama Bajrami"
+    },
+    "me": {
+      "men": "Milo Nikola Marko Vuk Andrija Danilo",
+      "women": "Milena Jovana Ana Marija Tijana Nina",
+      "surnames": "Vujović Radović Popović Đukanović Marković Bulatović Vuković Krivokapić"
+    },
+    "el": {
+      "men": "Giorgos Nikos Kostas Dimitris Yannis Christos Alexandros Panagiotis",
+      "women": "Maria Eleni Katerina Sofia Georgia Dimitra Anna Christina",
+      "surnames": "Papadopoulos Pappas Oikonomou Georgiou Nikolaou Konstantinou Ioannou Vasileiou Karagiannis Dimitriou Makris Antoniou"
+    },
+    "mt": {
+      "men": "Joseph Mark Paul John Daniel Matthew",
+      "women": "Maria Rita Claire Anna Josephine Rebecca",
+      "surnames": "Borg Camilleri Vella Farrugia Zammit Galea Micallef Grech Attard Spiteri"
+    },
+    "tt": {
+      "men": "Rustam Ildar Marat Rinat Airat Ruslan",
+      "women": "Alsu Guzel Aigul Dilyara Leysan Elmira",
+      "surnames": "Minnikhanov Khairullin Galiev Sabirov Valeev Shaimiev Nurullin Zakirov",
+      "rule": "ov"
+    },
+    "ce": {
+      "men": "Ramzan Akhmed Magomed Ruslan Adam Islam",
+      "women": "Kheda Zarema Malika Aminat Madina Seda",
+      "surnames": "Kadyrov Umarov Magomadov Dudayev Zakayev Basayev Isayev Daudov",
+      "rule": "ov"
+    },
+    "ka2": {
+      "men": "Aleksei Erdni Batyr Sanal Bembe Arslang",
+      "women": "Bulgun Kermen Nadezhda Svetlana Elzyata Altana",
+      "surnames": "Ochirov Badmaev Erdniev Mukhlaev Sangadzhiev Bembeev",
+      "rule": "ov"
+    },
+    "ga2": {
+      "men": "Ivan Mihail Petru Nikolay Dimitri Fyodor",
+      "women": "Maria Ekaterina Natalia Irina Svetlana Elena",
+      "surnames": "Formuzal Vlah Gutsul Ivanoglo Topal Kostanoglo Dragan Kara"
+    }
+  }
+}

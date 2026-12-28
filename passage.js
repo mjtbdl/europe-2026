@@ -1,7 +1,6 @@
 /* Europe 2026 — passage rights: brigades on the land of friends, front lines abroad, and going home again */
 'use strict';
 
-DEAL.pass = ['a request for passage', 8];
 const Pass = {
   GRACE: 30,          // days to leave once a country is closed to us
   _c: null, _abroad: null, guests: new Set(),   // guests: hexes where a brigade stands on a friend's land
