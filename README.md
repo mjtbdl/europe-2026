@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 3.4 | 28 December 2026 | goals and history: the ambition as a path of steps, goals you choose, refuse or set yourself on any land; unite lands and found a bigger country; help or block the goals of others; linked stories after the EU and NATO; the Gazette, news you can answer; the film of your history; land moved to your own districts |
 | 3.3 | 28 December 2026 | fighting: the chance to win, days, losses and reasons before every attack; armies with one order, reserves and retreat; attacks over the sea from any own coast, for computer countries too; plans with allies; brigades sent home; conscription that people feel; the card "Defend"; aid to a country at war comes as weapons |
 | 3.2 | 28 December 2026 | peace: a peace conference for everybody who fought, shares by what each did, partners and supporters; ceasefires; prisoners; army limits, leaving alliances, energy and referendums as terms; making peace between others; resistance, refugees, rebuilding and revenge; voters and neighbours judge a war |
 | 3.1 | 28 December 2026 | deals and pressure: any deal of land, money, gas, passage and recognition; favours and calls for help; ultimatums and the crisis before a war; joint sanctions; Provoke; historians for claims; what to do with the truth about 2025 |
