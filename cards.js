@@ -86,6 +86,12 @@ const DEED = {
   aim: k => { if (AIMS[k].prog(G.player) >= 1) return UI.notify('This is already true. Choose another one', 'info'); G.aim.k = k; G.aim.since = G.day; },
   guide: () => setTimeout(() => Guide.start(0), 250),
   noGuide: () => Guide.mem('done'),
+  // prisoners, ceasefire and the peace table
+  swapNow: o => { if (!Pow.swapNo(G.player, o)) Pow.swap(G.player, o); }, ceaseYes: o => { if (findWar(G.player, o)) Cease.start(o, G.player); }, brokerYes: (m, o) => { Pol.addRel(G.player, m, 5, 0, 'Its peace talks'); if (findWar(G.player, o)) Cease.start(o, G.player, m); },
+  terms: c => { if (findWar(G.player, c)) (typeof PeaceUI !== 'undefined' ? PeaceUI.openDeal(c, false) : 0); }, yieldLead: c => { const w = findWar(G.player, c); if (w) w.yield = 1; },
+  tableYes: (x, y, spec) => { if (findWar(x, y)) Peace.apply(Peace.build(x, y, spec)); },
+  tableAsk: (x, y, spec, d) => { if (!findWar(x, y)) return; const D = Peace.build(x, y, spec), m = Table.more(D), ok = m && m.d === d && m.s > 0; if (!ok) UI.notify(`${cname(x)} says no${m ? ': ' + lowFirst(worst(m.L)) : ''}`, 'bad'); else UI.notify(`${cname(x)} agrees: ${M.districts[d].n} is ours`, 'good'); Table.card(Peace.build(x, y, { ...spec, asked: 1, who: ok ? { ...(spec.who || {}), [d]: G.player } : spec.who })); },
+  tableNo: (x, y, spec) => { const P = G.player; if (!findWar(x, y)) return; Pol.addRel(P, x, -10, 0, 'We fight on'); Peace.apply(Peace.build(x, y, { ...spec, no: [...(spec.no || []), P] })); },
 };
 // cards that draw themselves: the same card again
 const REMAKE = {

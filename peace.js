@@ -129,16 +129,9 @@ const Peace = {
     this.fixSeats();
   },
 
-  /* -------- allies fighting the same enemy */
+  /* -------- everybody on the side of x against y (Table, talks.js) */
   coBelligerents(x, y) {
-    const out = [];
-    for (const w of G.wars) {
-      if (w.civil || w.rebel) continue;
-      const k = w.a === y ? w.b : w.b === y ? w.a : -1;
-      if (k < 0 || k === x || atWar(k, x) || out.includes(k)) continue;
-      if (Pol.allied(x, k) || (G.client && (G.client[k] === x || G.client[x] === k)) || Pol.rel(x, k) >= 40) out.push(k);
-    }
-    return out;
+    return Table.side(x, y).slice(1);
   },
 
   /* -------- nations that could be set free: stateless peoples living in a block of y's land */
@@ -181,36 +174,41 @@ const Peace = {
   },
 
   /* -------- a deal: x makes the demands, y gives way
-     spec: { preset: 'keep'|'districts'|'white', part: [districts] of y where x keeps the hexes it holds, d: {district: 1 cede to x | 0 back to its owner | 2 y keeps x's district},
-             gov: null|'puppet'|'regime', rep: 0|1|2, dmz: bool, rel: culture|null, allies: bool, cap: capitulated } */
+     spec: { preset: 'keep'|'districts'|'white', part: [districts] of y where x keeps the hexes it holds, d: {district: 1 cede to x | 0 back to its owner | 2 y keeps x's district | 3 its people vote},
+             gov: null|'puppet'|'regime', rep: 0|1|2, dmz: bool, rel: culture|null, allies: bool, cap: capitulated,
+             arm, out, gas: 1 = army limit, no alliances, energy rights; pow: 'all'|'pay' = prisoners go home, or y pays for its own;
+             the table: no: [who stays out], who: {district: who gets it}, split: 'hold' each keeps what it holds | 'fair' by what each did, unpaid: [supporters without a reward], with: helpers of y that go home too } */
   distHexes(d) {
     if (!this._dh || this._dh.day !== G.day) { const m = new Map(); for (const h of M.playable) { const k = M.district[h]; let a = m.get(k); if (!a) m.set(k, a = []); a.push(h); } this._dh = { day: G.day, m }; }
     return this._dh.m.get(d) || [];
   },
   build(x, y, spec) {
-    const land = peaceMap(x, y, spec.preset || 'keep');
-    for (const k of spec.part || []) for (const h of this.distHexes(k)) if (G.owner[h] === y && G.ctrl[h] === x) land.set(h, x);
+    const allies = Table.team(x, y, spec), S = [x, ...allies], ours = k => k === x || allies.includes(k), to = k => (k !== x && Table.kind(k, y) === 'support' ? x : k), land = Table.map(S, y, spec.preset || 'keep');
+    for (const k of spec.part || []) for (const h of this.distHexes(k)) if (G.owner[h] === y && ours(G.ctrl[h])) land.set(h, to(G.ctrl[h]));
     if (spec.d) for (const k in spec.d) {
       const v = spec.d[k];
       for (const h of this.distHexes(+k)) {
-        if (G.ctrl[h] !== x && G.ctrl[h] !== y) continue;   // a third country holds it: that is for its own peace
-        if (G.owner[h] === y) { if (v === 1) land.set(h, x); else if (G.ctrl[h] === x) land.set(h, y); else land.delete(h); }
+        if (!ours(G.ctrl[h]) && G.ctrl[h] !== y) continue;   // a third country holds it: that is for its own peace
+        if (G.owner[h] === y) { if (v === 1) land.set(h, x); else if (ours(G.ctrl[h])) land.set(h, y); else land.delete(h); }
         else if (G.owner[h] === x && G.ctrl[h] === y) land.set(h, v === 2 ? y : x);
       }
     }
-    const no = this.fair(x, y, spec, land); let rel = null;
-    if (spec.rel != null && !no.rest) { rel = this.releasable(y, land).find(r => r.cul === spec.rel) || null; if (rel) for (const h of rel.hexes) if (G.ctrl[h] === x || land.has(h)) land.set(h, y); }
-    const allies = spec.allies ? this.coBelligerents(x, y).filter(k => x === G.player || Will.leader(k, y) === x) : [];   // a computer country speaks for those that came to help it, not for the country it helps
-    return { x, y, spec, land, rel, allies, gov: (!no.rest && spec.gov) || null, rep: no.rest ? 0 : spec.rep || 0, amt: no.rest || !spec.rep ? 0 : spec.amt ?? this.repAmt(y, spec.rep), dmz: !!spec.dmz && !no.rest, cap: !!spec.cap, no: no.l };
+    const no = this.fair(x, y, spec, land, S); let rel = null;
+    if (spec.rel != null && !no.rest) { rel = this.releasable(y, land).find(r => r.cul === spec.rel) || null; if (rel) for (const h of rel.hexes) if (ours(G.ctrl[h]) || land.has(h)) land.set(h, y); }
+    // who of us gets what of the land
+    if (allies.length) { const who = { ...(spec.split === 'fair' ? Table.divide(x, y, S, land) : {}), ...(spec.who || {}) }; for (const d in who) if (ours(who[d])) for (const h of this.distHexes(+d)) if (G.owner[h] === y && ours(land.get(h))) land.set(h, who[d]); }
+    const t = !no.rest, n = Causes.brigades(y), lim = Bind.limit(y), votes = t && spec.d ? Object.keys(spec.d).filter(k => spec.d[k] === 3).map(Number) : [], men = t && spec.pow === 'pay' ? S.reduce((s, k) => s + Pow.of(k, y), 0) : 0;
+    return { x, y, spec, land, rel, allies, gov: (!no.rest && spec.gov) || null, rep: no.rest ? 0 : spec.rep || 0, amt: no.rest || !spec.rep ? 0 : spec.amt ?? this.repAmt(y, spec.rep), dmz: !!spec.dmz && !no.rest, cap: !!spec.cap, no: no.l,
+      arm: t && spec.arm && lim < n ? lim : 0, out: t && !!spec.out && Bind.friends(y).length > 0, gas: t && spec.gas ? Bind.gas(x, y) : 0, votes, pay: Math.round(men * POWV.price * 100) / 100 };
   },
   // y has given up, so nobody judges the terms any more: x gets only its share. Land: districts in which it holds a hex and its own claims,
   // nothing when it holds nothing. A new government, reparations and the like: only for the winner that holds most. Takes the rest out of
   // the deal and returns { l: what was taken out, in words, rest: true when only the land is left }
-  fair(x, y, spec, land) {
+  fair(x, y, spec, land, S = [x]) {
     const w = findWar(x, y), l = []; if (!w || !(spec.cap || (Will.counts(w) && Will.broken(y)))) return { l };
-    const mine = this.share(x, y); let n = 0; for (const [h, o] of land) if (o === x && G.owner[h] === y && G.ctrl[h] !== x && !mine(h)) { land.delete(h); n++; }
-    if (n) l.push(mine.none ? `${cname(y)} gives us no land: we hold none of it` : `${hexesTxt(n)} of ${cname(y)} ${n === 1 ? 'is' : 'are'} not for us to take: we hold nothing in those districts`);
-    const most = this.top(x, y), rest = most !== x; if (rest && (spec.gov || spec.rep || spec.dmz || spec.rel != null)) l.push(most < 0 ? 'Only the land we hold counts now' : `${cname(most)} holds more of ${cname(y)} than we do: only the land is ours to settle`);
+    const mines = S.map(k => this.share(k, y)), none = mines.every(m => m.none), mine = h => mines.some(m => m(h)); let n = 0; for (const [h, o] of land) if (S.includes(o) && G.owner[h] === y && !S.includes(G.ctrl[h]) && !mine(h)) { land.delete(h); n++; }
+    if (n) l.push(none ? `${cname(y)} gives us no land: we hold none of it` : `${hexesTxt(n)} of ${cname(y)} ${n === 1 ? 'is' : 'are'} not for us to take: we hold nothing in those districts`);
+    const most = this.top(x, y), rest = !S.includes(most); if (rest && (spec.gov || spec.rep || spec.dmz || spec.arm || spec.out || spec.gas || spec.rel != null)) l.push(most < 0 ? 'Only the land we hold counts now' : `${cname(most)} holds more of ${cname(y)} than we do: only the land is ours to settle`);
     return { l: x === G.player ? l : [], rest };
   },
   // which hexes of y may x take when y gives up?
@@ -230,35 +228,39 @@ const Peace = {
   evaluate(deal) {
     const { x, y } = deal, w = findWar(x, y);
     if (!w) return { ok: false, give: 0, ask: 0, items: [], s: -99 };
-    const vX = valueOf(x), vY = valueOf(y);
+    const S = [x, ...deal.allies], ours = k => S.includes(k), vY = valueOf(y), V = {}, vX = k => (V[k] ??= valueOf(k));
     let held = 0, unheld = 0, keeps = 0, back = 0;
     for (const [h, o] of deal.land) {
       const ow = G.owner[h], v = M.value[h];
-      if (ow === y && o === x) { if (G.ctrl[h] === x) held += v; else unheld += v; }
-      else if (ow === x && o === y) keeps += v;
-      else if (ow === x && o === x && G.ctrl[h] === y) back += v;
+      if (ow === y && ours(o)) { if (ours(G.ctrl[h])) held += v; else unheld += v; }
+      else if (ours(ow) && o === y) keeps += v / vX(ow);
+      else if (ours(ow) && o === ow && G.ctrl[h] === y) back += v / vX(ow);
     }
     const items = [];
     const add = (n, v) => { if (Math.abs(v) >= 0.5) items.push([n, v]); return v; };
     let ask = 0;
     ask += add('Land you hold', WILL.held * 100 * held / vY);
     ask += add('Land you do not hold', WILL.more * 100 * unheld / vY);
-    ask += add('They hand back your land', 1.2 * 100 * back / vX);
-    ask += add('They keep some of your land', -1.0 * 100 * keeps / vX);
+    ask += add('They hand back your land', 1.2 * 100 * back);
+    ask += add('They keep some of your land', -1.0 * 100 * keeps);
     const land = ask;
     if (deal.rel) { let v = 0; for (const h of deal.rel.hexes) v += M.value[h]; ask += add(`Free ${deal.rel.name}`, 8 + 100 * v / vY); }
     if (deal.gov) ask += add(deal.gov === 'puppet' ? 'Friendly government' : 'New regime', deal.gov === 'puppet' ? 70 : 55);
     if (deal.rep) ask += add('Reparations', deal.rep === 2 ? 30 : 12);
     if (deal.dmz) ask += add('Demilitarised zone', 10);
-    for (const k of deal.allies) { let v = 0; for (const h of M.playable) if (G.owner[h] === y && G.ctrl[h] === k) v += M.value[h]; v *= 100 / vY; ask += add(`${cname(k)} keeps what it holds`, v - Math.min(8, 2 * v)); }   // peace with a second enemy is worth something, as much as that enemy holds
+    if (deal.arm) ask += add('Army limit', TERMV.armyAsk); if (deal.out) ask += add('It leaves its alliances', TERMV.outAsk); if (deal.gas) ask += add('Energy for us', TERMV.gasAsk);
+    if (deal.votes.length) { let v = 0; for (const d of deal.votes) v += Bind.poll(d, y, x).v * this.distHexes(d).reduce((s, h) => s + (G.owner[h] === y ? M.value[h] : 0), 0); ask += add('Referendums', TERMV.vote * 100 * v / vY); }
+    // prisoners: their men come home for nothing, or for money; ours come home too
+    { let a = 0, b = 0; for (const k of S) { a += Pow.of(k, y); b += Pow.missed(k, Pow.of(y, k)); } a = Pow.missed(y, a); ask += deal.pay ? add('They pay for their prisoners', 1) : add('Their prisoners come home', -a * 0.3); ask += add('Our prisoners come home', b * 0.3); }
+    for (const k of deal.allies) ask += add(`Peace with ${cname(k)} too`, -Math.min(8, 200 * Will.held(k, y)));   // peace with a second enemy is worth something, as much as that enemy holds
     if (deal.cap || (Will.counts(w) && Will.broken(y))) return { ok: true, give: ask, ask, items, s: 0, cap: true };
     const r = Will.judge(w, y, deal.land, ask - land);
     return { ok: r.ok, give: ask + r.s, ask, items, s: r.s };
   },
   apply(deal) {
-    const { x, y } = deal, P = G.player, us = x === P || y === P, o = x === P ? y : x; if (!findWar(x, y)) return; if (!us) return this.settle(deal);
+    const { x, y } = deal, P = G.player, us = x === P || y === P, o = x === P ? y : x; if (!findWar(x, y)) return; if (!us) { this.settle(deal); if (deal.allies.includes(P)) Will.tellEnd(deal); return; }
     const a = Res.snap({ c: o }), why = Will.farewell(findWar(x, y)), hs = [...deal.land].filter(([h, k]) => k === P && G.owner[h] !== P).map(z => z[0]), land = hs.length ? Econ.landGain(P, hs) : null; this.busy = true; try { this.settle(deal); } finally { this.busy = false; } const T = (n, v, g, was = '') => ({ k: 't', n, from: was, to: v, g }), rep = deal.rep && G.dip.rep.find(r => r.f === y && r.t === x && r.until > G.day + 3640), win = x === P ? 1 : -1;
-    this.report(o, a, why, [rep && T('Money a year', `${win > 0 ? '+' : '−'}${money(rep.amt)}`, win), deal.gov && T(win > 0 ? 'Government' : 'We get', deal.gov === 'puppet' ? (win > 0 ? 'friendly to us' : 'their government') : 'a new regime', win), deal.dmz && T('Border zone', 'no troops, 10 years', win), deal.rel && T('Set free', deal.rel.name, win)].filter(Boolean), land); Will.tellEnd(deal);
+    this.report(o, a, why, [rep && T('Money a year', `${win > 0 ? '+' : '−'}${money(rep.amt)}`, win), deal.gov && T(win > 0 ? 'Government' : 'We get', deal.gov === 'puppet' ? (win > 0 ? 'friendly to us' : 'their government') : 'a new regime', win), deal.dmz && T('Border zone', 'no troops, 10 years', win), deal.arm && T(win > 0 ? 'Their army' : 'Our army', `at most ${deal.arm} brigades`, win), deal.out && T('Alliances', win > 0 ? 'they leave them' : 'we leave them', win), deal.gas && T('Energy a year', `${win > 0 ? '+' : '−'}${deal.gas}`, win), deal.votes.length && T('Referendums', `${deal.votes.length} in half a year`, win), deal.rel && T('Set free', deal.rel.name, win)].filter(Boolean), land); Will.tellEnd(deal);
   },
   // the slip of our peace with o. a: our numbers before it
   // land: Econ.landGain of what we got: its output comes slowly, so the slip says when it is all there
@@ -266,22 +268,24 @@ const Peace = {
   settle(deal) {
     const { x, y } = deal; if (!findWar(x, y)) return;
     this.ensure();
-    const left = this.coBelligerents(x, y).filter(k => !deal.allies.includes(k));
-    const band = this.going(deal), yLeft = deal.cap ? [] : this.coBelligerents(y, x).filter(k => !band.includes(k));
+    const S = [x, ...deal.allies], left = this.coBelligerents(x, y).filter(k => !deal.allies.includes(k) && !(deal.spec.no || []).includes(k));
+    const band = this.going(deal), yLeft = deal.cap ? [] : this.coBelligerents(y, x).filter(k => !band.includes(k)), R = Table.shares(y, S), O = deal.allies.map(k => ({ k, L: Table.opinion(deal, k, R), kind: Table.kind(k, y), s: R.find(r => r.k === k).s }));
+    let free = 0; for (const k of S) for (const o of [y, ...band]) { const w = findWar(o, k); if (!w) continue; const a = Pow.free(k, o), b = Pow.free(o, k); free += a + b; w.freeA = w.a === k ? b : a; w.freeB = w.a === k ? a : b; }
+    if (deal.pay && G.ec[y]) { G.ec[y].debt += deal.pay; G.ec[x].debt -= deal.pay; }
     for (const [h, o] of deal.land) G.ctrl[h] = o;
-    makePeace(x, y, 'keep');
+    this.joint = true; try { makePeace(x, y, 'keep'); for (const k of deal.allies) if (findWar(k, y)) makePeace(k, y, 'keep'); } finally { this.joint = false; }
     hexListsDirty();
     if (deal.gov === 'puppet') installPuppet(x, y); else if (deal.gov === 'regime') imposeRegime(x, y);
     if (deal.rel) this.release(x, y, deal.rel);
     if (deal.rep && G.ec[y]) { const amt = deal.amt; G.dip.rep.push({ f: y, t: x, amt, until: G.day + 3650 }); logMsg(`${cname(y)} will pay ${cname(x)} ${money(amt)} a year for ten years`, x === G.player || y === G.player ? 'info' : 'info'); }
     if (deal.dmz) { const n = this.addZone(x, y, null); if (n) logMsg(`${cname(y)} keeps its brigades out of ${hexesTxt(n)} along the border with ${cname(x)} for ten years`, 'info'); }
-    for (const k of deal.allies) if (findWar(k, y)) { makePeace(k, y, 'keep'); logMsg(`${cname(k)} makes peace with ${cname(y)} too, keeping what it holds`, k === G.player || y === G.player ? 'good' : 'info'); }
+    Bind.settle(deal); Table.settle(deal, O); if (free >= 100) logMsg(`${menTxt(free)} prisoners of war go home`, S.includes(G.player) || y === G.player ? 'good' : 'info', homeCap(y));
     // the leader of a side speaks for it: whoever only came to help goes home too
-    this.goHome(band, x, y);
+    for (const s of S) this.goHome(band, s, y);
     // leaving allies to fight on alone is remembered
     for (const k of left) if (findWar(k, y)) { Pol.addRel(x, k, -20); logMsg(`${cname(x)} made a separate peace with ${cname(y)}, leaving ${cname(k)} to fight on`, x === G.player || k === G.player ? 'bad' : 'info'); }
     for (const k of yLeft) if (findWar(k, x)) Pol.addRel(y, k, -20);
-    Capital.check(x); Capital.check(y);
+    for (const k of [...S, y]) Capital.check(k);
     dirtyMap = true;
   },
   // the helpers of y (band, asked before y made its peace) end their war with x too
@@ -343,16 +347,21 @@ const Peace = {
   // the terms of a deal as short lines, from the point of view of c
   terms(deal) {
     const { x, y } = deal, L = [];
-    let gx = 0, gy = 0; for (const [h, o] of deal.land) { if (o === x && G.owner[h] === y) gx++; else if (o === y && G.owner[h] === x) gy++; }
-    if (gx) L.push(`${cname(x)} takes ${gx} hex${gx > 1 ? 'es' : ''} of ${cname(y)}`);
-    if (gy) L.push(`${cname(y)} keeps ${gy} hex${gy > 1 ? 'es' : ''} of ${cname(x)}`);
+    let gx = 0, gy = 0; const S = [x, ...deal.allies], N = {}, Q = {}; for (const [h, o] of deal.land) { const w = G.owner[h]; if (w === y && S.includes(o)) { gx++; N[o] = (N[o] || 0) + 1; } else if (o === y && S.includes(w)) { gy++; Q[w] = (Q[w] || 0) + 1; } }
+    for (const k of S) if (N[k]) L.push(`${cname(k)} takes ${hexesTxt(N[k])} of ${cname(y)}`);
+    for (const k of S) if (Q[k]) L.push(`${cname(y)} keeps ${hexesTxt(Q[k])} of ${cname(k)}`);
     if (!gx && !gy) L.push('Borders go back to how they were');
     if (deal.rel) L.push(`${deal.rel.name} is set free (${hexesTxt(deal.rel.hexes.length)})`);
     if (deal.gov) L.push(deal.gov === 'puppet' ? `A government friendly to ${cname(x)} takes over in ${cname(y)} for ten years` : `${cname(y)} adopts a regime like ${cname(x)}'s`);
     if (deal.rep) L.push(`${cname(y)} pays ${cname(x)} ${money(deal.amt)} a year for ten years`);
     if (deal.dmz) L.push(`${cname(y)} keeps its brigades out of a strip along the border for ten years`);
-    if (deal.allies.length) L.push(`${deal.allies.map(cname).join(', ')} make${deal.allies.length > 1 ? '' : 's'} peace too, keeping what ${deal.allies.length > 1 ? 'they hold' : 'it holds'}`);
-    const band = this.going(deal).filter(k => !deal.allies.includes(k)); if (band.length) L.push(`${band.map(cname).join(', ')} make${band.length > 1 ? '' : 's'} peace too: ${band.length > 1 ? 'they' : 'it'} only helped ${cname(Will.leader(band[0], x))}`);
+    if (deal.arm) L.push(`${cname(y)} may have at most ${deal.arm} brigades for ${TERMV.years} years (now ${Causes.brigades(y)})`);
+    if (deal.out) L.push(`${cname(y)} leaves its alliances with ${others(Bind.friends(y))}, and makes no new ones for ${TERMV.years} years`);
+    if (deal.gas) L.push(`${cname(y)} sends ${cname(x)} ${deal.gas} energy a year for ${TERMV.years} years, for nothing`);
+    if (deal.votes.length) L.push(`${listTxt(deal.votes.map(d => M.districts[d].n), 3)} vote${deal.votes.length > 1 ? '' : 's'} in half a year: ${cname(y)} or ${cname(x)}`);
+    if (deal.pay) L.push(`${cname(y)} pays ${money(deal.pay)} for its prisoners`); { const p = S.reduce((s, k) => s + Pow.of(k, y) + Pow.of(y, k), 0); if (p >= 100) L.push(`${menTxt(p)} prisoners go home`); }
+    if (deal.allies.length) L.push(`${deal.allies.map(cname).join(', ')} make${deal.allies.length > 1 ? '' : 's'} peace too`);
+    const band = this.going(deal); if (band.length) L.push(`${band.map(cname).join(', ')} make${band.length > 1 ? '' : 's'} peace too: ${band.length > 1 ? 'they' : 'it'} only helped ${cname(Will.leader(band[0], x))}`);
     for (const a of this.aims(deal)) L.push(a.t); L.push('A five-year truce follows'); if (deal.no) L.push(...deal.no);
     return L;
   },
@@ -486,12 +495,13 @@ const Will = {
   worn(w, c) { return Math.min(Math.max(this.held(w.a, w.b), this.held(w.b, w.a)) < WILL.still ? WILL.idle : WILL.worn, this.role(w, c).v - 10); },
   // would c sign this map (hex: new owner)? extra: what else it has to give, in points. { ok, s: points above or below yes }
   judge(w, c, land, extra = 0) {
-    const o = this.foe(w, c), Vc = this.value(c), Vo = this.value(o), r = this.role(w, c), will = this.inWar(w, c); let got = 0, gave = 0, has = 0, asks = false;
+    const o = this.foe(w, c), Vc = this.value(c), r = this.role(w, c), will = this.inWar(w, c); let got = 0, gave = 0, has = 0, third = 0, asks = false;
+    // several countries can sit on the other side of the table: land is weighed against the country it belongs to. third: how the front with those others stands
     for (const [h, k] of land) {
       const was = G.owner[h], v = M.value[h], now = G.ctrl[h];
-      if (was === o) { if (now === c) has += v; if (k === c) got += v; } else if (was === c && k === o) { gave += v * (now === o ? WILL.held : WILL.more); if (now !== o) asks = true; }
+      if (was !== c) { const s = 100 * v / this.value(was); if (now === c) { has += s; if (was !== o) third += s; } if (k === c) got += s; } else { if (k !== c) { gave += v * (now !== c ? WILL.held : WILL.more); if (now === c) asks = true; } if (now !== c && now !== o) third -= 100 * v / Vc; }
     }
-    got *= 100 / Vo; has *= 100 / Vo; gave *= 100 / Vc;
+    gave *= 100 / Vc;
     const ws = wsFor(w, c) || 0, whole = gave < 0.5, or = this.role(w, o).k;
     // offered at least all it holds of the other: enough for a country that has its war aim, and for anybody when the other has collapsed
     if (!extra && has > 0 && got >= has * 0.999 && (whole ? this.aimHeld(w, c) || this.broken(o) : !asks && this.broken(o))) return { ok: true, s: 50 };
@@ -499,7 +509,7 @@ const Will = {
     if (ws >= 15 && has >= 3 && got < has * (WILL.part + WILL.partWill * will)) return { ok: false, s: -99 };
     if (!extra && whole && (r.k === 'home' || ((or === 'near' || or === 'far') && has < 0.5))) return { ok: true, s: 50 };   // attacked and left whole, or a helper that goes home and holds nothing
     const aim = r.k !== 'home' && got > 0 && got >= has * 0.6 && this.aimHeld(w, c) ? 40 : 0, ground = 100 * ((w.a === c ? w.occA - w.occB : w.occB - w.occA) || 0);
-    let s = got - gave - ground - (aim ? 0 : 0.5 * (ws - ground)) + WILL.slope * (this.worn(w, c) - will) + aim + (capFallen(c) ? 40 : 0);
+    let s = got - gave - ground - (aim ? 0 : 0.5 * (ws - ground)) + WILL.slope * (this.worn(w, c) - will) + aim + (capFallen(c) ? 40 : 0) - third + Cease.talks(w.a, w.b) + (w.bonus || 0);
     if (whole && r.k === 'home') s = Math.max(0, s); s -= extra; return { ok: s >= 0, s };
   },
   // the deals between two sides in the order in which they are tried: W is ahead
@@ -520,8 +530,12 @@ const Will = {
       const W = this.wars(c), foes = W.map(w => this.foe(w, c)), us = findWar(P, c), first = !us || !us.capOffered; if (us) us.capOffered = true;
       if (first) { News.tell('end', [c, ...foes], `${cname(c)} gives up after ${(G.day - Math.min(...W.map(w => w.start))).toLocaleString('en')} days of war. ${this.why(c)}`, homeCap(c), { k: foes.includes(P) ? 'good' : 'info', quiet: foes.includes(P) }); }
       for (const w of W) w.told = 1;   // no second reason in the Journal
-      for (const f of foes) if (f !== P) makePeace(f, c, G.pol[f] && G.pol[f].gov !== 'dem' && foes.length === 1 && rnd() < 0.35 ? 'puppet' : rnd() < 0.5 ? 'districts' : 'keep');
-      if (us && first) { if (this.held(P, c) > 0) peaceTermsDialog(c, true); else this.noShare(c); }
+      // everybody who fought it together sits down together, and the one that did the most writes the terms
+      for (const f of foes) {
+        if (f === P || !findWar(f, c)) continue; const S = Table.side(f, c), x = Table.leader(c, S), at = S.includes(P); if (at && first && x === P) continue;
+        const l = x === P ? S.find(k => k !== P) : x, d = Table.dictate(l, c, at && !first ? [P] : undefined); if (at && first) Table.card(d); else Peace.apply(d);
+      }
+      if (us && first && findWar(P, c)) { const S = Table.side(P, c); if (S.length > 1 && Table.leader(c, S) !== P) continue; if (this.held(P, c) > 0) peaceTermsDialog(c, true); else this.noShare(c); }
     }
   },
   // somebody else beat them: we hold none of their land and get none
@@ -550,8 +564,8 @@ const Will = {
     if (G.day % 10) return; this.collapse(); const P = G.player, home = [];
     for (const w of [...G.wars]) {
       if (!this.counts(w) || w.ws === undefined || !G.wars.includes(w) || !G.ec[w.a] || !G.ec[w.b]) continue;
-      if (w.a === P || w.b === P) { this.offer(w, this.foe(w, P), home); continue; }
-      const W = w.ws >= 0 ? w.a : w.b, L = this.foe(w, W);
+      if (w.a === P || w.b === P) { const c = this.foe(w, P), off = w.off; this.offer(w, c, home); if (w.off === off && this.leader(c, P) === c && this.leader(P, c) === P && findWar(P, c)) Cease.think(w); continue; }
+      const W = w.ws >= 0 ? w.a : w.b, L = this.foe(w, W); if (this.leader(w.a, w.b) === w.a && this.leader(w.b, w.a) === w.b) { if (!Table.meet(w)) Cease.think(w); continue; }
       for (const spec of this.specs(w, W, L)) { const land = Peace.build(W, L, spec).land; if (this.judge(w, L, land).ok && this.judge(w, W, land).ok) { this.sign(w, W, L, land); break; } }
     }
     // helpers of one country that want to go home on the same day are one card
@@ -663,7 +677,7 @@ saveStep('will', () => {
     const w = findWar(a, b), real = w && Will.counts(w), why = real && !w.told && G.dip ? Will.farewell(w) : '';
     // our war with one of them goes on: the land we hold there is not theirs to give away
     const P = G.player, ours = real && !Peace.busy && (a === P || b === P) && G.dip, was = ours ? Res.snap({ c: a === P ? b : a }) : null, whyUs = ours ? Will.farewell(w) : '';
-    const mine = new Map(); if (w && a !== P && b !== P) for (const h of ctrlHexes(P)) { const o = G.owner[h]; if (G.ctrl[h] === P && (o === a || o === b) && atWar(P, o)) mine.set(o, (mine.get(o) || 0) + 1); }
+    const mine = new Map(); if (w && a !== P && b !== P && !Peace.joint) for (const h of ctrlHexes(P)) { const o = G.owner[h]; if (G.ctrl[h] === P && (o === a || o === b) && atWar(P, o)) mine.set(o, (mine.get(o) || 0) + 1); }
     if (real && G.dip && (a === P || b === P)) Will.closing(w);
     mp(a, b, kind);
     if (!w || findWar(a, b) || !G.dip) return;

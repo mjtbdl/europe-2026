@@ -86,6 +86,26 @@
     "regime": ["Impose a new regime", "Borders go back to before the war, and they must adopt a regime like ours."],
     "white": ["White peace", "Everyone goes back to the borders before the war."]
   },
+  "talks": {
+    "share": { "land": 0.45, "hits": 0.35, "own": 0.2 },
+    "partner": { "start": -25, "claim": 30, "ambition": 20, "kin": 20, "near": 8, "promise": 40, "people": -8 },
+    "reward": { "money": 0.02, "favours": 40, "base": 10, "claim": 1.5 },
+    "opinion": { "due": 60, "reward": 12, "promise": 35, "claim": 15, "safe": 6, "walk": -25, "relations": 0.5 },
+    "divide": { "holds": 40, "kin": 0.4, "claim": 25, "promise": 80, "far": 80, "due": 90 },
+    "terms": { "army": 0.6, "years": 10, "wish": 9, "most": 3, "armyAsk": 14, "outAsk": 8, "gas": 0.3, "gasAsk": 4, "vote": 1.1, "voteDays": 180, "keep": 32 },
+    "votes": { "kin": 0.88, "others": 0.12, "unrest": 0.12, "liked": 0.08, "ruled": 5 },
+    "prisoners": { "pocket": 0.7, "trapped": 0.7, "overrun": 0.25, "caught": 0.3, "shattered": 0.1, "back": 0.85, "price": 0.00002, "least": 300, "worth": 60 },
+    "cease": { "days": 5, "will": 0.8, "winning": 0.6, "losing": 0.5, "rest": 60, "aim": 15, "land": 25, "trust": 0.8, "broke": 30, "start": 10, "word": 35, "stronger": 25, "tired": 0.6, "talk": 0.6, "calm": 0.15, "peace": 5, "most": 30, "relations": -6 },
+    "broker": { "days": 20, "start": 30, "rank": 10, "likes": 0.3, "trust": 0.4, "again": 12, "bonus": 12, "friend": 12, "favour": 8, "legit": 3, "tension": -4, "respect": 6, "fade": 0.95 }
+  },
+  "after": {
+    "revenge": { "land": 160, "capital": 10, "gov": 20, "pay": 12, "army": 12, "out": 8, "zone": 6, "people": 0.3, "fade": 0.99, "wish": 0.3, "mild": -8 },
+    "rebuild": { "points": 3, "cost": 0.9, "least": 0.004 },
+    "flight": { "taken": 0.08, "abroad": 0.35, "home": 0.1, "cost": 0.0012, "stay": 0.02 },
+    "occupation": { "slower": 0.8, "people": 85, "will": 0.15, "garrison": 55, "need": 3, "mild": -18, "harsh": -14, "anger": 0.6, "damage": 6, "men": 0.012, "rising": 65, "pay": 0.0004 },
+    "neighbours": { "act": 12, "fear": 26, "grudge": 0.3, "aggressor": 0.25, "far": 12, "chance": 22, "relief": 0.25, "arm": 240, "quiet": 10 },
+    "voters": { "land": 260, "lost": 200, "kin": 10, "aim": 14, "missed": 14, "stood": 16, "men": 3500, "cost": 0.8, "pay": 6, "prisoners": 4, "capital": 6, "out": 8, "votes": 0.09, "legit": 0.16, "nation": 0.25, "most": 60 }
+  },
   "economy": {
     "plans": {
       "industry": { "n": "Industrialisation", "d": "Growth +0.6 points, industry programmes 20% cheaper", "down": "farmers −8, food −5%", "g": [0, 10, 0, -8, 0, 0, 0, 0] },
@@ -384,7 +404,7 @@
       "homeTrouble": 0.5
     },
     "helpers": { "ally": 75, "guarantee": 55, "client": 45, "friend": 12, "friendFrom": 60, "far": 25, "farFriend": 50, "near": 10, "tired": 0.5, "busy": 40, "fear": 14, "truce": 45 },
-    "trust": { "usual": 70, "monthly": 0.5, "alliance": 25, "guarantee": 20, "pact": 20, "truce": 25, "deal": 20, "promise": 25, "surprise": 10, "forgery": 15, "promises": 0.15 },
+    "trust": { "usual": 70, "monthly": 0.5, "alliance": 25, "guarantee": 20, "pact": 20, "truce": 25, "deal": 20, "promise": 25, "cease": 20, "terms": 20, "surprise": 10, "forgery": 15, "promises": 0.15 },
     "deal": {
       "days": 10, "gets": 10, "pays": 12, "later": 0.93, "mostOnce": 0.1, "mostYearly": 0.03, "relations": 0.15, "trouble": 4, "trust": 0.4,
       "landLost": 6, "landWon": 4, "landHome": 20, "landPeople": 22, "landAgain": 15, "landUnrest": 0.4, "landPast": 12, "landFar": 15,
@@ -421,6 +441,7 @@
       "seize": { "n": "A ship is seized", "t": "The navy of {a} seizes a ship of {b}", "size": 2, "where": "sea", "cost": 0.0002, "open": true },
       "sabotage": { "n": "Sabotage", "t": "Agents of {a} blow up an arms store in {b}", "size": 3, "where": "any", "gear": 0.04, "not": "dem" },
       "word": { "n": "A broken deal", "t": "{a} breaks its deal with {b}", "size": 2, "where": "none" },
+      "terms": { "n": "Broken peace terms", "t": "{a} breaks the peace terms that it signed with {b}", "size": 8, "where": "none" },
       "spy": { "n": "Spies caught", "t": "{b} catches agents of {a} at work", "size": 1, "where": "none" }
     },
     "claimSteps": [

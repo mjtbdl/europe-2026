@@ -354,7 +354,7 @@ function attackStep(c, units, front, o) {
   for (const [h, us] of mineAt) {
     for (let k = 0; k < 6; k++) {
       const j = M.nb[h * 6 + k]; if (j < 0) continue;
-      let k2 = G.ctrl[j]; if (!atWar(c, k2)) { const x = typeof Pass !== 'undefined' && Pass.guests.has(j) ? uAt(j).find(u => atWar(u.c, c)) : null; if (!x) continue; k2 = x.c; }
+      let k2 = G.ctrl[j]; if (!fights(c, k2)) { const x = typeof Pass !== 'undefined' && Pass.guests.has(j) ? uAt(j).find(u => fights(u.c, c)) : null; if (!x) continue; k2 = x.c; }
       if (o.only !== undefined && k2 !== o.only) continue;
       if (o.target !== undefined && hexDist(j, o.target) > hexDist(h, o.target) + (o.side || 0.6)) continue;
       if (!feeds(j)) continue;

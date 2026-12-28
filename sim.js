@@ -119,7 +119,8 @@ function* dayParts() {
     if (u.sail.d <= 0) {
       const t = Sea.shore(u.c, u.sail.to); u.sail = null;
       const occ = uAt(t).filter(x => x.c !== u.c);
-      if (occ.length && atWar(u.c, occ[0].c)) {
+      if (G.ctrl[t] !== u.c && typeof Cease !== 'undefined' && Cease.on(u.c, G.ctrl[t])) moveUnit(u, wayHome(u.c, t));   // a ceasefire came while it was at sea
+      else if (occ.length && fights(u.c, occ[0].c)) {
         // beachhead: the brigade fights for the hex straight from the sea
         moveUnit(u, t); u.land = 3; u.ord = { k: 'attack', h: t }; u.landing = true;
       } else {
@@ -148,7 +149,7 @@ function* dayParts() {
     for (let step = 0; step < 3 && u.path && u.path.length; step++) {
       const next = u.path[0], T = typeOf(u), cost = TERRAIN[M.terrain[next]].cost;
       if (!canEnter(u.c, next)) { u.path = null; u.ord = null; break; }
-      if (uAt(next).some(x => x.c !== u.c && atWar(u.c, x.c))) { // contact: turn into an attack on that hex
+      if (uAt(next).some(x => x.c !== u.c && fights(u.c, x.c))) { // contact: turn into an attack on that hex
         u.ord = { k: 'attack', h: next, then: u.path.slice(1) }; u.path = null; break;
       }
       if (room(u.c, next) <= 0) break;
@@ -184,7 +185,7 @@ function* dayParts() {
     const mine = here.some(u => u.c === o.c);
     const theirs = here.some(u => u.c === G.ctrl[h]);
     if (!mine && !theirs) { const f = here.find(u => atWar(u.c, G.ctrl[h])); if (f) { o.c = f.c; continue; } }   // a friend left standing there carries on
-    if (!mine || theirs || !atWar(o.c, G.ctrl[h])) { if (!mine) delete G.occ[k]; continue; }
+    if (!mine || theirs || !fights(o.c, G.ctrl[h])) { if (!mine) delete G.occ[k]; continue; }
     // zone of control: the holder's fighting-fit brigades next to the hex slow the takeover, and stop it when they are more than
     // our brigades in the hex and next to it
     const fit = u => u.org > typeOf(u).org * 0.25 && !(u.ret != null && G.day - u.ret <= 4 * STEP);
@@ -284,7 +285,7 @@ function* dayParts() {
 
 function isEngagedDefender(u) { const b = battles.get(u.h); return !!(b && b.def.includes(u.id)); }
 // enemy brigades next to this one that are fit to pursue it
-function closeFoes(u) { const out = []; for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j >= 0) for (const x of uAt(j)) if (atWar(u.c, x.c) && !x.sail && x.org > typeOf(x).org * 0.25) out.push(x); } return out; }
+function closeFoes(u) { const out = []; for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j >= 0) for (const x of uAt(j)) if (fights(u.c, x.c) && !x.sail && x.org > typeOf(x).org * 0.25) out.push(x); } return out; }
 // what walking away from the enemy costs, in shares of the men and of full organisation. held: out of a battle
 function rearguard(u, foe, held) { const fast = foe.some(x => x.t === 'armour' || x.t === 'mech'), k = held ? 2 : 1; return { men: (fast ? 0.025 : 0.012) * k, org: 0.08 * k }; }
 function payRearguard(u, foe, held) {
@@ -375,7 +376,7 @@ function sweepPockets() {
       const j = M.nb[i * 6 + d]; if (j < 0) continue;
       const c = G.ctrl[j];
       if (c === k) { ok = false; break; }
-      if (!atWar(c, k)) { ok = false; break; }
+      if (!fights(c, k)) { ok = false; break; }
       if (holder < 0) holder = c; else if (holder !== c) { ok = false; break; }
       any = true;
     }
@@ -393,7 +394,7 @@ function resolveBattles() {
       let adj = false; for (let k = 0; k < 6; k++) if (M.nb[u.h * 6 + k] === t) adj = true;
       if (!adj) { u.ord = null; continue; }
     }
-    if (!atWar(u.c, G.ctrl[t]) && !uAt(t).some(x => atWar(u.c, x.c))) { u.ord = null; continue; }
+    if (!fights(u.c, G.ctrl[t]) && !uAt(t).some(x => fights(u.c, x.c))) { u.ord = null; continue; }
     let b = now.get(t); if (!b) now.set(t, b = { att: [], c: u.c });
     if (b.c !== u.c && atWar(b.c, u.c)) continue;   // allies attack side by side; enemies of each other do not
     b.att.push(u);
@@ -404,8 +405,8 @@ function resolveBattles() {
     if (!att.length) { for (const u of b.att) u.ord = null; continue; }
     // several countries on one target: the strongest leads the attack and takes the hex
     if (att.some(u => u.c !== b.c)) { const p = {}; for (const u of att) p[u.c] = (p[u.c] || 0) + attackPower(u, t); b.c = +Object.keys(p).sort((x, y) => p[y] - p[x])[0]; }
-    let defs = uAt(t).filter(x => atWar(x.c, b.c) && !x.sail);
-    if (defs.length) att = att.filter(u => u.c === b.c || atWar(u.c, defs[0].c));
+    let defs = uAt(t).filter(x => fights(x.c, b.c) && !x.sail);
+    if (defs.length) att = att.filter(u => u.c === b.c || fights(u.c, defs[0].c));
     if (!defs.length) {
       // empty or abandoned hex: walk in
       for (const u of att) {
@@ -506,7 +507,7 @@ function unitState(u) {
 }
 // enemy brigades right next to a hex
 function nearFoe(c, h) {
-  for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j < 0) continue; for (const x of uAt(j)) if (x.c !== c && atWar(c, x.c)) return true; }
+  for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j < 0) continue; for (const x of uAt(j)) if (x.c !== c && fights(c, x.c)) return true; }
   return false;
 }
 // a brigade wiped out: overrun, caught, surrendered or fallen apart
@@ -514,7 +515,7 @@ const LOSTHOW = { overrun: 'overrun while regrouping', caught: 'caught by pursui
 function brigadeLost(u, from, att, how) {
   const men = u.men; u._dead = true; unindexUnit(u); G.cs[u.c].cas += men;
   const foe = att[0] ? att[0].c : -1;
-  countLost(u.c, foe);
+  countLost(u.c, foe); if (typeof Pow !== 'undefined') Pow.caught(u, foe, how, men);
   const T = TYPES[u.t].n.toLowerCase(), txt = LOSTHOW[how];
   if (u.c === G.player || foe === G.player || (Pol.allied(G.player, u.c) && enemiesOf(u.c).some(e => atWar(G.player, e)))) logMsg(`${cname(u.c)} ${T} brigade ${txt} ${atPlace(from)}`, u.c === G.player ? 'bad' : (foe === G.player ? 'good' : 'info'), from);
   if (u.c === G.player) Gone.add('lost', `${/^[aeiou]/.test(T) ? 'An' : 'A'} ${T} brigade was ${txt}`, from, how === 'pocket' || how === 'trapped');

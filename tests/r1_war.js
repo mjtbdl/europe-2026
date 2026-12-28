@@ -21,8 +21,9 @@ part('BUG-15', () => {
     const h = ownHexes(t).find(x => M.terrain[x] === 0 && M.pop[x] < 50000 && G.ctrl[x] === t && nbs(x).length === 6 && nbs(x).every(j => G.owner[j] === t && G.ctrl[j] === t)); const n = nbs(h);
     hold(P, [n[3]]); fill(P, h, ours); fill(P, n[3], beside); fill(t, n[0], foes); G.occ = {}; startOcc(h, P); let d = 0; while (G.ctrl[h] !== P && d < 30) { tickDay(); d++; } const st = d >= 30 ? 'stopped' : d; for (const x of [h, n[3]]) flipHex(x, t); return st;
   };
+  const s = Resist.slower(ownHexes(t).find(x => M.terrain[x] === 0 && M.pop[x] < 50000 && nbs(x).length === 6 && nbs(x).every(j => G.owner[j] === t)), P), T1 = Math.round(4 * STEP * s), T2 = T1 * 2;   // since 3.2 a hostile people makes it longer
   const a = days(1, 0), b = days(1, 1), c = days(1, 2), d = days(1, 2, 1);
-  ok(a === 4 * STEP && b === 8 * STEP && c === 'stopped' && d === 8 * STEP, `BUG-15 taking a plains hex: ${4 * STEP} days alone (${a}), ${8 * STEP} with one enemy brigade next to it (${b}), stopped by two (${c}), ${8 * STEP} with two when a second brigade of ours stands beside it (${d})`);
+  ok(a === T1 && b === T2 && c === 'stopped' && d === T2, `BUG-15 taking a plains hex: ${T1} days alone (${a}), ${T2} with one enemy brigade next to it (${b}), stopped by two (${c}), ${T2} with two when a second brigade of ours stands beside it (${d})`);
 });
 part('BUG-25', () => {
   const P = fresh(), t = cidx('BGR'); still(); wipe(t); declareWar(P, t);

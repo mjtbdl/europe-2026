@@ -243,6 +243,8 @@ function atWar(a, b) {
 }
 const hexesTxt = n => `${n} hex${n === 1 ? '' : 'es'}`;
 function enemiesOf(c) { const e = []; for (const w of G.wars) { if (w.a === c) e.push(w.b); else if (w.b === c) e.push(w.a); } return e; }
+// at war, and no ceasefire holds between them (talks.js)
+function fights(a, b) { return atWar(a, b) && !(typeof Cease !== 'undefined' && Cease.on(a, b)); }
 function findWar(a, b) { return G.wars.find(w => (w.a === a && w.b === b) || (w.a === b && w.b === a)); }
 
 /* ---------------------------------------------------------------- movement rules and paths */
@@ -251,7 +253,7 @@ function friendly(c, k) { return typeof Pass !== 'undefined' && Pass.ok(c, k); }
 function canEnter(c, h) {
   if (h < 0 || M.ctype[h] !== 2) return false;
   const k = G.ctrl[h];
-  return k === c || friendly(c, k) || atWar(c, k);
+  return k === c || friendly(c, k) || fights(c, k);
 }
 // a heap of hexes, the one with the smallest number comes first
 class Heap {
@@ -271,7 +273,7 @@ function findPath(c, a, b, maxNodes = 40000, ownOnly = false) {
   // price of a step by who holds the land and the terrain; 0: closed to us
   cost.fill(0); let foe = null;
   for (let k = 0; k < NC(); k++) {
-    const own = k === c, fr = !own && friendly(c, k), en = !own && !fr && atWar(c, k); if (!own && !fr && !en) continue;
+    const own = k === c, fr = !own && friendly(c, k), en = !own && !fr && fights(c, k); if (!own && !fr && !en) continue;
     if (ownOnly && (en || (fr && ownOnly === 'home'))) { (foe = foe || []).push(k); continue; }
     for (let t = 0; t < 6; t++) cost[k * 8 + t] = TERRAIN[t].cost + (en ? 1.5 : fr ? 0.2 : 0);
   }
