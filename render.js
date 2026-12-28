@@ -13,6 +13,8 @@ const R = {
 };
 const VS = `#version 300 es
 in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
+// The colours of the Resources mode, for the map and for its key: the strongest resource of a hex, then farmland, then tourism
+const RESCOL = [['Coal', 46, 46, 51], ['Iron', 158, 92, 71], ['Metals', 204, 140, 51], ['Oil', 8, 66, 74], ['Gas', 89, 153, 217], ['Nuclear', 242, 204, 26], ['Rare earths', 153, 89, 191], ['Farmland', 153, 179, 97], ['Tourism', 89, 179, 179], ['None of these', 102, 105, 110]];
 const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform vec2 uView; uniform vec2 uOff; uniform float uScale; uniform float uDpr;
@@ -92,10 +94,7 @@ void main(){
   }
   else if(uMode==6){
     int rs = I(xx.a);
-    col = vec3(.40,.41,.43);
-    if(rs==1) col = vec3(.18,.18,.20); else if(rs==2) col = vec3(.62,.36,.28); else if(rs==3) col = vec3(.80,.55,.20);
-    else if(rs==4) col = vec3(.08,.08,.12); else if(rs==5) col = vec3(.35,.60,.85); else if(rs==6) col = vec3(.95,.80,.10); else if(rs==7) col = vec3(.60,.35,.75);
-    else if(rs==8) col = vec3(.60,.70,.38); else if(rs==9) col = vec3(.35,.70,.70);
+    ${RESCOL.map(([, ...c], i) => `if(rs==${i < 9 ? i + 1 : 0}) col = vec3(${c.map(v => (v / 255).toFixed(3)).join()});`).join(' ')}
   }
   else if(uMode==2){
     float sd = texelFetch(uSup, f, 0).r*255.;
@@ -207,7 +206,7 @@ function coastField() {
   return out;
 }
 function uploadData() {
-  R._ll = null;   // borders may have moved: country labels are placed anew
+  R._ll = R._seen = R._bx = null;   // borders or brigades may have moved: country labels, sight and brigade boxes are worked out anew
   const gl = R.gl, d = R.data;
   for (let i = 0; i < M.N; i++) {
     const o = i * 4;
@@ -331,6 +330,23 @@ function liveLabels() {
   return R._ll.slice();
 }
 
+// The name of a country moves up or down when it would lie on the brigades of its capital. px it moves
+function nameShift(c, x, y, tw, fs) {
+  const d = View.dpr, px = M.HEX * View.s, cap = M.countries[c].cap, m = 3 * d; if (px < 7 * d || !(cap >= 0)) return 0;
+  const [cx, cy] = w2s(hx(cap), hy(cap)); if (Math.abs(x - cx) > tw / 2 + 2 * px + 40 * d || Math.abs(y - cy) > fs / 2 + 2 * px + 40 * d) return 0;
+  let r = [cx, cy, px * 0.5, px * 0.45], l = [];
+  if (px < 44 * d) { l = unitBoxes().map(b => [(b.x - View.x * View.s / d) * d, (b.y - View.y * View.s / d) * d, BOX.w(b.list.length) * d / 2, BOX.H * d / 2, b]); r = l.find(b => b[4].hexes.includes(cap)); if (!r) return 0; }
+  else if (!seenUnits(cap).length) return 0;
+  const on = (b, s) => Math.abs(x - b[0]) < tw / 2 + b[2] + m && Math.abs(y + s - b[1]) < fs / 2 + b[3] + m; if (!on(r, 0)) return 0;
+  const e = fs / 2 + r[3] + m, way = [r[1] - e - y, r[1] + e - y], n = s => l.filter(b => on(b, s)).length;   // above and below the number: where fewer other brigades are, else the shorter way
+  return way.sort((a, b) => n(a) - n(b) || Math.abs(a) - Math.abs(b))[0];
+}
+// a hex of a at its border with b, near the middle of it, a town when there is one. -1: they are no neighbours
+function borderHex(a, b) {
+  const l = facing(a, [b]); if (!l.length) return -1; const x = l.reduce((s, h) => s + hx(h), 0) / l.length, y = l.reduce((s, h) => s + hy(h), 0) / l.length, d = h => Math.hypot(hx(h) - x, hy(h) - y) - (M.placeAt.has(h) ? 3 * M.HEX : 0);
+  return l.reduce((p, q) => (d(q) < d(p) ? q : p));
+}
+
 /* ---------------------------------------------------------------- overlay: units, battles, labels */
 const SYM = { infantry: 'x', mech: 'xo', armour: 'o', artillery: 'dot', sf: 'sf' };
 const HEADF = '"Barlow Condensed","Arial Narrow",system-ui,sans-serif';
@@ -361,11 +377,87 @@ function drawCounter(ctx, x, y, w, h, u, selected) {
   ctx.fillStyle = u.out ? '#ff6b57' : '#6fdc7a'; ctx.fillRect(x - bw / 2, by, bw * Math.max(0, Math.min(1, u.men / fullMen(u))), bh);
   ctx.fillStyle = '#ffd166'; ctx.fillRect(x - bw / 2, by + bh + 1, bw * Math.max(0, Math.min(1, u.org / TYPES[u.t].org)), bh);
 }
+/* ---------------------------------------------------------------- what we can see */
+// Our land and the hexes next to it, cities and big towns, and two hexes around our brigades. With reconnaissance: everything
+function seesHex(h) {
+  const P = G.player; if (G.ec && G.ec[P] && G.ec[P].tech.includes('rec1')) return true;
+  if (R._seenDay !== G.day || R._seenG !== G || !R._seen) { R._seen = new Map(); R._seenDay = G.day; R._seenG = G; R._seenBy = G.units.filter(u => u.c === P && !u.sail).map(u => u.h); }
+  let v = R._seen.get(h); if (v !== undefined) return v;
+  v = M.terrain[h] === 5 || (G.pop ? G.pop[h] : M.pop[h]) > 25000 || G.ctrl[h] === P;
+  for (let k = 0; k < 6 && !v; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && G.ctrl[j] === P) v = true; }
+  for (let i = 0; i < R._seenBy.length && !v; i++) if (hexDist(R._seenBy[i], h) <= 2.2) v = true;
+  R._seen.set(h, v); return v;
+}
+// the hex and everything next to it
+function seesAround(h) { if (!seesHex(h)) return false; for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && !seesHex(j)) return false; } return true; }
+function spiesIn(c) { return !!(G.intel && G.intel[c] > G.day); }
+// the brigades in a hex that we know of
+function seenUnits(h) { const us = uAt(h); return us.some(u => u.c !== G.player) && !seesHex(h) ? us.filter(u => u.c === G.player || spiesIn(u.c)) : us; }
+// Between 7 and 44 px a stack is a box with its number. Boxes of one country that would touch become one box with the sum. It stands where
+// most of them are. Worked out for the whole map, once for each day and zoom, so nothing changes while the map moves.
+const BOX = { H: 14, F: 12.5, w: n => n > 99 ? 26 : n > 9 ? 21 : 19 };
+function unitBoxes() {
+  let sea = 0; for (const u of G.units) if (u.sail) sea++;
+  const key = G.day + '|' + View.s + '|' + G.units.length + '|' + sea; if (R._bx && R._bxKey === key && R._bxG === G) return R._bx;
+  const k = View.s / View.dpr, by = new Map();   // CSS px per km
+  for (const h of unitIndex.keys()) {
+    const us = seenUnits(h); if (!us.length) continue;
+    const cs = [...new Set(us.map(u => u.c))];
+    cs.forEach((c, i) => { const list = us.filter(u => u.c === c); let a = by.get(c); if (!a) by.set(c, a = []); a.push({ c, h, x: hx(h) * k + i * 20, y: hy(h) * k, hexes: [h], list }); });
+  }
+  const out = [];
+  for (let l of by.values()) {
+    l.sort((a, b) => b.list.length - a.list.length || a.h - b.h);
+    for (let more = true; more;) {   // a sum makes a box wider, so look again
+      more = false; const keep = [];
+      for (const b of l) {
+        const o = keep.find(o => Math.abs(o.y - b.y) < BOX.H + 1 && Math.abs(o.x - b.x) < (BOX.w(o.list.length) + BOX.w(b.list.length)) / 2 + 1);
+        if (o) { o.hexes = o.hexes.concat(b.hexes); o.list = o.list.concat(b.list); more = true; } else keep.push(b);
+      }
+      l = keep;
+    }
+    out.push(...l);
+  }
+  R._bxKey = key; R._bxG = G; return R._bx = out;
+}
+const BATTLEFIRST = ['defend', 'attack', 'cutoff', 'retreat', 'pullback', 'advance'];
+function drawBox(ctx, b) {
+  const dpr = View.dpr, n = b.list.length, w = BOX.w(n) * dpr, h = BOX.H * dpr, x = (b.x - View.x * View.s / dpr) * dpr, y = (b.y - View.y * View.s / dpr) * dpr, sel = R.sel.size && b.list.some(u => R.sel.has(u.id));
+  if (x < -w || y < -h || x > View.w + w || y > View.h + h) return;
+  ctx.fillStyle = 'rgba(0,0,0,.5)'; rrect(ctx, x - w / 2 + dpr, y - h / 2 + 1.5 * dpr, w, h, 3 * dpr); ctx.fill();
+  ctx.fillStyle = rgbOf(b.c, 0.5); rrect(ctx, x - w / 2, y - h / 2, w, h, 3 * dpr); ctx.fill();
+  ctx.strokeStyle = sel ? '#ffd166' : 'rgba(255,255,255,.8)'; ctx.lineWidth = (sel ? 2.2 : 1) * dpr; ctx.stroke();
+  const sts = new Set(b.list.map(unitState)), top = BATTLEFIRST.find(o => sts.has(o));
+  if (top) { ctx.fillStyle = USTATE[top][1]; ctx.beginPath(); ctx.arc(x - w / 2 + dpr, y - h / 2 + dpr, 3.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(6,8,12,.95)'; ctx.lineWidth = dpr; ctx.stroke(); }
+  if (b.c === G.player && b.hexes.length === 1) { const mv = b.list.find(u => unitRoute(u)); if (mv) dirMark(ctx, x, y, w / 2, h / 2, mv); }
+  ctx.fillStyle = '#fff'; ctx.font = `700 ${BOX.F * dpr}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(n), x, y + 0.7 * dpr);
+  R.boxHits.push({ b, x0: x - w / 2, y0: y - h / 2, x1: x + w / 2, y1: y + h / 2 });
+}
+// the mark of a battle. Next to number boxes it stands at the upper right corner, so that both can be read
+function drawBattles(ctx, hexPx, boxed) {
+  const dpr = View.dpr;
+  for (const [t, b] of battles) {
+    let [x, y] = w2s(hx(t), hy(t)); if (x < -40 || y < -40 || x > View.w + 40 || y > View.h + 40) continue;
+    const r = boxed ? 6 * dpr : Math.max(6 * dpr, Math.min(14 * dpr, hexPx * 0.28)); if (boxed) x += 13 * dpr;
+    const yy = y - (boxed ? 11 * dpr : hexPx > 26 * dpr ? hexPx * 0.36 : 0);
+    ctx.fillStyle = 'rgba(14,10,10,.92)'; ctx.strokeStyle = '#ff5a45'; ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath(); ctx.arc(x, yy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); R.marks.push([x - r, yy - r, 2 * r, 2 * r]);
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * dpr; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.moveTo(x - r * 0.5, yy - r * 0.5); ctx.lineTo(x + r * 0.5, yy + r * 0.5); ctx.moveTo(x + r * 0.5, yy - r * 0.5); ctx.lineTo(x - r * 0.5, yy + r * 0.5); ctx.stroke(); ctx.lineCap = 'butt';
+    // progress: share of defenders' organisation left
+    if (!seesHex(t)) continue;
+    const ids = new Set(b.def), defs = uAt(t).filter(u => ids.has(u.id));
+    let left = 0, max = 0; for (const u of defs) { left += Math.max(0, u.org); max += TYPES[u.t].org; }
+    const p = max ? 1 - left / max : 1;
+    ctx.strokeStyle = b.ac === G.player ? '#6fdc7a' : (b.dc === G.player ? '#ff5a45' : '#aab2bb');
+    ctx.lineWidth = 2.5 * dpr; ctx.beginPath(); ctx.arc(x, yy, r + 3 * dpr, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
+  }
+}
 function drawOverlay() {
   const ctx = R.ctx, dpr = View.dpr;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, View.w, View.h);
-  R.labelHits = [];
+  R.labelHits = []; R.boxHits = []; R.marks = [];
   const hexPx = M.HEX * View.s;
   const vis = (x, y, m) => x > -m && y > -m && x < View.w + m && y < View.h + m;
   // offensive arrows of player's armies
@@ -380,65 +472,27 @@ function drawOverlay() {
   if (G.armies) for (const a of G.armies) if (a.fl && a.mode === 'front' && a.zone) { ctx.save(); ctx.strokeStyle = 'rgba(216,177,90,.55)'; ctx.setLineDash([6 * View.dpr, 5 * View.dpr]); ctx.lineWidth = 2.5 * View.dpr; ctx.beginPath(); a.fl.forEach(([x, y], i) => { const [sx, sy] = w2s(x, y); i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy); }); ctx.stroke(); ctx.restore(); }
   drawRoutes(ctx);
   if (R.arrow) drawArrow(ctx, w2s(R.arrow.x0, R.arrow.y0), w2s(R.arrow.x1, R.arrow.y1), 'rgba(200,40,30,.9)');
-  // battles
-  for (const [t, b] of battles) {
-    const [x, y] = w2s(hx(t), hy(t)); if (!vis(x, y, 40)) continue;
-    const r = Math.max(6 * dpr, Math.min(14 * dpr, hexPx * 0.28));
-    const yy = y - (hexPx > 26 * dpr ? hexPx * 0.36 : 0);
-    ctx.fillStyle = 'rgba(14,10,10,.92)'; ctx.strokeStyle = '#ff5a45'; ctx.lineWidth = 1.5 * dpr;
-    ctx.beginPath(); ctx.arc(x, yy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * dpr; ctx.lineCap = 'round'; ctx.beginPath();
-    ctx.moveTo(x - r * 0.5, yy - r * 0.5); ctx.lineTo(x + r * 0.5, yy + r * 0.5); ctx.moveTo(x + r * 0.5, yy - r * 0.5); ctx.lineTo(x - r * 0.5, yy + r * 0.5); ctx.stroke(); ctx.lineCap = 'butt';
-    // progress: share of defenders' organisation left
-    const ids = new Set(b.def), defs = uAt(t).filter(u => ids.has(u.id));
-    let left = 0, max = 0; for (const u of defs) { left += Math.max(0, u.org); max += TYPES[u.t].org; }
-    const p = max ? 1 - left / max : 1;
-    ctx.strokeStyle = b.ac === G.player ? '#6fdc7a' : (b.dc === G.player ? '#ff5a45' : '#aab2bb');
-    ctx.lineWidth = 2.5 * dpr; ctx.beginPath(); ctx.arc(x, yy, r + 3 * dpr, -Math.PI / 2, -Math.PI / 2 + p * Math.PI * 2); ctx.stroke();
-  }
+  const boxed = hexPx >= 7 * dpr && hexPx < 44 * dpr; if (!boxed) drawBattles(ctx, hexPx, false);
   // units
   const shown = new Set();
   if (hexPx >= 7 * dpr) {
     rebuildIndex();
-    const P = G.player, mine = G.units.filter(u => u.c === P && !u.sail);
-    const seeAll = G.ec && G.ec[P] && G.ec[P].tech.includes('rec1');
-    if (R._seenDay !== G.day || R._seenG !== G || !R._seen) { R._seen = new Map(); R._seenDay = G.day; R._seenG = G; }
-    const seen = h => { let v = R._seen.get(h); if (v === undefined) R._seen.set(h, v = seenNow(h)); return v; };
-    const seenNow = h => {
-      if (seeAll || M.terrain[h] === 5 || (G.pop ? G.pop[h] : M.pop[h]) > 25000 || G.ctrl[h] === P) return true;
-      for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && G.ctrl[j] === P) return true; }
-      for (const u of mine) if (hexDist(u.h, h) <= 2.2) return true;
-      return false;
-    };
-    for (const [h, us0] of unitIndex) {   // hexes with a counter: city names keep clear of them
+    rebuildIndex();
+    if (boxed) { for (const b of unitBoxes()) drawBox(ctx, b); drawBattles(ctx, hexPx, true); }
+    else for (const h of unitIndex.keys()) {   // hexes with a counter: city names keep clear of them
       const [x0, y0] = w2s(hx(h), hy(h)); if (!vis(x0, y0, hexPx)) continue;
-      let us = us0;
-      if (us.some(u => u.c !== P) && !seen(h)) { us = us.filter(u => u.c === P || (G.intel && G.intel[u.c] > G.day)); if (!us.length) continue; }
+      const us = seenUnits(h); if (!us.length) continue;
       const by = new Map(); for (const u of us) { let a = by.get(u.c); if (!a) by.set(u.c, a = []); a.push(u); }
       let gi = 0; shown.add(h);
-      for (const [c, list] of by) {
-        const sel = list.some(u => R.sel.has(u.id));
-        if (hexPx >= 44 * dpr) {
-          const w = Math.min(hexPx * 0.3, 30 * dpr), hh = w * 0.66;
-          const n = list.length;
-          list.forEach((u, k) => {
-            // moving units drift toward the next hex
-            let x = x0, y = y0;
-            if (u.path && u.path.length && u.prog > 0) { const [nx, ny] = w2s(hx(u.path[0]), hy(u.path[0])); x += (nx - x0) * u.prog * 0.6; y += (ny - y0) * u.prog * 0.6; }
-            const per = 3, ox = (k % per - (Math.min(n, per) - 1) / 2) * (w * 1.06), oy = (Math.floor(k / per) - (Math.ceil(n / per) - 1) / 2) * (hh * 1.1) + gi * hh * 1.2;
-            drawCounter(ctx, x + ox, y + oy, w, hh, u, R.sel.has(u.id));
-          });
-        } else {
-          // stack marker: coloured pill with count
-          const rr = Math.max(5 * dpr, Math.min(11 * dpr, hexPx * 0.36));
-          const x = x0 + gi * rr * 1.25, y = y0;
-          ctx.fillStyle = 'rgba(0,0,0,.45)'; rrect(ctx, x - rr + dpr, y - rr * 0.7 + 1.4 * dpr, rr * 2, rr * 1.4, rr * 0.3); ctx.fill();
-          ctx.fillStyle = rgbOf(c, 0.9); rrect(ctx, x - rr, y - rr * 0.7, rr * 2, rr * 1.4, rr * 0.3); ctx.fill();
-          ctx.strokeStyle = sel ? '#ffd166' : 'rgba(6,8,12,.95)'; ctx.lineWidth = (sel ? 2.2 : 1) * dpr; ctx.stroke();
-          { const order = ['defend', 'attack', 'cutoff', 'retreat', 'pullback', 'advance']; const sts = list.map(unitState); const top = order.find(o => sts.includes(o)); if (top) { ctx.fillStyle = USTATE[top][1]; ctx.beginPath(); ctx.arc(x - rr * 0.95, y - rr * 0.65, Math.max(2.2 * dpr, rr * 0.38), 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = 'rgba(6,8,12,.95)'; ctx.lineWidth = dpr; ctx.stroke(); } }
-          if (c === P) { const mv = list.find(u => unitRoute(u)); if (mv) dirMark(ctx, x, y, rr, rr * 0.7, mv); }
-          if (rr > 6 * dpr) { ctx.fillStyle = '#fff'; ctx.font = `700 ${Math.round(rr * 1.15)}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(list.length), x, y + 0.5); }
-        }
+      for (const list of by.values()) {
+        const w = Math.min(hexPx * 0.3, 30 * dpr), hh = w * 0.66, n = list.length;
+        list.forEach((u, k) => {
+          // moving units drift toward the next hex
+          let x = x0, y = y0;
+          if (u.path && u.path.length && u.prog > 0) { const [nx, ny] = w2s(hx(u.path[0]), hy(u.path[0])); x += (nx - x0) * u.prog * 0.6; y += (ny - y0) * u.prog * 0.6; }
+          const per = 3, ox = (k % per - (Math.min(n, per) - 1) / 2) * (w * 1.06), oy = (Math.floor(k / per) - (Math.ceil(n / per) - 1) / 2) * (hh * 1.1) + gi * hh * 1.2;
+          drawCounter(ctx, x + ox, y + oy, w, hh, u, R.sel.has(u.id));
+        });
         gi++;
       }
     }
@@ -454,32 +508,60 @@ function drawOverlay() {
     let fs = Math.min(30 * dpr, sizeKm * View.s * 0.55);
     if (fs < 8 * dpr) { if (l.n < 40 || fs < 6.5 * dpr) continue; fs = 8 * dpr; }
     if (hexPx > 40 * dpr) fs = Math.min(fs, 15 * dpr);
-    const [x, y] = w2s(l.x, l.y); if (!vis(x, y, 200)) continue;
+    let [x, y] = w2s(l.x, l.y); if (!vis(x, y, 200)) continue;
     ctx.font = `700 ${Math.round(fs)}px ${HEADF}`;
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(fs * 0.12)}px`;
     ctx.lineWidth = Math.max(2.5 * dpr, fs * 0.16); ctx.strokeStyle = 'rgba(4,8,12,.55)'; ctx.fillStyle = l.ci === G.player ? 'rgba(255,224,150,.96)' : 'rgba(255,255,255,.9)';
     const t = M.countries[l.ci].n.toUpperCase();
     const tw = ctx.measureText(t).width;
-    if (!free(x - tw / 2, y - fs / 2, tw, fs)) continue;
+    y += nameShift(l.ci, x, y, tw, fs); if (!free(x - tw / 2, y - fs / 2, tw, fs)) continue;
     ctx.strokeText(t, x, y); ctx.fillText(t, x, y);
     const pad = 8 * dpr; R.labelHits.push([l.ci, x - tw / 2 - pad, y - fs / 2 - pad, x + tw / 2 + pad, y + fs / 2 + pad]);
   }
   if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+  boxes.push(...R.marks); for (const b of R.boxHits) boxes.push([b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0]);   // signs and place names keep clear of battles and boxes
+  drawWarnings(ctx, boxes); Signs.draw(ctx, hexPx, boxes, shown); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
   if (hexPx >= 11 * dpr) {
     const minPop = hexPx > 40 * dpr ? 40000 : hexPx > 22 * dpr ? 150000 : 600000;
     ctx.font = `600 ${Math.round(12 * dpr)}px Barlow, system-ui, -apple-system, sans-serif`;
     for (const p of M.places) {
-      if (p.p < minPop) continue;
+      if (p.p < minPop || Signs.named.has(p.i)) continue;
       const [x, y] = w2s(hx(p.i), hy(p.i)); if (!vis(x, y, 60)) continue;
-      const busy = shown.has(p.i), yy = y + (hexPx >= 44 * dpr ? hexPx * 0.44 : busy ? Math.max(5 * dpr, Math.min(11 * dpr, hexPx * 0.36)) * 0.7 + 8 * dpr : 10 * dpr);
+      const busy = shown.has(p.i) || R.boxHits.some(b => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1), yy = y + (hexPx >= 44 * dpr ? hexPx * 0.44 : busy ? BOX.H / 2 * dpr + 8 * dpr : 10 * dpr);
       const tw = ctx.measureText(p.n).width;
       if (!free(x - tw / 2, yy - 6 * dpr, tw, 12 * dpr)) continue;
-      if (!busy) { ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(4,8,12,.8)'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); ctx.arc(x, y, 2.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+      if (!busy && !Signs.on()) { ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(4,8,12,.8)'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); ctx.arc(x, y, 2.2 * dpr, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
       ctx.lineWidth = 3 * dpr; ctx.strokeStyle = 'rgba(4,8,12,.65)';
       ctx.strokeText(p.n, x, yy); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText(p.n, x, yy);
     }
   }
   drawRouteLabels(ctx);
+  if (Look.hex >= 0) {   // the place of the open card
+    const [x, y] = w2s(hx(Look.hex), hy(Look.hex)); ctx.beginPath(); ctx.arc(x, y, Math.max(hexPx * 0.62, 14 * dpr), 0, 7); ctx.lineWidth = 5.5 * dpr; ctx.strokeStyle = 'rgba(8,12,18,.6)'; ctx.stroke(); ctx.lineWidth = 2.5 * dpr; ctx.strokeStyle = '#ffd166'; ctx.stroke();
+  }
+}
+// A country that gathers brigades at our border: a small triangle at its name, or where its brigades stand when the name is not on the screen.
+// A tap on it opens its page. Worked out once a day
+function warnings() {
+  if (R._wn && R._wnDay === G.day && R._wnG === G) return R._wn;
+  const S = new Map(); for (const u of G.units) S.set(u.c * 1e6 + u.h, (S.get(u.c * 1e6 + u.h) || 0) + 1);
+  R._wnDay = G.day; R._wnG = G;
+  return R._wn = Mass.warnings().map(x => ({ x, h: facing(x.c, [G.player]).reduce((a, h) => ((S.get(x.c * 1e6 + h) || 0) > (S.get(x.c * 1e6 + a) || 0) ? h : a), facing(x.c, [G.player])[0]) })).filter(w => w.h != null);
+}
+function drawWarnings(ctx, boxes) {
+  const dpr = View.dpr, r = 9 * dpr, on = (x, y) => x > 60 * dpr && y > 50 * dpr && x < View.w - 60 * dpr && y < View.h - 24 * dpr;
+  for (const { x: wn, h } of warnings()) {
+    const l = R.labelHits.find(b => b[0] === wn.c), red = warnRed(wn); let x, y;
+    if (l) { x = l[1] - 4 * dpr; y = (l[2] + l[4]) / 2; }
+    if (!l || !on(x, y)) {   // beside the brigades, on no number
+      const [a, b] = w2s(hx(h), hy(h)), free = (p, q) => !boxes.some(z => p - r < z[0] + z[2] && p + r > z[0] && q - r < z[1] + z[3] && q + r > z[1]);
+      [x, y] = [[0, -20], [-24, 0], [24, 0], [0, 20], [-24, -18], [24, -18], [-44, 0], [44, 0], [0, -40], [-44, -20], [-64, 0]].map(q => [a + q[0] * dpr, b + q[1] * dpr]).find(q => free(...q)) || [a, b - 20 * dpr]; if (!on(x, y)) continue;
+    }
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y + r * 0.75); ctx.lineTo(x - r, y + r * 0.75); ctx.closePath(); ctx.lineJoin = 'round';
+    ctx.strokeStyle = 'rgba(8,11,15,.95)'; ctx.lineWidth = 4 * dpr; ctx.stroke(); ctx.fillStyle = red ? '#e5402f' : '#ff9a4a'; ctx.fill();
+    ctx.fillStyle = red ? '#fff' : '#14181e'; ctx.font = `700 ${12 * dpr}px ${HEADF}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y + dpr);
+    boxes.push([x - r, y - r, 2 * r, 2 * r]); R.labelHits.push([wn.c, x - 20 * dpr, y - 20 * dpr, x + 20 * dpr, y + 20 * dpr]);
+  }
 }
 /* ---------------------------------------------------------------- where brigades are going */
 // hexes still ahead of a brigade, next first
@@ -532,7 +614,6 @@ function drawRoutes(ctx) {
   }
   if (!groups.size) { R.rlabels = null; return; }
   const list = [...groups.values()].sort((a, b) => a.sel - b.sel);
-  const nSel = list.filter(g => g.sel).length;
   const cut = Math.min(hexPx * 0.22, 9 * dpr);
   const labels = new Map(); R.rlabels = labels;
   const addL = (h, n, days, kind) => { const k = h + kind; const l = labels.get(k); if (l) { l.n += n; l.days = Math.max(l.days, days); } else labels.set(k, { h, n, days, kind }); };
@@ -541,10 +622,11 @@ function drawRoutes(ctx) {
     const wid = (g.sel ? 3.6 : 2) * dpr, head = (g.sel ? 13 : 8.5) * dpr;
     ctx.globalAlpha = g.sel ? 0.97 : 0.5;
     if (g.kind === 'sea') {
-      const a = C(g.from), b = C(g.to);
-      routeLine(ctx, [a, b], ROUTECOL.sea, wid, true, head, cut);
+      // along the way over the sea; every second hex is enough for a smooth line
+      const way = Sea.route(g.from, g.to), path = way ? way.path.filter((h, i, l) => i % 2 === 0 || i === l.length - 1).map(C) : [C(g.from), C(g.to)];
+      routeLine(ctx, path, ROUTECOL.sea, wid, true, head, cut);
       // the ship, part way across
-      const f = g.u.sail.d0 ? Math.max(0, Math.min(1, 1 - g.u.sail.d / g.u.sail.d0)) : 0.5, sx = a[0] + (b[0] - a[0]) * f, sy = a[1] + (b[1] - a[1]) * f;
+      const f = g.u.sail.d0 ? Math.max(0, Math.min(1, 1 - g.u.sail.d / g.u.sail.d0)) : 0.5, at = f * (path.length - 1), q = Math.min(path.length - 2, Math.floor(at)), a = path[q], b = path[q + 1], sx = a[0] + (b[0] - a[0]) * (at - q), sy = a[1] + (b[1] - a[1]) * (at - q);
       ctx.globalAlpha = 1; ctx.fillStyle = rgbOf(P, 0.95); ctx.strokeStyle = g.sel ? '#ffd166' : 'rgba(4,8,12,.9)'; ctx.lineWidth = (g.sel ? 2 : 1.2) * dpr;
       const sr = Math.max(4.5 * dpr, Math.min(9 * dpr, hexPx * 0.25));
       ctx.beginPath(); ctx.moveTo(sx - sr, sy - sr * 0.25); ctx.lineTo(sx + sr, sy - sr * 0.25); ctx.lineTo(sx + sr * 0.6, sy + sr * 0.55); ctx.lineTo(sx - sr * 0.6, sy + sr * 0.55); ctx.closePath(); ctx.fill(); ctx.stroke();

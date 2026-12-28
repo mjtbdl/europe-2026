@@ -2,7 +2,7 @@
 'use strict';
 
 const Guide = {
-  KEY: 'eu2026.guide', i: -1, wait: 0,
+  KEY: STORE + '.guide', i: -1, wait: 0,
   steps: [
     { k: 'hex', t: 'The map', x: 'Drag to move, pinch to zoom. Tap any hex to see who lives there and who holds it.', go: 'Tap a hex on the map.' },
     { k: 'order', t: 'Your brigades', x: 'Tap a stack of your brigades, then tap a hex to send it there. Allied land is open to them too.', go: 'Send a stack somewhere.',
@@ -48,7 +48,7 @@ const Guide = {
 {
   const sh = showHex; showHex = function (h) { sh(h); if (h >= 0) Guide.did('hex'); };
   const ss = showSel; showSel = function () { ss(); if (R.sel.size) Guide.did('hex'); };   // a stack tapped by chance counts too: brigades come next
-  const ot = orderTo; orderTo = function (h, preview) { const r = ot(h, preview); if (!preview && r) Guide.did('order'); return r; };
+  const ot = orderTo; orderTo = function (h, preview, sure) { const r = ot(h, preview, sure); if (!preview && r) Guide.did('order'); return r; };
   const cd = countryDialog; countryDialog = function (c, f) { cd(c, f); if (c !== G.player) Guide.did('country'); };
   const op = UI.open; UI.open = function (t) { op.call(this, t); if (this.tab === 'economy' || this.tab === 'society') Guide.did('home'); if (this.tab === 'events') Guide.did('journal'); };
   const sp = setSpeed; setSpeed = function (s) { sp(s); if (s > 0) Guide.did('time'); };

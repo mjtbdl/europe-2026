@@ -218,6 +218,7 @@ body:has(#panel.open) #pvbar,body:has(#modal.show) #pvbar{display:none}#pvbar.he
 #start .side{flex:1;padding:calc(var(--st) + 18px) calc(var(--sr) + 20px) calc(var(--sb) + 16px) 20px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;touch-action:pan-y;background:linear-gradient(90deg,#0a1219ee,#0a1219)}
 #start h1{font:700 42px/1 var(--head);letter-spacing:.06em;text-transform:uppercase;margin:0}
 #start h1 span{color:var(--acc)}
+#ver{color:var(--mute);font-size:13px;margin-top:-6px}
 #start .lede{color:#b3bcc6;margin:0;font-size:14px}
 #start ol{margin:4px 0 0;padding-left:18px;color:#aeb7c1;font-size:13px}
 #start ol li{margin-bottom:3px}
@@ -289,6 +290,7 @@ html.nh340 #start .side{gap:6px;padding-top:calc(var(--st) + 10px)}html.nh340 #s
   <div class="art"><canvas id="startArt"></canvas></div>
   <div class="side">
     <h1>Europe <span>TEST</span></h1>
+    <div id="ver"></div>
     <p class="lede" id="lede">Real-time grand strategy on 30,000 hexes. NATO and the EU are gone. Lead any country through thirty years of crises, elections and wars.</p>
     <div class="go"><button id="cont" style="display:none">Continue</button></div>
     <div>

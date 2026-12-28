@@ -389,7 +389,7 @@ const UI = {
       Make an army from selected brigades in Military, then order it to hold a front or draw an offensive arrow. In a war the button Front takes you to the fighting.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
       Economy: budget sliders, national plan, programmes (tap a hex first to target its region), research.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Every action shows what it changed in a slip at the top left: tap a number to go where it lives, swipe the slip to the left to put it away.<br>Journal: what is under way, the results of your actions, your goals with their rewards, and the news. Chips under the tabs show the next operations to finish.<br>Politics and society: parties, elections, interest groups, conscription and the state of emergency.</div></div>
       <h3>Data</h3><div class="row"><div class="grow" style="font-size:12.5px">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
-      <h3>Game</h3><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
+      <h3>Game</h3><div class="muted">Version ${VERSION}</div><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
   },
 };
 // a button that cannot be used now: the reason stands on the page next to it, and in the button itself
@@ -1028,7 +1028,7 @@ async function boot(hotData) {
     await loadMap(got => { $('load').textContent = `Loading the map… ${(got / 1e6).toFixed(1)} MB`; });
   } catch (e) { $('load').textContent = 'Could not load the map. Check the connection and reload.'; return; }
   try { await loadWorld(); } catch (e) { $('load').textContent = 'Could not load the world data. Check the connection and reload.'; return; }
-  $('load').textContent = '';
+  $('load').textContent = ''; $('ver').textContent = `Version ${VERSION}`;
   let pick = -1;
   drawStartArt(pick); addEventListener('resize', () => { if ($('start').style.display !== 'none') drawStartArt(pick); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawStartArt(pick); R.ovDirty = true; UI._stats = null; updateTop(); });

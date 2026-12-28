@@ -24,7 +24,8 @@ if not TEST and os.path.abspath(S)!=ROOT:
     for f in ['manifest.webmanifest','icon-192.png','icon-512.png','icon-180.png']: shutil.copy(os.path.join(ROOT,f), os.path.join(S,f))
 if TEST:
     # own names for everything the game keeps on the phone, so the test never touches the save of the real game
-    write('core.js', swap(read(G,'core.js'),"const STORE = 'eu2026';","const STORE = 'eu2026-test';"))
+    c=swap(read(G,'core.js'),"const STORE = 'eu2026';","const STORE = 'eu2026-test';"); v=re.search(r"const VERSION = '([^']+)';",c)
+    write('core.js', swap(c,v[0],f"const VERSION = '{v[1]} test';"))
     for f in files:
         if f.endswith('.js') and f!='core.js': assert "'eu2026" not in read(S,f) and '"eu2026' not in read(S,f), f+' keeps something on the phone without STORE'
     p=swap(p,'<title>Europe 2026</title>','<title>Europe TEST</title>')

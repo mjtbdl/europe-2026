@@ -1,6 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
+const VERSION = '1.0 test';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu; the test version adds "test" (tools/build_site.py)
 const STORE = 'eu2026-test';                        // first part of every name kept on the phone; the test version gets its own (tools/build_site.py)
 const START = { y: 2026, m: 11, d: 20 };      // 20 December 2026 (month is 0-based)
 const MEN = 4000;                              // soldiers in a full infantry brigade (other types: TYPES.men)

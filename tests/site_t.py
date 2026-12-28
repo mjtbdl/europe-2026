@@ -1,9 +1,9 @@
 # The real game and the test version live at one address. Does the test leave the save and the offline copy of the real game alone?
-# python3 tests/site_t.py       uses the game of the git mark release-0 (or the files in the root of the project) and the folder test/
+# python3 tests/site_t.py       uses the live game of the last commit (LIVE_REF=release-0 for the one before release 1) and the folder test/
 from screen import PORT  # a free port
 import os, asyncio, subprocess, time, shutil, re, json
 from playwright.async_api import async_playwright
-TESTS=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome'); LIVE=os.environ.get('LIVE_REF','release-0')
+TESTS=os.path.dirname(os.path.abspath(__file__)); ROOT=os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome'); LIVE=os.environ.get('LIVE_REF','HEAD')
 W='/tmp/twosites'; D=W+'/europe-2026'; shutil.rmtree(W,ignore_errors=True); os.makedirs(D); U='http://localhost:'+PORT+'/europe-2026/'
 subprocess.run(f'git -C "{ROOT}" archive {LIVE} | tar x -C {D}',shell=True,check=True); shutil.rmtree(D+'/test',ignore_errors=True); shutil.copytree(ROOT+'/test',D+'/test')
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)
@@ -46,7 +46,7 @@ async def main():
             ok(same(s2) and all(c1.get(k)==c0[k] for k in real),'save and offline copy of the real game: the same, byte for byte')
             # 4. the real game without internet
             await pg.goto('about:blank'); srv.terminate(); srv.wait(); await pg.goto(U); await pg.wait_for_function(READY,timeout=60000); s3=await E(STORE); c2=await E(CACHES); ok(same(s3) and all(c2.get(k)==c0[k] for k in real),'opened without internet: still the same, byte for byte')
-            ok(await E('document.title')=='Europe 2026' and await E("typeof Timed==='undefined'"),'and it is the real game, not the test'); await pg.click('#cont'); await pg.wait_for_timeout(800); ok(await E("cname(G.player)")=='Türkiye' and await E('G.day')==day,f"it goes on as {await E('cname(G.player)')}, day {await E('G.day')}")
+            ok(await E('document.title')=='Europe 2026' and await E("typeof STORE==='undefined'||STORE==='eu2026'"),'and it is the real game, not the test'); await pg.click('#cont'); await pg.wait_for_timeout(800); ok(await E("cname(G.player)")=='Türkiye' and await E('G.day')==day,f"it goes on as {await E('cname(G.player)')}, day {await E('G.day')}")
             await pg.goto('about:blank'); await pg.goto(U+'test/'); await pg.wait_for_function(READY,timeout=60000); await pg.click('#cont'); await pg.wait_for_timeout(800); ok(await E("cname(G.player)")=='Armenia','the test version also opens without internet')
             print('errors',len(errs),errs[:4]); await b.close()
             if errs: globals().__setitem__('bad',bad+1)
