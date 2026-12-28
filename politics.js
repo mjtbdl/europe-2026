@@ -227,6 +227,18 @@ const Pol = {
   },
   // what a common pact with these countries means for the wars that go on today, or ''. Pol.declare asks allies only on the day of an attack,
   // so nobody has to join a war that is older than the pact. c: them (one or several), us: we are at war ourselves
+  // would every member of this bloc let c in today? The same rule gives the words before the tap and the answer
+  blocAnswer(c, B) {
+    const foe = B.members.filter(m => atWar(c, m)), need = B.kind === 'union' ? 30 : 45, low = B.members.filter(m => !foe.includes(m) && this.rel(c, m) < need).sort((a, b) => this.rel(c, a) - this.rel(c, b)), us = c === G.player ? 'we are' : `${cname(c)} is`;
+    if (foe.length) return { ok: false, why: `${us} at war with ${listTxt(foe.map(cname), 2)}` };
+    return low.length ? { ok: false, why: `${listTxt(low.map(m => `${cname(m)} (${signed(this.rel(c, m))})`), 3)} want${low.length > 1 ? '' : 's'} relations of ${need} or more` } : { ok: true, why: '' };
+  },
+  // what a war of a on b would cost a, as far as it can be known before: the forecast that computer countries use (Causes.forecast), and the will to fight of both
+  warPrice(a, b) {
+    const cb = this.hasCB(a, b), nap = this.nap(a, b), G0 = G.so[a].warSup, G1 = G.so[b].warSup, w = { a, b, start: G.day, attacker: a, cb: cb ? cb.region : -1, cbo: cb ? { scope: cb.scope || 'region', dist: cb.dist, region: cb.region } : null };
+    let will; try { G.so[a].warSup += cb ? 10 : -10; G.so[b].warSup = Math.min(100, G1 + 30); will = [Will.role(w, a).v, Will.role(w, b).v]; } finally { G.so[a].warSup = G0; G.so[b].warSup = G1; }
+    return { ...Causes.forecast(a, b), will, rel: (cb ? -8 : -25) - (nap ? 15 : 0), legit: cb ? 0 : -10, tension: cb ? 5 : 12 };
+  },
   pactWar(c) {
     const P = G.player, L = [].concat(c).filter(k => k !== P), out = [];
     for (const k of L) { const e = enemiesOf(k).filter(x => x !== P && !['rebel', 'civil'].includes(M.countries[x].kind)); if (e.length) out.push(`${cname(k)} is at war with ${e.slice(0, 2).map(cname).join(' and ')}${e.length > 2 ? ` and ${e.length - 2} more` : ''}. The pact does not make us fight in this war. Only if somebody new attacks ${cname(k)} are we asked to join`); }

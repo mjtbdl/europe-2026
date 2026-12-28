@@ -138,6 +138,8 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `pui_t.py [portrait]` | Asking for passage on the screen | **checks** (6) |
 | `ui5_t.py [portrait]` | Training place, decision cards, claims, pact on the screen | **checks** (6, upright 7) |
 | `sw_t.py` | Update of the website, and play without internet | report |
+| `cities_t.js` | New names for cities, and a day in parts against a whole day | checks |
+| `finish_t.py` | The screen of 2.3: taxes, price of a war, blocs, card of brigades, names. Add `upright` | checks |
 | `up_t.py` | Update from an older version (commit `0bd5ec3`) with a saved game. Needs the full git history | report |
 | `sv_t.py` | Leaving the page right after saving | report |
 | `b6.py` | Offline start | report |

@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '2.2';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '3.0';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -125,6 +125,7 @@ function resetDynamic() {
   for (const c of M.countries) { delete c.dynHex; c.res = c.res0; c.hexes = c.hexes0; }
   M.flags.set(M.flags0);
   // nothing from the game played before may leak into this one
+  Day.drop(); Cities.plain();
   AI.lastAssign = {}; battles = new Map(); supplyAge.clear(); supplyCache = new Map(); unitIndex = null; hexListsDirty();
 }
 // seed: the number of the game. The same number gives the same game; without one it is drawn here, the only chance outside rnd()
@@ -498,7 +499,7 @@ function afterLoad() {
   if (typeof Nation !== 'undefined') Nation.heal();
   if (typeof Pass !== 'undefined') { Pass.dirty(); Pass.guests = new Set(); Pass.list(); }
   if (G.bat) { battles = new Map(G.bat); delete G.bat; }
-  Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load(); if (typeof Peace !== 'undefined') Peace.load(); if (typeof World2 !== 'undefined') World2.ensure();
+  Events.ensure(); Ops.ensure(); Goals.ensure(); Local.load(); Cities.apply(); if (typeof Peace !== 'undefined') Peace.load(); if (typeof World2 !== 'undefined') World2.ensure();
   // older saves: party leaders with names
   for (let c = 0; c < NC(); c++) {
     const p = G.pol && G.pol[c]; if (!p) continue; const real = M.countries[c].w.leaders;

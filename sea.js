@@ -21,7 +21,7 @@ const Sea = {
     const open = w => waters[w].length >= hexesOf(500);
     waters.forEach((q, w) => { if (open(w)) return; let a = -1, b = -1, bd = 7 / STEP; for (const h of q) { const j = near(h, open), d = hexDist(h, j); if (d < bd) { bd = d; a = h; b = j; } } if (a >= 0) tie(a, b); });
     // straits: a town beside the strait, and a town on the sea behind it. Wide hexes can close the way past Copenhagen as well
-    const at = re => (M.places.find(p => re.test(p.n)) || {}).i;
+    const at = re => (M.places.find(p => re.test(Cities.old(p))) || {}).i;
     for (const [town, behind] of [[/^Istanbul/, /^Trabzon/], [/^København/, /^Stockholm/]]) {
       const s = at(town), b = at(behind); if (s == null || b == null) continue; const inner = part[near(b, open)], x = near(s, w => w === inner), y = near(s, w => open(w) && w !== inner);
       if (x >= 0 && y >= 0 && hexDist(s, y) * M.HEX < 300) tie(x, y);

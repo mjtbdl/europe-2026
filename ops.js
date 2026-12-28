@@ -97,10 +97,9 @@ const Ops = {
     }
     if (o.k === 'askJoin') {
       const B = G.dip.blocs.find(b => b.id === o.b); if (!B) return;
-      const need = B.kind === 'union' ? 30 : 45;
-      const no = B.members.filter(m => Pol.rel(c, m) < need);
-      if (!no.length && !B.members.some(m => atWar(c, m))) { B.members.push(c); const fresh = B.members.filter(m => m !== c && Pol.newPartner(c, m)); for (const m of fresh) Pol.addRel(c, m, 5, 0, 'Partners in ' + B.name); this.say(o, `You joined ${B.name}${fresh.length ? '. Relations +5 with ' + fresh.map(cname).join(', ') : '. No new relations: you were partners less than five years ago'}`, 'good'); }
-      else this.say(o, `${B.name} said no: ${no.map(cname).join(', ')} want relations of ${need} or more`, 'bad');
+      const a = Pol.blocAnswer(c, B);
+      if (a.ok) { B.members.push(c); const fresh = B.members.filter(m => m !== c && Pol.newPartner(c, m)); for (const m of fresh) Pol.addRel(c, m, 5, 0, 'Partners in ' + B.name); this.say(o, `You joined ${B.name}${fresh.length ? '. Relations +5 with ' + fresh.map(cname).join(', ') : '. No new relations: you were partners less than five years ago'}`, 'good'); }
+      else this.say(o, `${B.name} said no: ${a.why}`, 'bad');
       return;
     }
     if (o.k === 'sanc') {
@@ -155,7 +154,7 @@ const Ops = {
    An entry of G.res.run (Res.open) carries what is needed at the end: from, exp (promised), part (what the work itself gave), and how
    things stood at the start (st), so that the report can name what else pulled. Numbers come from the rules, none is written here. */
 const Slow = {
-  DAYS: 7,   // at most one window with reports in a week. What is finished meanwhile waits and comes together; the Journal has each at once
+  DAYS: 7,   // work without a promised day: at most one window with reports in a week. What is finished meanwhile waits and comes together; the Journal has each at once
   SL: ['tax', 'mil', 'wel', 'edu', 'infra'], NAME: { tax: 'Taxes', mil: 'Military', wel: 'Welfare', edu: 'Education', infra: 'Infrastructure' },
   open(key, title, o) { return G.res ? Res.open(key, title, { ...o, part: 0, st: o.st && this.round(o.st) }) : null; },
   drop(key) { if (G.res) G.res.run = G.res.run.filter(y => y.key !== key); },
@@ -164,7 +163,7 @@ const Slow = {
   close(key, o = {}) {
     const x = G.res && Res.find(key); if (!x) return null; this.drop(key); const to = o.to ?? null;
     const l = to == null || !x.main ? [] : [{ k: x.main, from: x.from, to, n: x.n }];
-    return this.put({ d: G.day, t: o.t || x.end || x.t, main: x.main, l: [...l, ...(o.l || []).filter(y => y && !(l.length && y.k === x.main && x.main !== 't' && !y.n))].slice(0, 3), note: o.note ?? this.fit([o.first, this.words(x, to, o.why, o.less), o.last]), h: x.h, c: x.c, exp: x.exp, part: x.part || undefined, bad: o.bad, go: x.go }, x.sh || x.t);
+    return this.put({ d: G.day, t: o.t || x.end || x.t, main: x.main, l: [...l, ...(o.l || []).filter(y => y && !(l.length && y.k === x.main && x.main !== 't' && !y.n))].slice(0, 3), note: o.note ?? this.fit([o.first, this.words(x, to, o.why, o.less), o.last]), h: x.h, c: x.c, exp: x.exp, part: x.part || undefined, bad: o.bad, go: x.go }, x.sh || x.t, x.until != null);
   },
   // three lines of the slip hold about 110 letters: the last sentence goes first, then the first one
   fit(l) { l = l.filter(Boolean); while (l.length > 1 && l.join(' ').length > 110) l = l.length > 2 ? l.slice(0, -1) : [l.sort((a, b) => b.length - a.length)[0]]; return l.join(' '); },
@@ -181,18 +180,19 @@ const Slow = {
   },
   // the biggest of these [name, change] that pulls the same way as the rest, if it is worth naming
   most(l, rest) { const b = l.filter(x => x[0] && x[1] * rest > 0).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0]; return b && Math.abs(b[1]) >= Math.abs(rest) * 0.3 ? b[0] : ''; },
-  // a report goes into the Journal at once. sh: a short name for the window that has several. During a tap it waits until the tap is over
-  put(r, sh) {
-    if (typeof Act !== 'undefined' && Act.on) { Act.on.late.push(() => this.put(r, sh)); return r; } r.l = Res.sort(r.l || [], r.main); if (!r.l.length && !r.note) r.note = 'Nothing changed.'; const x = r.l[0], w = x && Res.words(x);
+  // a report goes into the Journal at once. sh: a short name for the window that has several. due: its day was promised, so its window comes today and
+  // brings along what waits. During a tap it waits until the tap is over
+  put(r, sh, due) {
+    if (typeof Act !== 'undefined' && Act.on) { Act.on.late.push(() => this.put(r, sh, due)); return r; } r.l = Res.sort(r.l || [], r.main); if (!r.l.length && !r.note) r.note = 'Nothing changed.'; const x = r.l[0], w = x && Res.words(x);
     // in a window with several: what our part was, "Police, Hakkâri: unrest −12"
     const own = x && r.part && typeof x.to === 'number' && !r.bad, u = own ? { k: x.k, from: x.from, to: x.from + r.part } : x, of = !x || typeof x.to !== 'number' ? '' : this.OF[x.k] ?? Res.name({ k: x.k }).toLowerCase();
-    Res.store(r); (G.res.wait = G.res.wait || []).push({ d: G.day, t: r.t, h: r.h, bad: r.bad, r: { k: 't', n: (sh || r.t) + (of ? ': ' + of : ''), from: own || !w || (r.bad && typeof x.to !== 'number') ? '' : w[0], to: r.bad && !(x && typeof x.to === 'number') ? 'stopped' : own ? this.plus(x.k, r.part) : w ? w[1] : 'done', g: u ? Res.side(u) : r.bad ? -1 : 1 } }); return r;
+    Res.store(r); (G.res.wait = G.res.wait || []).push({ d: G.day, due: due ? 1 : undefined, t: r.t, h: r.h, bad: r.bad, r: { k: 't', n: (sh || r.t) + (of ? ': ' + of : ''), from: own || !w || (r.bad && typeof x.to !== 'number') ? '' : w[0], to: r.bad && !(x && typeof x.to === 'number') ? 'stopped' : own ? this.plus(x.k, r.part) : w ? w[1] : 'done', g: u ? Res.side(u) : r.bad ? -1 : 1 } }); return r;
   },
   OF: { out: '', gdp: '', party: '', cul: 'our culture', growth: 'growth', research: 'research', train: 'speed', budget: '', energy: 'units', food: 'units', claimS: 'days' },
   // the same call as Res.close, for work that opened its report itself
   done(key, o) { const x = Res.find(key); if (x && o.note == null) o.note = Res.compare(x, o.to ?? null); return this.close(key, o); },
   show() {
-    const w = G.res.wait; if (!w || !w.length || G.day - (G.res.win ?? -99) < this.DAYS) return; G.res.wait = []; G.res.win = G.day;
+    const w = G.res && G.res.wait; if (!w || !w.length || (!w.some(y => y.due) && G.day - (G.res.win ?? -99) < this.DAYS)) return; G.res.wait = []; G.res.win = G.day;
     const one = w.length === 1 && G.res.done.find(r => r.d === w[0].d && r.t === w[0].t); const x = one || { d: G.day, t: `${w.length} work${w.length > 1 ? 's are' : ' is'} finished`, main: 't', l: w.slice(0, 4).map(y => y.r), more: Math.max(0, w.length - 4), note: 'This is what each of them brought. News, Results says more.', bad: w.every(y => y.bad) || undefined, go: ['events', 'Results'] };
     this.last = x; if (typeof Slip !== 'undefined') Slip.report(x);
   },
@@ -203,7 +203,7 @@ const Slow = {
       for (const k of this.SL) if (Math.abs(S[k] - e[k]) > 1e-6) this.moved(k, S[k], e[k]);
       if (Object.keys(LINES).some(k => Math.abs(S.lines[k] - L[k]) > 1e-6)) this.moved('lines', S.lines, L);
     }
-    this.see(); Econ.watchTech(P); Parties.watchCampaign(P); if (!S && G.day > 1) for (const x of G.res.run) x.pre = 1; this.show();   // pre: begun before this version, nobody knows when
+    this.see(); Econ.plansDone(P); Econ.watchTech(P); Parties.watchCampaign(P); if (!S && G.day > 1) for (const x of G.res.run) x.pre = 1;   // pre: begun before this version, nobody knows when
   },
   // our work on land that we lost ends today, and its payments with it. One line each says what is lost
   lost() {
@@ -229,7 +229,7 @@ const Slow = {
     const gap = Econ.gap(P, { [k]: old }, x && x.gap, 12), from = x ? x.v : { ...this.look(P), growth: Econ.trend(P, { ...e, [k]: old }) }, rows = Res.sort(Object.keys(gap).filter(q => q in NUM && q !== 'gdp').map(q => ({ k: q, from: from[q], to: from[q] + gap[q] }))); this.drop(key); if (!rows.length) return;
     const top = k === 'lines' ? Object.keys(LINES).sort((a, b) => Math.abs(now[b] - old[b]) - Math.abs(now[a] - old[a]))[0] : null, f = v => Math.round(v * 100) + '%';
     const nm = top ? LINES[top].n : this.NAME[k], t = top ? `${nm} ${f(old[top])} to ${f(now[top])}` : `${nm} ${this.pc(old)} to ${this.pc(now)}`, m = rows[0].k;
-    this.open(key, t, { sh: nm, sl: k, old, now: k === 'lines' ? { ...now } : now, gap: x && x.gap, v: this.round(from), main: m, from: from[m], exp: rows[0].to, more: rows.slice(1, 3).map(r => r.k), until: Math.min(Econ.first(12), x ? x.s0 + 730 : 1e9), again: x ? 1 : undefined, st: x ? x.st : this.state(P), go: ['economy', k === 'lines' ? 'Industry and jobs' : 'Budget'] }).s0 = x ? x.s0 : G.day;
+    this.open(key, t, { sh: nm, sl: k, old, now: k === 'lines' ? { ...now } : now, gap: x && x.gap, v: this.round(from), main: m, from: from[m], exp: rows[0].to, more: rows.slice(1, 3).map(r => r.k), until: Math.min(Econ.first(12), x ? Econ.firstFrom(x.s0 + 730) : 1e9) + 6, again: x ? 1 : undefined, st: x ? x.st : this.state(P), go: ['economy', k === 'lines' ? 'Industry and jobs' : 'Budget'] }).s0 = x ? x.s0 : G.day;
   },
   look(c) { const e = G.ec[c], so = G.so[c], v = { growth: Econ.trend(c, e), stab: so.stab, equip: e.equip, infl: e.infl, unemp: e.unemp, gdp: e.gdp }; so.grp.forEach((g, k) => { v['g' + k] = g; }); return v; },
   // how the country stands: all that stability is made of, and what the other numbers follow

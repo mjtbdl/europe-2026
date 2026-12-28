@@ -51,7 +51,7 @@ async def play(p):
         if more: await shot(n+'_b')
 
     if want('forecast'):
-        await new('TUR',10); await E("ACT.war({c:cidx('GRC')})"); await W(400); t=await whole('the forecast before a war'); ok('Our army' in t and 'Their army' in t and 'Sanctions' in t,'WAR-21 army, helpers and sanctions: '+' | '.join(t.split('\n')[:12])); await scrolled('forecast'); await E("UI.closeDialog()")
+        await new('TUR',10); await E("ACT.war({c:cidx('GRC')})"); await W(400); t=await whole('the forecast before a war'); ok('Will to fight' in t and 'Sanctions on us' in t and 'joins them' in t.lower(),'WAR-21 army, helpers and sanctions: '+' | '.join(t.split('\n')[:12])); await scrolled('forecast'); await E("UI.closeDialog()")
         r=await E("()=>{const P=G.player,b=[];for(let c=0;c<NC();c++)if(c!==P&&isState(c)){const h=WhyUI.forecast(P,c);if(/undefined|NaN|\\[object|null/.test(h))b.push(cname(c))}return b}"); ok(not r,'the forecast for every country has no holes '+str(r)[:200])
         await E("ACT.war({c:cidx('RUS')})"); await W(400); await scrolled('forecast_strong'); await E("UI.closeDialog()")
 

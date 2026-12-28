@@ -88,6 +88,15 @@ What an event card, a national plan, a mission or a bonus action *does* is code.
 - **Add a name:** write a line by hand, or add it to a list in `tools/build_mapnames.py` and run it. `tools/data/seas.json` holds the places of the first 16 seas.
 - **Check:** `node tests/mapnames_t.js [GAME_FOLDER] [FILE]`
 
+## Names of cities we take
+
+`data/citynames.json` holds what the peoples of Europe call each other's cities: `"tr": { "Thessaloniki": "Selanik" }`. The first word is the `names` of a culture in `cultures.json`, the second the name of the town in `map.json`.
+
+- `sameAs`: a language that uses the names of another one.
+- Two towns with one name: write the country behind it, `"Brest BLR"`.
+- At most 24 letters. A city without an entry can still get a name that the player writes.
+- **Check:** `node tests/cities_t.js [GAME_FOLDER]`
+
 Source: Natural Earth 1:10m (public domain): marine areas, regions, elevation points and provinces. Regions such as Silesia are put together
 from today's provinces, so their borders are rough. Places missing there are set by hand, in `BY_HAND` in the tool.
 

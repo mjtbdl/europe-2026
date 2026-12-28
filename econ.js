@@ -181,6 +181,7 @@ const Econ = {
      rows: the numbers in the form of Res, the most important first, at most four */
   whatIf(c, change) { return change.prog ? this.progWay(c, change) : change.proj ? this.projWay(c, change.proj, change.h) : this.slideWay(c, change); },
   first(n = 1) { return monthOn(n); },   // the n-th 1st of a month from today
+  firstFrom(day) { let n = 0; while (this.first(n) < day) n++; return this.first(n); },   // the first 1st that is not before this day
   // Sliders. now, then: today and what things move toward in the end. from: the day from which the money counts.
   // year: { now, then }, today's numbers and those after twelve monthly rounds: today plus what the change alone brings. day: the last of these rounds
   slideWay(c, change) {
@@ -453,8 +454,10 @@ const Econ = {
   // our research begins: the day on which it is ready with the points of today
   watchTech(c) {
     const e = G.ec[c], x = Res.find('tech'); if ((e.research || null) === (x ? x.id : null)) return; if (!e.research) return Slow.drop('tech');
-    const t = TECHI[e.research], r = this.researchRate(c); Slow.open('tech', 'Research: ' + t.n, { sh: t.n, id: t.id, r: Math.round(r), rp: Math.round(e.rp + (e.rpBank || 0)), until: this.first(Math.max(1, Math.ceil((t.cost - e.rp - (e.rpBank || 0)) / Math.max(1, r)))), go: ['economy', 'Research'] });
+    const t = TECHI[e.research], r = this.researchRate(c); Slow.open('tech', 'Research: ' + t.n, { sh: t.n, id: t.id, r: Math.round(r), rp: Math.round(e.rp + (e.rpBank || 0)), until: this.techDay(c, t), go: ['economy', 'Research'] });
   },
+  // the 1st on which research on t is ready with the points of today
+  techDay(c, t) { const e = G.ec[c]; return this.first(Math.max(1, Math.ceil((t.cost - e.rp - (e.rpBank || 0)) / Math.max(1, this.researchRate(c))))); },
   techEnd(c, t, was) {
     const x = Res.find('tech'); if (!x || x.id !== t.id) return; const p = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.round(Math.abs(v) * 100) + '%', r = Math.round(this.researchRate(c)), late = Math.round((G.day - x.until) / 30.4), m = Math.max(1, Math.round((G.day - x.s) / 30.4));
     // why it came sooner or later: points from elsewhere, or another pace of our own
@@ -524,10 +527,14 @@ const Econ = {
   planWhy(c, x) { const m = x.main, l = ctrlHexes(c), a = x.st; return m === 'gdp' ? this.outWhy(l, c, a) : m === 'unrest' ? Soc.unrestWhyOf(c, l, { ...a, u: { ...a.u, unity: a.u.unity + x.part } }) : m === 'energy' ? this.unitsWhy(c, a) : m === 'food' ? () => 'order on the farm land' : m === 'claimS' ? () => 'another government or legitimacy' : Slow.whyOf(c, m, a); },
   unitsLook(c) { return { ...this.made(c), need: this.energyNeed(c) }; },
   unitsWhy(c, at) { const n = this.unitsLook(c); return rest => Slow.most([[n.need > at.need ? 'our growing demand' : 'less demand', at.need - n.need], [n.energy > at.energy ? 'more from our mines' : 'less from our mines', n.energy - at.energy]], rest) || 'technology'; },
-  // on the 7th: the counters of plans that work slowly, and the report when a plan has its full strength
+  // on the 7th: the counters of plans that work slowly
   plansMonth(c) {
-    for (const x of G.res.run.filter(y => y.pl)) {
-      const k = x.pl, now = this.planGives(c, k); x.part = k === 'welfare' ? x.part + (now - x.part) * STABSTEP : now; if (G.day < x.until) continue;
+    for (const x of G.res.run) if (x.pl) { const now = this.planGives(c, x.pl); x.part = x.pl === 'welfare' ? x.part + (now - x.part) * STABSTEP : now; }
+  },
+  // the report, on the day a plan has its full strength
+  plansDone(c) {
+    for (const x of G.res.run.filter(y => y.pl && G.day >= y.until)) {
+      const k = x.pl; if (k !== 'welfare') x.part = this.planGives(c, k);
       const to = k === 'welfare' ? G.so[c].stab : k === 'unity' ? Soc.unrestNow(c) : this.planNum(c, k)[1], full = this.planGives(c, k, 1);
       Slow.close(x.key, { to, first: 'In full after two years.', why: this.planWhy(c, x), less: k === 'unity' ? 'calm land cannot get calmer' : '', last: k === 'welfare' && full - x.part >= 1 ? `It goes on to ${Slow.plus('stab', full)}.` : k === 'education' ? 'From now on it also adds to growth.' : '' });
     }
