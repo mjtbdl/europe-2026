@@ -54,6 +54,11 @@ Values: `rules.json`, `diplomacy`: `deal`, `favours`, `crisis`, `joint`, `provok
 | `crisis.surprise.price` | what speaks against a war without a warning | nobody ever strikes first |
 | `joint.start` | what speaks against sanctions | sanctions stay alone |
 
+In the 22 games of `balance.js` computer countries started 1 to 7 wars, 4.5 on average. Not reached yet: five games end a year with more than 800 hexes in
+protest (one in 3.0), most of them in occupied land and in Russia after long wars, and two games fall 10 and 12 points under the old game (BUG-83).
+Since 3.1 the limit of three enemies at once counts only those who fight for themselves. Who came to help somebody counts in the limit of 14: friends can now be
+called later than on the first day.
+
 ## Not here yet
 
 The values of peace come with 3.2, those of battles with 3.3, those of the economy with release 5.

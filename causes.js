@@ -40,7 +40,7 @@ const Causes = {
     add(`It likes ${V}`, Math.max(0, Pol.rel(k, v) - 50) * 0.5); add(rel < 0 ? `It dislikes ${A}` : `It likes ${A}`, -rel * 0.3); add(`${A} is seen as an aggressor`, (G.dip.aggr[a] || 0) * 0.15); if (Ambition.targets(a).includes(k)) add(`${A} wants its land too`, 12);
     add(`Its ${FAM[Pol.fam(k)] || ''} government`, (IDEO[Pol.fam(k)] || IDEO.cr).aggr * 0.3); add(near ? 'The war is next door' : 'It is far away', near ? H.near : !tie ? -H.farFriend : hasPort(k) && hasPort(v) ? -H.far * 0.4 : -H.far);
     add('Its people are tired of war', -G.cs[k].exh * H.tired); add('It fights other wars', -this.tied(k) * H.busy); add(`It fears ${A}`, -within((this.seen(k, a) * (1 - this.tied(a)) / Math.max(1, this.power(k) + this.seen(k, v)) - 1) * H.fear, 0, 35));
-    if (Crisis.stands(k, v, a)) add(`It promised to stand with ${V}`, CRISISV.promise); if (!Crisis.fair(a, v)) add('The attack came without a warning', CRISISV.surprise.help);
+    if (truceOn(k, a)) add(`It signed a truce with ${A}`, -H.truce); if (Crisis.stands(k, v, a)) add(`It promised to stand with ${V}`, CRISISV.promise); if (!Crisis.fair(a, v)) add('The attack came without a warning', CRISISV.surprise.help);
     return L;
   },
   // what ties k to v, against a

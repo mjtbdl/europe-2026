@@ -47,7 +47,7 @@ const Crisis = {
 
   /* ------------------------------------------------ who stands with whom: k with s against e. The same sum as a call for help, and the one who threatens finds fewer friends */
   standWhy(k, x, side) {
-    const s = side === 'a' ? x.a : x.b, e = side === 'a' ? x.b : x.a, L = Causes.helpWhy(k, s, e).filter(x => x[0] !== 'The attack came without a warning'), f = Fav.of(s, k), add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }; add('A promise may lead to war', -CRISISV.word); if (side === 'a') { add(`${cname(s)} is the one who threatens`, -CRISISV.attacker); if (Pol.hasCB(s, e)) add('It has a reason that others accept', 10); }
+    const s = side === 'a' ? x.a : x.b, e = side === 'a' ? x.b : x.a, L = Causes.helpWhy(k, s, e).filter(x => x[0] !== 'The attack came without a warning'), f = Fav.of(s, k), add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }; add('A promise may lead to war', -CRISISV.word); if (side === 'a') { add(`${cname(s)} is the one who threatens`, -CRISISV.attacker); const B = Causes.bound(k, s, e); if (B.ally || B.guar) add('Their alliance is there to defend', -CRISISV.defend); if (Pol.rel(k, e) > -15 && !Pol.neighbours(k).includes(e) && !Ambition.targets(k).includes(e)) add(`It has no quarrel with ${cname(e)}`, -CRISISV.quarrel); if (Pol.hasCB(s, e)) add('It has a reason that others accept', 10); }
     add(f > 0 ? `It owes ${cname(s)} favours` : `${cname(s)} owes it favours`, f * FAVV.counts); add(`${cname(s)} broke its word before`, -Trust.less(s) * 0.5); return L;
   },
   canStand(k, x) { return isState(k) && k !== x.a && k !== x.b && !x.S[k] && !!Causes.brigades(k) && !atWar(k, x.a) && !atWar(k, x.b); },
