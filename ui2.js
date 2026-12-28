@@ -130,7 +130,7 @@ Object.assign(UI, {
     // espionage and mystery
     const m = d.mystery;
     const pr = Ops.find(o => o.k === 'spy' && o.c === P && o.a === 'probe');
-    h += `<h3>Espionage · ${Pol.agents(P)} agents</h3><div class="row"><div class="grow">The 2025 sabotage<small>${m.revealed ? `Solved: ${esc(cname(m.culprit))} was behind it.` : `Our investigation ${Math.min(100, Math.round(m.prog[P] || 0))}%${pr ? ` · next findings in ${daysTxt(Ops.left(pr))}` : ' · each round takes about a month'}. ${esc(Pol.probeText())}`}</small>${m.revealed ? '' : `<div class="meter"><i style="width:${Math.min(100, Math.round(m.prog[P] || 0))}%"></i></div>`}</div>${m.revealed ? '' : `<button data-act="probe" ${pr ? no(`next findings in ${daysTxt(Ops.left(pr))}`) : ''}>${pr ? 'Working' : 'Investigate'}</button>`}</div>`;
+    h += `<h3>Espionage · ${Pol.agents(P)} agents</h3><div class="row"><div class="grow">The 2025 sabotage<small>${m.revealed || m.held ? `Solved: ${esc(cname(m.culprit))} was behind it.${m.revealed ? '' : ' They pay us to stay silent.'}` : `Our investigation ${Math.min(100, Math.round(m.prog[P] || 0))}%${pr ? ` · next findings in ${daysTxt(Ops.left(pr))}` : ' · each round takes about a month'}. ${esc(Pol.probeText())}`}</small>${m.revealed || m.held ? '' : `<div class="meter"><i style="width:${Math.min(100, Math.round(m.prog[P] || 0))}%"></i></div>`}</div>${m.revealed || m.held ? '' : `<button data-act="probe" ${pr ? no(`next findings in ${daysTxt(Ops.left(pr))}`) : ''}>${pr ? 'Working' : 'Investigate'}</button>`}</div>`;
     // where our agents are
     const sp = d.spy[P] || { net: {}, as: {} }; sp.as = sp.as || {};
     const nets = Object.keys(Object.assign({}, sp.net, sp.as)).map(Number).filter(t => (sp.as[t] || 0) > 0 || (sp.net[t] || 0) >= 1).sort((a, b) => (sp.net[b] || 0) - (sp.net[a] || 0));
@@ -163,7 +163,7 @@ const warnMark = x => `<span class="wm${warnRed(x) ? ' red' : ''}">${ICON.k_bad}
 function cbText(cb) {
   if (cb.ally != null) return `our ally ${cname(cb.ally)} is at war with them`;
   const cl = G.dip.claims.find(x => x.c === cb.c && x.t === cb.t && x.step >= LADDER.length && x.region === cb.region && x.dist === cb.dist) || (cb.region === -1 ? G.dip.claims.find(x => x.c === cb.c && x.t === cb.t && x.step >= LADDER.length && claimScope(x) === 'country') : null);
-  if (cl) return `our finished claim on ${claimName(cl)}`; if (cb.inc) return 'what they did to us this year';
+  if (cl) return `our finished claim on ${claimName(cl)}`; if (cb.inc) return 'what they did to us this year'; if (cb.truth) return `the sabotage of 2025, until ${dateStr(cb.until)}`;
   if (cb.region >= 0 && M.regions[cb.region]) return `our claim on ${M.regions[cb.region].n}`;
   return `what they did to us, until ${dateStr(cb.until)}`;
 }
@@ -202,13 +202,12 @@ function countryDialog(c, flash) {
   const kr = Pol.kinRegions(P, c);
   const sanc = d.sanc.some(s => s[0] === P && s[1] === c), theySanc = d.sanc.some(s => s[0] === c && s[1] === P);
   const brig = G.units.filter(u => u.c === c).length;
-  const ops = Ops.mine(o => o.t === c && o.k !== 'retort');
+  const ops = Ops.mine(o => o.t === c && !['retort', 'provoke'].includes(o.k));
   const imp = d.improve.find(x => x.a === P && x.b === c);
   const envoy = ops.find(o => o.k === 'envoy'), sancOp = ops.find(o => o.k === 'sanc'), spyOp = ops.find(o => o.k === 'spy');
   const guar = d.guar.some(x => x[0] === P && x[1] === c), aid = d.aid.find(x => x.f === P && x.t === c);
   const recog = d.recog.some(x => x[0] === P && x[1] === c);
   const nap = Pol.nap(P, c), ally = Pol.allied(P, c), trade = d.trade.some(x => (x[0] === P && x[1] === c) || (x[0] === c && x[1] === P));
-  const ins = Ops.cool('insult:' + c);
   const opt = (a, label, sub, o = {}) => `<button class="opt ${o.cls || ''}" data-a="${a}" ${o.data || ''} ${o.off ? no(sub.replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"')) : ''}><b>${label}</b><span>${sub}</span>${o.meter != null ? `<span class="meter"><i style="width:${pct(o.meter)}"></i></span>` : ''}</button>`;
   const ties = [war ? '<span class="tag war">At war</span>' : '', ally ? '<span class="tag">Ally</span>' : '', !ally && Pass.ok(P, c) ? `<span class="tag">Our brigades may cross</span>` : '', nap ? `<span class="tag">Pact to ${dateOf(nap[2]).getUTCFullYear()}</span>` : '', trade ? '<span class="tag">Trade deal</span>' : '', guar ? '<span class="tag">You guarantee them</span>' : '', aid ? '<span class="tag">You send aid</span>' : '', sanc ? '<span class="tag">You sanction them</span>' : '', theySanc ? '<span class="tag">They sanction you</span>' : '', recog ? '<span class="tag">Recognised</span>' : ''].join(' ');
   let h = `<h2>${flag(c)}${esc(M.countries[c].n)}</h2>
@@ -231,7 +230,7 @@ function countryDialog(c, flash) {
   if (!war) {
     const bl = (act, x) => Pol.blocked(act, c, x);
     h += `<h3 class="dh">Diplomacy</h3>`;
-    if (ally) h += reachRow(c);
+    h += TermsUI.diplomacy(c); if (ally) h += reachRow(c);
     // while something runs, its row stays in its place and says so: nothing moves under the finger
     h += imp ? opt('improve', 'Improving relations', `${imp.left} of 6 months left, +2 a month.`, { off: true }) : bl('improve') ? opt('improve', 'Improve relations', esc(bl('improve')) + '.', { off: true }) : opt('improve', 'Improve relations', `+2 a month for six months. Half of it stays. ${esc(Pol.improveText(P, c))}.`);
     const busy = envoy ? `Our envoy is there ${envoy.deal ? 'with ' + DEAL[envoy.deal][0] : 'now'}. Answer in ${daysTxt(Ops.left(envoy))}.` : '';
@@ -258,8 +257,8 @@ function countryDialog(c, flash) {
     if (tagged(P, 'straits')) h += d.straits.includes(c) ? opt('straits', 'Reopen the straits to them', 'Their ships may pass again. Relations +10.') : opt('straits', 'Close the Bosporus and Dardanelles to them', 'Hurts Black Sea trade. Relations −30, tension +3.');
     h += `<h3 class="dh">Pressure</h3>`;
     h += sancOp ? opt('sanction', 'Sanctions on the way', `They take effect in ${daysTxt(Ops.left(sancOp))}.`, { off: true }) : sanc ? opt('sanction', 'Lift sanctions', 'Relations +5. Trade resumes.') : opt('sanction', 'Impose sanctions', `Takes effect in about three weeks. Relations −20 in all. ${esc(Pol.sanctionText(P, c)).replace(/\.?$/, '.')} They may answer in kind.`);
-    h += ins ? opt('insult', 'Insult and provoke', esc(Pol.blocked('insult', c)) + '.', { off: true }) : opt('insult', 'Insult and provoke', `Relations −25, world tension +3, ${Pol.insults() < Pol.INSULT.most ? `nationalists +${Pol.INSULT.nat}` : `the nationalists applaud only ${Pol.INSULT.most} insults a month`}. Expect an answer.`);
-    h += `<h3 class="dh">Claims</h3>`;
+    h += TermsUI.pressure(c);
+    h += `<h3 class="dh">Claims</h3>${TermsUI.claims(c)}`;
     const hasCl = (sc, r, ds) => d.claims.some(x => x.c === P && x.t === c && (x.scope || 'region') === sc && (sc === 'country' || (sc === 'district' ? x.dist === ds : x.region === r)));
     const clCool = Ops.cool('claim:' + P + ':' + c);
     if (clCool) h += opt('claim', 'Claims on them', `A vote went against us. You can press a new claim in ${daysTxt(clCool)}.`, { off: true });
@@ -321,6 +320,7 @@ function countryDialog(c, flash) {
       if (a === 'will') { UI.showWill = UI.showWill === c ? -1 : c; countryDialog(c); return; }
       if (a === 'why') { UI.showWhy = UI.showWhy === c ? -1 : c; countryDialog(c); return; }
       if (a === 'war') { UI.closeDialog(); ACT.war({ c }); return; }
+      if (TermsUI.open(a, c, b)) return;
       if (a === 'moreclaims') { UI.allClaims = c; return countryDialog(c); }
       if (a === 'peace') { UI.closeDialog(); ACT.peace({ c }); return; }
       const f = Act.country(a, c, b, () => { let f = null;
@@ -348,11 +348,7 @@ function countryDialog(c, flash) {
         else { d.aid.push({ f: P, t: c, amt: Econ.aid(P) }); Pol.addRel(P, c, 8, 0, 'Aid'); f = { t: `Aid to ${cname(c)} starts: ${money(Econ.aid(P))} a year.` + relTxt(), k: 'good' }; }
         Pol.recompute();
       }
-      if (a === 'insult') {
-        Pol.insult(P, c);
-        Ops.start({ k: 'retort', c: P, t: c, why: 'insult', days: 2 + rnd() * 5 });
-        f = { t: `Your foreign minister calls ${cname(c)}'s government a disgrace.` + relTxt() + ' They will answer within days.', k: 'bad' };
-      }
+      if (a === 'provoke') { if (!Pol.blocked('provoke', c)) { Provoke.run(P, c); f = { t: `We provoke ${cname(c)}.` + relTxt() + ' They will answer within days.', k: 'bad' }; } }
       if (a === 'recog') {
         Pol.addRel(P, c, 30, 15, 'Recognition'); const par = M.countries[c].dyn ? M.countries[c].parent : cidx(defOf(c).brokeFrom);
         if (par >= 0) Pol.addRel(P, par, -30, -15, `We recognised ${cname(c)}`); d.recog.push([P, c]);
@@ -471,7 +467,7 @@ const WhyUI = {
       T('Relations with all', signed(f.rel), -1), f.legit && T('Legitimacy', signed(f.legit), -1), T('World tension', `+${f.tension}`, -1),
     ].filter(Boolean);
     return `<p><b class="${r >= 1.25 ? 'good' : r < 0.8 ? 'bad' : ''}">${f.text}: ${r >= 1 ? r.toFixed(1) + ' to 1 for us' : (1 / Math.max(0.05, r)).toFixed(1) + ' to 1 for them'}</b>${f.help.length ? ', with everybody who may join them' : ''}.</p>
-      <p class="muted">${f.cb ? `Reason for war: ${esc(cbText(f.cb))}. Most of the world will accept it.` : 'We have no reason that the world accepts.'}${f.nap ? ' We break our non-aggression pact, and others trust our word less.' : ''}${f.truce ? ' We break the truce, and others trust our word less.' : ''}${f.mates.length ? ` They already fight ${esc(listTxt(f.mates.map(cname), 2))}.` : ''}</p>
+      <p class="muted">${f.cb ? `Reason for war: ${esc(cbText(f.cb))}. Most of the world will accept it.` : 'We have no reason that the world accepts.'}${f.nap ? ' We break our non-aggression pact, and others trust our word less.' : ''}${Crisis.fair(P, c) ? '' : ` It is a surprise attack: relations with all ${signed(CRISISV.surprise.relations)} more, trust in our word −${CRISISV.surprise.trust}, and more countries help them. An ultimatum first avoids that.`}${f.truce ? ' We break the truce, and others trust our word less.' : ''}${f.mates.length ? ` They already fight ${esc(listTxt(f.mates.map(cname), 2))}.` : ''}</p>
       <div class="sides"><span>${flag(P)} <b>${this.brig(a)}</b></span><span><b>${b}</b> ${flag(c)}</span></div><div class="meter"><i style="width:${pct(a / Math.max(1, a + b))}"></i></div>
       ${rows.map((x, i) => Slip.row(x, i, true)).join('')}${(G.intel || {})[c] > G.day ? '' : '<p class="muted">Their strength is a guess from the number of brigades. Spies can tell more.</p>'}`;
   },

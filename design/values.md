@@ -34,6 +34,32 @@ The most important ones:
 | `incidentReason` | points of incidents that are a reason for war | incidents mean nothing |
 | `watch.share` | brigades at a border before the neighbour worries, as a share of its army | nobody notices an army |
 
+## Deals and pressure (3.1)
+
+Values: `rules.json`, `diplomacy`: `deal`, `favours`, `crisis`, `joint`, `provoke`, `archives`, `truth`. Measured 28 December 2026 in two games of three years.
+
+| What | Target | Measured |
+|---|---|---|
+| Deals between computer countries, in three years | 6 to 30 | 18 (16 and 19) |
+| Ultimatums, in three years | 1 to 6 | 2.5 (2 and 3) |
+| Share of ultimatums that end without a war | 0.1 to 0.7 | 0.2, from only 5 |
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `deal.gets`, `deal.pays` | what one percent of the output is worth to who gets it and to who pays it | everything can be bought, or nothing |
+| `deal.landHome`, `deal.landPeople` | why nobody likes to give land away | land never changes hands without a war |
+| `favours.fight` | what speaks against a war for somebody else | no call is ever answered |
+| `crisis.stronger`, `crisis.weaker` | how much strength counts in a threat | every small country gives in |
+| `crisis.word` | what speaks against a promise to stand with somebody | nobody takes sides |
+| `crisis.surprise.price` | what speaks against a war without a warning | nobody ever strikes first |
+| `joint.start` | what speaks against sanctions | sanctions stay alone |
+
+In the 22 games of `balance.js` computer countries started 2 to 9 wars, 4.6 on average. Not reached yet: in four games more than 800 hexes are in
+protest at the end of a year (one in 3.0), most of them in occupied land and in Russia after long wars; three games have 7 to 9 wars, and Estonia, which joins a war
+against Russia by the first answer of a card and gets no orders, falls 38 points under the old game (BUG-83). In two games two to seven brigades starve (BUG-84).
+Since 3.1 the limit of three enemies at once counts only those who fight for themselves. Who came to help somebody counts in the limit of 14: friends can now be
+called later than on the first day.
+
 ## Not here yet
 
 The values of peace come with 3.2, those of battles with 3.3, those of the economy with release 5.

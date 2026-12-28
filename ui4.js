@@ -169,7 +169,7 @@ const PeaceUI = {
     const rows = [];
     for (const t of G.dip.truce) if (t.until > G.day && (t.a === P || t.b === P)) { const o = t.a === P ? t.b : t.a; rows.push(`${flag(o)} Truce with ${esc(cname(o))} until ${dateStr(t.until)}<small>Declaring war before then breaks it: stability −10, relations fall everywhere.</small>`); }
     for (const z of G.dip.dmz) if (z.until > G.day && (z.c === P || z.by === P)) rows.push(z.c === P ? `Demilitarised zone along the border with ${esc(cname(z.by))}<small>Our brigades stay out of ${hexesTxt(z.hexes.length)} until ${dateStr(z.until)}.</small>` : `${flag(z.c)} ${esc(cname(z.c))} keeps its brigades away from our border<small>${hexesTxt(z.hexes.length)}, until ${dateStr(z.until)}.</small>`);
-    for (const r of G.dip.rep) if (r.until > G.day && (r.f === P || r.t === P)) rows.push(r.t === P ? `${flag(r.f)} ${esc(cname(r.f))} pays us ${money(r.amt)} a year<small>Reparations until ${dateStr(r.until)}.</small>` : `We pay ${esc(cname(r.t))} ${money(r.amt)} a year<small>Reparations until ${dateStr(r.until)}.</small>`);
+    const pay = r => (r.court ? 'The judgment on 2025' : r.deal ? 'By our deal,' : 'Reparations'); for (const r of G.dip.rep) if (r.until > G.day && (r.f === P || r.t === P)) rows.push(r.t === P ? `${flag(r.f)} ${esc(cname(r.f))} pays us ${money(r.amt)} a year<small>${pay(r)} until ${dateStr(r.until)}.</small>` : `We pay ${esc(cname(r.t))} ${money(r.amt)} a year<small>${pay(r)} until ${dateStr(r.until)}.</small>`);
     if (!rows.length) return '';
     return `<h3>Treaties</h3>` + rows.map(r => `<div class="row"><div class="grow">${r}</div></div>`).join('');
   },

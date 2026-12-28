@@ -13,8 +13,8 @@ const L = {   // the limits of release1/tech_check.md, part 4
   all: 3,           // average stability of all countries: at most this far from the old game
   protest: 800,     // hexes with protests in the world, counted in hexes of 20 km
   wars: [1, 6],     // wars started by computer countries in three years
-  atOnce: 3,        // enemies of one country at the same time
-  withHelp: 14,     // the same with those who help a country it attacked. Since 3.0 every country decides that for itself, so there is no fixed number behind it
+  atOnce: 3,        // enemies of one country at the same time, without those who only came to help another one
+  withHelp: 14,     // the same with those who came to help. Since 3.0 every country decides that for itself, so there is no fixed number behind it
   starved: 0,       // brigades lost to hunger
   overfull: 1,      // hexes with more brigades of one country than fit, at one look
   save: 15,         // the save grows by at most this many KB
@@ -48,7 +48,8 @@ async function one(dir, a3, seed, cards) {
       const n = new Map(); for (const u of G.units) if (!u.sail) { const k = u.h * 256 + u.c; n.set(k, (n.get(k) || 0) + 1); } let o = 0; for (const v of n.values()) if (v > (typeof STACK === "undefined" ? 6 : STACK)) o++; overfull = Math.max(overfull, o);
       for (let c = 0; c < NC(); c++) if (!rebel(c)) { const e = enemiesOf(c).filter(x => !rebel(x)); if (e.length > atOnce[0]) atOnce = [e.length, cname(c)];
         // a helper came into the war on the day c attacked its friend
-        const main = e.filter(x => { const w = findWar(c, x); return !(w.attacker == null && w.a === x && attacks.has(c + ' ' + w.start)); }).length; if (main > noHelp[0]) noHelp = [main, cname(c)]; }
+        const main = e.filter(x => { const w = findWar(c, x); return w.help == null && !(w.attacker == null && w.a === x && attacks.has(c + ' ' + w.start)); })   // who came to help somebody is counted in withHelp: since 3.1 friends can be called later than on the first day
+         .length; if (main > noHelp[0]) noHelp = [main, cname(c)]; }
     }
     if (d % 365 === 0) {
       if (typeof landLists === 'function' && !listsRight()) seen.errors.push('the lists of hexes by country differ from the map');
@@ -84,7 +85,7 @@ else (async () => {
     say(m(([y, o]) => Math.abs(y.all - o.all)) <= L.all, `average of all countries within ${L.all}: ${m(([y, o]) => Math.abs(y.all - o.all)).toFixed(1)}`);
     say(m(p => p[0].protest) <= L.protest, `hexes with protests at most ${L.protest}: ${m(p => p[0].protest)}`, m(p => p[1].protest) > L.protest);
     const w = n => n >= L.wars[0] && n <= L.wars[1]; say(w(a.wars), `wars started by computer countries ${L.wars.join(' to ')}: ${a.wars}`, !w(b.wars));
-    say(a.noHelp[0] <= L.atOnce && a.atOnce[0] <= L.withHelp, `at most ${L.atOnce} enemies at once, ${L.withHelp} with the allies of a country it attacked: ${a.noHelp.join(' ')}, ${a.atOnce.join(' ')}`, b.atOnce[0] > L.atOnce && a.atOnce[0] <= b.atOnce[0]);
+    say(a.noHelp[0] <= L.atOnce && a.atOnce[0] <= L.withHelp, `at most ${L.atOnce} enemies at once, ${L.withHelp} with those who came to help: ${a.noHelp.join(' ')}, ${a.atOnce.join(' ')}`, b.atOnce[0] > L.atOnce && a.atOnce[0] <= b.atOnce[0]);
     say(a.starved <= L.starved, `brigades lost to hunger ${L.starved}: ${a.starved}`, b.starved > L.starved && a.starved <= b.starved * 1.5 + 2);
     say(a.overfull <= L.overfull, `overfull hexes at most ${L.overfull}: ${a.overfull}`, b.overfull > L.overfull && a.overfull <= b.overfull + 1);
     say(a.save - b.save <= L.save, `save ${a.save} KB, before ${b.save} KB`);

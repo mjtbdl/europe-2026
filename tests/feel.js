@@ -19,7 +19,7 @@ vm.runInThisContext(files.map(f=>fs.readFileSync(path.join(GAME,f),'utf8')).join
       G.ec[P].intel=0.6; A.Pol.spyAssign(P,gr,Math.max(1,A.Pol.agents(P)));
       A.Ops.start({k:'envoy',c:P,t:fr,deal:'trade',days:10});
       A.Ops.start({k:'sanc',c:P,t:cidx('RUS'),days:20});
-      A.Ops.start({k:'retort',c:P,t:gr,why:'insult',days:4});
+      A.Ops.start({k:'provoke',c:P,t:gr,days:4});
       A.Ops.start({k:'law',c:P,to:1,days:30});
       A.Ops.start({k:'merc',c:P,days:20});
       A.Ops.start({k:'proj',c:P,p:'fort',h:G.units.find(u=>u.c===P).h,days:90});

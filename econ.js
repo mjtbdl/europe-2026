@@ -142,7 +142,7 @@ const Econ = {
   SANC: { out: 0.1, trade: 0.6 }, ABROAD: 0.5,   // what sanctions of the full weight take from output and from foreign trade; how much of the trade balance counts as output
   // energy, food, sanctions and foreign trade of c with these harvests: for the monthly round, and for a forecast with a copy of e
   trading(c, e, eProd, fProd) {
-    const m = M.countries[c].w.meta || { fDemand: 1 }, eBal = eProd + this.energyOwn(c, e) - this.energyNeed(c, e), sanctioned = G.dip ? Pol.sanctionWeight(c) : 0;
+    const m = M.countries[c].w.meta || { fDemand: 1 }, eBal = eProd + this.energyOwn(c, e) - this.energyNeed(c, e) + Deal.gas(c), sanctioned = G.dip ? Pol.sanctionWeight(c) : 0;
     const fD = m.fDemand * (G.popTotal && G.popTotal[c] > 0 ? G.popTotal[c] / Math.max(1, M.countries[c].pop) : 1), fS = fProd * this.foodMul(c), fBal = fS - fD;   // a state born this month has no count yet
     const t = eBal * 0.16 * G.world.ePrice + fBal * 0.25 * G.world.fPrice; return { eBal, fS, fD, fBal, sanctioned, trade: t - Math.abs(t) * sanctioned * this.SANC.trade };
   },

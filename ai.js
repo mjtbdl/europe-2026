@@ -21,7 +21,7 @@ const AI = {
       attackStep(c, mine, X ? front.concat(X.front) : front, { thr: D.thr + (defOf(c).caution || 0) + (Will.of(c) < WILL.worn ? WILL.careful : 0), miss: D.miss, coordinate: G.diff !== 'easy' });
       this.recruit(c);
     }
-    this.plans(); Watch.tick(); Mass.tick();
+    this.plans(); Watch.tick(); Crisis.tick(); Mass.tick();
     this.playerArmies();
   },
   // c plans a war on t: it moves and trains brigades first, in plain sight, and strikes when they stand ready
@@ -33,7 +33,8 @@ const AI = {
       const c = +k, p = G.aiPlan[k]; if (!G.ec[c] || !G.ec[p.t] || c === G.player || atWar(c, p.t)) { delete G.aiPlan[k]; continue; }
       const yes = Pol.warWish(c, p.t) > 0; p.no = yes ? 0 : (p.no || 0) + 1; if (p.no >= 2 || G.day > p.d + 90) { delete G.aiPlan[k]; continue; }
       const m = Mass.find(c, p.t); if (!yes || G.day < p.d || !m || m.r < Mass.READY) continue;
-      delete G.aiPlan[k]; Pol.declare(c, p.t);
+      if (!p.hot && !p.prov && !Pol.hasCB(c, p.t) && !Crisis.between(c, p.t) && rnd() < 0.25) { p.prov = 1; Provoke.run(c, p.t); continue; }   // no reason that others accept: it tries to make the other one strike first
+      if (!Crisis.strike(c, p.t, p)) continue; delete G.aiPlan[k]; Pol.declare(c, p.t);
     }
   },
   onWar(a, b) { this.lastAssign[a] = -99; this.lastAssign[b] = -99; },
@@ -116,7 +117,7 @@ const AI = {
 // Brigades that computer countries bring to a border in peace, and take home again. Everybody can see them there.
 // G.mass: [{ c: whose, t: at whose border, k: why: plan, pact, answer (it worries about brigades there: Watch in causes.js), guard (an incident), flash (a hot dispute), s: since, home: { brigade: the hex it came from }, n: how many, r: share in place, back: 1 on the way home }]
 const Mass = {
-  SHARE: { plan: 0.6, pact: 0.5, answer: 0.5, guard: 0.25, flash: 0.3 },   // most of its brigades: before its own war, with an arming coalition, when it is threatened, after an incident, in a hot dispute
+  SHARE: { plan: 0.6, crisis: 0.5, pact: 0.5, answer: 0.5, guard: 0.25, flash: 0.3 },   // most of its brigades: before its own war, with an arming coalition, when it is threatened, after an incident, in a hot dispute
   READY: 0.6,                                                  // share in place before it strikes
   find(c, t) { return (G.mass || []).find(x => x.c === c && x.t === t && !x.back); },
   // who should stand at which border now
@@ -124,6 +125,7 @@ const Mass = {
     const l = [], add = (c, t, k, n) => { if (c !== G.player && G.ec[c] && G.ec[t] && !atWar(c, t) && Pol.neighbours(c).includes(t) && !l.some(x => x.c === c && x.t === t)) l.push({ c, t, k, ...(n ? { most: n } : {}) }); };
     for (const k in G.aiPlan || {}) add(+k, G.aiPlan[k].t, 'plan');
     for (const B of G.dip.blocs) if (B.vs != null && B.plan) for (const m of B.members) add(m, B.vs, 'pact');
+    for (const x of Crisis.list()) add(x.b, x.a, 'crisis');
     const A = Watch.data().a; for (const q in A) if (A[q].on) add(q & 255, q >> 8, 'answer', Math.ceil(A[q].n * 1.2));   // whoever worries sends about as many
     G.dip.guard = (G.dip.guard || []).filter(g => g.until > G.day && !atWar(g.c, g.t)); for (const g of G.dip.guard) add(g.c, g.t, 'guard');
     for (const f of G.dip.fp || []) if (f.mob && !atWar(f.a, f.b)) { add(f.a, f.b, 'flash'); add(f.b, f.a, 'flash'); }
@@ -167,7 +169,7 @@ const Mass = {
     const P = G.player, c = cname(x.c), us = x.t === P, where = us ? 'our border' : `the border with ${cname(x.t)}`, hex = (facing(x.c, [x.t])[0]) ?? M.countries[x.c].cap;
     if (x.k === 'flash' && !x.back) return;   // the dispute has its own message
     const t = x.back ? `${c} sends its troops home from ${where}` : x.k === 'answer' ? `${c} answers and sends brigades to ${where}` : x.k === 'guard' ? `${c} puts its brigades on alert at ${where}` : `${c} moves brigades to ${where}`; 
-    const B = x.k === 'pact' && G.dip.blocs.find(b => b.vs === x.t && b.members.includes(x.c)); News.tell('troops', [x.c, x.t], `${t}${x.back || x.k === 'answer' ? '' : x.k === 'guard' ? '. Reason: an incident' : `. Reason: ${B ? 'the ' + B.name : Pol.warWhy(x.c, x.t)}`}`, hex, { k: us ? (x.back ? 'good' : 'bad') : 'info', to: us || !(x.back || x.k === 'answer' || x.k === 'guard') ? undefined : 'log' });
+    const B = x.k === 'pact' && G.dip.blocs.find(b => b.vs === x.t && b.members.includes(x.c)); News.tell('troops', [x.c, x.t], `${t}${x.back || x.k === 'answer' ? '' : x.k === 'guard' ? '. Reason: an incident' : `. Reason: ${x.k === 'crisis' ? `the ultimatum of ${cname(x.t)}` : B ? 'the ' + B.name : Pol.warWhy(x.c, x.t)}`}`, hex, { k: us ? (x.back ? 'good' : 'bad') : 'info', to: us || !(x.back || x.k === 'answer' || x.k === 'guard') ? undefined : 'log' });
   },
 
   /* -------- for the screen: what the player can see of it */

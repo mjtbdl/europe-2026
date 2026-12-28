@@ -35,7 +35,7 @@ Optional parts can be left out. What then counts stands in `rules.json`, `countr
 | `caution` | Optional. A higher number attacks only with better odds |
 | `brokeFrom` | The country it broke away from |
 | `ambition` | Optional. `kind`: `restore`, `dominate`, `kin`, `land`, `take`, `hold`, `free`, `bloc` or `economy`, with `countries` or `regions` |
-| `history` | Optional. Land that was its own in the past: `[[country, region], ...]`. It can claim it for that reason |
+| `history` | Optional. Land that was its own in the past: `[[country, region, fact], ...]`. It can claim it for that reason. The fact is one true sentence with a date: historians find it in the archives |
 | `natoGear` | Optional. The share of its army's gear that came with NATO and is missing on the first day |
 | `is` | What is true for it: `exEU`, `exNATO`, `euro`, `euFunds`, `earthquake`, `flood`, `wildfire`, `drought`, `mediterranean`, `tourism`, `farming`, `cars`, `pensions`, `workersAbroad`, `energySeller`, `nuclear`, `blackSea`, `straits` |
 | `flag` | Shapes on a field of 30 by 20: `["r", x, y, width, height, colour]`, `["p", path, colour]`, `["l", path, colour, width]` |
@@ -51,7 +51,9 @@ A pair in `pairs` has its own number instead. So a new country needs only the pa
 
 `rules.json`, `diplomacy`: `wars` (points for and against a war), `helpers` (who joins), `trust` (what a broken word costs), `watch` (when an army at a border worries
 the neighbour), `claimKinds`, `incidents` (what one country can do to another: `size` 1 to 3, `where`, and what it costs the victim) and `incidentReason`.
-What they should lead to stands in `values.md`. The code is `causes.js`.
+Since 3.1: `deal` (what a thing in a deal is worth, and what holds a deal together), `favours` (what help earns and what a call costs), `crisis` (how a threat is weighed,
+`surprise`: the price of a war without a warning), `joint` (who joins sanctions), `provoke`, `archives` and `truth` (the court and the silence about 2025).
+What they should lead to stands in `values.md`. The code is `causes.js`, `deals.js` and `pressure.js`.
 
 ## Add a country
 

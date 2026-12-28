@@ -45,7 +45,7 @@ WAR-22 | Agreed | later | Partner or supporter in a war, with a reward for suppo
 WAR-23 | Agreed | later | Peace shares by contribution
 WAR-24 | Agreed | later | New peace terms: army limits, leaving a pact, resource rights, referendums
 WAR-25 | Agreed | later | After a war: rebuilding, refugees, revenge
-WAR-26 | Agreed | later | Crisis before a war, surprise attacks at a high price
+WAR-26 | Live | 3 | Crisis before a war, surprise attacks at a high price
 WAR-27 | Agreed | later | Occupation and resistance
 WAR-28 | Out | - | Sea control and blockades (CEO 24 Dec: not for now)
 WAR-29 | Agreed | later | Boarding from any own coast, slower and dearer than from a port
@@ -69,12 +69,18 @@ DIP-8 | Live | 0 | Flashpoints and world tension
 DIP-9 | Live | 0 | Grudges, coalitions, opportunists
 DIP-10 | Live | 0 | National ambitions, power ranking, the player's aim
 DIP-11 | Live | 0 | Türkiye can close its straits to a country (only hurts trade so far)
-DIP-12 | Agreed | later | Asking allies for help at a cost in favours
+DIP-12 | Live | 3 | Asking allies for help at a cost in favours
 DIP-13 | Agreed | later | New unions built step by step
 DIP-14 | Agreed | later | Influence abroad as a ladder, friendly governments are earned and can be asked for things
 DIP-15 | Live | 3 | Incidents: a country does something to another for a reason, and the other one answers
 DIP-16 | Live | 3 | Claims on any land: our people, our history, our border, or no good reason
+DIP-18 | Live | 3 | Ultimatum: they weigh our strength and answer
+DIP-19 | Live | 3 | Ask others to join our sanctions, each answers with its reason
+DIP-22 | Live | 3 | Any deal from land, money, gas, passage and recognition
+DIP-23 | Live | 3 | Give, sell or swap land without a war
+DIP-25 | Live | 3 | Historians in the archives: real history backs a claim
 DIP-27 | Live | 3 | Guarantees and sanctions from causes, without fixed limits
+DIP-29 | Live | 3 | Provoke: push a country until it strikes first, or look like the bully
 DIP-30 | Live | 3 | Disputes that grow and cool from causes, and new ones
 DIP-35 | Live | 3 | A start without alliances and pacts
 
@@ -128,6 +134,7 @@ EVT-5 | Agreed | later | Gazette: big news as cards, a monthly front page
 EVT-6 | Live | 3 | Countries that relied on NATO start with gear missing
 EVT-7 | Agreed | later | Linked stories of four to six cards after the EU and NATO
 EVT-8 | Live | 0 | The world on the first day, with any country to play
+EVT-9 | Live | 3 | The truth about 2025: court, joint sanctions, blackmail or a reason for war
 
 ## AI — Computer countries
 AI-1 | Live | 0 | War AI: fronts, attacks, encirclements
@@ -154,7 +161,7 @@ UI-13 | Live | 2 | Look around the whole map before you answer a card
 UI-14 | Live | 2 | Undo a wrong tap on plans, programmes and laws
 UI-15 | Live | 2 | The same place, zoom and kind of map when the game is opened again
 UI-16 | Live | 2 | Flick the map and it glides, double tap to come closer
-UI-11 | Agreed | later | A forecast before every action
+UI-11 | Building | 3 | A forecast before every action: wars since 3.0, deals, ultimatums, calls and sanctions since 3.1
 
 ## SYS — Technical
 SYS-1 | Live | 0 | Save on the phone, play offline

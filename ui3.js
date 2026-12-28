@@ -73,7 +73,7 @@ const CountryExtra = {
     return h;
   },
   on: {
-    vol(c, b) { const P = G.player, s = +b.dataset.s, cs = civilSides(c); const foe = b.dataset.f != null ? +b.dataset.f : cs ? (s === cs.gov ? cs.reb : cs.gov) : -1; if (foe < 0) return { t: 'Nobody to fight.', k: 'info' }; if (G.cs[P].mp < 3000) return { t: 'Not enough reserves for volunteers.', k: 'info' }; G.cs[P].mp -= 3000; G.ec[P].debt += G.ec[P].gdp * 0.0005; Ops.start({ k: 'volunteers', c: P, t: s, foe, days: 21 }); return { t: `Volunteers leave for ${cname(s)}.`, k: 'good' }; },
+    vol(c, b) { const P = G.player, s = +b.dataset.s, cs = civilSides(c); const foe = b.dataset.f != null ? +b.dataset.f : cs ? (s === cs.gov ? cs.reb : cs.gov) : -1; if (foe < 0) return { t: 'Nobody to fight.', k: 'info' }; if (G.cs[P].mp < 3000) return { t: 'Not enough reserves for volunteers.', k: 'info' }; G.cs[P].mp -= 3000; G.ec[P].debt += G.ec[P].gdp * 0.0005; Ops.start({ k: 'volunteers', c: P, t: s, foe, days: 21 }); if (!cs) Fav.add(P, s, FAVV.volunteers); return { t: `Volunteers leave for ${cname(s)}.`, k: 'good' }; },
   },
 };
 

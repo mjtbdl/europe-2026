@@ -272,18 +272,18 @@ const Pol = {
     }
     // who comes to help: everybody weighs it (Causes.help). An ally that stays away breaks its word
     const join = [], away = []; for (const x of help) {
-      const k = x.k; if (atWar(k, a)) continue; const bound = x.bound === 'ally' || x.bound === 'guarantee';
+      const k = x.k; if (atWar(k, a)) continue; const bound = ['ally', 'guarantee', 'word'].includes(x.bound);
       if (k === G.player) {
-        if (bound || x.bound) UI.eventCard({ kind: 'war', title: `${cname(b)} calls for help`, text: `${cname(a)} has attacked ${cname(b)}, your ${x.bound === 'ally' ? 'ally' : 'friend, and you promised to defend it'}. Will you honour ${x.bound === 'ally' ? 'the alliance' : 'your word'} and join the war?`,
+        if (bound || x.bound) UI.eventCard({ kind: 'war', title: `${cname(b)} calls for help`, text: `${cname(a)} has attacked ${cname(b)}, your ${x.bound === 'ally' ? 'ally' : x.bound === 'word' ? 'friend, and in the crisis you promised to stand with it' : 'friend, and you promised to defend it'}. Will you honour ${x.bound === 'ally' ? 'the alliance' : 'your word'} and join the war?`,
           options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: deed('defend', a, b) },
             { label: 'Stay out', effect: `Relations with ${cname(b)} collapse, the promise ends and others trust our word less.`, fn: deed('abandon', b) }], hex: M.countries[b].cap });
         else UI.eventCard({ kind: 'war', title: `Our friend ${cname(b)} is attacked`, text: `${cname(a)} has attacked ${cname(b)}. No treaty binds us, but ${cname(b)} asks for our help.`,
           options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}. Relations with ${cname(b)} +15.`, fn: deed('defend', a, b) }, { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(G.player))} a year and a volunteer brigade. Relations with ${cname(b)} +8, with ${cname(a)} −25.`, fn: deed('aidAlly', b, a) }, { label: 'Stay out', effect: `Relations with ${cname(b)} −4.`, fn: deed('rel', b, -4) }], hex: M.countries[b].cap });
-      } else if (rnd() < x.p) { Peace.endTruce(k, a); join.push(x); declareWar(k, a, ''); const v = findWar(k, a); if (v) { v.help = b; v.causes = [[`${cname(k)} came to help: ${x.why}`, 0]]; } }   // standing by an attacked friend breaks no word
+      } else if (rnd() < x.p) { Peace.endTruce(k, a); join.push(x); declareWar(k, a, ''); Fav.add(k, b, FAVV.war); const v = findWar(k, a); if (v) { v.help = b; v.causes = [[`${cname(k)} came to help: ${x.why}`, 0]]; } }   // standing by an attacked friend breaks no word
       else if (bound) away.push(x);
     }
     for (const x of away) { Trust.broke(x.k, x.bound === 'ally' ? 'alliance' : 'guarantee', b); this.addRel(x.k, b, -30, -10, 'They left us alone'); this.breakAlliance(x.k, b); G.dip.guar = G.dip.guar.filter(g => !(g[0] === x.k && g[1] === b)); News.tell('pact', [x.k, b], `${cname(x.k)} does not come to help ${b === G.player ? 'us' : cname(b)} against ${a === G.player ? 'us' : cname(a)} and breaks its word`, M.countries[x.k].cap, { k: b === G.player ? 'bad' : 'info', to: us ? undefined : 'log' }); }
-    if (join.length) { const n = join.length > 1, B = b === G.player ? 'us' : cname(b), all = v => join.every(x => x.bound === v); this.joined(join.map(x => x.k), a, all('ally') ? `${n ? 'their alliances' : 'its alliance'} with ${B}` : all('guarantee') ? `${n ? 'their guarantees' : 'its guarantee'} for ${B}` : all('') ? `${n ? 'their' : 'its'} friendship with ${B}` : `their promises to ${B}`, b); }
+    if (join.length) { const n = join.length > 1, B = b === G.player ? 'us' : cname(b), all = v => join.every(x => x.bound === v); this.joined(join.map(x => x.k), a, all('ally') ? `${n ? 'their alliances' : 'its alliance'} with ${B}` : all('word') ? `${n ? 'their promises' : 'its promise'} to stand with ${B}` : all('guarantee') ? `${n ? 'their guarantees' : 'its guarantee'} for ${B}` : all('') ? `${n ? 'their' : 'its'} friendship with ${B}` : `their promises to ${B}`, b); }
     // what our own war costs us abroad. The price in output (sanctions, tourism, trade) the screen finds itself (Act.sum)
     if (a === G.player) { const n1 = G.dip.sanc.filter(s => s[1] === a).length; Res.done(`War on ${cname(b)}`, null, null, 'wars', { l: n1 > n0 ? [{ k: 't', n: 'Sanctions on us', from: String(n0), to: String(n1), g: -1 }] : [], note: cb ? `Reason: ${this.ours(why)}.` : 'Most countries see no reason for this war.' }); }
     if (b === G.player) { UI.eventCard({ kind: 'war', title: `${cname(a)} declares war`, text: `${cname(a)} has declared war on you${cb ? ', claiming to protect its people in ' + (cb.scope === 'district' ? ((M.districts[cb.dist] || { n: 'a' }).n + ' district') : cb.scope === 'country' ? 'our country' : (M.regions[cb.region] || { n: 'your land' }).n) : ' without any justification'}. Reason: ${why}. Its brigades are moving.`, options: [{ label: 'To arms', effect: 'Your people rally: war support rises.', fn: () => { } }], hex: M.countries[b].cap }); UI.autoPause('war'); }
@@ -326,10 +326,6 @@ const Pol = {
   improve(a, b) { if (G.dip.improve.some(x => x.a === a && x.b === b)) return; if (a === G.player) this.improveOpen(b); G.dip.improve.push({ a, b, left: 6 }); },
   improveOpen(b) { const P = G.player, w = this.improveWay(P, b); Res.open(this.improveKey(P, b), `Diplomats in ${cname(b)}`, { main: 'rel:' + b, from: w.now, exp: w.then, until: w.day, c: b, end: `Our diplomats in ${cname(b)} are done` }); },
   improved(im) { if (im.a === G.player) Res.close(this.improveKey(im.a, im.b), { to: this.rel(im.a, im.b) }); },
-  // insults: one a month to the same country, and three a month in all please the nationalists. The pause of each country counts them
-  INSULT: { again: 30, most: 3, nat: 4 },
-  insults() { return Object.keys(G.cool || {}).filter(k => k.startsWith('insult:') && G.cool[k] > G.day).length; },
-  insult(a, t) { const g = G.so[a].grp, I = this.INSULT; if (this.insults() < I.most) g[5] = Math.min(100, g[5] + I.nat); this.addRel(a, t, -25, 0, 'Insult'); tense(3); Ops.setCool('insult:' + t, I.again); },
   // why a button on the page of country t cannot be used, or ''. act: the name of the button; x: a bloc for 'join', a kind for 'found'
   blocked(act, t, x) {
     const P = G.player, d = G.dip, war = atWar(P, t), op = k => (G.ops || []).find(o => o.k === k && o.c === P && o.t === t), num = v => (v < 0 ? '−' + -v : v);
@@ -340,7 +336,7 @@ const Pol = {
     if (act === 'guarantee') return d.guar.some(g => g[0] === P && g[1] === t) ? '' : this.guarNo(P, t);
     if (act === 'aid') return !d.aid.some(a => a.f === P && a.t === t) && this.rel(P, t) + TIES.aid[1] <= 10 ? `They take aid only from countries they do not dislike: relations of 3 or more (now ${num(this.rel(P, t))})` : '';
     if (act === 'sanction') { const o = op('sanc'); return o ? `They take effect in ${daysTxt(Ops.left(o))}` : ''; }
-    if (act === 'insult') { const n = Ops.cool('insult:' + t); return n ? `One insult a month to the same country. Possible again in ${n} day${n === 1 ? '' : 's'}` : ''; }
+    if (act === 'provoke') { const o = op('provoke'); return o ? `They answer our last provocation in ${daysTxt(Ops.left(o))}` : ''; }
     if (act === 'finvest') { const o = op('finvest'); return o ? `We invest there already: ${daysTxt(Ops.left(o))} left` : this.sanctions(P, t) || this.sanctions(t, P) ? 'Not while sanctions are in force' : ''; }
     if (act === 'claim') { const n = Ops.cool('claim:' + P + ':' + t); return n ? `A vote went against us. A new claim is possible in ${daysTxt(n)}` : ''; }
     if (act === 'war') return this.canDeclare(P, t) || '';
@@ -536,7 +532,7 @@ const Pol = {
     const text = `${cname(by)} has proven that ${cname(cu)} was behind the 2025 sabotage of undersea cables and pipelines.`;
     // our own case, or we are the accused: always a card. Found by others: the big news of the month
     if (by !== G.player && cu !== G.player) { News.tell('truth', [by, cu], text, M.countries[cu].cap, { card: { title: 'The truth about the sabotage', text: text + ' Countries hit by the attacks demand consequences.', effect: `Relations with ${cname(cu)} fall sharply across Europe; world tension rises.` } }); return; }
-    logMsg(text, 'info');
+    logMsg(text, 'info'); if (cu !== G.player) return;   // we chose what to do with it already (Truth in pressure.js)
     UI.eventCard({ kind: 'story', title: 'The truth about the sabotage', text: text + ' Countries hit by the attacks demand consequences.', options: [{ label: 'Understood', effect: `Relations with ${cname(cu)} fall sharply across Europe; world tension rises.`, fn: () => { } }], hex: M.countries[cu].cap });
   },
   /* ------------------------------------------------ elections and parties */
