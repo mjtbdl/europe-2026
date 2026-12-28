@@ -11,7 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
-| 2.0 | not live yet | a new map with hexes of 30 km; saved games of version 1 end |
+| 2.0 | 28 December 2026 | a new map with hexes of 30 km; saved games of version 1 end |
 | 1.3 | 28 December 2026 | countries and rules in data files (`data/`); it plays the same as 1.2 |
 | 1.2 | 28 December 2026 | the new look and the new start screen |
 | 1.1 | 28 December 2026 | `19c75f0` |
