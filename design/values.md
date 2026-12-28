@@ -91,6 +91,53 @@ rebuilding, revenge, neighbours, voters). Measured 28 December 2026 in the 22 ga
 In those games computer countries started 1 to 8 wars, 4.6 on average, as many as in 3.1. Not reached yet: four games have 7 or 8 wars (limit 6; three in 3.1), two have more than 800 hexes in protest (three in
 3.1), Estonia is once 14 points under the old game (38 in 3.1, BUG-83), and in one game three brigades starve (BUG-84).
 
+## Fighting (3.3)
+
+Values: `rules.json`: `battle` (the chance to win and what a battle costs), `armies` (size, boldness, reserve, brigades sent home, plans with
+allies), `sea` (boarding, landing, places), `soldiers` (conscription). Measured 28 December 2026 with `r33_fighting.js` and in the 22 games of
+`balance.js`, average of one game of three years.
+
+| What | Target | Measured |
+|---|---|---|
+| Attacks with a small chance: promised and won | at most 10 points apart | 4% and 3% of 460 |
+| Attacks with an even chance | at most 15 points apart | 49% and 47% of 68 |
+| Attacks with a good chance | at most 10 points apart | 96% and 95% of 372 |
+| Days of a battle against what was said | 0.8 to 1.25 | 0.99 |
+| Landings of computer countries that reach the shore | 0.5 to 4 | 1.7 |
+| Brigades that computer countries send home | 5 to 60 | 24 |
+| Brigades lost to hunger | 0 | 0 |
+| Wars by computer countries | 1 to 6 | 3.6 (1 to 6) |
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `battle.luck` | how far a battle can go against the forecast | the chance means nothing |
+| `battle.sides` | what an attack from more sides is worth | only surrounding counts |
+| `battle.fort` | how much a fortress helps those in it | nobody can take a fortress |
+| `armies.bold` | from which chance an army attacks by itself | armies stand still |
+| `armies.reserve.worn` | when a reserve relieves a brigade | the front changes all the time |
+| `armies.home.start` | what speaks against sending brigades home | armies grow until the money is gone |
+| `sea.beach.supply` | how far ships bring supply over a beach | nobody needs a port |
+| `sea.wish.start` | what speaks against a landing | nobody comes over the sea |
+| `sea.place.island` | how much worse a coast is with no road to the goal | landings only at the goal itself |
+
+## Aid and government actions (3.3)
+
+Until 3.2 aid was only money, and 200 days of it changed nothing on the front. Now aid to a country at war comes as weapons
+(`economy.warAid`): `most` is the equipment it can add, `scale` how much aid that takes, measured against the upkeep of the army. The first
+weapons count most.
+
+| What | Target | Measured |
+|---|---|---|
+| What the aid of 2026 adds to the equipment of Ukraine | 5 to 15 points | 9.6 |
+| Deficit of Ukraine after a year | 8 to 15% of GDP | 12.7 to 14.95 |
+
+Government actions that changed a number by less than anybody could see are stronger (`politics2.js`, FAMACT). A country at peace with a big
+hole in its budget cuts what its army has above its needs, by 18% of the difference a month.
+
+Not reached yet: in one of the 22 games more than 800 hexes protest (974), nearly all of them in Finland after Russia took it (BUG-86). After the
+long check the cut above went from 12 to 18% a month; four of the 22 games and the quick check ran again with it. In one earlier run
+Türkiye was 11 points under the old game (limit 8) after a row of disasters.
+
 ## Not here yet
 
-The values of battles come with 3.3, those of the economy with release 5.
+The values of the economy come with release 5.

@@ -2,8 +2,10 @@
    Nothing here changes the game: the screen asks, and sends the brigades. */
 'use strict';
 
+let SEAV;   // values of the sea: longest transport and speed (km, km a day), boarding from a beach, landings
+fromData(({ rules: R }) => { SEAV = R.sea; });
 const Sea = {
-  KM: 1500, SPEED: 400,   // longest transport and its speed, km and km a day
+  get KM() { return SEAV.km; }, get SPEED() { return SEAV.speed; },
   _t: null,
   // the sea hexes next to every hex, and links over narrow waters that are smaller than a hex:
   // the Bosphorus, and inlets with a harbour that the map draws as a lake (fjords, the Forth, the Gulf of Corinth)
@@ -48,8 +50,11 @@ const Sea = {
     if (n > 0) { const path = [b]; let x = this.last; const from = this._t.from; while (x !== a) { path.push(x); x = from[x]; } path.push(a); r = { km: Math.round(n * M.HEX), path: path.reverse() }; }
     if (this._r.size > 300) this._r.clear(); this._r.set(key, r); return r;
   },
-  // days at sea for so many km
-  days(c, km) { return Math.ceil(km / (this.SPEED * (1 + (G.ec && G.ec[c] ? techFx(c, 'sea') : 0)))) + 1; },
+  // days at sea for so many km. from: where they board. Without a port boats bring them to the ships, which takes longer and costs more
+  days(c, km, from = -1) { return Math.ceil(km / (this.SPEED * (1 + (G.ec && G.ec[c] ? techFx(c, 'sea') : 0)))) + 1 + (from >= 0 && !this.port(from) ? SEAV.beach.days : 0); },
+  port: h => (M.flags[h] & 2) !== 0,
+  // may a brigade board here? Every coast that we or a friend hold
+  canBoard(u) { return !u.sail && (M.flags[u.h] & 1) !== 0 && (G.ctrl[u.h] === u.c || friendly(u.c, G.ctrl[u.h]) || G.occ[u.h] != null && G.occ[u.h].c === u.c); },
   // the coast hexes that ships from these ports can reach
   reach(ports) { this.search(ports, Math.floor(this.KM / M.HEX) - 1); const { nb, D } = this._t; return h => { for (let k = h * 6, e = k + 6; k < e; k++) if (nb[k] >= 0 && D[nb[k]] < 65535) return true; return false; }; },
   // brigades of c already on their way to a hex
@@ -57,8 +62,8 @@ const Sea = {
   // who can sail to the coast hex t, and where each brigade lands: STACK brigades a hex, the others up to two hexes further along the coast.
   // { go: [{ u, to, km, days, path, cost }], stay, km, days (of the longest trip), cost in $bn, men: lost on the way out of a battle, why: why nobody, or not everybody, sails }
   plan(us, t) {
-    const list = us.filter(u => !u.sail && (M.flags[u.h] & 2)), out = { go: [], stay: list.length, km: 0, days: 0, cost: 0, men: 0, why: '' };
-    if (!list.length) { out.why = 'Brigades sail from a port'; return out; }
+    const list = us.filter(u => this.canBoard(u)), out = { go: [], stay: list.length, km: 0, days: 0, cost: 0, men: 0, why: '' };
+    if (!list.length) { out.why = 'Brigades board at a coast that we hold'; return out; }
     const c = list[0].c, taken = new Map(), left = h => room(c, h) - this.coming(c, h) - (taken.get(h) || 0);
     const beach = this.ring(t, 2).filter(h => h === t || ((M.flags[h] & 1) && canEnter(c, h) && (G.ctrl[h] === c || G.ctrl[h] === G.ctrl[t]) && !uAt(h).some(x => atWar(c, x.c))));
     let far = 0, none = 0, full = 0;
@@ -67,7 +72,7 @@ const Sea = {
       const to = beach.find(h => left(h) > 0 && this.route(u.h, h) && this.route(u.h, h).km <= this.KM); if (to == null) { full++; continue; }
       const r = this.route(u.h, to); taken.set(to, (taken.get(to) || 0) + 1); out.stay--;
       const cost = this.fare(u, r.km), foe = closeFoes(u), held = isEngagedDefender(u); out.cost += cost; if (held || foe.length) out.men += Math.round(u.men * rearguard(u, foe, held).men);
-      out.go.push({ u, to, km: r.km, days: this.days(c, r.km), path: r.path, cost }); out.km = Math.max(out.km, r.km); out.days = Math.max(out.days, this.days(c, r.km));
+      out.go.push({ u, to, km: r.km, days: this.days(c, r.km, u.h), path: r.path, cost, beach: !this.port(u.h) }); out.km = Math.max(out.km, r.km); out.days = Math.max(out.days, this.days(c, r.km, u.h));
     }
     if (full) out.why = `${out.go.length ? `${out.go.length} sail, ${out.stay} stay` : 'Nobody sails'}: the hex is full`;
     else if (far) out.why = `Too far: ${far.toLocaleString('en')} km by sea, limit ${this.KM.toLocaleString('en')} km`;
@@ -75,7 +80,7 @@ const Sea = {
     return out;
   },
   // what a trip costs: 1% of the brigade's yearly upkeep for every 100 km, at least 2%
-  fare(u, km) { const e = G.ec && G.ec[u.c]; return e ? e.upk * TYPES[u.t].upk * Math.max(0.02, km / 10000) * (1 - techFx(u.c, 'sea')) : 0; },
+  fare(u, km) { const e = G.ec && G.ec[u.c]; return e ? e.upk * TYPES[u.t].upk * Math.max(0.02, km / 10000) * (this.port(u.h) ? 1 : SEAV.beach.cost) * (1 - techFx(u.c, 'sea')) : 0; },
   // puts the brigades of a plan on their ships. The price goes on the debt, and whoever leaves a battle pays like on land
   send(plan) {
     for (const x of plan.go) {
@@ -88,14 +93,15 @@ const Sea = {
   ask(plan, t) {
     const n = plan.go.length; if (!n) return plan.why; const c = plan.go[0].u.c, L = this.landing(c, t);
     let s = `${n} brigade${n > 1 ? 's' : ''} to ${nearPlaceName(t)}: ${plan.km.toLocaleString('en')} km, ${plan.days} days, ${money(plan.cost)}.`;
+    if (plan.go.some(x => x.beach)) s += ` There is no port here: boarding takes ${SEAV.beach.days} days longer and costs more.`;
     if (plan.men) s += ` They leave the enemy behind them: about ${plan.men.toLocaleString('en')} men lost.`;
-    if (!L.ok) { const d = Math.min(...plan.go.map(x => Math.floor(10 / (typeOf(x.u).sup * 0.7)))); s += ` No port or city there, so no supply. They have reserves for ${d} days.${L.port >= 0 ? ` Nearest port or city: ${nearPlaceName(L.port).replace(/^near /, '')}, ${L.km} km.` : ''}`; }
+    if (!L.ok) s += ` No port or city there: ships bring supply over the beach, enough for the coast and about ${L.beach} km inland.${L.port >= 0 ? ` Nearest port or city: ${nearPlaceName(L.port).replace(/^near /, '')}, ${L.km} km.` : ''}`;
     return s + (plan.stay ? ` ${plan.why}.` : '');
   },
   // will brigades be supplied where they land? { ok, port: the nearest city or port, km } for the question before sailing
   landing(c, t) {
     const good = h => isHub(c, h) || (M.flags[h] & 2) !== 0; if (G.ctrl[t] === c || friendly(c, G.ctrl[t]) || this.ring(t, 1).some(good)) return { ok: true };
-    const h = this.ring(t, ringsOf(12)).find(good); return { ok: false, port: h ?? -1, km: h == null ? 0 : Math.round(hexDist(t, h) * M.HEX) };
+    const h = this.ring(t, ringsOf(12)).find(good); return { ok: false, beach: Math.round(SEAV.beach.supply / 4) * Math.round(M.HEX), port: h ?? -1, km: h == null ? 0 : Math.round(hexDist(t, h) * M.HEX) };
   },
   // hexes around a place, nearest first
   ring(h, n) { const l = [h], seen = new Set(l); let from = 0; for (let d = 0; d < n; d++) { const to = l.length; for (; from < to; from++) for (let k = 0; k < 6; k++) { const j = M.nb[l[from] * 6 + k]; if (j >= 0 && !seen.has(j)) { seen.add(j); l.push(j); } } } return l; },

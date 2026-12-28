@@ -56,7 +56,7 @@ async def play(p):
         await E("ACT.war({c:cidx('RUS')})"); await W(400); await scrolled('forecast_strong'); await E("UI.closeDialog()")
 
     if want('wars'):
-        await new('POL',700); r=await E("()=>G.wars.filter(w=>isState(w.a)&&isState(w.b)).map(w=>[cname(w.a),cname(w.b),WhyUI.whyWar(w.a,w.b).replace(/<[^>]+>/g,' ')])"); ok(r and all(not re.search(r'undefined|NaN|null|\[object',x[2]) for x in r),f'WAR-40 {len(r)} wars say why'); [print('     ',re.sub(r'\s+',' ',x[2])[:300]) for x in r[:8]]
+        await new('POL',300); r=await E("()=>G.wars.filter(w=>isState(w.a)&&isState(w.b)).map(w=>[cname(w.a),cname(w.b),WhyUI.whyWar(w.a,w.b).replace(/<[^>]+>/g,' ')])"); ok(r and all(not re.search(r'undefined|NaN|null|\[object',x[2]) for x in r),f'WAR-40 {len(r)} wars say why'); [print('     ',re.sub(r'\s+',' ',x[2])[:300]) for x in r[:8]]
         await E("UI.open('diplomacy')"); await W(300); await whole('the page of wars','pbody'); await E("[...document.querySelectorAll('#pbody h3')].find(x=>/Other wars/.test(x.textContent))?.scrollIntoView()"); await shot('wars_list'); await press('#pbody [data-act=whyWar]'); t=await whole('the window Why?'); ok('at war?' in t,'a tap on "Why?" opens the reasons'); await shot('why_war'); await E("UI.closeDialog();UI.close()")
 
     if want('country'):

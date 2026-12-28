@@ -9,19 +9,21 @@ const AI = {
     for (const c of warring) {
       if (c === G.player) continue;
       const en = enemiesOf(c);
-      const away = Mass.held(c), mine = G.units.filter(u => u.c === c && !u.sail && !away.has(u.id) && !(typeof Pass !== 'undefined' && Pass.isBase(u)));   // away: they watch another border
+      let away = Mass.held(c), sea = Landing.held(c), mine = G.units.filter(u => u.c === c && !u.sail && !away.has(u.id) && !sea.has(u.id) && !(typeof Pass !== 'undefined' && Pass.isBase(u)));   // away: they watch another border
       if (!mine.length) continue;
       const due = (G.day - (this.lastAssign[c] ?? -99)) >= D.every;
       const front = frontHexes(c, en);
       // brigades it can spare help on a friend's front
       const X = typeof Pass !== 'undefined' ? Pass.expedition(c, mine, front, en) : null;
       pullBack(c, mine);
-      if (due) { this.lastAssign[c] = G.day; assignToFront(c, X ? mine.filter(u => !X.team.has(u)) : mine, supplied(c, front), { keepCapital: true, foes: en.length }); if (X) assignToFront(c, [...X.team], X.front, { paths: 3, nodes: 10000, fail: X.fail }); }
+      const J = Plans.run(c, mine, D);   // what it agreed with a friend comes first
+      if (J) mine = mine.filter(u => !J.has(u));
+      if (due) { this.lastAssign[c] = G.day; assignToFront(c, X ? mine.filter(u => !X.team.has(u)) : mine, supplied(c, front).concat(front.length ? Landing.guards(c, en, mine.length).filter(h => !front.includes(h)) : []), { keepCapital: true, foes: en.length }); if (X) assignToFront(c, [...X.team], X.front, { paths: 3, nodes: 10000, fail: X.fail }); }
       withdrawFromSalients(c, mine, D);
-      attackStep(c, mine, X ? front.concat(X.front) : front, { thr: D.thr + (defOf(c).caution || 0) + (Will.of(c) < WILL.worn ? WILL.careful : 0), miss: D.miss, coordinate: G.diff !== 'easy' });
+      attackStep(c, mine, X ? front.concat(X.front) : front, { thr: D.thr, care: 1 / (1 + 0.7 * ((defOf(c).caution || 0) + (Will.of(c) < WILL.worn ? WILL.careful : 0))), miss: D.miss, coordinate: G.diff !== 'easy' });
       this.recruit(c);
     }
-    this.plans(); Watch.tick(); Crisis.tick(); Mass.tick();
+    this.plans(); Watch.tick(); Crisis.tick(); Mass.tick(); Landing.tick();
     this.playerArmies();
   },
   // c plans a war on t: it moves and trains brigades first, in plain sight, and strikes when they stand ready
@@ -49,58 +51,78 @@ const AI = {
     if (cs.queue.length >= trainingSlots(c) || cs.mp < MEN * 2) return;
     const e = G.ec && G.ec[c];
     if (e && (this.years(c) < this.YEARS[why] || e.equip < Math.min(0.95, 0.95 - (e.gap || 0)))) return;
+    if (e && why !== 'home' && Soc.families(c).anger > SOLDV.stop) return;   // too many are away already, and nobody attacks the country
     const r = rnd();
     const t = r < 0.55 ? 'infantry' : r < 0.8 ? 'mech' : r < 0.92 ? 'artillery' : 'armour';
     if (e) e.debt += trainCost(c, t);
     cs.mp -= TYPES[t].men; cs.queue.push({ t, left: TYPES[t].days, total: TYPES[t].days });
   },
   playerArmies() {
-    const P = G.player;
+    const P = G.player, at = enemiesOf(P).length > 0, held = Landing.held(P), all = new Map();
+    // armies that hold the same front share it: together they are one line
+    for (const a of G.armies) if (a.mode === 'front' && !a.zone) { const k = a.pz != null && !atWar(P, a.pz) ? 'p' + a.pz : a.enemy; if (!all.has(k)) all.set(k, []); all.get(k).push(a); }
     for (const a of G.armies) {
-      const us = G.units.filter(u => u.army === a.id && u.c === P && !u.sail);
+      let us = G.units.filter(u => u.army === a.id && u.c === P && !u.sail && !u.res && !held.has(u.id));
       if (a.mode !== 'offensive') a.wait = null;
-      if (!us.length || a.mode === 'none') continue;
-      if (a.mode === 'front' || a.mode === 'offensive') {
-        if (!atWar(P, a.enemy)) { a.mode = 'none'; UI.notify(`${a.name}: no longer at war with ${cname(a.enemy)}; holding position`, 'info'); continue; }
-        let front = frontHexes(P, [a.enemy]);
-        // a friend's border with the enemy counts when the line was drawn there, for an offensive, or when we have no border of our own
-        if (typeof Pass !== 'undefined' && (a.zone || a.mode === 'offensive' || !front.length)) { const f2 = Pass.hostFront(P, [a.enemy], true); if (f2.length) front = front.concat(f2); }
-        if (a.zone && a.mode === 'front') { const z = new Set(a.zone); const f2 = front.filter(h => z.has(h)); if (f2.length) front = f2; }
-        if (a.last === -99 || !a.st || a.st.t !== (a.target ?? -1) || a.st.m !== a.mode) a.st = { t: a.target ?? -1, m: a.mode, d: G.day, land: Week.land(), won: 0, lost: 0 };   // since this order
-        if (a.mode === 'offensive') {
-          if (G.ctrl[a.target] === P) { this.reached(a); a.mode = 'front'; UI.notify(`${a.name} reached its objective ${nearPlaceName(a.target)}`, 'good', a.target); logMsg(`${a.name} reached ${nearPlaceName(a.target)}`, 'good', a.target); continue; }
-          front.sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target));
-        }
-        pullBack(P, us);
-        let posts = supplied(P, front); if (a.mode === 'offensive') posts = posts.slice(0, Math.max(ringsOf(3), Math.ceil(us.length / (2 * STEP))));
-        if ((G.day - (a.last ?? -99)) >= 2) { a.last = G.day; assignToFront(P, us, posts, { player: true, most: a.mode === 'offensive' ? STACK : Math.round(4 * STEP) }); if (a.mode === 'offensive') relieve(P, us, posts); }
-        // an army on the offensive keeps the pressure up: brigades attack again at half organisation, and after three quiet days at worse odds and to the side
-        if (a.mode === 'offensive') { const quiet = (a.still || 0) >= 3; this.waiting(a, us, posts, attackStep(P, us, front, { thr: (a.thr || 1) * (quiet ? 0.85 : 1), miss: 0, coordinate: true, target: a.target, only: a.enemy, press: true, side: quiet ? 1.6 : 0.6 })); }
-        else if (!a.st.on) { const S = new Set(front), n = us.filter(u => S.has(u.h)).length; if (n >= Math.min(us.length * 0.8, front.length)) { a.st.on = 1; if (G.day - a.st.d >= 5) Res.done(`${a.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${us.length}`, 1), repRow('Front', '', `${hexesTxt(front.length)}`)], note: `The march took ${daysTxt(G.day - a.st.d)}.` }); } }
-        if (a.mode !== 'offensive') for (const u of us) if (u.t === 'artillery') u.ord = u.ord && u.ord.k === 'move' ? u.ord : { k: 'support' };
+      if (a.mode === 'reserve') { if (!at) continue; for (const u of G.units) if (u.army === a.id && u.c === P && !u.res) u.res = u.h + 1; continue; }
+      if (a.mode === 'none' || (!us.length && !a.sea)) continue;
+      const share = a.mode === 'front' && !a.zone ? all.get(a.pz != null && !atWar(P, a.pz) ? 'p' + a.pz : a.enemy) : null, first = !share || share[0] === a, both = share && share.length > 1 ? G.units.filter(u => u.c === P && !u.sail && !u.res && !held.has(u.id) && share.some(x => x.id === u.army)) : us;
+      // in peace: it stands at the border of a.pz, and everybody can see it there
+      if (a.mode === 'front' && a.pz != null) {
+        if (atWar(P, a.pz)) { a.enemy = a.pz; delete a.pz; a.last = -99; }
+        else { const B = facing(P, [a.pz]); if (B.length && first && G.day - (a.last ?? -99) >= 3) { for (const x of share) x.last = G.day; assignToFront(P, both, B, { player: true, most: Math.round(4 * STEP) }); } continue; }
       }
+      const foes = Army.foes(a);
+      if (!foes.length) { const was = a.enemy; Army.order(a, { mode: 'none' }); UI.notify(was >= 0 ? `${a.name}: no longer at war with ${cname(was)}; holding position` : `${a.name}: the war is over; holding position`, 'info'); continue; }
+      let front = frontHexes(P, foes);
+      // a friend's border with the enemy counts when the line was drawn there, for an offensive, or when we have no border of our own
+      if (a.zone || a.mode === 'offensive' || !front.length) { const f2 = Pass.hostFront(P, foes, true); if (f2.length) front = front.concat(f2); }
+      if (a.zone && a.mode === 'front') { const z = new Set(a.zone); const f2 = front.filter(h => z.has(h)); if (f2.length) front = f2; }
+      if (a.last === -99 || !a.st || a.st.t !== (a.target ?? -1) || a.st.m !== a.mode) a.st = { t: a.target ?? -1, m: a.mode, d: G.day, land: Week.land(), won: 0, lost: 0 };   // since this order
+      if (a.mode === 'offensive') {
+        if (G.ctrl[a.target] === P) { this.reached(a); const h = a.target, e = a.enemy; Army.order(a, { mode: 'front', enemy: e }); UI.notify(`${a.name} reached its objective ${nearPlaceName(h)}`, 'good', h); logMsg(`${a.name} reached ${nearPlaceName(h)}`, 'good', h); continue; }
+        if (this.overSea(a, us)) continue; if (!us.length) continue;
+        // only the front that it can walk to: after a landing that is the land around the beach
+        if (a.shore) { const own = new Set(Landing.front(P, us, a.enemy)); if (own.size) front = front.filter(h => own.has(h)); }
+        front.sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target));
+      }
+      if (!first) continue;
+      pullBack(P, both);
+      let posts = supplied(P, front); if (!posts.length && a.shore) posts = front.slice(); if (a.mode === 'offensive') posts = posts.slice(0, Math.max(ringsOf(3), Math.ceil(us.length / (2 * STEP))));
+      if ((G.day - (a.last ?? -99)) >= 2) { for (const x of share || [a]) x.last = G.day; assignToFront(P, both, a.enemy < 0 && posts.length ? posts.concat(Landing.guards(P, foes, both.length).filter(h => !posts.includes(h))) : posts, { player: true, keepCapital: a.enemy < 0, foes: foes.length, most: a.mode === 'offensive' ? STACK : Math.round(4 * STEP) }); if (a.mode === 'offensive') relieve(P, us, posts); }
+      // an army on the offensive keeps the pressure up: brigades attack again at half organisation, and after three quiet days at a smaller chance and to the side
+      if (a.mode === 'offensive') { const quiet = (a.still || 0) >= 3; this.waiting(a, us, posts, attackStep(P, us, front, { thr: Army.BOLD[a.bold ?? 1][1], care: quiet ? 1.18 : 1, miss: 0, coordinate: true, target: a.target, only: a.enemy, press: true, side: quiet ? 1.6 : 0.6 })); continue; }
+      for (const x of share || [a]) if (!x.st || !x.st.on) { x.st = x.st || { t: -1, m: 'front', d: G.day, land: Week.land(), won: 0, lost: 0 }; const l = share ? both.filter(u => u.army === x.id) : us, S = new Set(front), n = l.filter(u => S.has(u.h)).length; if (n >= Math.min(l.length * 0.8, front.length)) { x.st.on = 1; if (G.day - x.st.d >= 5) Res.done(`${x.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${l.length}`, 1), repRow('Front', '', `${hexesTxt(front.length)}`)], note: `The march took ${daysTxt(G.day - x.st.d)}.` }); } }
+      for (const u of both) if (u.t === 'artillery') u.ord = u.ord && u.ord.k === 'move' ? u.ord : { k: 'support' };
     }
+  },
+  // A goal that no road reaches: the army gathers at a coast, sails, lands and goes on from there. True while it is on its way
+  overSea(a, us) {
+    const x = Landing.army(a, us); if (x) { if (x.st !== 'ashore') return true; a.shore = 1; Landing.end(x); return false; } if (!us.length || !fights(G.player, a.enemy)) return false;   // in a ceasefire it waits
+    if (a.shore) { if (Landing.front(G.player, us, a.enemy).length || us.some(u => G.ctrl[u.h] !== G.player)) return false; } if (a.way === a.target && !(G.day % 20 === 0)) return a.wait && a.wait.k === 'sea';
+    const l = us.slice().sort((p, q) => hexDist(p.h, a.target) - hexDist(q.h, a.target)), u = l[l.length >> 2]; a.way = a.target; if (findPath(G.player, u.h, a.target, 60000)) { if (a.wait && a.wait.k === 'sea') a.wait = null; return false; }
+    const r = Landing.begin(G.player, us, a.target, a.enemy, { army: a.id }); if (typeof r === 'string') { a.wait = { k: 'sea', why: r }; return true; } a.sea = r.id; a.wait = null; const t = `${a.name}: no road leads there. It gathers ${atPlace(r.from)} and goes by ship`; UI.notify(t, 'info', r.from); logMsg(t, 'info', r.from); return true;
   },
   // the goal is reached: what the offensive brought
   reached(a) { const s = a.st, n = Week.land(), d = Math.max(1, G.day - s.d); Res.done(`${a.name} reached ${nearPlaceName(a.target)}`, null, null, 't', { h: a.target, go: ['military', 'Armies'], l: [repRow('Enemy hexes we hold', s.land, n, Math.sign(n - s.land)), repRow('Attacks won and failed', '', `${s.won} and ${s.lost}`, Math.sign(s.won - s.lost))], note: `It took ${d} day${d > 1 ? 's' : ''}. The army holds the front now.` }); },
   // why an offensive stands still: a.still counts the days without an attack since the army reached the front, a.wait keeps the reason
-  // { k: 'supply', h, until } or { k: 'odds', h, R, thr }. One message in 30 days. r: what attackStep did
+  // { k: 'supply', h, until } or { k: 'odds', h, p: the chance, thr }. One message in 30 days. r: what attackStep did
   waiting(a, us, posts, r) {
     const there = new Set(posts); if (r.sent || !us.some(u => there.has(u.h)) || us.some(u => u.ord && u.ord.k === 'attack')) { a.still = 0; a.wait = null; return; }
     a.still = (a.still || 0) + 1; if (a.still < 5) return;
-    // the hex nearest to the goal counts: is it left alone for its odds or for supply?
+    // the hex nearest to the goal counts: is it left alone for its chance or for supply?
     const near = l => l.reduce((b, x) => (!b || hexDist(x.h, a.target) < hexDist(b.h, a.target) ? x : b), null), dry = near(r.dry.map(h => ({ h }))), hard = near(r.hard);
     if (!dry && !hard) { a.wait = null; return; }
     if (dry && (!hard || hexDist(dry.h, a.target) <= hexDist(hard.h, a.target))) { const w = supplyWait(G.player, dry.h); a.wait = { k: 'supply', h: dry.h, until: w ? G.day + w.days : 0 }; }
-    else a.wait = { k: 'odds', h: hard.h, R: Math.floor(hard.R * 100) / 100, thr: r.thr };
+    else a.wait = { k: 'odds', h: hard.h, p: hard.p, thr: r.thr };
     if (G.day - (a.waitMsg ?? -99) < 30) return; a.waitMsg = G.day; const x = a.wait, n = x.until - G.day;
-    const t = x.k === 'supply' ? `${a.name} waits for supply ${atPlace(x.h)}.${n > 0 ? ` The road there improves in about ${n} day${n > 1 ? 's' : ''}.` : ''}` : `${a.name} is stuck ${atPlace(x.h)}: the odds are ${x.R.toFixed(2)}, it needs ${x.thr.toFixed(2)}. Artillery, or an attack from another side, can help.`;
+    const t = x.k === 'supply' ? `${a.name} waits for supply ${atPlace(x.h)}.${n > 0 ? ` The road there improves in about ${n} day${n > 1 ? 's' : ''}.` : ''}` : `${a.name} is stuck ${atPlace(x.h)}: the chance to win is ${Battle.text(x.p)}, and it attacks from ${pct(x.thr)}. Artillery, or an attack from another side, can help.`;
     UI.notify(t, 'info', x.h); logMsg(t, 'info', x.h);
   },
   // the same for the army's row on the screen, or '' when it is not standing still
   waitText(a) {
-    const x = a.wait; if (!x) return ''; const n = x.until - G.day;
-    return x.k === 'supply' ? `Waiting for supply ${atPlace(x.h)}${n > 0 ? `, better road in ${n} day${n > 1 ? 's' : ''}` : ''}` : `Stuck ${atPlace(x.h)}: odds ${x.R.toFixed(2)}, needs ${x.thr.toFixed(2)}`;
+    const x = a.wait; if (!x) return ''; const n = x.until - G.day; if (x.k === 'sea') return `No road leads there, and it cannot sail. ${x.why}`;
+    return x.k === 'supply' ? `Waiting for supply ${atPlace(x.h)}${n > 0 ? `, better road in ${n} day${n > 1 ? 's' : ''}` : ''}` : `Stuck ${atPlace(x.h)}: chance to win ${Battle.pct(x.p)}, it attacks from ${pct(x.thr)}`;
   },
   // wars between states end by the will to fight (peace.js). Civil wars and rebels: half of the land and the capital, or an offer to us
   peaceCheck() {
@@ -199,7 +221,7 @@ function withdrawFromSalients(c, units, D) {
     const e = enemyNeighbours(c, u.h);
     if (e < 4) continue;
     let foes = 0; for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j >= 0 && uAt(j).some(x => atWar(x.c, c))) foes++; }
-    if (foes < 2 && e < 5) continue;
+    if (foes < 2 && (e < 5 || !foes)) continue;
     let best = -1, bs = e;
     for (let k = 0; k < 6; k++) {
       const j = M.nb[u.h * 6 + k]; if (j < 0 || G.ctrl[j] !== c) continue;
@@ -224,9 +246,16 @@ function pullBack(c, units) {
       }
       q = n;
     }
-    if (to < 0) continue;
+    if (to < 0) { if (u.out > 3) escape(u); continue; }
     const p = []; for (let x = to; x !== u.h; x = from.get(x)) p.push(x); u.path = p.reverse(); u.ord = { k: 'move' }; u.prog = 0; u.goal = to; u.rest = 0;
   }
+}
+// Cut off, and no free way back: from a coast by ship, else all brigades of the hex together break through the weakest place around them, toward supply
+function escape(u) {
+  const c = u.c; if (Sea.canBoard(u) && hasPort(c)) { const to = Landing.homePort(c, u.h); if (to >= 0) { const plan = Sea.plan(uAt(u.h).filter(x => x.c === c && !x.sail && !isEngagedDefender(x)), to); if (plan.go.length) { Sea.send(plan); return true; } } }
+  const team = uAt(u.h).filter(x => x.c === c && x.t !== 'artillery' && !x.sail && x.org > typeOf(x).org * 0.3); if (!team.length || team.some(x => x.ord && x.ord.k === 'attack')) return false; let best = -1, bs = 0.15;
+  for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j < 0 || !fights(c, G.ctrl[j])) continue; let out = false; for (let q = 0; q < 6 && !out; q++) { const x = M.nb[j * 6 + q]; if (x >= 0 && x !== u.h && (G.ctrl[x] === c || friendly(c, G.ctrl[x])) && inSupply(c, x)) out = true; } const p = Battle.forecast(team, j, uAt(j).filter(x => fights(x.c, c))).p + (out ? 0.2 : 0); if (p > bs) { bs = p; best = j; } }
+  if (best < 0) return false; for (const x of team) { x.path = null; x.ord = { k: 'attack', h: best }; } return true;
 }
 // a full hex at the front holds only STACK: tired brigades of an offensive step back and rested ones from behind take their place
 function relieve(c, units, posts) {
@@ -265,7 +294,9 @@ function threatAt(c, h) {
 // spread units over front hexes, weighted by threat and value; moves units with paths through own land
 function assignToFront(c, units, front, opts = {}) {
   if (!front.length) return;
-  const avail = units.filter(u => !u.sail && !u.landing && !(u.ord && u.ord.k === 'attack') && !isEngagedDefender(u) && !(u.back != null && u.path && u.path.length && !inSupply(c, u.h)));
+  // a brigade that is just taking a hex finishes it: called back a day too early, it would start again and again
+  const taking = u => { const o = G.occ[u.h]; return o && o.c === u.c && !(u.path && u.path.length); };
+  const avail = units.filter(u => !u.sail && !u.landing && !taking(u) && !(u.ord && u.ord.k === 'attack') && !isEngagedDefender(u) && !(u.back != null && u.path && u.path.length && !inSupply(c, u.h)));
   if (!avail.length) return;
   // keep one brigade at the capital if it has others
   let pool = avail;
@@ -338,8 +369,8 @@ function assignToFront(c, units, front, opts = {}) {
     send(u, best, p);
   }
 }
-// attack from front hexes where the odds are good enough. o.press: an offensive under orders, it risks more. Returns { sent: brigades ordered
-// to attack, dry: hexes left alone because brigades there would be out of supply, hard: [{ h, R }] hexes left alone for their odds, thr }
+// attack from front hexes where the chance to win is good enough: o.thr. o.care: how sure of themselves they are (Battle.forecast). o.press: an offensive under orders, it risks more. Returns { sent: brigades ordered
+// to attack, dry: hexes left alone because brigades there would be out of supply, hard: [{ h, p }] hexes left alone because the chance is too small, thr }
 function attackStep(c, units, front, o) {
   const fset = new Set(front), fed = new Map(), dry = [], hard = [], feeds = h => { let v = fed.get(h); if (v === undefined) { fed.set(h, v = wouldSupply(c, h)); if (!v) dry.push(h); } return v; };
   const mineAt = new Map();
@@ -400,10 +431,10 @@ function attackStep(c, units, front, o) {
       let ours = 0; for (let k = 0; k < 6; k++) { const q = M.nb[t.j * 6 + k]; if (q >= 0 && (G.ctrl[q] === c || friendly(c, G.ctrl[q]))) ours++; }
       if (ours < 2) continue;
       const u = att.sort((a, b) => typeOf(b).spd - typeOf(a).spd)[0];
-      u.ord = { k: 'attack', h: t.j }; used.add(u); continue;
+      u.ord = { k: 'attack', h: t.j, walk: 1 }; used.add(u); continue;
     }
-    const res = battleOdds(att, t.j, t.defs);
-    if (res.R >= o.thr) { for (const u of att) { u.ord = { k: 'attack', h: t.j }; used.add(u); } } else hard.push({ h: t.j, R: res.R });
+    const R = battleOdds(att, t.j, t.defs).R * (o.care || 1), p = R < 0.6 ? 0.01 : R > 3 ? 0.99 : Battle.forecast(att, t.j, t.defs, { care: o.care }).p;   // hopeless and easy ones need no long sum
+    if (p >= o.thr) { for (const u of att) { u.ord = { k: 'attack', h: t.j }; used.add(u); } } else hard.push({ h: t.j, p });
   }
   // artillery on the front supports
   for (const u of units) if (u.t === 'artillery' && fset.has(u.h) && !(u.path && u.path.length)) u.ord = { k: 'support' };

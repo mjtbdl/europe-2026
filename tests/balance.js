@@ -42,6 +42,14 @@ async function one(dir, a3, seed, cards) {
     spy(Cease, 'start', r => r && 'ceasefire'); spy(Cease, 'break', () => 'broken'); spy(Pow, 'swap', r => r && 'swap'); spy(Broker, 'run', () => 'broker'); spy(Bind, 'break', () => 'termsBroken'); spy(Judges, 'run', r => r.map(x => x.t.split(' ')[0]));
     spy(Peace, 'settle', (r, [d]) => ['deal', d.allies.length && 'joint', d.cap && 'gaveUp', d.arm && 'army', d.out && 'pact', d.gas && 'gas', d.rep && 'money', d.gov && 'gov', d.dmz && 'zone', d.votes.length && 'vote'].filter(Boolean)); spy(Voters, 'judge', r => r && (r.s >= 0 ? 'votersGlad' : 'votersAngry'));
   }
+  // fighting of version 3.3, for the report
+  const ft = more.fight = {}, fc = (k, n = 1) => { ft[k] = (ft[k] || 0) + n; };
+  if (typeof Landing !== 'undefined') {
+    const st = Landing.step, gh = Army.goHome, bt = Battle.luck; Landing.step = function (x) { const was = x.st, r = st.call(this, x); if (was !== x.st) fc(`${x.k} ${x.st}`); return r; };
+    Army.goHome = function (us) { const r = gh.call(this, us); if (r) fc('home', us.length); return r; }; Battle.luck = function () { fc('battles'); return bt.call(this); };
+  }
+  // a war that the first answer of a card brings, by joining a friend, is a war without orders too
+  if (typeof Call !== 'undefined') { const dw = declareWar; declareWar = function (a, b, t) { const was = atWar(a, b), r = dw(a, b, t); if (!was && atWar(a, b) && a === P && !rebel(b) && !attacks.has(a + ' ' + G.day)) more.hits.push([M.countries[b].a3, G.day, 'card']); return r; }; }
   const years = [];
   for (let d = 1; d <= 365 * YEARS; d++) {
     const hungry = G.units.filter(u => u.out > 14 && u.men < fullMen(u) * 0.06 && !rebel(u.c)); tickDay();

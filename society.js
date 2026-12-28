@@ -1,7 +1,8 @@
 /* Europe 2026 — society: stability, interest groups, unrest, rebels, civil war, coups, emergency powers, conscription */
 'use strict';
 
-let LAWS;   // conscription. mp: men, as a share of the people. pen: share of output it costs
+let SOLDV; fromData(({ rules: R }) => { SOLDV = R.society.soldiers; });   // what soldiers cost at work and at home
+let LAWS;   // conscription. mp: men that may be called up, as a share of the people
 // How growth feels to people: the real change of output, but at most FELT points away from the trend and inside -8 to +8,
 // so that one jump of output does not shake the whole country
 let FELT;
@@ -124,22 +125,29 @@ const Soc = {
     return [['Base', 55], ['Interest groups', grp.reduce((a, b) => a + b, 0) / 8 * 0.35], ['Inflation', -Math.max(0, e.infl - 5) * 0.6], ['Growth', felt(c, e) * 1.5],
       ['Welfare', this.welStab(e)], ['Too few consumer goods', -Math.max(0, 0.35 - (e.lines ? e.lines.cons : 0.55)) * 15], ['Tired of the war', -G.cs[c].exh * 0.25 + Will.unrest(c)],
       ['Unrest', -unrest * 0.3], ['Legitimacy', (p.legit - 60) * 0.15], ['Great power', G.rank && G.rank[c] <= 4 ? 5 : 0], ['State of emergency', so.ohal > 0 ? 4 : 0],
-      ['National plan: Welfare', 6 * planRamp(c, 'welfare')], ['Bankruptcy', e.bankrupt ? -15 : 0], ['Civil war', so.civil ? -20 : 0]];
+      ['National plan: Welfare', 6 * planRamp(c, 'welfare')], ['Bankruptcy', e.bankrupt ? -15 : 0], ['Civil war', so.civil ? -20 : 0], ['Families of soldiers', -this.families(c).anger * SOLDV.stability]];
   },
   // what changed in these parts since then, in words: [reason, points]. at: the points of that day
-  STABWHY: { 'Interest groups': ['happier groups', 'unhappy groups'], Inflation: ['less inflation', 'inflation'], Growth: ['more growth', 'less growth'], Welfare: ['more welfare', 'less welfare'], 'Too few consumer goods': ['more consumer goods', 'too few consumer goods'], 'Tired of the war': ['less war weariness', 'war weariness'], Unrest: ['less unrest', 'unrest'], Legitimacy: ['more legitimacy', 'less legitimacy'], 'Great power': ['we are a great power', 'we are no great power any more'], 'State of emergency': ['the state of emergency', 'the end of the emergency'], 'National plan: Welfare': ['the Welfare plan', 'the end of the Welfare plan'], Bankruptcy: ['the end of the bankruptcy', 'bankruptcy'], 'Civil war': ['the end of the civil war', 'civil war'] },
+  STABWHY: { 'Interest groups': ['happier groups', 'unhappy groups'], Inflation: ['less inflation', 'inflation'], Growth: ['more growth', 'less growth'], Welfare: ['more welfare', 'less welfare'], 'Too few consumer goods': ['more consumer goods', 'too few consumer goods'], 'Tired of the war': ['less war weariness', 'war weariness'], Unrest: ['less unrest', 'unrest'], Legitimacy: ['more legitimacy', 'less legitimacy'], 'Great power': ['we are a great power', 'we are no great power any more'], 'State of emergency': ['the state of emergency', 'the end of the emergency'], 'National plan: Welfare': ['the Welfare plan', 'the end of the Welfare plan'], Bankruptcy: ['the end of the bankruptcy', 'bankruptcy'], 'Civil war': ['the end of the civil war', 'civil war'], 'Families of soldiers': ['fewer soldiers away from home', 'soldiers away from home'] },
   stabWhy(c, at) { return this.stabParts(c).map((x, i) => { const d = x[1] - at[i], w = this.STABWHY[x[0]]; return [w ? w[d > 0 ? 0 : 1] : '', d]; }); },
   // the sum of these parts, and what the eight groups move toward. Both only read and answer: a forecast asks them with a changed copy of e
   stabTarget(c, e = G.ec[c], grp = G.so[c].grp, unrest) { return this.stabParts(c, unrest, e, grp).reduce((s, x) => s + x[1], 0); },
   // what unrest in the land of other peoples means to the minorities
   minorityMood(c) { let u = 0, n = 0; const nat = natCul(c); for (const h of landLists('owner').l[c]) if (M.cul1[h] !== nat) { u += G.unrest[h]; n++; } return n ? -(u / n - 25) * 0.6 : 0; },
+  /* Every soldier is missing at work and at home (WAR-46). Usual is the army of the first day: that much the economy is built for.
+     { men: in uniform, share of the workers, usual, out: share of the output that is missing, anger: points of the families, dead: share of the workers } */
+  soldiers(c) { const x = this._sol; let m = x && x.g === G && x.day === G.day && x.n === G.units.length ? x.m : null; if (!m) { m = new Float64Array(256); for (const u of G.units) m[u.c] += u.men; this._sol = { g: G, day: G.day, n: G.units.length, m }; } let q = 0; for (const t of G.cs[c].queue) q += TYPES[t.t].men; return m[c] + q; },
+  families(c) {
+    const V = SOLDV, so = G.so[c], work = Math.max(1, M.countries[c].pop * V.workers), men = this.soldiers(c), share = men / work; if (so.sold0 == null) so.sold0 = share; const more = share - so.sold0, cs = G.cs[c], dead = Math.max(0, cs.cas - (cs.cas0 || 0) - (so.dead0 ?? (so.dead0 = Math.max(0, cs.cas - (cs.cas0 || 0))))) / work, home = Will.wars(c).some(w => Will.role(w, c).k === 'home');
+    const anger = Math.min(V.most, (Math.max(0, more) * V.missing + dead * V.dead + Math.max(0, so.law - 1) * V.law) * (home ? V.home : 1)); return { men, share, usual: so.sold0, out: more > 0 ? Math.min(0.4, more * V.output) : Math.max(-0.03, more * V.back), anger, dead, home };
+  },
   groupTarget(c, e = G.ec[c], minor = this.minorityMood(c)) {
-    const so = G.so[c], p = G.pol[c], I = IDEO[Pol.fam(c)] || IDEO.cr, { won, lost } = this.warMood(c), gr = felt(c, e);
+    const so = G.so[c], p = G.pol[c], I = IDEO[Pol.fam(c)] || IDEO.cr, { won, lost } = this.warMood(c), gr = felt(c, e), fam = this.families(c);
     const tg = new Array(8).fill(0);
     tg[0] = (e.mil - e.mil0) * 8 + (won ? 10 : 0) - (lost ? 15 : 0) - (e.equip < 0.85 ? 20 : 0) + (so.law >= 2 ? 3 : 0);
     tg[1] = -(e.tax - e.tax0) * 3 + gr * 3 - Math.max(0, e.infl - 5) * 0.5 - e.sanctioned * 40 + (e.bankrupt ? -25 : 0) - (so.ohal ? 10 : 0);
-    tg[2] = (e.wel - e.wel0) * 4 - Math.max(0, -gr) * 4.5 - Math.max(0, e.infl - 4) * 0.7 - (so.law >= 3 ? 15 : 0);
-    tg[3] = Math.max(-20, Math.min(20, e.fBal * 2)) * 0.5;
+    tg[2] = (e.wel - e.wel0) * 4 - Math.max(0, -gr) * 4.5 - Math.max(0, e.infl - 4) * 0.7 - fam.anger;
+    tg[3] = Math.max(-20, Math.min(20, e.fBal * 2)) * 0.5 - fam.anger * 0.7;
     tg[4] = 0;
     tg[5] = (G.dip.claims.some(x => x.c === c) ? 8 : 0) + (won ? 12 : 0) - (lost ? 10 : 0) + (so.peaceShame > G.day ? -20 : 0);
     tg[6] = (e.edu - e.edu0) * 5 + gr * 1.5 - (so.ohal ? 20 : 0) - (100 - p.legit) * 0.2;

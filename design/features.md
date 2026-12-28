@@ -38,8 +38,8 @@ WAR-15 | Live | 0 | War score, exhaustion, capitulation, capitals that move
 WAR-16 | Live | 0 | Peace deals with the new borders shown first
 WAR-17 | Live | 0 | Joint peace and truces
 WAR-18 | Live | 0 | Passage through other countries
-WAR-19 | Agreed | later | See what enemy brigades are, near ours and where we have spies
-WAR-20 | Agreed | later | Battle forecast before an attack: chance, days, losses, reasons
+WAR-19 | Live | 3 | See what enemy brigades are, near ours and where we have spies
+WAR-20 | Live | 3 | Battle forecast before an attack: chance, days, losses, reasons
 WAR-21 | Live | 3 | War forecast before a declaration: both armies, likely helpers, sanctions. The computer uses the same sum
 WAR-22 | Agreed | later | Partner or supporter in a war, with a reward for supporters
 WAR-23 | Agreed | later | Peace shares by contribution
@@ -48,14 +48,20 @@ WAR-25 | Agreed | later | After a war: rebuilding, refugees, revenge
 WAR-26 | Live | 3 | Crisis before a war, surprise attacks at a high price
 WAR-27 | Agreed | later | Occupation and resistance
 WAR-28 | Out | - | Sea control and blockades (CEO 24 Dec: not for now)
-WAR-29 | Agreed | later | Boarding from any own coast, slower and dearer than from a port
+WAR-29 | Live | 3 | Boarding from any own coast, slower and dearer than from a port
 WAR-30 | Agreed | later | Shipping capacity
 WAR-31 | Agreed | later | Closed straits stop troops and goods, for every country that owns one
-WAR-32 | Agreed | later | Reserve and retreat orders
+WAR-32 | Live | 3 | Reserve and retreat orders
 WAR-33 | Agreed | later | Unpaid mercenaries may desert
 WAR-34 | Live | 0 | A limit on how many brigades fight at once: 8 attack, 6 defend
 WAR-35 | Live | 0 | Declaring war, reasons for war and what a war without one costs
+WAR-37 | Live | 3 | Armies are the main way to fight: one general, one order
+WAR-38 | Live | 3 | Plans with an ally: attack or hold a place together
+WAR-39 | Live | 3 | An army can have a goal over the sea
 WAR-40 | Live | 3 | The reasons of every war, for the player and in the news
+WAR-41 | Live | 3 | The card of an attack has a button "Defend"
+WAR-45 | Live | 3 | Brigades sent home, by computer countries too
+WAR-46 | Live | 3 | Conscription that people feel
 
 ## DIP — Diplomacy and spies
 DIP-1 | Live | 0 | Relations with reasons, public opinion
@@ -141,7 +147,7 @@ AI-1 | Live | 0 | War AI: fronts, attacks, encirclements
 AI-2 | Live | 0 | AI strategy: targets, alliances, spies, peace
 AI-3 | Live | 0 | Three difficulty levels without cheating
 AI-4 | Live | 0 | AI brigades help allies and ask for passage
-AI-5 | Agreed | later | Computer countries send troops by ship
+AI-5 | Live | 3 | Computer countries send troops by ship
 AI-6 | Live | 3 | Wars from causes, without fixed pauses
 AI-7 | Live | 3 | Recruiting, targets and fronts from causes
 AI-8 | Live | 3 | Neighbours notice your army
@@ -161,7 +167,7 @@ UI-13 | Live | 2 | Look around the whole map before you answer a card
 UI-14 | Live | 2 | Undo a wrong tap on plans, programmes and laws
 UI-15 | Live | 2 | The same place, zoom and kind of map when the game is opened again
 UI-16 | Live | 2 | Flick the map and it glides, double tap to come closer
-UI-11 | Building | 3 | A forecast before every action: wars since 3.0, deals, ultimatums, calls and sanctions since 3.1
+UI-11 | Building | 3 | A forecast before every action: wars since 3.0, deals, ultimatums, calls and sanctions since 3.1, attacks since 3.3
 
 ## SYS — Technical
 SYS-1 | Live | 0 | Save on the phone, play offline
@@ -174,7 +180,7 @@ SYS-7 | Agreed | later | AI calculated in the background so the screen stays smo
 SYS-8 | Agreed | later | Three save slots
 SYS-9 | Out | - | Cloud save on the website (CEO: not needed)
 SYS-14 | Live | 2 | The game is saved while a decision is open too
-SYS-10 | Building | 3 | The values: every value in one place with a target, tested in many worlds. Wars, incidents and pacts since 3.0, see values.md
+SYS-10 | Live | 3 | The values: every value in one place with a target, tested in many worlds. Wars since 3.0, battles, aid and government actions since 3.3, see values.md
 
 ## BUG — Known problems (evidence: old lines keep file and line; BUG-25 and up: see team/review/*.md)
 BUG-3 | Closed | 0 | iPhone strip, CEO: not important

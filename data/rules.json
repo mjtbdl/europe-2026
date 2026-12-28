@@ -30,9 +30,29 @@
     { "n": "City", "cost": 1.2, "def": 1.8, "arm": 0.6 }
   ],
   "difficulty": {
-    "easy": { "n": "Easy", "thr": 1.8, "every": 6, "miss": 0.25 },
-    "normal": { "n": "Normal", "thr": 1.4, "every": 3, "miss": 0.08 },
-    "hard": { "n": "Hard", "thr": 1.2, "every": 1, "miss": 0 }
+    "easy": { "n": "Easy", "thr": 0.9, "every": 6, "miss": 0.25 },
+    "normal": { "n": "Normal", "thr": 0.65, "every": 3, "miss": 0.08 },
+    "hard": { "n": "Hard", "thr": 0.5, "every": 1, "miss": 0 }
+  },
+  "battle": {
+    "base": 0.35, "experience": 0.25, "ground": 0.3, "cutOff": 0.5, "fort": 1.4, "landing": [0.55, 0.7], "rebels": 1.4, "defence": 1.1,
+    "sides": 0.15, "thin": 0.05, "guns": [0.8, 0.5], "width": 8, "stop": 0.12, "days": 60,
+    "org": [4.5, 0.7, 6, 0.8], "men": [0.0045, 0.7, 0.008, 0.6], "noise": 0.3,
+    "luck": 0.16, "daily": 0.04, "blind": 0.3, "shows": 8, "even": 0.35, "points": 25,
+    "rest": 4, "dig": [0.01, 0.5], "hunger": [14, 0.01], "gives": [14, 0.008]
+  },
+  "armies": {
+    "size": 12, "bold": [["Careful", 0.75], ["Normal", 0.55], ["Bold", 0.35]],
+    "reserve": { "far": 15, "worn": 0.4, "ready": 0.5, "tired": 0.3 },
+    "home": { "start": 25, "back": 0.3, "men": 0.95, "calm": 12, "debts": 40, "years": 8, "more": 60, "fear": 45, "dispute": 0.4, "trouble": 25, "keep": 0.6 },
+    "plan": { "days": 60, "team": 0.4, "favour": 5, "start": 20, "friend": 0.4, "ally": 15, "near": 25, "km": 0.08, "far": 45, "claim": 15, "danger": 40, "tired": 0.5, "less": 0.1 }
+  },
+  "sea": {
+    "km": 1500, "speed": 400, "beach": { "days": 2, "cost": 1.5, "supply": 16 },
+    "landing": { "gather": 25, "team": 0.5, "most": 9, "least": 3, "rest": 60, "look": 400 },
+    "place": { "island": 60, "km": 0.12, "port": 12, "city": 6, "empty": 12, "chance": 60, "near": 5, "come": 1.5, "sea": 0.01 },
+    "guards": 0.12, "guardCity": 100000,
+    "wish": { "start": 40, "noWay": 30, "spare": 6, "will": 0.4, "stronger": 14, "weaker": 25, "nerve": 20, "busy": 40, "debts": 120, "helper": 8, "friend": 0.3, "place": 0.6 }
   },
   "supply": { "range": 40, "enclave": 20, "roads": [14, 40], "pocket": 30, "stores": [60, 90] },
   "will": {
@@ -107,6 +127,7 @@
     "voters": { "land": 260, "lost": 200, "kin": 10, "aim": 14, "missed": 14, "stood": 16, "men": 3500, "cost": 0.8, "pay": 6, "prisoners": 4, "capital": 6, "out": 8, "votes": 0.09, "legit": 0.16, "nation": 0.25, "most": 60 }
   },
   "economy": {
+    "warAid": { "most": 0.15, "scale": 0.8 },
     "plans": {
       "industry": { "n": "Industrialisation", "d": "Growth +0.6 points, industry programmes 20% cheaper", "down": "farmers −8, food −5%", "g": [0, 10, 0, -8, 0, 0, 0, 0] },
       "military": {
@@ -227,11 +248,12 @@
       "Cultural minorities"
     ],
     "conscription": [
-      { "n": "Volunteer army", "mp": 0.01, "pen": 0 },
-      { "n": "Limited conscription", "mp": 0.02, "pen": 0.01 },
-      { "n": "Extensive conscription", "mp": 0.04, "pen": 0.04 },
-      { "n": "Total mobilisation", "mp": 0.08, "pen": 0.1 }
+      { "n": "Volunteer army", "mp": 0.01 },
+      { "n": "Limited conscription", "mp": 0.02 },
+      { "n": "Extensive conscription", "mp": 0.04 },
+      { "n": "Total mobilisation", "mp": 0.08 }
     ],
+    "soldiers": { "workers": 0.45, "output": 1.4, "back": 0.7, "missing": 350, "dead": 2000, "law": 4, "home": 0.5, "most": 45, "stability": 0.08, "stop": 25 },
     "growthFelt": 1,
     "groupStep": 0.12,
     "stabilityStep": 0.1,
@@ -374,6 +396,7 @@
       "start": 78,
       "badRelations": 0.4,
       "goodRelations": 0.8,
+      "mourning": 1.5,
       "reason": 26,
       "ambition": 16,
       "dispute": 0.35,

@@ -12,10 +12,11 @@ const PROG = {
 let PROJECTS;
 // how well a hex suits a programme, 0 to 1: it sets the price and the gain
 function progFit(type, h) { return Math.min(1, PROG[type].fit(h)); }
+let WARAID;        // aid to a country at war
 let EQUIP;         // the most equipment that money alone buys, see equipMax()
 let PROGS, UNIS;   // programmes at the same time; universities in a country
 let TECH, TECHFX, TECHI;   // TECHFX: what a technology changes, in words. fog has no number
-fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, programmes: PROGS, universities: UNIS } = R.economy); TECH = R.technologies; TECHFX = R.techEffects; TECHI = Object.fromEntries(TECH.map(t => [t.id, t])); });
+fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, warAid: WARAID, programmes: PROGS, universities: UNIS } = R.economy); TECH = R.technologies; TECHFX = R.techEffects; TECHI = Object.fromEntries(TECH.map(t => [t.id, t])); });
 function resAt(h, k) { return M.res[h * M.resNames.length + k] / 10 / STEP ** 2; }
 const _fx = [];
 function techFx(c, key) {
@@ -83,8 +84,8 @@ const Econ = {
       accF[c] += M.food[h] * hm * eff;
     }
     // aid: what the one pays the other gets
-    for (const e of G.ec) if (e) e.aidIn = e.aidOut = 0;
-    if (G.dip) for (const a of G.dip.aid) if (G.ec[a.f] && G.ec[a.t]) { G.ec[a.f].aidOut += a.amt; G.ec[a.t].aidIn += a.amt; }
+    for (const e of G.ec) if (e) e.aidIn = e.aidOut = e.armsIn = 0;
+    if (G.dip) for (const a of G.dip.aid) if (G.ec[a.f] && G.ec[a.t]) { G.ec[a.f].aidOut += a.amt; G.ec[a.t].aidIn += a.amt; if (enemiesOf(a.t).length) G.ec[a.t].armsIn += a.amt; }
     for (let c = 0; c < nC; c++) this.country(c, accO[c], accT[c], accE[c], accF[c], first, allO[c], allT[c]);
     // world food price: 5% less food in the world than on day 1 makes it 15% dearer over time
     let made = 0, need = 0; for (const e of G.ec) if (e) { made += e.fS || 0; need += e.fD || 0; }
@@ -136,7 +137,10 @@ const Econ = {
   armyCost(c) { let brigs = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs += TYPES[u.t].upk; if (u.merc) mercs++; } return { brigs, mercs }; },
   // equipment that a military budget pays for in the long run; every month a tenth of the way
   equipTarget(milSpend, need) { const r = milSpend / Math.max(0.001, need); return milSpend >= need ? Math.min(EQUIP, 0.95 + 0.15 * (r - 1)) : r; },
-  equipMore(e) { return (e.lineEq || 0) - (e.gap || 0) + (e.base > 0 ? 0.05 : 0) + (e.arms || 0); },   // above that: our own production, the old alliance base, and the arms economy of a total war. gap: what NATO brought and is missing now
+  // above that: our own production, the old alliance base, the arms economy of a total war, and weapons from friends. gap: what NATO brought and is missing now
+  equipMore(e) { return (e.lineEq || 0) - (e.gap || 0) + (e.base > 0 ? 0.05 : 0) + (e.arms || 0) + this.aidArms(e); },
+  // aid to a country at war comes as weapons: how much better its brigades are equipped. The first weapons count most
+  aidArms(e, more = 0) { const a = (e.armsIn || 0) + more, need = (e.last && e.last.upkeepNeed) || 0; return a > 0 && need > 0 ? WARAID.most * (1 - Math.exp(-a / need / WARAID.scale)) : 0; },
   gapStep(e) { return 0.0055 * Math.max(0.4, Math.min(2.5, e.mil / Math.max(0.1, e.mil0))); },   // the gear that NATO brought is replaced in about three years, sooner with more money
   equipMax(e) { return EQUIP + this.equipMore(e); },   // the one limit of equipment, for everything that changes it
   SANC: { out: 0.1, trade: 0.6 }, ABROAD: 0.5,   // what sanctions of the full weight take from output and from foreign trade; how much of the trade balance counts as output
@@ -261,7 +265,7 @@ const Econ = {
     if (enemiesOf(c).length > 0) tourMul *= 0.5;
     if (so && so.ohal > 0) tourMul *= 0.5;
     // law and emergency penalties
-    const lawPen = so ? LAWS[so.law].pen : 0, ohalPen = so && so.ohal > 0 ? 0.03 : 0, ideoTrade = so ? (IDEO[Pol.fam(c)] || IDEO.cr).trade : 0, unionB = G.dip ? Pol.unionBonus(c) : 0;
+    const lawPen = so ? Soc.families(c).out : 0, ohalPen = so && so.ohal > 0 ? 0.03 : 0, ideoTrade = so ? (IDEO[Pol.fam(c)] || IDEO.cr).trade : 0, unionB = G.dip ? Pol.unionBonus(c) : 0;
     return { tourMul, mul: e.prod * (1 + techFx(c, 'out')) * (1 + 0.03 * planRamp(c, 'infra')) * (1 - lawPen - ohalPen + ideoTrade * 0.3 + unionB), hit: 1 - this.SANC.out * (e.sanctioned || 0) };
   },
   // Output of some hexes in $bn a year, by the same rule as the monthly round: all hexes of a country together, and its trade, are its GDP.
@@ -548,7 +552,11 @@ const Econ = {
     const bal = e.last.balance || 0, Y = e.gdp;
     // at war, and when a neighbour frightens it (Causes.fear), it spends more on its army, as long as it can pay
     const fear = at ? null : Causes.fear(c), arm = fear && fear.v > 0.8 && AI.years(c) > AI.YEARS.fear;
-    if (at) e.mil = Math.min(e.mil0 * 1.5 + 1, e.mil + 0.1); else if (arm) { if (e.mil < e.mil0 * 1.3) e.mil += 0.05; if (e.equip >= 0.9 - (e.gap || 0) && rnd() < fear.v * 0.2) AI.recruit(c, 'fear'); } else e.mil += (e.mil0 - e.mil) * 0.05;
+    if (at) e.mil = Math.min(e.mil0 * 1.5 + 1, e.mil + 0.1); else if (arm) { if (e.mil < e.mil0 * 1.3) e.mil += 0.05; if (e.equip >= 0.9 - (e.gap || 0) && rnd() < fear.v * 0.2) AI.recruit(c, 'fear'); }
+    else {
+      // in peace, with a big hole in the budget: what a war budget has above the needs of its brigades is cut month by month, and everybody gets used to it
+      const need = 125 * (e.last.upkeepNeed || 0) / Y, cut = bal < -0.05 * Y && need < e.mil; e.mil += cut ? (need - e.mil) * 0.18 : (e.mil0 - e.mil) * 0.05; if (cut && e.mil < e.mil0) e.mil0 += (e.mil - e.mil0) * 0.3;
+    }
     if (bal < -0.05 * Y) e.wel = Math.max(e.wel0 * 0.8, e.wel - 0.2);
     else if (bal > 0) e.wel = Math.min(e.wel0 * 1.1, e.wel + 0.1);
     if (!e.plans.length && G.day > 10) {

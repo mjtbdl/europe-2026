@@ -95,7 +95,7 @@ const Causes = {
     add('No government goes to war lightly', -W.start);
     if (gov === 'dem') add('Its voters do not want a war', -W.democracy * (cb ? 0.7 : 1)); if (gov === 'dem' && theirs === 'dem') add('Both are democracies', -W.twoDemocracies * (cb ? 0.7 : 1));
     if (gov !== 'aut' && World2.pub(c, t) > 20) add(`Its people like ${T}`, -W.public);
-    add('Its people are tired of war', -G.cs[c].exh * W.tired); add('It fights other wars', -this.tied(c, t) * W.ownWars);
+    add('Its people are tired of war', -G.cs[c].exh * W.tired); add('Families mourn the last war', -Math.min(30, Soc.families(c).dead * SOLDV.dead) * W.mourning); add('It fights other wars', -this.tied(c, t) * W.ownWars);
     if (e.equip < 1) add('Its army lacks gear', -(1 - e.equip) * W.gear); const ir = AI.interest(c); if (ir > 0.08) add('Its debts', -(ir - 0.08) * W.debts);
     if (gov === 'dem' && me.stab < 45) add('Trouble at home', -(45 - me.stab) * W.homeTrouble);
     const back = this.exposed(c, t); if (back.v > 0) add(`Its border with ${cname(back.k)} would be open`, -back.v * W.openBorder);

@@ -112,7 +112,7 @@ const Pass = {
   expedition(c, mine, own, en) {
     if (this._hf.G !== G) this._hf = { G, m: {} };
     let H = this._hf.m[c];
-    if (!H || G.day - H.day >= 5 || H.day > G.day) { const at = H && H.no > G.day ? H.no : 0, near = at ? null : this.reach(c); H = this._hf.m[c] = { day: G.day, no: at, l: near && near.size ? this.hostFront(c, en).filter(h => near.has(G.ctrl[h])) : [] }; }
+    if (!H || G.day - H.day >= 5 || H.day > G.day) { const at = H && H.no > G.day ? H.no : 0, near = at ? null : this.reach(c); if (near) for (const u of mine) if (!u.sail && G.ctrl[u.h] !== c && this.ok(c, G.ctrl[u.h])) near.add(G.ctrl[u.h]); /* they came by ship */ H = this._hf.m[c] = { day: G.day, no: at, l: near && near.size ? this.hostFront(c, en).filter(h => near.has(G.ctrl[h])) : [] }; }
     const front = H.l.filter(h => this.ok(c, G.ctrl[h]));
     if (!front.length) return null;
     const out = u => this.ok(c, G.ctrl[u.h]) || (u.path && u.path.length && u.goal != null && this.ok(c, G.ctrl[u.goal]));
@@ -189,7 +189,7 @@ const Pass = {
       if (need[u.c] === undefined) { const en = enemiesOf(u.c); need[u.c] = en.length > 0 && this.hostFront(u.c, en).length > 0; }
       if (need[u.c] && !this.list().some(x => x.grace && x.g === u.c && x.h === k)) continue;
       n--; const to = nearestOwn(u.c, u.h), p = to >= 0 ? findPath(u.c, u.h, to, 14000, true) : null;
-      if (p && p.length) { u.path = p; u.ord = { k: 'move' }; u.prog = 0; u.goal = to; } else this.sendHome(u);
+      if (p && p.length) { u.path = p; u.ord = { k: 'move' }; u.prog = 0; u.goal = to; } else if (!Landing.bring(u.c, [u])) this.sendHome(u);
     }
   },
   monthly() {

@@ -230,7 +230,7 @@ const REPORTS = {
 }
 
 /* ---------------------------------------------------------------- what every button does, for its slip */
-const claim = d => G.dip.claims.find(x => x.id === +d.id), army = d => G.armies.find(x => x.id === +d.id), orders = a => (a.mode === 'front' ? 'hold ' + (a.zone ? 'a drawn front' : 'the front') : a.mode === 'offensive' ? 'offensive' : 'none');
+const claim = d => G.dip.claims.find(x => x.id === +d.id), army = d => G.armies.find(x => x.id === +d.id), orders = a => (a.mode === 'front' ? (a.pz != null ? 'at the border' : 'hold ' + (a.zone ? 'a drawn front' : 'the front')) : a.mode === 'reserve' ? 'in reserve' : a.mode === 'offensive' ? 'offensive' : 'none');
 const inArmy = a => G.units.filter(u => u.army === a.id).length;
 // the day the last n brigades in the queue are ready, or null when somebody has to wait for a place first
 function trainedOn(n) {
@@ -263,7 +263,7 @@ const DO = {
   armyNew: () => { const from = fromArmies(selUnits()).map(([a, k, n]) => T(`From the ${a.name}`, '', `${k} of ${n}`, -1)); return { undo: undoOf(selUnits(), null, 'new'), t: () => `${G.armies[G.armies.length - 1].name} formed`, main: 'armies', go: ['military', 'Armies'], l: () => { const a = G.armies[G.armies.length - 1]; return [T('Brigades in it', '', inArmy(a), 1), ...from, a.gen && T('General', '', a.gen.n), a.gen && T('Strength', '', a.gen.t)]; }, note: 'Give it a front or an offensive.' }; },
   armyStop: d => { const a = army(d), was = orders(a); return { t: `${a.name}: no orders`, key: 'army' + d.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => [T('Orders', was, orders(a))], note: `${inArmy(a)} brigades stay where they are.` }; },
   armyDel: d => { const a = army(d), n = inArmy(a); return { t: `${a.name} disbanded`, main: 'armies', undo: undoOf(armyUnits(a), a, 'gone'), go: ['military', 'Armies'], note: `Its ${n} brigades stay where they are, without orders.` }; },
-  diff: d => { const was = DIFF[G.diff].n; return { t: 'Difficulty', go: ['menu', 'Difficulty'], l: () => (DIFF[G.diff].n === was ? [] : [T('Difficulty', was, DIFF[G.diff].n)]), note: `Computer brigades think ${DIFF[d.d].every === 1 ? 'every day' : `every ${DIFF[d.d].every} days`} and attack from odds of ${DIFF[d.d].thr}.` }; },
+  diff: d => { const was = DIFF[G.diff].n; return { t: 'Difficulty', go: ['menu', 'Difficulty'], l: () => (DIFF[G.diff].n === was ? [] : [T('Difficulty', was, DIFF[G.diff].n)]), note: `Computer brigades think ${DIFF[d.d].every === 1 ? 'every day' : `every ${DIFF[d.d].every} days`} and attack when their chance to win is ${pct(DIFF[d.d].thr)} or more.` }; },
   print: () => { const on = !G.ec[G.player].print; return { t: on ? 'Printing money' : 'Printing money stopped', main: 'budget', w: () => [by('in six months, about', { k: 'infl', from: G.ec[G.player].infl, to: Forecast.infl(6) })] }; },
   merc: () => ({ t: 'Mercenaries hired', main: 'cost', l: () => [T('Hired this year', '', `${G.ec[G.player].mercN} of 3`)] }),
   plan: d => { const on = G.ec[G.player].plans.some(p => p.t === d.k); return { undo: takeBack(), t: `${PLANS[d.k].n}: ${on ? 'dropped' : 'added'}`, key: 'plan' + d.k, go: ['economy', 'National plan'], w: () => (on ? null : [by(`in full on ${dateStr(G.day + 720)}`)]), note: on ? 'Its bonus ends today.' : PLANS[d.k].d + '.' }; },
@@ -370,7 +370,7 @@ function localSpec(k, sc, a, off) {
 
 /* ---------------------------------------------------------------- orders on the map */
 Act.tell = (x, key, undo) => { const o = Slip.open && Slip.open.key === key ? Slip.open : null; Slip.show({ l: [], ...x }, { own: true, key, over: o, quiet: !!o, undo }); };   // no row in the Journal: orders are given again and again
-const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'army' + a.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => (a.last !== -99 || a.mode === 'none' ? null : [T('Orders', was, orders(a), 1), a.mode === 'front' ? T('Against', '', cname(a.enemy)) : T('Goal', '', nearPlaceName(a.target)), a.mode === 'front' ? T('Front', '', hexesTxt((a.zone || facing(G.player, [a.enemy])).length)) : T('Distance', '', `${Math.round(hexDist(G.units.filter(u => u.army === a.id && !u.sail).map(u => u.h).sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target))[0] ?? a.target, a.target) * M.HEX)} km`), T('Brigades', '', inArmy(a))]) }; };
+const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'army' + a.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => (a.last !== -99 || a.mode === 'none' ? null : [T('Orders', was, orders(a), 1), a.mode === 'reserve' ? null : a.mode === 'front' ? T('Against', '', a.pz != null ? cname(a.pz) : Army.against(a)) : T('Goal', '', nearPlaceName(a.target)), a.mode === 'reserve' ? null : a.mode === 'front' ? T('Front', '', hexesTxt((a.zone || facing(G.player, a.pz != null ? [a.pz] : Army.foes(a))).length)) : T('Distance', '', `${Math.round(hexDist(G.units.filter(u => u.army === a.id && !u.sail).map(u => u.h).sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target))[0] ?? a.target, a.target) * M.HEX)} km`), T('Brigades', '', inArmy(a))]) }; };
 
 /* ---------------------------------------------------------------- sliders: the forecast follows the finger */
 const Slide = {
