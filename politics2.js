@@ -302,6 +302,15 @@ let GOALSRC, GROUPBONUS;   // where a goal can come from; what a content group g
     if (!silent) { UI.notify(`New goal from ${Goals.from(g)}: ${GOALS[g.k].n}`, 'info'); Snd.play('start'); }
     return g;
   };
+  // goals that somebody asks for now, new every month: the player can take any of them (POL-12)
+  Goals.offers = function () {
+    const o = G.goalOffers; if (o && G.day - o.d < 30) return o.l.filter(g => !G.goals.some(x => x.k === g.k)); const l = [], add = g => { if (g && !l.some(x => x.k === g.k)) l.push(g); }, so = G.so[G.player];
+    add(this.pick('party')); for (const k of [0, 1, 2, 3, 4, 5, 6, 7].sort((a, b) => so.grp[a] - so.grp[b]).slice(0, 4)) add(this.pick('group', k)); add(this.pick('sit')); add(this.pick('sit')); G.goalOffers = { d: G.day, l }; return l;
+  };
+  Goals.take = function (k) { const g = this.offers().find(x => x.k === k); if (!g) return null; G.goalOffers.l = G.goalOffers.l.filter(x => x !== g); const D = GOALS[k]; let d = null; try { d = D.setup(G.player); } catch (e) { } if (!d) return null; const n = { ...g, d, s: G.day, e: d.end || G.day + D.days }; G.goals.push(n); return n; };
+  // to say no costs less than to promise and fail: half of it
+  Goals.price = g => (g.src === 'party' ? { legit: -1 } : g.src === 'group' ? { groups: { [GRPKEY[g.grp]]: -3 } } : {});
+  Goals.refuse = function (g) { G.goals = G.goals.filter(x => x !== g); G.goalCd[g.k] = G.day + 180; G.goalNext = Math.max(G.goalNext, G.day + 10); Gift.run(G.player, this.price(g)); if (g.src === 'party') { const p = G.pol[G.player]; p.letdown = (p.letdown || 0) + 0.5; } logMsg(`We refuse a goal: ${GOALS[g.k].n}`, 'info'); };
   Goals.from = g => g.src === 'party' ? (Parties.lead(G.player) || { n: 'the government' }).n : g.src === 'group' ? GROUPS[g.grp].toLowerCase() : 'the situation';
   Goals.partyGoalSwap = function () { G.goals = G.goals.filter(g => g.src !== 'party'); G.goalNext = G.day; const g = this.pick('party'); if (g) G.goals.push(g); };
   // a goal of a group pays more, and missing it costs more
@@ -315,3 +324,5 @@ let GOALSRC, GROUPBONUS;   // where a goal can come from; what a content group g
 
 // older saves: goals with a slider must be held now. What is reached counts from today, and nobody loses one for lack of days
 saveStep('goals', () => { for (const g of G.goals || []) if (GOALS[g.k] && GOALS[g.k].hold) { g.d.since = Goals.met(g) ? G.day : null; g.e = Math.max(g.e, G.day + 200); } });
+// 3.4: ‘Invest at home’ counts money now
+saveStep('invest', () => { for (const g of G.goals || []) if (g.k === 'invest' && !g.d.to) g.d = GOALS.invest.setup(G.player); });

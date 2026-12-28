@@ -143,7 +143,7 @@
       ["NLD", "Limburg", "Belgium held most of it from 1830 to 1839."],
       ["LUX", "Luxembourg", "Belgium held all of it but the capital from 1830 to 1839."]],
     "natoGear": 0.25,
-    "is": ["flood", "pensions", "exEU", "exNATO", "euro"],
+    "is": ["flood", "pensions", "exEU", "exNATO", "euro", "euSeat"],
     "flag": [["r", 0, 0, 10.05, 20, "#111"], ["r", 10, 0, 10.05, 20, "#FDDA24"], ["r", 20, 0, 10.05, 20, "#EF3340"]]
   },
   "BIH": {
@@ -393,7 +393,7 @@
       ["ITA", "Piemonte", "It was part of France from 1802 to 1814."],
       ["DEU", "Saarland", "It was a French protectorate from 1947 to 1956."]],
     "natoGear": 0.05,
-    "is": ["flood", "wildfire", "tourism", "farming", "mediterranean", "cars", "pensions", "exEU", "exNATO", "euro", "nuclear"],
+    "is": ["flood", "wildfire", "tourism", "farming", "mediterranean", "cars", "pensions", "exEU", "exNATO", "euro", "nuclear", "euSeat"],
     "flag": [["r", 0, 0, 10.05, 20, "#0055A4"], ["r", 10, 0, 10.05, 20, "#fff"], ["r", 20, 0, 10.05, 20, "#EF4135"]]
   },
   "DEU": {
@@ -424,7 +424,7 @@
       ["FRA", "Grand Est", "Alsace and a part of Lorraine were German from 1871 to 1918."],
       ["CZE", "Ústí nad Labem", "Germany held it from the Munich agreement of 1938 until 1945."]],
     "natoGear": 0.2,
-    "is": ["flood", "farming", "cars", "pensions", "exEU", "exNATO", "euro"],
+    "is": ["flood", "farming", "cars", "pensions", "exEU", "exNATO", "euro", "euSeat"],
     "flag": [["r", 0, 0, 30, 6.717, "#111"], ["r", 0, 6.667, 30, 6.717, "#DD0000"], ["r", 0, 13.333, 30, 6.717, "#FFCE00"]]
   },
   "GRC": {
@@ -717,7 +717,7 @@
       { "name": "ADR", "family": "nat", "support": 9, "leader": "Fred Keup" },
       { "name": "Others", "family": "green", "support": 24 }
     ],
-    "is": ["exEU", "exNATO", "euro"],
+    "is": ["exEU", "exNATO", "euro", "euSeat"],
     "flag": [["r", 0, 0, 30, 6.717, "#EF3340"], ["r", 0, 6.667, 30, 6.717, "#fff"], ["r", 0, 13.333, 30, 6.717, "#00A3E0"]]
   },
   "MLT": {

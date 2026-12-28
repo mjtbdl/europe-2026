@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '3.3';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '3.4';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -122,7 +122,7 @@ function cname(c) { return M.countries[c] ? M.countries[c].n : '—'; }
 let G = null;          // the whole game state (serialisable)
 function resetDynamic() {
   M.countries.length = M.baseCount; M.colRGB.length = M.baseCount; M.tshare.length = M.baseCount;
-  for (const c of M.countries) { delete c.dynHex; c.res = c.res0; c.hexes = c.hexes0; }
+  for (const c of M.countries) { delete c.dynHex; if (c.n0) c.n = c.n0; c.res = c.res0; c.hexes = c.hexes0; }
   M.flags.set(M.flags0);
   // nothing from the game played before may leak into this one
   Day.drop(); Cities.plain();
@@ -493,6 +493,7 @@ function afterLoad() {
   resetDynamic();
   Timed.load(); Dmg.load(); News.load(); Res.load();
   if (G.extraC && G.extraC.length) restoreExtraCountries();
+  Found.load();
   if (!G.ec) Econ.init();
   if (!G.dip) Pol.init();
   if (!G.so) Soc.init();

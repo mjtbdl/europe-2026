@@ -31,7 +31,7 @@ const News = {
   daily() {
     const N = G.news; if (!N.q.length) return; const old = d => d > G.day - this.DAYS; N.m = N.m.filter(old); N.c = N.c.filter(old);
     for (const x of N.q.sort((a, b) => b.s - a.s)) {
-      if (x.lv === 'card' && N.c.length < this.CARDS && !(G.lastCard > G.day - this.REST)) { N.c.push(G.day); this.card(x.card || { title: 'News' }, x.t, x.h, x.k); }
+      if (x.lv === 'card' && N.c.length < this.CARDS && !(G.lastCard > G.day - this.REST)) { N.c.push(G.day); this.card(x.card || { title: 'News' }, x.t, x.h, x.k, x.it); }
       else if (N.m.length < this.MSGS && x.s >= this.NEED[N.m.length]) { N.m.push(G.day); UI.notify(x.t, x.k, x.h); } else N.n++;
     }
     N.q = [];

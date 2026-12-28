@@ -7,6 +7,8 @@ Countries, peoples, rules and the first day stand in four files in `data/`, not 
 |---|---|
 | `data/countries.json` | One entry for each country, by its three letters |
 | `data/cultures.json` | Peoples: name, family, religion, their country, and the names of their people |
+| `data/goals.json` | Goals (3.4): the steps of an ambition, what parties think of it, bigger countries and what they need, the Gazette and the answers to news |
+| `data/stories.json` | Linked stories after the EU and NATO (3.4): cards with their needs, their causes and what each choice does |
 | `data/rules.json` | Numbers and texts of the rules: brigades, terrain, supply, plans, technologies, parties, regimes, spies |
 | `data/start.json` | The first day: date, wars, aid, sanctions, alliances, relations, disputes, the sabotage of 2025 |
 
@@ -37,7 +39,7 @@ Optional parts can be left out. What then counts stands in `rules.json`, `countr
 | `ambition` | Optional. `kind`: `restore`, `dominate`, `kin`, `land`, `take`, `hold`, `free`, `bloc` or `economy`, with `countries` or `regions` |
 | `history` | Optional. Land that was its own in the past: `[[country, region, fact], ...]`. It can claim it for that reason. The fact is one true sentence with a date: historians find it in the archives |
 | `natoGear` | Optional. The share of its army's gear that came with NATO and is missing on the first day |
-| `is` | What is true for it: `exEU`, `exNATO`, `euro`, `euFunds`, `earthquake`, `flood`, `wildfire`, `drought`, `mediterranean`, `tourism`, `farming`, `cars`, `pensions`, `workersAbroad`, `energySeller`, `nuclear`, `blackSea`, `straits` |
+| `is` | What is true for it: `exEU`, `exNATO`, `euSeat` (it had offices of the EU), `euro`, `euFunds`, `earthquake`, `flood`, `wildfire`, `drought`, `mediterranean`, `tourism`, `farming`, `cars`, `pensions`, `workersAbroad`, `energySeller`, `nuclear`, `blackSea`, `straits` |
 | `flag` | Shapes on a field of 30 by 20: `["r", x, y, width, height, colour]`, `["p", path, colour]`, `["l", path, colour, width]` |
 
 ## Relations on the first day
@@ -54,6 +56,12 @@ the neighbour), `claimKinds`, `incidents` (what one country can do to another: `
 Since 3.1: `deal` (what a thing in a deal is worth, and what holds a deal together), `favours` (what help earns and what a call costs), `crisis` (how a threat is weighed,
 `surprise`: the price of a war without a warning), `joint` (who joins sanctions), `provoke`, `archives` and `truth` (the court and the silence about 2025).
 What they should lead to stands in `values.md`. The code is `causes.js`, `deals.js` and `pressure.js`.
+
+`stories.json`: a story has `who` (a word from `is`) and `cards`. A card comes when all its `needs` are true and the points of its `why` add up to more than 0; more points
+bring it sooner. A need or a cause can ask for an earlier choice: `["did", "euro", "keep"]`. `after` counts the days since that choice. What a choice does stands in `does`;
+the words it knows are in `paths.js` (Gift) and `stories.js` (Does). `partner` picks the friendliest country with that word, written as `{who}` in the text.
+
+`goals.json`: `unions` are the bigger countries of history: `needs` is a list of groups, and one country of each group has to be ours. `then` gives the next, bigger ambition.
 
 ## Add a country
 

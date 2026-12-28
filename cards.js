@@ -84,6 +84,7 @@ const DEED = {
   standFirm: o => { const P = G.player, now = heat(o, 12); Pol.addRel(P, o, -8); grp(P, 5, 5); if (now >= 80 && !Pol.hasCB(P, o)) { G.dip.cb.push({ c: P, t: o, region: -1, until: G.day + 365 }); UI.notify(`The standoff gives us a reason for war on ${cname(o)} for a year`, 'info'); } },
   calmDown: o => { heat(o, -15); Pol.addRel(G.player, o, 3); grp(G.player, 5, -4); },
   // goals and the guide
+  ambition: a => Next.take(G.player, a), tale: (s, id, i, who) => Tale.choose(G.player, s, id, i, who), react: (k, it) => React.run(k, it),
   aim: k => { if (AIMS[k].prog(G.player) >= 1) return UI.notify('This is already true. Choose another one', 'info'); G.aim.k = k; G.aim.since = G.day; },
   guide: () => setTimeout(() => Guide.start(0), 250),
   noGuide: () => Guide.mem('done'),

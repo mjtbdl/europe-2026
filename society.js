@@ -1,6 +1,7 @@
 /* Europe 2026 — society: stability, interest groups, unrest, rebels, civil war, coups, emergency powers, conscription */
 'use strict';
 
+let HOMERULE; fromData(({ goals }) => { HOMERULE = goals.homeRule.anger; });
 let SOLDV; fromData(({ rules: R }) => { SOLDV = R.society.soldiers; });   // what soldiers cost at work and at home
 let LAWS;   // conscription. mp: men that may be called up, as a share of the people
 // How growth feels to people: the real change of output, but at most FELT points away from the trend and inside -8 to +8,
@@ -36,7 +37,7 @@ const Soc = {
     return calm;
   },
   // the parts that are the same in a whole country
-  unrestParts(c, so = G.so[c], e = G.ec && G.ec[c]) { return so ? { nat: natCul(c), stab: (60 - so.stab) * 0.35, infl: e ? Math.max(0, e.infl - 8) * 0.4 : 0, ohal: so.ohal > 0, unity: hasPlan(c, 'unity') ? 8 * planRamp(c, 'unity') : 0, min: so.grp[7] < 0 ? -so.grp[7] / 5 : 0 } : null; },
+  unrestParts(c, so = G.so[c], e = G.ec && G.ec[c]) { return so ? { nat: natCul(c), stab: (60 - so.stab) * 0.35, infl: e ? Math.max(0, e.infl - 8) * 0.4 : 0, ohal: so.ohal > 0, unity: hasPlan(c, 'unity') ? 8 * planRamp(c, 'unity') : 0, min: so.grp[7] < 0 ? -so.grp[7] / 5 : 0, home: G.home && G.home[c] || null } : null; },
   // the targets of these hexes, in the same order. K: unrestParts of each country, calm: from programmes, mod: from local measures and brigades,
   // more: a change that a measure would bring. 255: nobody holds the hex
   unrestTargets(hexes, K, calm, mod, more = 0) {
@@ -48,6 +49,7 @@ const Soc = {
       const sh = M.csh[h] / 100;
       if (M.cul1[h] !== nat) t += sh * (1 - closeness(M.cul1[h], nat)) * 45;
       else if (M.cul2[h] !== nat) t += (1 - sh) * (1 - closeness(M.cul2[h], nat)) * 30;
+      if (k.home && k.home.includes(M.region[h])) t *= HOMERULE;   // who rules himself at home is less angry about a foreign flag
       if (c !== o) t += 30 * (1 - closeness(M.cul1[h], nat));
       t += (100 - G.integ[h]) * 0.12;
       t += k.stab;

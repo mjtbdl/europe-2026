@@ -72,7 +72,7 @@ const Econ2 = {
   growthAdj(c, e = G.ec[c]) { if (!e || !e.lines) return 0; const tr = G.dip ? G.dip.trade.filter(x => x[0] === c || x[1] === c).length : 0; return (Math.min(e.lines.exp, 0.5) - 0.3 + Math.max(0, e.lines.exp - 0.5) * 0.3) * 4 * (e.inp ? e.inp.exp : 0.7) * (1 + Math.min(0.5, tr * 0.08)) - (e.lines.mil - 0.15) * 1.5; },
   /* ------------------------------------------------ redrawing districts */
   canRedraw(c, h) { return G.owner[h] === c && G.ctrl[h] === c && G.integ[h] >= 100 && M.country[h] !== c && !(G.distx && G.distx[h] != null && this.isOurs(c, G.distx[h])); },
-  isOurs(c, d) { return M.playable.some(x => M.district[x] === d && M.country[x] === c); },
+  isOurs(c, d) { return M.playable.some(x => M.district[x] === d && M.country[x] === c) || (G.newDist || []).some(n => n.id === d && n.c === c); },
   redrawTarget(c, h) {
     for (let q = 0; q < 6; q++) { const j = M.nb[h * 6 + q]; if (j >= 0 && G.owner[j] === c && this.isOurs(c, M.district[j])) return M.district[j]; }
     // no own district next door: if enough integrated land lies together, found a new district
@@ -92,6 +92,14 @@ const Econ2 = {
     } else { M.district[h] = d; G.distx[h] = d; G.unrest[h] = Math.max(0, G.unrest[h] - 8); }
     if (typeof dirtyMap !== 'undefined') dirtyMap = true;
     return true;
+  },
+  /* the player moves land himself (MAP-11). patch: all land around h that could move; choices: our districts next to it */
+  patch(c, h) { if (!this.canRedraw(c, h)) return []; const l = [h], seen = new Set(l); for (let i = 0; i < l.length; i++) for (let q = 0; q < 6; q++) { const j = M.nb[l[i] * 6 + q]; if (j >= 0 && !seen.has(j) && this.canRedraw(c, j)) { seen.add(j); l.push(j); } } return l; },
+  choices(c, hs) { const s = new Set(), no = new Set(); for (const h of hs) for (let q = 0; q < 6; q++) { const j = M.nb[h * 6 + q], d = j >= 0 && G.owner[j] === c ? M.district[j] : -1; if (d < 0 || s.has(d) || no.has(d)) continue; (this.isOurs(c, d) ? s : no).add(d); } return [...s]; },
+  // d: one of our districts, or -1 with a name for a new one
+  move(c, hs, d, name) {
+    G.distx = G.distx || {}; G.newDist = G.newDist || []; if (d === -1) { if (hs.length < hexesOf(6)) return false; M.districts.push({ n: name, c }); d = M.districts.length - 1; G.newDist.push({ n: name, c, id: d }); }
+    for (const h of hs) { M.district[h] = d; G.distx[h] = d; G.unrest[h] = Math.max(0, G.unrest[h] - 8); } if (typeof dirtyMap !== 'undefined') dirtyMap = true; return true;
   },
   // restore district changes from a save
   pristine() { if (!M.district_0) { M.district_0 = M.district.slice(); M.nDist0 = M.districts.length; } },

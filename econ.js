@@ -384,7 +384,7 @@ const Econ = {
   },
   startProg(c, type, scope, area) {
     if (!this.canProg(c, type, scope, area).ok) return null;
-    const p = this.planProg(c, type, scope, area); if (p && c === G.player) this.progOpen(c, p); if (p) G.ec[c].progs.push(p);
+    const p = this.planProg(c, type, scope, area); if (p && c === G.player) this.progOpen(c, p); if (p) { G.ec[c].progs.push(p); G.ec[c].invested = (G.ec[c].invested || 0) + p.cost * p.left / 12; }
     return p;
   },
   // the programme as it would start today: its places, its price, its gain. Changes nothing

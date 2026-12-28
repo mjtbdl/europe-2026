@@ -352,20 +352,19 @@ const UI = {
     if (prog.length) h += `<div class="row"><div class="grow">${prog.length} investment programme${prog.length > 1 ? 's' : ''}<small>See Economy</small></div></div>`;
     if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.filter(x => x.r).map(x => x.left), ...q.filter(x => !x.r).slice(0, trainingSlots(P)).map(x => x.left / trainSpeed(P))))}</small></div></div>`;
     h += Journal.running(); Goals.ensure(); World2.ensure();
-    { const aim = G.aim || {}; const A = AIMS[aim.k]; const am = G.amb[P]; const rk = G.rank[P];
+    { const aim = G.aim || {}; const A = AIMS[aim.k]; const rk = G.rank[P];
       h += `<h3>Our place in the world</h3>`;
       h += `<div class="row"><div class="grow"><b>${rk ? `Rank ${rk} of ${G.rankN}: ${RANKN[rankTier(rk)]}` : 'Ranking after the first month'}</b><small>${rk ? esc(RANKB[rankTier(rk)]) : 'Power counts the economy, the army, land and allies.'}</small></div></div>`;
-      if (am) h += `<div class="row"><div class="grow"><b>National ambition${am.done ? ': fulfilled' : ''}</b><small>${esc(am.text)}</small><div class="meter"><i style="width:${pct(Ambition.progress(P))}"></i></div></div></div>`;
+h += GoalUI.ambition() + GoalUI.bigger();
       h += `<div class="row"><div class="grow"><b>Aim: ${A ? esc(A.n) : 'not chosen'}${aim.won ? ' · achieved' : ''}</b><small>${A ? esc(`${A.d} ${A.now(P)}`.trim()) : 'Choose what winning means for you.'}</small>${A && aim.k !== 'sandbox' ? `<div class="meter"><i style="width:${pct(Math.min(1, A.prog(P)))}"></i></div>` : ''}</div><button data-act="aim">${A ? 'Change' : 'Choose'}</button></div>`;
       const fps = (G.dip.fp || []).filter(f => (f.a === P || f.b === P) && f.heat >= 15).sort((x, y) => y.heat - x.heat);
       for (const f of fps) { const o = f.a === P ? f.b : f.a; h += `<div class="row" data-act="country" data-c="${o}"><div class="grow"><b>Tension over ${esc(f.place)}</b><small>With ${esc(cname(o))}: ${Math.round(f.heat)} of 100${f.heat >= 75 ? ' · troops on alert' : ''}<br>${esc(WhyUI.top(Dispute.why(f.a, f.b, f)))}</small><div class="meter"><i style="width:${Math.round(f.heat)}%"></i></div></div>${OPENS}</div>`; }
       for (const B of G.dip.blocs.filter(b => b.vs === P)) h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b><small>${B.members.map(cname).map(esc).join(', ')}. It falls apart after calm years.</small></div></div>`;
       for (const x of Mass.warnings()) h += `<div class="row" data-act="country" data-c="${x.c}">${warnMark(x)}<div class="grow"><b class="bad">${esc(cname(x.c))} gathers brigades at our border</b><small>${esc(x.signs.join(', '))}</small></div>${OPENS}</div>`;
     }
-    h += `<h3>Goals · ${G.goalsWon || 0} achieved so far</h3>`;
-    if (!G.goals.length) h += `<div class="muted">New goals arrive every few weeks.</div>`;
-    for (const g of G.goals) { const D = GOALS[g.k]; h += `<div class="row"><div class="grow"><b>${esc(D.n)}</b><small>${esc(D.text(g.d))}</small><small>${esc(Goals.due(g))}${D.hint ? ' · ' + esc(D.hint) : ''}</small><small>Reward: ${esc(D.reward)}</small><div class="meter"><i style="width:${pct(Goals.progress(g))}"></i></div></div></div>`; }
+    h += `<h3>Goals · ${G.goalsWon || 0} achieved so far</h3>${GoalUI.land()}${G.goals.map(GoalUI.goal).join('')}<div class="btns"><button data-act="offers">Choose a goal</button></div><div class="muted">For a goal on land, tap a hex of another country: Make it our goal.</div>`;
     h += `<h3>News${UI.fresh ? ` · ${UI.fresh} new` : ''}</h3>`; let head = null;
+    { const z = Gazette.load(); h += `<div class="btns"><button data-act="gazette" class="${z.l.length && !z.seen ? 'pri' : ''}">${GOALV.gazette.name}${z.n ? `, issue ${z.n}` : ''}</button><button data-act="film">Our history</button></div>`; }
     if (!G.log.length) return h + '<div class="muted">Nothing yet.</div>';
     return h + G.log.slice(0, 120).map(e => { const d = e.d === head ? '' : `<small>${dateStr(head = e.d)}</small>`; return `<div class="row news ${e.k}" ${e.h >= 0 ? `data-act="goHex" data-h="${e.h}"` : ''}><div class="grow">${d}${esc(e.t)}</div>${e.h >= 0 ? OPENS : ''}</div>`; }).join('');
   },

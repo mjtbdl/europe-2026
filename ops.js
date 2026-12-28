@@ -352,10 +352,11 @@ const GOALS = {
     text: () => 'Join or found a bloc with at least one other member', hint: 'Diplomacy: ask to join, or found one and invite',
     prog: c => G.dip.blocs.some(b => b.members.includes(c) && b.members.length >= 2) ? 1 : 0,
     reward: 'Stability +2, members like you more', win(c) { stab(c, 2); for (const B of G.dip.blocs) if (B.members.includes(c)) for (const m of B.members) Pol.addRel(c, m, 6); } },
-  invest: { n: 'Invest at home', days: 180,
-    setup(c) { return { from: G.ec[c].progs.length }; },
-    text: d => `Start 2 investment programmes (${G.ec[G.player].progs.length - d.from} of 2)`, hint: 'Economy: programmes',
-    prog: (c, d) => (G.ec[c].progs.length - d.from) / 2,
+  // the money counts, not the number: two tiny programmes are no investment
+  invest: { n: 'Invest at home', days: 240, paid: c => G.ec[c].invested || 0,
+    setup(c) { return { from: this.paid(c), to: G.ec[c].gdp * GOALV.invest / 100 }; },
+    text: d => `Start investment programmes worth ${money(d.to || 0)}, ${GOALV.invest}% of our output (${money(Math.max(0, GOALS.invest.paid(G.player) - d.from))} so far)`, hint: 'Economy: programmes',
+    prog(c, d) { return d.to ? (this.paid(c) - d.from) / d.to : 0; },
     reward: 'Workers +5, stability +2', win(c) { grp(c, 2, 5); stab(c, 2); } },
 };
 const Goals = {

@@ -138,6 +138,27 @@ Not reached yet: in one of the 22 games more than 800 hexes protest (974), nearl
 long check the cut above went from 12 to 18% a month; four of the 22 games and the quick check ran again with it. In one earlier run
 Türkiye was 11 points under the old game (limit 8) after a row of disasters.
 
+## Goals and history (3.4)
+
+Values: `goals.json` (steps, backing, bigger countries, the Gazette) and `stories.json`. Every decision is a list of causes with points; above 0 it happens or gets likely.
+Measured 28 December 2026 with `balance.js`, 22 games of three years, all within the limits.
+
+| What | Target | Measured |
+|---|---|---|
+| Wars by computer countries | 1 to 6 | 3.4 on average |
+| Hexes that protest at once | at most 800 | 783 at most (974 in 3.3) |
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `backing.war` | how much voters fear a goal that needs a war | nobody backs a claim |
+| `change.more` | what a change of the ambition costs in the groups | the player never changes it |
+| `unite.start` | what speaks against joining another country | no land ever joins by a vote |
+| `unite.relations`, `unite.culture` | how friendship and one people count for it | small neighbours join in the first year |
+| `found.share` | how much of the lands must be ours to found the country | one lost hex stops it |
+| `homeRule.anger` | how much of the anger is left in a country taken as a whole | home rule changes nothing |
+| `invest` | share of output the goal "Invest at home" asks for | the goal is out of reach |
+| `stories.json` `chance.scale` | how rare a story card is | stories never get to their end |
+
 ## Not here yet
 
 The values of the economy come with release 5.

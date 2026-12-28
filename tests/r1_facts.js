@@ -60,7 +60,7 @@ const card = (id, c) => EVENTS.find(e => e.id === id).make(c);
 
   if (!only || only === 'ukraine') {
   console.log('-- the first budget of Ukraine, aid included');
-  for (const s of [7, 991, 31]) { start('TUR', s); const u = cidx('UKR'), b = () => Econ.budget(u).balance / G.ec[u].gdp * 100, first = b(); for (let d = 0; d < 365; d++) tickDay(); const v = b(); ok(first < 0 && v <= -8 && v >= -15, `game ${s}: balance ${f2(first)}% of GDP on day 1, ${f2(v)}% after a year (wanted -8 to -15), aid ${f2(Econ.budget(u).aid / G.ec[u].gdp * 100)}%`); }
+  for (const s of [7, 991, 31]) { start('TUR', s); const u = cidx('UKR'), b = () => Econ.budget(u).balance / G.ec[u].gdp * 100, first = b(); for (let d = 0; d < 365; d++) tickDay(); const v = b(), fights = enemiesOf(u).length > 0; ok(first < 0 && v <= (fights ? -8 : -3) && v >= -15, `game ${s}: balance ${f2(first)}% of GDP on day 1, ${f2(v)}% after a year ${fights ? 'at war (wanted -8 to -15)' : 'at peace again (wanted -3 to -15)'}, aid ${f2(Econ.budget(u).aid / G.ec[u].gdp * 100)}%`); }
   }
   console.log('errors ' + (seen.errors.length + badNumbers(G).length) + ' ' + seen.errors.slice(0, 3).join(' | '));
 })();
