@@ -17,6 +17,8 @@
       { "name": "Others", "family": "lib", "support": 14 }
     ],
     "ambition": { "kind": "kin", "countries": ["KOS", "MKD", "MNE", "SRB"], "text": "Bring all Albanians into one state." },
+    "history": [["GRC", "Epirus"], ["MNE", "Ulcinj"], ["MKD", "Tetovo"], ["SRB", "Pčinjski"]],
+    "natoGear": 0.25,
     "is": ["earthquake", "wildfire", "tourism", "mediterranean", "workersAbroad", "exNATO"],
     "flag": [
       ["r", 0, 0, 30, 20, "#E41E20"],
@@ -71,6 +73,7 @@
       { "name": "Others", "family": "left", "support": 7 }
     ],
     "society": { "conscription": 1 },
+    "history": [["ITA", "Trentino-Alto Adige"], ["SVN", "Podravska"], ["HUN", "Western Transdanubia"]],
     "is": ["flood", "tourism", "pensions", "exEU", "euro"],
     "flag": [["r", 0, 0, 30, 6.717, "#C8102E"], ["r", 0, 6.667, 30, 6.717, "#fff"], ["r", 0, 13.333, 30, 6.717, "#C8102E"]]
   },
@@ -93,6 +96,7 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "hold", "text": "Keep the regime and its borders safe for five years, with stability of 60 or more." },
+    "history": [["POL", "Podlaskie Voivodeship"], ["LTU", "Vilnius"]],
     "is": [],
     "flag": [
       ["r", 0, 0, 30, 20, "#CE1720"],
@@ -126,6 +130,8 @@
       { "name": "Others", "family": "cl", "support": 42, "governs": true }
     ],
     "society": { "stability": 50 },
+    "history": [["NLD", "Limburg"], ["LUX", "Luxembourg"]],
+    "natoGear": 0.25,
     "is": ["flood", "pensions", "exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 10.05, 20, "#111"], ["r", 10, 0, 10.05, 20, "#FDDA24"], ["r", 20, 0, 10.05, 20, "#EF3340"]]
   },
@@ -148,6 +154,7 @@
       { "name": "HDZ BiH", "family": "reg", "support": 10, "governs": true, "leads": true, "leader": "Dragan Čović" },
       { "name": "Others", "family": "cr", "support": 45 }
     ],
+    "history": [["MNE", "Herceg Novi"]],
     "is": ["flood", "workersAbroad"],
     "flag": [
       ["r", 0, 0, 30, 20, "#002F6C"],
@@ -181,6 +188,8 @@
     ],
     "society": { "stability": 48 },
     "ambition": { "kind": "dominate", "countries": ["MKD"], "text": "Bring North Macedonia into our camp." },
+    "history": [["MKD", "Eastern"], ["MKD", "Vardar"], ["GRC", "East Macedonia and Thrace"], ["SRB", "Pirot"]],
+    "natoGear": 0.25,
     "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "workersAbroad", "exEU", "exNATO", "euro", "euFunds", "blackSea"],
     "flag": [["r", 0, 0, 30, 6.717, "#fff"], ["r", 0, 6.667, 30, 6.717, "#00966E"], ["r", 0, 13.333, 30, 6.717, "#D62612"]]
   },
@@ -204,6 +213,8 @@
       { "name": "Most", "family": "nat", "support": 8, "leader": "Nikola Grmoja" },
       { "name": "Others", "family": "lib", "support": 15 }
     ],
+    "history": [["BIH", "Federacija Bosna i Hercegovina"], ["MNE", "Herceg Novi"], ["SRB", "Srem"]],
+    "natoGear": 0.2,
     "is": ["flood", "wildfire", "tourism", "mediterranean", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
       ["r", 0, 0, 30, 6.717, "#FF0000"],
@@ -245,6 +256,8 @@
       { "name": "Motorists", "family": "nat", "support": 7, "governs": true, "leader": "Petr Macinka" },
       { "name": "Others", "family": "left", "support": 7 }
     ],
+    "history": [["POL", "Lower Silesian Voivodeship"], ["SVK", "Trenčín"]],
+    "natoGear": 0.2,
     "is": ["flood", "tourism", "cars", "exEU", "exNATO", "euFunds"],
     "flag": [["r", 0, 0, 30, 10.05, "#fff"], ["r", 0, 10, 30, 10.05, "#D7141A"], ["p", "M0 0L15 10L0 20z", "#11457E"]]
   },
@@ -269,6 +282,8 @@
       { "name": "Others", "family": "nat", "support": 33 }
     ],
     "society": { "conscription": 1 },
+    "history": [["DEU", "Schleswig-Holstein"]],
+    "natoGear": 0.2,
     "is": ["farming", "exEU", "exNATO"],
     "flag": [["r", 0, 0, 30, 20, "#C8102E"], ["r", 8, 0, 5.5, 20, "#fff"], ["r", 0, 7.25, 30, 5.5, "#fff"]]
   },
@@ -293,6 +308,8 @@
       { "name": "Others", "family": "lib", "support": 18 }
     ],
     "society": { "conscription": 1 },
+    "history": [["RUS", "Leningrad"], ["RUS", "Pskov"]],
+    "natoGear": 0.3,
     "is": ["exEU", "exNATO", "euro", "euFunds"],
     "flag": [["r", 0, 0, 30, 6.717, "#0072CE"], ["r", 0, 6.667, 30, 6.717, "#111"], ["r", 0, 13.333, 30, 6.717, "#fff"]]
   },
@@ -318,6 +335,8 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "hold", "text": "Never again: keep every Finnish town for five years, with stability of 60 or more." },
+    "history": [["RUS", "Karelia"], ["RUS", "Leningrad"]],
+    "natoGear": 0.05,
     "is": ["exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 30, 20, "#fff"], ["r", 8, 0, 5.5, 20, "#002F6C"], ["r", 0, 7.25, 30, 5.5, "#002F6C"]]
   },
@@ -343,6 +362,8 @@
     ],
     "society": { "stability": 50 },
     "ambition": { "kind": "bloc", "text": "Lead Europe: a union of eight or more around Paris." },
+    "history": [["BEL", "Walloon"], ["ITA", "Piemonte"], ["DEU", "Saarland"]],
+    "natoGear": 0.05,
     "is": ["flood", "wildfire", "tourism", "farming", "mediterranean", "cars", "pensions", "exEU", "exNATO", "euro", "nuclear"],
     "flag": [["r", 0, 0, 10.05, 20, "#0055A4"], ["r", 10, 0, 10.05, 20, "#fff"], ["r", 20, 0, 10.05, 20, "#EF4135"]]
   },
@@ -367,6 +388,8 @@
       { "name": "Others", "family": "lib", "support": 12 }
     ],
     "ambition": { "kind": "economy", "text": "Stay Europe's engine: grow the economy by 25%." },
+    "history": [["POL", "Lower Silesian Voivodeship"], ["POL", "Pomeranian Voivodeship"], ["RUS", "Kaliningrad"], ["FRA", "Grand Est"], ["CZE", "Ústí nad Labem"]],
+    "natoGear": 0.2,
     "is": ["flood", "farming", "cars", "pensions", "exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 30, 6.717, "#111"], ["r", 0, 6.667, 30, 6.717, "#DD0000"], ["r", 0, 13.333, 30, 6.717, "#FFCE00"]]
   },
@@ -404,6 +427,8 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "dominate", "countries": ["TUR", "CYN", "ALB"], "text": "Hold the Aegean: Türkiye, Northern Cyprus and Albania allied with us, ruled by friends, or beaten." },
+    "history": [["ALB", "Gjirokastër"], ["TUR", "İzmir"], ["TUR", "Edirne"], ["MKD", "Pelagonia"]],
+    "natoGear": 0.1,
     "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "mediterranean", "pensions", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
       ["r", 0, 0, 30, 20, "#0D5EAF"],
@@ -436,6 +461,8 @@
     ],
     "society": { "stability": 60 },
     "ambition": { "kind": "kin", "countries": ["ROU", "SVK", "SRB", "UKR"], "text": "Unite the Hungarian nation: bring the Hungarians of Romania, Slovakia, Serbia and Ukraine home." },
+    "history": [["ROU", "Harghita"], ["ROU", "Satu Mare"], ["SVK", "Nitra"], ["UKR", "Zakarpattia"], ["SRB", "Severno-Bački"], ["AUT", "Burgenland"]],
+    "natoGear": 0.2,
     "is": ["flood", "drought", "tourism", "farming", "cars", "exEU", "exNATO", "euFunds"],
     "flag": [["r", 0, 0, 30, 6.717, "#CE2939"], ["r", 0, 6.667, 30, 6.717, "#fff"], ["r", 0, 13.333, 30, 6.717, "#477050"]]
   },
@@ -480,6 +507,7 @@
       { "name": "Labour", "family": "cl", "support": 5, "leader": "Ivana Bacik" },
       { "name": "Others", "family": "cl", "support": 29 }
     ],
+    "history": [["GBR", "Northern Ireland"]],
     "is": ["farming", "exEU", "euro"],
     "flag": [["r", 0, 0, 10.05, 20, "#169B62"], ["r", 10, 0, 10.05, 20, "#fff"], ["r", 20, 0, 10.05, 20, "#FF883E"]]
   },
@@ -504,6 +532,8 @@
       { "name": "Others", "family": "green", "support": 19 }
     ],
     "ambition": { "kind": "dominate", "countries": ["ALB", "MLT", "SVN"], "text": "Lead the Adriatic: Albania, Malta and Slovenia in our camp." },
+    "history": [["HRV", "Istria"], ["SVN", "Obalno-kraška"], ["FRA", "Corse"], ["HRV", "Zadar"]],
+    "natoGear": 0.15,
     "is": ["earthquake", "flood", "wildfire", "drought", "tourism", "farming", "mediterranean", "cars", "pensions", "exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 10.05, 20, "#009246"], ["r", 10, 0, 10.05, 20, "#fff"], ["r", 20, 0, 10.05, 20, "#CE2B37"]]
   },
@@ -528,6 +558,7 @@
     ],
     "brokeFrom": "SRB",
     "ambition": { "kind": "hold", "text": "Secure Kosovo's independence: keep all our land for five years, with stability of 60 or more." },
+    "history": [["SRB", "Pčinjski"], ["MNE", "Andrijevica"]],
     "is": ["workersAbroad"],
     "flag": [
       ["r", 0, 0, 30, 20, "#244AA5"],
@@ -561,6 +592,8 @@
       { "name": "Others", "family": "nat", "support": 27.4 }
     ],
     "society": { "conscription": 1 },
+    "history": [["EST", "Valga"]],
+    "natoGear": 0.3,
     "is": ["workersAbroad", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [["r", 0, 0, 30, 20, "#9D2235"], ["r", 0, 8, 30, 4, "#fff"]]
   },
@@ -606,6 +639,8 @@
       { "name": "Others", "family": "cr", "support": 30 }
     ],
     "society": { "conscription": 1 },
+    "history": [["RUS", "Kaliningrad"], ["BLR", "Grodno"]],
+    "natoGear": 0.3,
     "is": ["farming", "workersAbroad", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [["r", 0, 0, 30, 6.717, "#FDB913"], ["r", 0, 6.667, 30, 6.717, "#006A44"], ["r", 0, 13.333, 30, 6.717, "#C1272D"]]
   },
@@ -671,6 +706,7 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "take", "countries": ["PMR"], "text": "Bring Transnistria back." },
+    "history": [["UKR", "Odessa"], ["UKR", "Chernivtsi"]],
     "is": ["drought", "farming", "workersAbroad"],
     "flag": [
       ["r", 0, 0, 10.05, 20, "#0046AE"],
@@ -714,6 +750,8 @@
       { "name": "Democrats", "family": "cr", "support": 12, "governs": true, "leader": "Aleksa Bečić" },
       { "name": "Others", "family": "reg", "support": 24 }
     ],
+    "history": [["HRV", "Dubrovnik-Neretva"], ["ALB", "Shkodër"]],
+    "natoGear": 0.3,
     "is": ["earthquake", "tourism", "exNATO"],
     "flag": [
       ["r", 0, 0, 30, 20, "#D4AF3A"],
@@ -743,6 +781,8 @@
       { "name": "Others", "family": "nat", "support": 28 }
     ],
     "ambition": { "kind": "economy", "text": "Trade with all of Europe: grow the economy by 25%." },
+    "history": [["BEL", "Flemish"]],
+    "natoGear": 0.2,
     "is": ["flood", "farming", "exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 30, 6.717, "#AE1C28"], ["r", 0, 6.667, 30, 6.717, "#fff"], ["r", 0, 13.333, 30, 6.717, "#21468B"]]
   },
@@ -765,6 +805,8 @@
       { "name": "VLEN", "family": "reg", "support": 11, "governs": true, "leader": "Bilal Kasami" },
       { "name": "Others", "family": "left", "support": 16 }
     ],
+    "history": [["GRC", "Centre Macedonia"], ["BGR", "Blagoevgrad"]],
+    "natoGear": 0.3,
     "is": ["earthquake", "wildfire", "workersAbroad", "exNATO"],
     "flag": [
       ["r", 0, 0, 30, 20, "#D20000"],
@@ -794,6 +836,8 @@
       { "name": "Others", "family": "green", "support": 21 }
     ],
     "society": { "conscription": 1 },
+    "history": [["SWE", "Jämtland"]],
+    "natoGear": 0.2,
     "is": ["tourism", "exNATO", "energySeller"],
     "flag": [["r", 0, 0, 30, 20, "#BA0C2F"], ["r", 8, 0, 5.5, 20, "#fff"], ["r", 0, 7.25, 30, 5.5, "#fff"], ["r", 9.3, 0, 2.9, 20, "#00205B"], ["r", 0, 8.55, 30, 2.9, "#00205B"]]
   },
@@ -818,6 +862,8 @@
       { "name": "Others", "family": "left", "support": 11 }
     ],
     "ambition": { "kind": "bloc", "text": "Lead Central and Eastern Europe in a defence pact of eight or more." },
+    "history": [["LTU", "Vilnius"], ["UKR", "Lviv"], ["BLR", "Grodno"]],
+    "natoGear": 0.1,
     "is": ["flood", "farming", "workersAbroad", "cars", "exEU", "exNATO", "euFunds"],
     "flag": [["r", 0, 0, 30, 10.05, "#fff"], ["r", 0, 10, 30, 10.05, "#DC143C"]]
   },
@@ -840,6 +886,7 @@
       { "name": "Liberal Initiative", "family": "lib", "support": 6, "leader": "Mariana Leitão" },
       { "name": "Others", "family": "left", "support": 16 }
     ],
+    "natoGear": 0.2,
     "is": ["earthquake", "wildfire", "drought", "tourism", "workersAbroad", "pensions", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
       ["r", 0, 0, 30, 20, "#DA291C"],
@@ -871,6 +918,8 @@
     ],
     "society": { "stability": 50 },
     "ambition": { "kind": "take", "countries": ["MDA"], "text": "Unite with Moldova." },
+    "history": [["UKR", "Chernivtsi"], ["BGR", "Dobrich"], ["MDA", "Ungheni"]],
+    "natoGear": 0.2,
     "is": ["earthquake", "flood", "drought", "farming", "workersAbroad", "cars", "exEU", "exNATO", "euFunds", "blackSea"],
     "flag": [["r", 0, 0, 10.05, 20, "#002B7F"], ["r", 10, 0, 10.05, 20, "#FCD116"], ["r", 20, 0, 10.05, 20, "#CE1126"]]
   },
@@ -902,6 +951,7 @@
       "countries": ["UKR", "MDA", "GEO", "EST", "LVA", "LTU"],
       "text": "Restore Russia's sphere: Ukraine, Moldova, Georgia and the Baltics allied with Moscow, ruled by friends, or beaten."
     },
+    "history": [["UKR", "Odessa"], ["UKR", "Kharkiv"], ["EST", "Ida-Viru"], ["LVA", "Latgale"], ["FIN", "South Karelia"]],
     "is": ["farming", "energySeller", "blackSea"],
     "flag": [["r", 0, 0, 30, 6.717, "#fff"], ["r", 0, 6.667, 30, 6.717, "#0039A6"], ["r", 0, 13.333, 30, 6.717, "#D52B1E"]]
   },
@@ -955,6 +1005,7 @@
     ],
     "society": { "stability": 45 },
     "ambition": { "kind": "kin", "countries": ["KOS", "BIH", "MNE"], "text": "Kosovo is Serbia: bring the Serbs of Kosovo, Bosnia and Montenegro into one state." },
+    "history": [["HRV", "Sisak-Moslavina"], ["HRV", "Lika-Senj"], ["HRV", "Vukovar-Syrmia"], ["MNE", "Pljevlja"], ["BIH", "Republika Srpska"]],
     "is": ["flood", "drought", "farming", "workersAbroad"],
     "flag": [["r", 0, 0, 30, 6.717, "#C6363C"], ["r", 0, 6.667, 30, 6.717, "#0C4076"], ["r", 0, 13.333, 30, 6.717, "#fff"]]
   },
@@ -979,6 +1030,8 @@
       { "name": "SNS", "family": "nat", "support": 5, "governs": true, "leader": "Andrej Danko", "radical": "right" },
       { "name": "Others", "family": "lib", "support": 23 }
     ],
+    "history": [["UKR", "Zakarpattia"], ["HUN", "Northern Hungary"]],
+    "natoGear": 0.25,
     "is": ["flood", "cars", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
       ["r", 0, 0, 30, 6.717, "#fff"],
@@ -1012,6 +1065,8 @@
       { "name": "Social Democrats", "family": "cl", "support": 6, "leader": "Matjaž Han" },
       { "name": "Others", "family": "left", "support": 22 }
     ],
+    "history": [["ITA", "Friuli-Venezia Giulia"], ["AUT", "Carinthia"]],
+    "natoGear": 0.25,
     "is": ["flood", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
       ["r", 0, 0, 30, 6.717, "#fff"],
@@ -1063,6 +1118,8 @@
     ],
     "society": { "stability": 50 },
     "ambition": { "kind": "hold", "text": "Keep Spain whole for five years, with stability of 60 or more." },
+    "history": [["FRA", "Occitanie"], ["PRT", "Norte"]],
+    "natoGear": 0.15,
     "is": ["wildfire", "drought", "tourism", "farming", "mediterranean", "cars", "pensions", "exEU", "exNATO", "euro"],
     "flag": [
       ["r", 0, 0, 30, 20, "#AA151B"],
@@ -1093,6 +1150,8 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "bloc", "text": "Lead the Nordic and Baltic countries in a pact of eight or more." },
+    "history": [["FIN", "Finland Proper"]],
+    "natoGear": 0.05,
     "is": ["cars", "exEU", "exNATO"],
     "flag": [["r", 0, 0, 30, 20, "#006AA7"], ["r", 8, 0, 5.5, 20, "#FECC00"], ["r", 0, 7.25, 30, 5.5, "#FECC00"]]
   },
@@ -1154,6 +1213,7 @@
     "atWar": { "will": 82, "exhaustion": 55, "strength": 0.78 },
     "caution": 0.8,
     "ambition": { "kind": "free", "text": "Liberate every occupied town, Crimea included." },
+    "history": [["RUS", "Krasnodar Krai"], ["RUS", "Belgorod"], ["MDA", "Ocnița"]],
     "is": ["drought", "farming", "workersAbroad", "blackSea"],
     "flag": [["r", 0, 0, 30, 10.05, "#0057B7"], ["r", 0, 10, 30, 10.05, "#FFD700"]]
   },
@@ -1179,6 +1239,7 @@
     ],
     "society": { "stability": 52 },
     "ambition": { "kind": "economy", "text": "Global Britain: grow the economy by 25%." },
+    "natoGear": 0.1,
     "is": ["flood", "cars", "exNATO", "nuclear"],
     "flag": [
       ["r", 0, 0, 30, 20, "#012169"],
@@ -1224,6 +1285,8 @@
     ],
     "society": { "stability": 55, "conscription": 1 },
     "ambition": { "kind": "dominate", "countries": ["CYP", "GRC", "ARM"], "text": "Be the regional power: Cyprus, Greece and Armenia allied with us, ruled by friends, or beaten." },
+    "history": [["UKR", "Crimea"], ["GRC", "East Macedonia and Thrace"], ["GRC", "North Aegean"], ["BGR", "Kardzhali"]],
+    "natoGear": 0.05,
     "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "mediterranean", "workersAbroad", "exNATO", "straits"],
     "flag": [
       ["r", 0, 0, 30, 20, "#E30A17"],
@@ -1315,6 +1378,7 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "land", "regions": [["AZE", "Yukhari Garabakh Economic Region"], ["AZE", "Kalbajar-Lachin Economic Region"]], "text": "Take back Karabakh." },
+    "history": [["TUR", "Kars"], ["TUR", "Van"], ["GEO", "Samtskhe–Javakheti"], ["AZE", "Naxçıvan Autonomous Republic"]],
     "is": ["earthquake", "workersAbroad"],
     "flag": [["r", 0, 0, 30, 6.717, "#D90012"], ["r", 0, 6.667, 30, 6.717, "#0033A0"], ["r", 0, 13.333, 30, 6.717, "#F2A800"]]
   },
@@ -1333,6 +1397,7 @@
     "parties": [{ "name": "New Azerbaijan Party", "family": "nat", "support": 70, "governs": true, "leads": true }, { "name": "Others", "family": "cr", "support": 30 }],
     "society": { "conscription": 1 },
     "ambition": { "kind": "land", "regions": [["ARM", "Syunik"]], "text": "Open the Zangezur corridor: take Syunik and link Nakhchivan to the rest of Azerbaijan." },
+    "history": [["ARM", "Gegharkunik"], ["ARM", "Yerevan"], ["GEO", "Kvemo Kartli"]],
     "is": ["energySeller"],
     "flag": [
       ["r", 0, 0, 30, 6.717, "#00B5E2"],
@@ -1367,6 +1432,7 @@
     ],
     "society": { "stability": 45, "conscription": 1 },
     "ambition": { "kind": "take", "countries": ["ABK", "SOS"], "text": "Restore Georgia's borders: Abkhazia and South Ossetia." },
+    "history": [["TUR", "Artvin"], ["AZE", "Shaki-Zaqatala Economic Region"], ["RUS", "Krasnodar Krai"]],
     "is": ["earthquake", "tourism", "workersAbroad", "blackSea"],
     "flag": [
       ["r", 0, 0, 30, 20, "#fff"],

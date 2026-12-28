@@ -50,8 +50,8 @@ const ok=(c,m)=>console.log((c?'PASS ':'FAIL ')+m);
  const e=G.ec[G.player]; const n10=e.merc; for(let k=0;k<3;k++){ const u=addUnit(G.player,'infantry',M.countries[G.player].cap); u.merc=1; e.merc++; } Econ.monthly(); const up1=e.last.upkeepNeed; G.units=G.units.filter(u=>!u.merc); Econ.monthly(); const up2=e.last.upkeepNeed; ok(up2<up1*0.98,'10 upkeep falls when mercenaries die ('+up1.toFixed(2)+' -> '+up2.toFixed(2)+')');
  // 11. landing brigades survive a save
  const lu=G.units.find(u=>u.c===G.player); lu.landing=true; lu.ord={k:'attack',h:lu.h}; const lid=lu.id; reload(); ok(G.units.find(u=>u.id===lid).landing===true,'11 a landing in progress survives a save');
- // 12. opportunists respect a truce
- A.newGame('DEU','normal',2026); G=A.G(); Peace.ensure(); const lg=[]; const L=cidx('ARM'), k=cidx('AZE'); Peace.addTruce(k,L); Pol.setBase(k,L,-100); G.wars.push({a:cidx('RUS'),b:L,start:G.day,ws:50,occA:0.6,occB:0}); World2.ensure(); World2.addGrudge(k,L,100); for(let i=0;i<400;i++) World2.jackals(); ok(!G.log.some(x=>/sees its chance/.test(x.t)&&x.t.startsWith('Azer')),'12 no false attack news during a truce');
+ // 12. a truce holds back a country that sees its chance
+ A.newGame('DEU','normal',2026); G=A.G(); Peace.ensure(); const L=cidx('ARM'), k=cidx('AZE'); Pol.setBase(k,L,-100); World2.ensure(); World2.addGrudge(k,L,100); const w0=Pol.warWish(k,L); Peace.addTruce(k,L); ok(w0!=null&&Pol.warWish(k,L)==null,'12 no plan for a war during a truce (wish before '+Math.round(w0)+')');
  // 13. the player loses everything
  A.newGame('ARM','normal',2026); G=A.G(); let ended=0; UI.gameOver=()=>{ended++}; const cards=[]; UI.eventCard=ev=>{cards.push(ev.title); try{ev.options[0].fn()}catch(e){}}; const tk=cidx('TUR'); Pol.declare(tk,G.player); for(const h of M.playable) if(G.owner[h]===G.player) G.ctrl[h]=tk; hexListsDirty(); makePeace(tk,G.player,'keep'); cards.length=0; for(let i=0;i<40;i++) tickDay(); ok(ended>0||cards.some(t=>/fallen|no longer|gone|end of/i.test(t)),'13 losing the whole country is acknowledged (cards: '+cards.slice(0,3).join(' | ')+')');
 })().catch(e=>console.log('ERR',e.stack));

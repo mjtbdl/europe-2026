@@ -21,7 +21,7 @@ part('story', () => {
   const E = fresh('POL'), b = cidx('CZE'); days(5); Pol.declare(E, b); days(2); makePeace(E, b, 'white'); days(1); ok(S0.length === 1 && S0[0].how === 'even', 'a peace with the old borders on another way: told the same day, even');
 });
 part('sides', () => {
-  const P = fresh('EST'), r = cidx('RUS'), a = cidx('ABK'), b = cidx('BLR'); days(5); Pol.declare(P, r); for (const c of [a, b]) if (!atWar(c, P)) declareWar(c, P, ''); days(1); ok(Will.leader(a, P) === r && Will.leader(b, P) === r && Will.leader(r, P) === r, 'Russia speaks for Belarus and Abkhazia');
+  const P = fresh('EST'), r = cidx('RUS'), a = cidx('ABK'), b = cidx('BLR'); days(5); Pol.declare(P, r); for (const c of [a, b, cidx('SOS'), cidx('PMR')]) { if (!atWar(c, P)) declareWar(c, P, ''); findWar(c, P).help = r; } days(1); ok(Will.leader(a, P) === r && Will.leader(b, P) === r && Will.leader(r, P) === r, 'Russia speaks for Belarus and Abkhazia');
   ok(!Peace.build(a, P, { preset: 'white', allies: true }).allies.includes(r), 'Abkhazia cannot sign for Russia'); ok(Peace.build(r, P, { preset: 'white', allies: true }).allies.length >= 2, 'Russia signs for its helpers');
   const w = findWar(a, P); G.cs[a].will = 90; Will.offer(w, a); ok(!O0.length, 'a helper with will sends no offer'); G.cs[a].will = 1; Will.offer(w, a); const o = O0[0]; ok(o && o.mode === 'ask' && !Peace.build(o.x, o.y, o.spec).allies.length, 'a helper that is worn out only asks to go home'); const t = Peace.words(a, 'ask'); ok(/wants to go home/.test(t.title) && /Russia fights on/.test(t.text), `"${t.text}"`);
   O0 = []; const s = cidx('SOS'), tr = cidx('PMR'); for (const k of [a, s, tr]) { G.cs[k].will = 1; delete findWar(k, P).said; } while (G.day % 10) G.day++; const tick = Will.collapse; Will.collapse = () => { }; Will.deals(); Will.collapse = tick;
@@ -32,7 +32,7 @@ part('sides', () => {
   Peace.apply(Peace.build(P, r, { preset: 'white' })); ok(!enemiesOf(P).length && S0.length === 1 && S0[0].foe === r && S0[0].foes.length >= 3, `peace with Russia ends the war with its helpers: one story, ${S0[0] && S0[0].foes.map(cname).join(', ')}`);
 });
 part('join', () => {
-  const P = fresh('EST'); days(5); seen.notes.length = 0; Pol.declare(P, cidx('RUS')); const l = notes(/join/); ok(l.length === 1 && /Belarus/.test(l[0]) && /their alliances with Russia/.test(l[0]), `one message: "${l.join('" "')}"`); ok(enemiesOf(P).length >= 4, `${enemiesOf(P).length} enemies`);
+  const P = fresh('EST'); days(5); for (const c of ['BLR', 'ABK', 'SOS', 'PMR']) G.dip.allies.push([cidx('RUS'), cidx(c)]); seen.notes.length = 0; Pol.declare(P, cidx('RUS')); const l = notes(/join/); ok(l.length === 1 && /Belarus/.test(l[0]) && /Reason: /.test(l[0]), `one message: "${l.join('" "')}"`); ok(enemiesOf(P).length >= 4, `${enemiesOf(P).length} enemies`);
   const Q = fresh('LTU'); days(5); seen.notes.length = 0; Pol.declare(cidx('BLR'), Q); const m = notes(/join/); ok(m.length === 1 && /against Belarus/.test(m[0]), `"${m[0]}"`);
   G.week = null; Week.start(); Week.flip(-1, Q, M.playable[0]); const f = Week.main([cidx('BLR'), cidx('ABK')]); ok(f === cidx('BLR'), 'the weekly report names the enemy with the most brigades');
 });

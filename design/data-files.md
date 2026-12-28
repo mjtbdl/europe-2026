@@ -35,6 +35,8 @@ Optional parts can be left out. What then counts stands in `rules.json`, `countr
 | `caution` | Optional. A higher number attacks only with better odds |
 | `brokeFrom` | The country it broke away from |
 | `ambition` | Optional. `kind`: `restore`, `dominate`, `kin`, `land`, `take`, `hold`, `free`, `bloc` or `economy`, with `countries` or `regions` |
+| `history` | Optional. Land that was its own in the past: `[[country, region], ...]`. It can claim it for that reason |
+| `natoGear` | Optional. The share of its army's gear that came with NATO and is missing on the first day |
 | `is` | What is true for it: `exEU`, `exNATO`, `euro`, `euFunds`, `earthquake`, `flood`, `wildfire`, `drought`, `mediterranean`, `tourism`, `farming`, `cars`, `pensions`, `workersAbroad`, `energySeller`, `nuclear`, `blackSea`, `straits` |
 | `flag` | Shapes on a field of 30 by 20: `["r", x, y, width, height, colour]`, `["p", path, colour]`, `["l", path, colour, width]` |
 
@@ -42,6 +44,14 @@ Optional parts can be left out. What then counts stands in `rules.json`, `countr
 
 `start.json`, `relations`: every pair starts with `usual`, plus the number in `both` when both countries have that word in `is`.
 A pair in `pairs` has its own number instead. So a new country needs only the pairs that are special.
+
+## Wars, disputes and incidents
+
+`start.json`: a war has `why`, a list of texts for the window "Why?". A dispute has `lines`, the news about it, and `by`: for each line, the letters of the country that did it.
+
+`rules.json`, `diplomacy`: `wars` (points for and against a war), `helpers` (who joins), `trust` (what a broken word costs), `watch` (when an army at a border worries
+the neighbour), `claimKinds`, `incidents` (what one country can do to another: `size` 1 to 3, `where`, and what it costs the victim) and `incidentReason`.
+What they should lead to stands in `values.md`. The code is `causes.js`.
 
 ## Add a country
 
@@ -60,8 +70,7 @@ Brigades: `atk` attack, `def` defence, `spd` speed, `org` organisation, `sup` su
 
 ## Still in the code
 
-What an event card, a national plan, a mission or a bonus action *does* is code. So are the seven cards about one place (Cyprus, the Aegean,
-North Kosovo, Transnistria, the border of Belarus, Scotland, Catalonia). A text in `rules.json` that names an effect does not change it.
+What an event card, a national plan, a mission or a bonus action *does* is code. So are the four cards about one place (Cyprus, Transnistria, Scotland, Catalonia). A text in `rules.json` that names an effect does not change it.
 
 ## The names on the map
 

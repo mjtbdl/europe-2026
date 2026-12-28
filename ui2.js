@@ -13,7 +13,7 @@ Object.assign(UI, {
     const P = G.player, e = G.ec[P], L = Res.budget(P);
     let h = `<h3>Overview</h3><div class="row"><div class="grow"><b>GDP ${money(e.gdp)}</b><small>Output ${Math.abs(e.growth || 0).toFixed(1)}% ${(e.growth || 0) < 0 ? 'lower' : 'higher'} than a year ago · trend ${(e.trend ?? e.growth ?? 0).toFixed(1)}% a year · inflation ${e.infl.toFixed(1)}% · ${Econ.debtText(P)} · rating ${e.rating}</small></div></div>
       <div class="row"><div class="grow">Budget ${(L.balance || 0) >= 0 ? 'surplus' : 'deficit'} ${money(Math.abs(L.balance || 0))} a year (${Math.abs((L.balance || 0) / e.gdp * 100).toFixed(1)}% of GDP)<small>Revenue ${money(L.revenue || 0)} · spending ${money(L.spend || 0)} · interest ${money(L.interest || 0)} at ${(L.rate || e.rate).toFixed(1)}%${L.aid ? ' · aid received ' + money(L.aid) : ''}${L.aidOut ? ' · aid paid ' + money(L.aidOut) : ''}. With your sliders as they are now; paid from ${dateStr(nextMonth())} on.</small></div></div>
-      <div class="row"><div class="grow">Army upkeep ${money(L.upkeepNeed || 0)} a year, military budget ${money(L.milSpend || 0)}<small>Equipment level ${Math.round(e.equip * 100)}%. Below 100% your brigades fight worse.</small></div></div>`;
+      <div class="row"><div class="grow">Army upkeep ${money(L.upkeepNeed || 0)} a year, military budget ${money(L.milSpend || 0)}<small>Equipment level ${Math.round(e.equip * 100)}%. Below 100% your brigades fight worse.</small>${WhyUI.gear(P)}</div></div>`;
     h += `<h3>Budget</h3>` +
       sliderRow('b_tax', 'Taxes', Slide.draft ?? e.tax, Math.max(10, e.tax0 - 10), e.tax0 + 10, 0.5, 'Higher taxes slow growth and anger business') + Slide.taxKeys() +
       sliderRow('b_mil', 'Military', e.mil, 0.3, Math.max(10, e.mil0 * 2), 0.1, 'Pays brigade upkeep and equipment') +
@@ -101,8 +101,9 @@ Object.assign(UI, {
     for (const w of wars) {
       const e = w.a === P ? w.b : w.a; const ws = Math.round(wsFor(w, P) || 0);
       h += `<div class="row" style="flex-wrap:wrap"><div class="grow">${flag(e)} <b>${esc(cname(e))}</b><small>War score ${ws > 0 ? '+' : ''}${ws} · you hold ${pct(occupiedShareOf(w, e) || 0)} of their land · they hold ${pct(occupiedShareOf(w, P) || 0)} of yours · ${WillUI.on(e) ? WillUI.brief(e) : `exhaustion you ${Math.round(G.cs[P].exh)}, them ${Math.round(G.cs[e].exh)}`}<br>Brigades destroyed: theirs ${(w.a === P ? w.kB : w.kA) || 0} · ours ${(w.a === P ? w.kA : w.kB) || 0}${(w.a === P ? w.hA : w.hB) ? ` (${w.a === P ? w.hA : w.hB} by hunger)` : ''}</small></div>
-        <div class="btns" style="width:100%;margin:2px 0 0">${(t => `<button class="pri" data-act="peace" data-c="${e}" ${t ? no(`Answer in ${daysTxt(Ops.left(t))}`) : ''}>${t ? `Peace talks: Answer in ${daysTxt(Ops.left(t))}` : 'Negotiate peace'}</button>`)(Ops.find(o => o.k === 'peace' && o.c === P && o.t === e))}</div></div>`;
+        <div class="btns" style="width:100%;margin:2px 0 0">${(t => `<button class="pri" data-act="peace" data-c="${e}" ${t ? no(`Answer in ${daysTxt(Ops.left(t))}`) : ''}>${t ? `Peace talks: Answer in ${daysTxt(Ops.left(t))}` : 'Negotiate peace'}</button>`)(Ops.find(o => o.k === 'peace' && o.c === P && o.t === e))}<button data-act="whyWar" data-a="${w.a}" data-b="${w.b}">Why?</button></div></div>`;
     }
+    h += WhyUI.wars();
     // my claims
     const cls = d.claims.filter(x => x.c === P);
     h += `<h3>Your claims</h3>${cls.length || d.claims.some(x => x.t === P) ? '' : '<div class="muted">None. Open a country to press a claim on its land. A finished claim is a reason for war.</div>'}`;
@@ -162,7 +163,7 @@ const warnMark = x => `<span class="wm${warnRed(x) ? ' red' : ''}">${ICON.k_bad}
 function cbText(cb) {
   if (cb.ally != null) return `our ally ${cname(cb.ally)} is at war with them`;
   const cl = G.dip.claims.find(x => x.c === cb.c && x.t === cb.t && x.step >= LADDER.length && x.region === cb.region && x.dist === cb.dist) || (cb.region === -1 ? G.dip.claims.find(x => x.c === cb.c && x.t === cb.t && x.step >= LADDER.length && claimScope(x) === 'country') : null);
-  if (cl) return `our finished claim on ${claimName(cl)}`;
+  if (cl) return `our finished claim on ${claimName(cl)}`; if (cb.inc) return 'what they did to us this year';
   if (cb.region >= 0 && M.regions[cb.region]) return `our claim on ${M.regions[cb.region].n}`;
   return `what they did to us, until ${dateStr(cb.until)}`;
 }
@@ -219,6 +220,7 @@ function countryDialog(c, flash) {
   h += Friends.html(c);
   if (Parties.handText(c)) h += `<p class="muted">${esc(Parties.handText(c))}.</p>`;
   { const mw = Mass.warn(c); if (mw) h += `<div class="row">${warnMark(mw)}<div class="grow"><b class="bad">Brigades gather at our border</b><small>${esc(mw.signs.join(', '))}</small></div></div>`; }
+  if (Watch.text(c)) h += `<div class="row"><div class="grow"><b class="bad">Our brigades worry them</b><small>${esc(Watch.text(c))}.</small></div></div>`;
   if (intel) h += `<div class="row"><div class="grow">Intelligence<small>${esc(Pol.intentOf(c))}</small></div></div>`;
   const under = ops.filter(o => o.k !== 'spy');
   if (under.length || imp) {
@@ -246,7 +248,7 @@ function countryDialog(c, flash) {
     else { const a = Pol.wouldAccept(P, c, 'pass'); h += opt('pass', 'Ask for passage', `Our brigades may cross their land and are supplied there, for a year. Attacking a third country from it drags them in. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`); }
     if (Pass.list().some(x => x.h === P && x.g === c && !x.grace)) h += opt('passout', 'Close our land to their brigades', 'Relations −10. They get a month to leave.');
     for (const B of d.blocs.filter(b => b.members.includes(P) && !b.members.includes(c))) { const a = Pol.wouldAccept(P, c, 'join'); h += envoy ? opt('invite', `Invite them to ${esc(B.name)}`, busy, { off: true, data: `data-b="${B.id}"` }) : opt('invite', `Invite them to ${esc(B.name)}`, `${B.kind === 'defence' ? `The whole group (${B.members.length} ${B.members.length === 1 ? 'member' : 'members'}): an attack on one is an attack on all.${Pol.pactWar(c) ? ' ' + esc(Pol.pactWar(c)) : ''}` : 'An economic union: trade and growth for all members.'} An envoy takes about two weeks. ${esc(Pol.partnerText(P, c))}. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`, { data: `data-b="${B.id}"` }); }
-    h += guar ? opt('guarantee', 'Withdraw your guarantee', 'Relations −15. You no longer have to defend them.') : bl('guarantee') ? opt('guarantee', 'Guarantee their independence', esc(bl('guarantee')) + '.', { off: true }) : opt('guarantee', 'Guarantee their independence', `Relations +10. If they are attacked, you will be asked to join the war.${Pol.rel(P, c) < Pol.GUAR.rel ? ` They are in danger: ${esc(Pol.inDanger(c, P))}.` : ''} We hold ${d.guar.filter(x => x[0] === P).length} of at most ${Pol.GUAR.most} guarantees.`);
+    h += guar ? opt('guarantee', 'Withdraw your guarantee', 'Relations −15. You no longer have to defend them.') : bl('guarantee') ? opt('guarantee', 'Guarantee their independence', esc(bl('guarantee')) + '.', { off: true }) : opt('guarantee', 'Guarantee their independence', `Relations +10. If they are attacked, we are asked to join the war. Staying out then costs trust everywhere.${Pol.rel(P, c) < Pol.GUAR.rel ? ` They are in danger: ${esc(Pol.inDanger(c, P))}.` : ''} ${WhyUI.promise()}`);
     h += aid ? opt('aid', `Stop aid (${money(aid.amt)} a year)`, 'Relations −10.') : bl('aid') ? opt('aid', 'Send aid', esc(bl('aid')) + '.', { off: true }) : opt('aid', 'Send aid', `${money(Econ.aid(P))} a year. Relations +8 now and they stay grateful.`);
     if (M.countries[c].dyn || defOf(c).brokeFrom) h += recog ? opt('recog', 'Recognised', 'You recognise their independence.', { off: true }) : opt('recog', 'Recognise their independence', 'They love it (+30). The country they broke from does not (−30).');
     { const inv = ops.find(o => o.k === 'finvest'); const infl = Math.round(Pol.influence(P, c)); const blocked = sanc || d.sanc.some(s2 => s2[0] === c && s2[1] === P);
@@ -269,7 +271,11 @@ function countryDialog(c, flash) {
     }
     if (!clCool && M.countries[c].hexes >= 2) { const hc = hasCl('country'); h += opt('cclaim', `Claim all of ${esc(cname(c))}`, hc ? 'You press this claim: see Diplomacy.' : 'The biggest claim there is. Very slow, and it angers everyone. A refused vote or a won war can still make it real.', { off: hc }); }
     const adj = new Set(); for (const hh of M.playable) if (G.owner[hh] === c) for (let q = 0; q < 6; q++) { const j = M.nb[hh * 6 + q]; if (j >= 0 && G.ctrl[j] === P) adj.add(M.region[hh]); }
-    if (!clCool) for (const rr of [...adj].filter(x => !kr.some(k => k.r === x)).slice(0, 2)) { const has = hasCl('region', rr); h += opt('hclaim', `Historical claim on ${esc(M.regions[rr].n)}`, has ? 'You press this claim: see Diplomacy.' : 'No kin there: the ladder runs half as fast and looks worse.', { data: `data-r="${rr}"`, off: has }); }
+    if (!clCool) {
+      const past = ClaimAI.past(P).filter(x => x[1] === c).map(x => x[0]), seen = new Set(kr.slice(0, 3).map(k => k.r)), row = (r, title) => { if (seen.has(r)) return ''; seen.add(r); const has = hasCl('region', r), kind = ClaimAI.kind(P, c, r), K = CLAIMK[kind], months = Math.round(LADDER.reduce((x, l) => x + l.days, 0) / Pol.claimSpeed(P, { c: P, t: c, kind, scope: 'region' }) / 30); return opt('hclaim', `${title} ${esc(M.regions[r].n)}`, has ? 'You press this claim: see Diplomacy.' : `Reason: ${K.n}. About ${months} months to a reason for war${K.rel > 1 ? `, relations fall ${Math.round((K.rel - 1) * 100)}% more than for our own people` : ''}.`, { data: `data-r="${r}"`, off: has }); };
+      for (const r of past) h += row(r, 'It was ours:'); for (const r of [...adj].slice(0, 3)) h += row(r, 'Next to our border:');
+      const rest = ClaimAI.regions(c).filter(r => !seen.has(r)); if (rest.length) { if (UI.allClaims === c) for (const r of rest.sort((x, y) => M.regions[x].n.localeCompare(M.regions[y].n))) h += row(r, 'Claim'); else h += opt('moreclaims', `${rest.length} more region${rest.length > 1 ? 's' : ''}`, 'We can claim any land. Without our people or history there it is slow, and nobody accepts it.'); }
+    }
     const cb = Pol.hasCB(P, c);
     h += `<h3 class="dh">War</h3>`;
     h += bl('war') ? opt('war', `War with ${esc(cname(c))}`, esc(bl('war')) + '.', { off: true }) : opt('war', cb && cb.ally != null ? `Join ${esc(cname(cb.ally))}'s war` : `War with ${esc(cname(c))}`, cb ? (cb.ally != null ? `You stand by your ally ${esc(cname(cb.ally))}, which is already at war with them: the world accepts this as a reason.` : `Reason for war: ${esc(cbText(cb))}. The world will mostly accept it.`) + ' See the price first.' : 'We have no reason that the world accepts. See the price first.');
@@ -315,6 +321,7 @@ function countryDialog(c, flash) {
       if (a === 'will') { UI.showWill = UI.showWill === c ? -1 : c; countryDialog(c); return; }
       if (a === 'why') { UI.showWhy = UI.showWhy === c ? -1 : c; countryDialog(c); return; }
       if (a === 'war') { UI.closeDialog(); ACT.war({ c }); return; }
+      if (a === 'moreclaims') { UI.allClaims = c; return countryDialog(c); }
       if (a === 'peace') { UI.closeDialog(); ACT.peace({ c }); return; }
       const f = Act.country(a, c, b, () => { let f = null;
       if (a === 'improve') {
@@ -355,13 +362,13 @@ function countryDialog(c, flash) {
         if (d.straits.includes(c)) { d.straits = d.straits.filter(x => x !== c); Pol.addRel(P, c, 10, 0, 'Straits open again'); f = { t: 'The straits are open to them again.' + relTxt(), k: 'good' }; }
         else { d.straits.push(c); Pol.addRel(P, c, -30, 0, 'Straits closed'); tense(3); f = { t: `The Bosporus and Dardanelles are closed to ${cname(c)}'s ships.` + relTxt(), k: 'bad' }; }
       }
-      if (a === 'dclaim' || a === 'cclaim') { const cl = a === 'dclaim' ? Pol.startClaim(P, c, 0, false, 'district', +b.dataset.d) : Pol.startClaim(P, c, -1, kr.length === 0 || kr[0].share < 50, 'country'); f = cl ? { t: `Claim on ${claimName(cl)} started. Step 1, "${LADDER[0].n}". Follow it in Diplomacy.`, k: 'info' } : { t: 'You already press this claim.', k: 'info' }; }
+      if (a === 'dclaim' || a === 'cclaim') { const cl = a === 'dclaim' ? Pol.startClaim(P, c, 0, 'kin', 'district', +b.dataset.d) : Pol.startClaim(P, c, -1, null, 'country'); f = cl ? { t: `Claim on ${claimName(cl)} started. Step 1, "${LADDER[0].n}". Follow it in Diplomacy.`, k: 'info' } : { t: 'You already press this claim.', k: 'info' }; }
       if (typeof CountryExtra !== 'undefined' && CountryExtra.on[a]) f = CountryExtra.on[a](c, b);
       if (a === 'backp') { const x = p.parties[+b.dataset.i]; if (x && Parties.back(P, c, x.n)) f = { t: `We now fund ${x.n} in ${cname(c)} for six months.` + relTxt(), k: 'good' }; }
       if (a === 'actv') { const res = Pol.spyStart(P, c, 'vote', +b.dataset.i); f = res.ok ? { t: `Our agents start helping ${p.parties[+b.dataset.i].n}. About ${daysTxt(Math.round(Ops.left(res.op)))}; chance ${pct(res.ch)}, risk ${pct(res.risk)}.`, k: 'info' } : { t: res.why, k: 'info' }; }
       if (a === 'finvest') { const r = d.sanc.some(s2 => (s2[0] === P && s2[1] === c) || (s2[0] === c && s2[1] === P)); if (!r && !ops.find(o => o.k === 'finvest')) { const cost = G.ec[P].gdp * 0.001; G.ec[P].debt += cost; Ops.start({ k: 'finvest', c: P, t: c, days: 90, cost }); f = { t: `Investment in ${cname(c)} under way: done in about three months.`, k: 'good' }; } }
       if (a === 'union') { if (!ops.find(o => o.k === 'union')) { Ops.start({ k: 'union', c: P, t: c, days: 30 }); f = { t: `${cname(c)} holds a vote on joining us in 30 days.`, k: 'info' }; } }
-      if (a === 'claim' || a === 'hclaim') { const cl = Pol.startClaim(P, c, +b.dataset.r, a === 'hclaim'); f = cl ? { t: `Claim on ${claimName(cl)} started. Step 1, "${LADDER[0].n}", takes about ${LADDER[0].days} days. Follow it in Diplomacy.`, k: 'info' } : { t: 'You already press this claim.', k: 'info' }; }
+      if (a === 'claim' || a === 'hclaim') { const cl = Pol.startClaim(P, c, +b.dataset.r, a === 'claim' ? 'kin' : null); f = cl ? { t: `Claim on ${claimName(cl)} started. Step 1, "${LADDER[0].n}", takes about ${LADDER[0].days} days. Follow it in Diplomacy.`, k: 'info' } : { t: 'You already press this claim.', k: 'info' }; }
       if (a === 'spy+' || a === 'spy-' || a === 'spy5') { Pol.spyAssign(P, c, assigned + (a === 'spy+' ? 1 : a === 'spy5' ? Math.min(5, free) : -1)); f = { t: `${spy.as[c]} agent${spy.as[c] === 1 ? '' : 's'} now work${spy.as[c] === 1 ? 's' : ''} in ${cname(c)}. The network grows every month.`, k: 'info' }; }
       if (a === 'act') {
         const k = b.dataset.k; let arg;
@@ -443,3 +450,41 @@ Object.assign(ACT, {
   leaveBloc(d) { const B = G.dip.blocs.find(b => b.id === +d.id); B.members = B.members.filter(m => m !== G.player); for (const m of B.members) Pol.addRel(G.player, m, -10); UI.render(); },
   newBloc(d) { const why = Pol.canFound(G.player, d.k); if (why) { UI.notify(why, 'info'); return; } const id = G.dip.blocs.reduce((m, b) => Math.max(m, b.id), 0) + 1; const cap = hexName(M.countries[G.player].cap); G.dip.blocs.push({ id, name: `${cap} ${d.k === 'union' ? 'Economic Union' : 'Pact'}`, kind: d.k, members: [G.player] }); UI.render(); },
 });
+
+/* ---------------------------------------------------------------- why: the causes of wars, disputes and fears in words (causes.js) */
+const WhyUI = {
+  num: v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(Math.round(v)),
+  // the two or three things that hold something up, in one line
+  top: (L, n = 3) => L.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, n).map(x => `${x[0]} ${WhyUI.num(x[1])}`).join(', '),
+  list: L => `<div class="why">${L.map(([t, v]) => `<div><span>${esc(t)}</span>${v ? `<b>${WhyUI.num(v)}</b>` : ''}</div>`).join('')}</div>`,
+  brig: n => `${n} brigade${n === 1 ? '' : 's'}`,
+  gear(P) { const e = G.ec[P], g = e.gap; if (!g) return ''; const m = Math.ceil(g / Econ.gapStep(e)); return `<small>The gear that NATO brought is missing: equipment −${Math.round(g * 100)}%. At this military budget it is replaced in about ${m} months, with more money sooner.</small>`; },
+  promise() { const P = G.player, n = G.dip.guar.filter(x => x[0] === P).length, t = Math.round(Trust.of(P)); return `Trust in our word: ${t}${t < TRUSTV.usual ? ` of ${TRUSTV.usual}` : ''}.${n ? ` We protect ${n} already: every further promise is believed less.` : ''}`; },
+  // before we declare war: the sum that the computer uses too
+  forecast(P, c) {
+    const f = Pol.warPrice(P, c), r = f.ratio, a = Causes.brigades(P), b = Causes.brigades(c), busy = [Causes.tied(P, c), Causes.tied(c, P)], S = { sure: 'surely', likely: 'likely', maybe: 'maybe' }, T = (n, to, g) => ({ k: 't', n, from: '', to, g }), n = f.sanc.n;
+    const rows = [
+      ...busy.map((x, i) => x > 0.05 && T(i ? 'Held by their other wars' : 'Held by our other wars', pct(x), i ? 1 : -1)),
+      ...f.help.slice(0, 5).map(x => T(`${cname(x.k)} joins them: ${S[Causes.sure(x.p)] || 'maybe'}`, this.brig(Causes.brigades(x.k)), -1)), f.help.length > 5 && T('Others who may join them', String(f.help.length - 5), -1), !f.help.length && T('Joins them', 'nobody', 1),
+      T('Will to fight', `we ${f.will[0]}, they ${f.will[1]}`, Math.sign(f.will[0] - f.will[1])),
+      T('Sanctions on us', n ? `about ${n} countr${n === 1 ? 'y' : 'ies'}` : 'not likely', n ? -1 : 1), f.sanc.loss >= 0.1 && T('Our output', `−${f.sanc.loss.toFixed(1)}%`, -1),
+      T('Relations with all', signed(f.rel), -1), f.legit && T('Legitimacy', signed(f.legit), -1), T('World tension', `+${f.tension}`, -1),
+    ].filter(Boolean);
+    return `<p><b class="${r >= 1.25 ? 'good' : r < 0.8 ? 'bad' : ''}">${f.text}: ${r >= 1 ? r.toFixed(1) + ' to 1 for us' : (1 / Math.max(0.05, r)).toFixed(1) + ' to 1 for them'}</b>${f.help.length ? ', with everybody who may join them' : ''}.</p>
+      <p class="muted">${f.cb ? `Reason for war: ${esc(cbText(f.cb))}. Most of the world will accept it.` : 'We have no reason that the world accepts.'}${f.nap ? ' We break our non-aggression pact, and others trust our word less.' : ''}${f.truce ? ' We break the truce, and others trust our word less.' : ''}${f.mates.length ? ` They already fight ${esc(listTxt(f.mates.map(cname), 2))}.` : ''}</p>
+      <div class="sides"><span>${flag(P)} <b>${this.brig(a)}</b></span><span><b>${b}</b> ${flag(c)}</span></div><div class="meter"><i style="width:${pct(a / Math.max(1, a + b))}"></i></div>
+      ${rows.map((x, i) => Slip.row(x, i, true)).join('')}${(G.intel || {})[c] > G.day ? '' : '<p class="muted">Their strength is a guess from the number of brigades. Spies can tell more.</p>'}`;
+  },
+  // the wars of others: who, since when, and why
+  wars() {
+    const P = G.player, l = G.wars.filter(w => w.a !== P && w.b !== P && isState(w.a) && isState(w.b)); if (!l.length) return '';
+    return `<h3>Other wars</h3>` + l.map(w => { const p = v => pct(v || 0); return `<div class="row"><div class="grow"><b>${flag(w.a)}${esc(cname(w.a))} and ${flag(w.b)}${esc(cname(w.b))}</b><small>Since ${dateStr(w.start)} · ${esc(cname(w.a))} holds ${p(occupiedShareOf(w, w.b))} of their land, ${esc(cname(w.b))} ${p(occupiedShareOf(w, w.a))}</small></div><button data-act="whyWar" data-a="${w.a}" data-b="${w.b}">Why?</button></div>`; }).join('');
+  },
+  whyWar(a, b) {
+    const w = findWar(a, b); if (!w) return ''; const at = w.attacker ?? (w.start < 0 ? w.a : null), us = c => (c === G.player ? 'we' : cname(c)), P = G.player;
+    const head = w.help != null ? `${cname(w.a)} joined on ${dateStr(w.start)} to help ${w.help === P ? 'us' : cname(w.help)}.` : at != null ? `${at === P ? 'We' : cname(at)} attacked on ${dateStr(w.start)}.` : `It began on ${dateStr(w.start)}.`, L = w.causes || [['Nobody wrote the reasons down', 0]];
+    const side = c => G.wars.filter(x => x.help != null && (x.help === c) && (x.a === (c === a ? b : a) || x.b === (c === a ? b : a))).map(x => cname(x.a === (c === a ? b : a) ? x.b : x.a)), h = [a, b].map(c => { const l = side(c); return l.length ? `${l.join(', ')} help${l.length > 1 ? '' : 's'} ${us(c) === 'we' ? 'us' : cname(c)}.` : ''; }).filter(Boolean).join(' ');
+    return `<h2>Why are ${esc(cname(w.a))} and ${esc(cname(w.b))} at war?</h2><p>${esc(head)}</p>${WhyUI.list(L)}${L.some(x => x[1]) ? '<p class="muted">Points show how much each reason counted for the government that attacked. The one with a minus spoke against it.</p>' : ''}${h ? `<p>${esc(h)}</p>` : ''}<button class="opt" id="no"><b>Close</b></button>`;
+  },
+};
+ACT.whyWar = d => { const h = WhyUI.whyWar(+d.a, +d.b); if (h) UI.dialog(h, box => { box.querySelector('#no').onclick = () => UI.closeDialog(); }); };

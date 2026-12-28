@@ -272,7 +272,7 @@ const UI = {
     const P = G.player, cs = G.cs[P];
     const mine = G.units.filter(u => u.c === P);
     const slots = trainingSlots(P);
-    let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigades</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small><small>${TYPE_KEYS.map(k => [k, mine.filter(u => u.t === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${TYPES[k].n.toLowerCase()} (${money(n * TYPES[k].upk * G.ec[P].upk)})`).join(', ')} a year</small></div></div>`;
+    let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigades</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small><small>${TYPE_KEYS.map(k => [k, mine.filter(u => u.t === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${TYPES[k].n.toLowerCase()} (${money(n * TYPES[k].upk * G.ec[P].upk)})`).join(', ')} a year</small>${WhyUI.gear(P)}</div></div>`;
     h += `<h3>Armies <button class="link" data-act="legend">${UI.showLegend ? 'Hide the marks' : 'What do the marks mean?'}</button></h3>`;
     if (UI.showLegend) h += `<div class="muted">The number is the count of brigades, the bar under it their strength. A red badge: brigades cut off, or beaten and going back. Two crossed swords: a battle. Tap a stack to read what each brigade does.</div>`;
     if (!G.armies.length) h += `<div class="muted">Select brigades on the map, then make them an army to give fronts and offensives.</div>`;
@@ -371,7 +371,7 @@ const UI = {
       if (am) h += `<div class="row"><div class="grow"><b>National ambition${am.done ? ': fulfilled' : ''}</b><small>${esc(am.text)}</small><div class="meter"><i style="width:${pct(Ambition.progress(P))}"></i></div></div></div>`;
       h += `<div class="row"><div class="grow"><b>Aim: ${A ? esc(A.n) : 'not chosen'}${aim.won ? ' · achieved' : ''}</b><small>${A ? esc(`${A.d} ${A.now(P)}`.trim()) : 'Choose what winning means for you.'}</small>${A && aim.k !== 'sandbox' ? `<div class="meter"><i style="width:${pct(Math.min(1, A.prog(P)))}"></i></div>` : ''}</div><button data-act="aim">${A ? 'Change' : 'Choose'}</button></div>`;
       const fps = (G.dip.fp || []).filter(f => (f.a === P || f.b === P) && f.heat >= 15).sort((x, y) => y.heat - x.heat);
-      for (const f of fps) { const o = f.a === P ? f.b : f.a; h += `<div class="row" data-act="country" data-c="${o}"><div class="grow"><b>Tension over ${esc(f.place)}</b><small>With ${esc(cname(o))}: ${Math.round(f.heat)} of 100${f.heat >= 75 ? ' · troops on alert' : ''}</small><div class="meter"><i style="width:${Math.round(f.heat)}%"></i></div></div>${OPENS}</div>`; }
+      for (const f of fps) { const o = f.a === P ? f.b : f.a; h += `<div class="row" data-act="country" data-c="${o}"><div class="grow"><b>Tension over ${esc(f.place)}</b><small>With ${esc(cname(o))}: ${Math.round(f.heat)} of 100${f.heat >= 75 ? ' · troops on alert' : ''}<br>${esc(WhyUI.top(Dispute.why(f.a, f.b, f)))}</small><div class="meter"><i style="width:${Math.round(f.heat)}%"></i></div></div>${OPENS}</div>`; }
       for (const B of G.dip.blocs.filter(b => b.vs === P)) h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b><small>${B.members.map(cname).map(esc).join(', ')}. It falls apart after calm years.</small></div></div>`;
       for (const x of Mass.warnings()) h += `<div class="row" data-act="country" data-c="${x.c}">${warnMark(x)}<div class="grow"><b class="bad">${esc(cname(x.c))} gathers brigades at our border</b><small>${esc(x.signs.join(', '))}</small></div>${OPENS}</div>`;
     }
@@ -475,16 +475,8 @@ const ACT = {
   armyStop(d) { const a = G.armies.find(x => x.id === +d.id); a.mode = 'none'; for (const u of G.units) if (u.army === a.id) { if (!(u.ord && u.ord.k === 'attack')) { u.path = null; u.ord = null; } } UI.render(); },
   armyDel(d) { const id = +d.id; for (const u of G.units) if (u.army === id) u.army = 0; G.armies = G.armies.filter(a => a.id !== id); UI.render(); },
   war(d) {
-    const c = +d.c, P = G.player, w = Pol.warPrice(P, c), brig = k => G.units.filter(u => u.c === k).length, a = brig(P), b = brig(c), help = w.join.reduce((n, k) => n + brig(k), 0);
-    const rows = [
-      T('Will to fight', '', `we ${w.will[0]}, they ${w.will[1]}`, w.will[0] > w.will[1] ? 1 : w.will[0] < w.will[1] ? -1 : 0),
-      T('Joins them', '', w.join.length ? `${listTxt(w.join.map(cname), 2)}, ${help} brigade${help === 1 ? '' : 's'}` : 'nobody', w.join.length ? -1 : 1),
-      T('Sanctions on us', '', w.sanc.length ? `up to ${w.sanc.length} countr${w.sanc.length === 1 ? 'y' : 'ies'}` : 'not likely', w.sanc.length ? -1 : 1),
-      w.out >= 0.1 && T('Our output, if all do', '', `−${w.out.toFixed(1)}%`, -1), T('Relations with all', '', signed(w.rel), -1), w.legit && T('Legitimacy', '', signed(w.legit), -1), T('World tension', '', `+${w.tension}`, -1),
-    ].filter(Boolean);
-    UI.dialog(`<h2>War with ${esc(cname(c))}?</h2><p class="muted">${w.cb ? `Reason for war: ${esc(cbText(w.cb))}. Most of the world will accept it.` : 'We have no reason that the world accepts.'}${w.nap ? ' We also break our non-aggression pact with them.' : ''}</p>
-      <div class="sides"><span>${flag(P)} <b>${a} brigade${a === 1 ? '' : 's'}</b></span><span><b>${b}</b> ${flag(c)}</span></div><div class="meter"><i style="width:${pct(a / Math.max(1, a + b))}"></i></div>
-      ${rows.map((r, i) => Slip.row(r, i, true)).join('')}
+    const c = +d.c, P = G.player;
+    UI.dialog(`<h2>War with ${esc(cname(c))}?</h2>${WhyUI.forecast(P, c)}
       <button class="opt" id="no"><b>Not now</b></button><button class="opt warn" id="yes"><b>Declare war</b></button>`, box => {
       box.querySelector('#yes').onclick = () => { UI.closeDialog(); Act.run({ t: `War on ${cname(c)}`, at: { c }, c, main: 'wars', bad: true, keep: true, go: ['diplomacy', 'Your wars'] }, () => Pol.declare(P, c)); UI.render(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();

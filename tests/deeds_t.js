@@ -8,13 +8,15 @@ const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t);
   const war = `declareWar(G.player,${BG});`, claim = `if(!G.dip.claims.length)throw 1;const cl=G.dip.claims.find(x=>x.c===G.player)||G.dip.claims[0];cl.step=4;`;
   const args = {
     rel: [GR, 5], claimPath: ['CL', 'break'], declare: [GR], allowVote: [GR, 'CL'], refuseVote: ['CL'], accuse: [GR], buyDrive: [0.1], closeLand: [GR], openLand: [GR, BG], seat: [E("[...M.playable].find(h=>G.ctrl[h]===G.player&&M.terrain[h]===5&&h!==M.countries[G.player].cap)"), true],
-    oldBorders: [BG], joinAlly: [GR, BG], aidAlly: [GR, BG], defend: [GR, BG], abandon: [GR], tradeSpies: [GR], expel: [GR], doubleAgents: [GR], giveIn: ['democracy'], autonomy: [E('M.region[M.countries[G.player].cap]'), GR], standFirm: [GR], calmDown: [GR], aim: [E('Object.keys(AIMS)[0]')],
+    oldBorders: [BG], joinAlly: [GR, BG], aidAlly: [GR, BG], defend: [GR, BG], abandon: [GR], tradeSpies: [GR], expel: [GR], doubleAgents: [GR], giveIn: ['democracy'], autonomy: [E('M.region[M.countries[G.player].cap]'), GR], standFirm: [GR], calmDown: [GR], aim: [E('Object.keys(AIMS)[0]')], ally: [GR, BG], incSorry: ['INC'], incGuard: ['INC'], incExpel: ['INC'], incKind: ['INC', 'spy'], incLet: ['INC'], incYield: ['OURS'], incRefuse: ['OURS'],
   };
   const before = { closeLand: `Pass.grant(${GR},G.player,null);Pass.grant(G.player,${GR},null);`, oldBorders: war, giveUp: war, seeTerms: war };
   for (const k of E('Object.keys(DEED)')) {
     setG(deserialize(s0)); afterLoad(); let err = '';
     try {
       if (before[k]) E(before[k]); let a = args[k] || []; if (a.includes('CL')) { E(`G.dip.claims.length||G.dip.claims.push({id:99,c:G.player,t:${BG},step:4,prog:0,support:0,regions:[]})`); const c = E('G.dip.claims[0]'); if (k === 'claimPath') c.step = 4; a = a.map(x => (x === 'CL' ? c.id : x)); }
+      // an incident that they caused, or that we caused
+      const inc = (a0, v) => E(`Incident.make(${a0},${v},'border','a test',true).id`); if (a.includes('INC')) a = a.map(x => (x === 'INC' ? inc(GR, P) : x)); if (a.includes('OURS')) a = [inc(P, GR)];
       const was = serialize(), x = JSON.parse(JSON.stringify(E('deed')(k, ...a).deed)); E('deed')(...x)(); if (serialize() === was && !['guide', 'noGuide', 'seeTerms', 'crush'].includes(k)) err = 'nothing changed'; if (L.badNumbers(E('G')).length) err = 'bad numbers';
     } catch (e) { err = e.stack.split('\n').slice(0, 3).join(' '); }
     ok(!err, `${k} ${err}`);

@@ -40,7 +40,7 @@ WAR-17 | Live | 0 | Joint peace and truces
 WAR-18 | Live | 0 | Passage through other countries
 WAR-19 | Agreed | later | See what enemy brigades are, near ours and where we have spies
 WAR-20 | Agreed | later | Battle forecast before an attack: chance, days, losses, reasons
-WAR-21 | Agreed | later | War forecast before a declaration: both armies and likely helpers
+WAR-21 | Live | 3 | War forecast before a declaration: both armies, likely helpers, sanctions. The computer uses the same sum
 WAR-22 | Agreed | later | Partner or supporter in a war, with a reward for supporters
 WAR-23 | Agreed | later | Peace shares by contribution
 WAR-24 | Agreed | later | New peace terms: army limits, leaving a pact, resource rights, referendums
@@ -55,6 +55,7 @@ WAR-32 | Agreed | later | Reserve and retreat orders
 WAR-33 | Agreed | later | Unpaid mercenaries may desert
 WAR-34 | Live | 0 | A limit on how many brigades fight at once: 8 attack, 6 defend
 WAR-35 | Live | 0 | Declaring war, reasons for war and what a war without one costs
+WAR-40 | Live | 3 | The reasons of every war, for the player and in the news
 
 ## DIP — Diplomacy and spies
 DIP-1 | Live | 0 | Relations with reasons, public opinion
@@ -71,6 +72,11 @@ DIP-11 | Live | 0 | Türkiye can close its straits to a country (only hurts trad
 DIP-12 | Agreed | later | Asking allies for help at a cost in favours
 DIP-13 | Agreed | later | New unions built step by step
 DIP-14 | Agreed | later | Influence abroad as a ladder, friendly governments are earned and can be asked for things
+DIP-15 | Live | 3 | Incidents: a country does something to another for a reason, and the other one answers
+DIP-16 | Live | 3 | Claims on any land: our people, our history, our border, or no good reason
+DIP-27 | Live | 3 | Guarantees and sanctions from causes, without fixed limits
+DIP-30 | Live | 3 | Disputes that grow and cool from causes, and new ones
+DIP-35 | Live | 3 | A start without alliances and pacts
 
 ## POL — Politics
 POL-1 | Live | 0 | Real parties and leaders, elections, coalitions
@@ -119,7 +125,7 @@ EVT-2 | Live | 0 | The 2025 sabotage mystery
 EVT-3 | Live | 0 | Eight single events about the former EU and NATO
 EVT-4 | Live | 0 | Rare natural disasters
 EVT-5 | Agreed | later | Gazette: big news as cards, a monthly front page
-EVT-6 | Agreed | later | Countries that relied on NATO start weaker
+EVT-6 | Live | 3 | Countries that relied on NATO start with gear missing
 EVT-7 | Agreed | later | Linked stories of four to six cards after the EU and NATO
 EVT-8 | Live | 0 | The world on the first day, with any country to play
 
@@ -129,6 +135,9 @@ AI-2 | Live | 0 | AI strategy: targets, alliances, spies, peace
 AI-3 | Live | 0 | Three difficulty levels without cheating
 AI-4 | Live | 0 | AI brigades help allies and ask for passage
 AI-5 | Agreed | later | Computer countries send troops by ship
+AI-6 | Live | 3 | Wars from causes, without fixed pauses
+AI-7 | Live | 3 | Recruiting, targets and fronts from causes
+AI-8 | Live | 3 | Neighbours notice your army
 
 ## UI — Screen and guide
 UI-1 | Live | 0 | Landscape phone layout with top bar and side panels
@@ -158,7 +167,7 @@ SYS-7 | Agreed | later | AI calculated in the background so the screen stays smo
 SYS-8 | Agreed | later | Three save slots
 SYS-9 | Out | - | Cloud save on the website (CEO: not needed)
 SYS-14 | Live | 2 | The game is saved while a decision is open too
-SYS-10 | Agreed | 2 | The values: every value in one place with a target, tested in many worlds
+SYS-10 | Building | 3 | The values: every value in one place with a target, tested in many worlds. Wars, incidents and pacts since 3.0, see values.md
 
 ## BUG — Known problems (evidence: old lines keep file and line; BUG-25 and up: see team/review/*.md)
 BUG-3 | Closed | 0 | iPhone strip, CEO: not important

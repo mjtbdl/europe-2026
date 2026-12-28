@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '2.3';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '3.0';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -53,7 +53,7 @@ async function loadMap(onProgress) {
     districts: d.districts, places: d.places, units0: d.units,
   });
   fitRules(M.HEX);
-  M.wars0 = DATA.start.wars.map(w => [cidx(w.attacker), cidx(w.defender), w.day]).filter(w => w[0] >= 0 && w[1] >= 0);
+  M.wars0 = DATA.start.wars.map(w => [cidx(w.attacker), cidx(w.defender), w.day, w.why]).filter(w => w[0] >= 0 && w[1] >= 0);
   M.N = M.cols * M.rows; M.rim = new Uint8Array(M.N);   // rim: hexes next to land outside the map
   // neighbours (only playable)
   const N = M.N, nb = new Int32Array(N * 6).fill(-1);
@@ -144,7 +144,7 @@ function newGame(playerA3, diff, seed) {
   };
   Timed.load(); Dmg.load(); News.load(); Res.load(); oldFronts();
   for (let i = 0; i < M.N; i++) G.integ[i] = M.ctype[i] === 2 ? 100 : 0;
-  for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: w[2] });
+  for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: w[2], ...(w[3] ? { causes: w[3].map(t => [t, 0]) } : {}) });
   const { start: ready, veterans } = DATA.rules.army;
   rebuildIndex();   // no more than STACK brigades in a hex from the first day on
   for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(TYPES[u.t].men * u.s), org: 1, exp: ready.experience, ent: ready.dugIn });

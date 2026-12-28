@@ -635,6 +635,7 @@ function declareWar(a, b, text) {
   const held = M.playable.filter(h => (G.owner[h] === a && G.ctrl[h] === b) || (G.owner[h] === b && G.ctrl[h] === a));   // land in foreign hands before the first shot
   G.wars.push(Object.assign({ a, b, start: G.day, ws: 0, occA: 0, occB: 0, ca: 0, cb: 0 }, held.length ? { held } : {}));
   if (text !== '' && !['rebel', 'civil'].includes(M.countries[a].kind)) logMsg(text || `${cname(a)} declares war on ${cname(b)}`, a === G.player || b === G.player ? 'bad' : 'info');   // a rising has its own line
+  if (G.dip && G.dip.trade) G.dip.trade = G.dip.trade.filter(x => !((x[0] === a && x[1] === b) || (x[0] === b && x[1] === a)));   // nobody trades with an enemy
   dirtyMap = true;
   AI.onWar(a, b);
 }

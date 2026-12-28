@@ -80,7 +80,7 @@ const Peace = {
     G.dip.truce = G.dip.truce.filter(t => !((t.a === a && t.b === b) || (t.a === b && t.b === a)));
     G.dip.dmz = G.dip.dmz.filter(z => !((z.c === a && z.by === b) || (z.c === b && z.by === a)));
     if (G.so && G.so[a]) stab(a, -10); if (G.pol[a]) G.pol[a].legit = Math.max(0, G.pol[a].legit - 8);
-    Pol.allAddRel(a, -15, k => k !== b); Pol.addRel(a, b, -30);
+    Pol.allAddRel(a, -15, k => k !== b); Pol.addRel(a, b, -30); Trust.broke(a, 'truce', b);
     logMsg(`${cname(a)} breaks its truce with ${cname(b)}`, a === G.player || b === G.player ? 'bad' : 'info');
   },
 
@@ -387,7 +387,7 @@ const Will = {
       const reason = x => (x.cbo || (x.cb ?? -1) >= 0 ? 'claim' : 'attack'), third = G.wars.filter(x => x !== w && this.counts(x));
       // no attacker, or not one of the two: somebody joined. A helper has a friend at war with the same enemy
       const joined = w.attacker == null || (w.attacker !== c && w.attacker !== o);
-      friend = joined && w.a === c ? third.map(x => (x.a === o ? x.b : x.b === o ? x.a : -1)).find(f => f >= 0 && f !== c && Pol.allied(c, f)) : undefined;
+      friend = joined && w.a === c ? third.map(x => (x.a === o ? x.b : x.b === o ? x.a : -1)).find(f => f >= 0 && f !== c && (w.help === f || Pol.allied(c, f))) : undefined;
       const own = third.find(x => x.attacker === c);
       k = w.attacker === c ? reason(w) : w.attacker === o ? 'home' : friend !== undefined ? (Pol.neighbours(c).includes(o) ? 'near' : 'far') : w.a === c ? 'attack' : own ? reason(own) : 'home';
       l = [WILL.start[k].slice()];

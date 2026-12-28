@@ -14,7 +14,14 @@
     ["2026", "Energy runs short. Countries accuse each other of cheating. The euro splits, and the EU is gone."],
     ["Dec 2026", "Hard times. Old border disputes are back, and the war in Ukraine goes on."]
   ],
-  "wars": [{ "attacker": "RUS", "defender": "UKR", "day": -1027 }],
+  "wars": [
+    {
+      "attacker": "RUS",
+      "defender": "UKR",
+      "day": -1027,
+      "why": ["Moscow wants Ukraine back in its camp", "It took Crimea in 2014 and claims four more regions", "It expected Kyiv to fall in days"]
+    }
+  ],
   "aid": [
     {
       "to": "UKR",
@@ -28,11 +35,8 @@
       "from": ["DEU", "GBR", "POL", "NLD", "SWE", "NOR", "DNK", "FIN", "FRA", "ITA", "ESP", "BEL", "CZE", "LTU", "LVA", "EST", "PRT", "IRL", "AUT", "ROU", "CHE", "UKR"]
     }
   ],
-  "alliances": [["RUS", "BLR"], ["TUR", "AZE"], ["TUR", "CYN"], ["GRC", "CYP"], ["RUS", "ABK"], ["RUS", "SOS"], ["RUS", "PMR"], ["ALB", "KOS"]],
-  "blocs": [
-    { "name": "Nordic Defence Cooperation", "kind": "defence", "members": ["SWE", "NOR", "DNK", "FIN", "ISL"] },
-    { "name": "Baltic Defence Pact", "kind": "defence", "members": ["LTU", "LVA", "EST", "POL"] }
-  ],
+  "alliances": [],
+  "blocs": [],
   "newUnion": ["DEU", "FRA", "NLD", "BEL", "LUX", "AUT"],
   "sabotage2025": {
     "suspects": ["RUS", "RUS", "BLR", "HUN", "SRB", "TUR", "POL", "GBR", "FRA", "DEU", "AZE", "GEO"],
@@ -163,112 +167,135 @@
       "heat": 50,
       "place": "Kosovo",
       "news": [
-        "Serbian and Kosovo police face off at a crossing in the north",
+        "Serbian police block a crossing in the north of Kosovo",
         "Kosovo special police raid a Serb-run office in Mitrovica",
         "Serbia moves troops closer to the Kosovo line"
-      ]
+      ],
+      "by": ["SRB", "KOS", "SRB"]
     },
     {
       "between": ["AZE", "ARM"],
       "heat": 55,
       "place": "the Armenian border",
-      "news": ["Shots fired across the Armenia–Azerbaijan border near Syunik", "Azerbaijan demands the Zangezur corridor again", "Drones spotted over Armenian border villages"]
+      "news": ["Azerbaijani posts fire across the border near Syunik", "Azerbaijan demands the Zangezur corridor again", "Azerbaijani drones fly over Armenian border villages"],
+      "by": ["AZE", "AZE", "AZE"]
     },
     {
       "between": ["GEO", "ABK"],
       "heat": 35,
       "place": "Abkhazia",
-      "news": ["Georgian police detain people crossing from Abkhazia", "Abkhaz forces move the boundary fences again"]
+      "news": ["Georgian police detain people crossing from Abkhazia", "Abkhaz forces move the boundary fences again"],
+      "by": ["GEO", "ABK"]
     },
     {
       "between": ["GEO", "SOS"],
       "heat": 35,
       "place": "South Ossetia",
-      "news": ["South Ossetian guards push the boundary line deeper into Georgia", "A Georgian farmer is detained at the South Ossetian line"]
+      "news": ["South Ossetian guards push the boundary line deeper into Georgia", "South Ossetian guards detain a Georgian farmer at the line"],
+      "by": ["SOS", "SOS"]
     },
     {
       "between": ["MDA", "PMR"],
       "heat": 30,
       "place": "Transnistria",
-      "news": ["Transnistria blocks Moldovan officials at the Dniester bridges", "Moldova cuts customs privileges for Transnistrian firms"]
+      "news": ["Transnistria blocks Moldovan officials at the Dniester bridges", "Moldova cuts customs privileges for Transnistrian firms"],
+      "by": ["PMR", "MDA"]
     },
     {
       "between": ["GRC", "TUR"],
       "heat": 28,
       "place": "the Aegean",
-      "news": ["Greek and Turkish jets dogfight over the Aegean", "A Turkish survey ship sails into waters Greece claims", "Coast guards clash near a disputed islet"]
+      "news": ["Greek and Turkish jets dogfight over the Aegean", "A Turkish survey ship sails into waters Greece claims", "A Greek patrol boat rams a Turkish one near a disputed islet"],
+      "by": ["TUR", "TUR", "GRC"]
     },
     {
       "between": ["CYP", "CYN"],
       "heat": 25,
       "place": "Cyprus",
-      "news": ["Troops face off in the Cyprus buffer zone", "Northern Cyprus opens a new crossing without asking the UN"]
+      "news": ["Northern Cyprus moves soldiers into the buffer zone", "Northern Cyprus opens a new crossing without asking the UN"],
+      "by": ["CYN", "CYN"]
     },
     {
       "between": ["RUS", "EST"],
       "heat": 25,
       "place": "the Narva border",
-      "news": ["Russian jets breach Estonian airspace", "Russia removes buoys marking the Narva river border"]
+      "news": ["Russian jets breach Estonian airspace", "Russia removes buoys marking the Narva river border"],
+      "by": ["RUS", "RUS"]
     },
     {
       "between": ["RUS", "LVA"],
       "heat": 22,
       "place": "the Latvian border",
-      "news": ["Russian drones crash inside Latvia", "Latvia expels Russian diplomats over sabotage plots"]
+      "news": ["Russian drones crash inside Latvia", "Latvia expels Russian diplomats"],
+      "by": ["RUS", "LVA"]
     },
     {
       "between": ["RUS", "LTU"],
       "heat": 25,
       "place": "the Kaliningrad transit",
-      "news": ["Lithuania tightens checks on Kaliningrad transit trains", "Russia jams GPS over Lithuania for days"]
+      "news": ["Lithuania tightens checks on Kaliningrad transit trains", "Russia jams GPS over Lithuania for days"],
+      "by": ["LTU", "RUS"]
     },
     {
       "between": ["RUS", "FIN"],
       "heat": 15,
       "place": "the Finnish border",
-      "news": ["Russia pushes migrants toward the closed Finnish border", "Finland reports a Russian ship dragging its anchor over a cable"]
+      "news": ["Russia pushes migrants toward the closed Finnish border", "A Russian ship drags its anchor over a Finnish cable"],
+      "by": ["RUS", "RUS"]
     },
     {
       "between": ["RUS", "GEO"],
       "heat": 18,
       "place": "the Caucasus",
-      "news": ["Russia hands out passports in Georgian border villages", "Georgia accuses Russia of moving the South Ossetian line"]
+      "news": ["Russia hands out passports in Georgian border villages", "Russia moves the South Ossetian line deeper into Georgia"],
+      "by": ["RUS", "RUS"]
     },
     {
       "between": ["BLR", "POL"],
       "heat": 22,
       "place": "the Belarusian border",
-      "news": ["Belarus pushes migrants at the Polish fence", "Balloons from Belarus close Vilnius and Białystok airports"]
+      "news": ["Belarus pushes migrants at the Polish fence", "Balloons from Belarus close Białystok airport"],
+      "by": ["BLR", "BLR"]
     },
     {
       "between": ["BLR", "LTU"],
       "heat": 20,
       "place": "the Belarusian border",
-      "news": ["Smugglers' balloons from Belarus close Vilnius airport again", "Lithuania closes its border crossings with Belarus"]
+      "news": ["Balloons from Belarus close Vilnius airport again", "Lithuania closes its border crossings with Belarus"],
+      "by": ["BLR", "LTU"]
     },
     {
       "between": ["RUS", "MDA"],
       "heat": 15,
       "place": "Moldova",
-      "news": ["Russia warns Moldova over Transnistria", "Moldova expels Russian diplomats over election meddling"]
+      "news": ["Russia warns Moldova over Transnistria", "Russia meddles in Moldova's elections"],
+      "by": ["RUS", "RUS"]
     },
     {
       "between": ["HUN", "ROU"],
       "heat": 8,
       "place": "Transylvania",
-      "news": ["A row over Hungarian-language signs in Transylvania", "Hungarian ministers campaign openly in Székely towns"]
+      "news": ["Hungary demands Hungarian-language signs in Transylvania", "Hungarian ministers campaign openly in Székely towns"],
+      "by": ["HUN", "HUN"]
     },
-    { "between": ["HUN", "SVK"], "heat": 8, "place": "southern Slovakia", "news": ["Slovakia protests a Hungarian passport drive in its south"] },
-    { "between": ["HUN", "UKR"], "heat": 12, "place": "Zakarpattia", "news": ["Hungary blocks Ukraine over the rights of Hungarians in Zakarpattia"] },
-    { "between": ["ALB", "SRB"], "heat": 12, "place": "the Presevo valley", "news": ["Albanians in the Presevo valley protest against Belgrade"] },
-    { "between": ["MKD", "BGR"], "heat": 10, "place": "the Bulgarian border", "news": ["Bulgaria blocks North Macedonia again over history and language"] },
-    { "between": ["TUR", "CYP"], "heat": 15, "place": "the waters off Cyprus", "news": ["Turkish warships shadow a drilling ship off Cyprus"] },
+    { "between": ["HUN", "SVK"], "heat": 8, "place": "southern Slovakia", "news": ["Hungary hands out passports in the south of Slovakia"],
+      "by": ["HUN"] },
+    { "between": ["HUN", "UKR"], "heat": 12, "place": "Zakarpattia", "news": ["Hungary blocks Ukraine over the rights of Hungarians in Zakarpattia"],
+      "by": ["HUN"] },
+    { "between": ["ALB", "SRB"], "heat": 12, "place": "the Presevo valley", "news": ["Albania backs protests in the Presevo valley against Belgrade"],
+      "by": ["ALB"] },
+    { "between": ["MKD", "BGR"], "heat": 10, "place": "the Bulgarian border", "news": ["Bulgaria blocks North Macedonia again over history and language"],
+      "by": ["BGR"] },
+    { "between": ["TUR", "CYP"], "heat": 15, "place": "the waters off Cyprus", "news": ["Turkish warships shadow a drilling ship off Cyprus"],
+      "by": ["TUR"] },
     {
       "between": ["SRB", "BIH"],
       "heat": 15,
       "place": "Republika Srpska",
-      "news": ["Republika Srpska threatens to leave Bosnia", "Bosnian Serb leaders boycott state institutions"]
+      "news": ["Serbia backs calls of Republika Srpska to leave Bosnia", "Serbia pays Bosnian Serb leaders who boycott the state"],
+      "by": ["SRB", "SRB"]
     },
-    { "between": ["UKR", "BLR"], "heat": 15, "place": "the northern border", "news": ["Belarusian troops exercise near the Ukrainian border"] }
+    { "between": ["UKR", "BLR"], "heat": 15, "place": "the northern border", "news": ["Belarusian troops exercise near the Ukrainian border"],
+      "by": ["BLR"] }
   ]
 }
