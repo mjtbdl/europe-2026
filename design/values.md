@@ -17,7 +17,10 @@ Values: `rules.json`, `diplomacy`. Measured 28 December 2026 in eight games of t
 | New alliances in three years | 6 to 30 | 23 |
 | Claims in three years | 4 to 20 | 13 |
 | New disputes in three years | 2 to 15 | 7 |
-| Average stability of all countries, against the game before release 1 | at most 3 away | at most 2.9 |
+| Average stability of all countries, against the game before release 1 (22 games, `balance.js`) | at most 3 away | within 3 in every game |
+
+In those 22 games computer countries started 2 to 8 wars, 4.8 on average. Not reached yet: in three of them Türkiye or Greece, played without orders, ends
+a year 9 to 15 points less stable than in the old game (BUG-83), and five times a brigade starved.
 
 The most important ones:
 
