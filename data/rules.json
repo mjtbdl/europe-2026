@@ -351,7 +351,7 @@
       "pass": ["a request for passage", 8]
     },
     "wars": {
-      "start": 70,
+      "start": 78,
       "badRelations": 0.4,
       "goodRelations": 0.8,
       "reason": 26,
@@ -372,11 +372,11 @@
       "democracy": 35,
       "twoDemocracies": 30,
       "tired": 0.7,
-      "ownWars": 80,
+      "ownWars": 92,
       "gear": 60,
       "debts": 90,
       "openBorder": 16,
-      "reputation": 0.4,
+      "reputation": 0.6,
       "sanctions": 4,
       "pact": 40,
       "trade": 8,

@@ -13,7 +13,7 @@ const ok=(c,t)=>console.log((c?'PASS ':'FAIL ')+t);
  const adj=(h,y,free)=>{for(let k=0;k<6;k++){const j=M.nb[h*6+k];if(j>=0&&G.ctrl[j]===y&&(!free||!uAt(j).some(u=>u.c===y)))return j} return -1};
  const fresh=(p)=>{newGame(p,'normal',2026);notes.length=0;cards.length=0;rebuildIndex()};
  // 1 marching into an ally
- fresh('TUR'); ok(!canEnter(T,border(Ge,T)),'closed before'); const ally=()=>{G.dip.allies.push([T,Ge]);Pass.dirty()}; ally(); const t0=border(T,Ge), n0=adj(t0,Ge); ok(canEnter(T,n0)&&!canEnter(T,border(cidx('BGR'),T))&&!!findPath(T,t0,border(A,Ge)),'allied land is open, a neighbour without an agreement is not');
+ fresh('TUR'); ok(!canEnter(T,border(Ge,T)),'closed before'); const ally=()=>{G.dip.allies.push([T,Ge]);Pass.dirty()}; ally(); const t0=border(T,Ge), n0=adj(t0,Ge); ok(canEnter(T,n0)&&!canEnter(T,border(cidx('BGR'),T))&&!!findPath(T,t0,border(Ge,A)),'allied land is open, a neighbour without an agreement is not');
  const u=addUnit(T,'infantry',t0); u.path=findPath(T,t0,n0); u.ord={k:'move'}; for(let i=0;i<12;i++)tickDay(); ok(u.h===n0&&G.ctrl[n0]===Ge&&!G.occ[n0]&&inSupply(T,u.h),'a brigade walks in, takes nothing and is supplied');
  // 2 joint war from allied land; supply reaches the hex taken from there
  declareWar(Ge,R); declareWar(T,R); const naH=M.playable.filter(h=>G.ctrl[h]===Ge&&adj(h,R)>=0)[0]; u.path=null;u.ord=null;u.h=naH; rebuildIndex(); const tgt=adj(naH,R); for(const x of G.units.filter(x=>x.c===R&&x.h===tgt)) x.h=M.countries[R].cap; rebuildIndex();

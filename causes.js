@@ -123,7 +123,17 @@ const Causes = {
   },
 
   /* ------------------------------------------------ once a month */
-  monthly() { Incident.monthly(); Dispute.monthly(); Trust.monthly(); Seek.monthly(); ClaimAI.monthly(); },
+  monthly() { Incident.monthly(); Dispute.monthly(); Trust.monthly(); Seek.monthly(); ClaimAI.monthly(); this.aid(); },
+  // friends who stay out of a war send money to the side that was attacked, and stop when it is over or the friendship is
+  aid() {
+    const d = G.dip, P = G.player, gives = (f, t) => d.aid.some(x => x.f === f && x.t === t);
+    for (const x of d.aid) if (x.f !== P && isState(x.t) && !(G.so[x.t] || {}).civil && (atWar(x.f, x.t) || Pol.rel(x.f, x.t) < 0 || (!enemiesOf(x.t).length && rnd() < 0.2))) x.end = 1; d.aid = d.aid.filter(x => !x.end);
+    for (const w of G.wars) {
+      const a = w.attacker, b = a === w.a ? w.b : w.a; if (a == null || w.help != null || !isState(b)) continue; const l = [];
+      for (let k = 0; k < NC(); k++) { if (k === P || k === a || k === b || !isState(k) || !G.ec[k] || enemiesOf(k).length || gives(k, b)) continue; const s = Pol.rel(k, b) - Pol.rel(k, a) * 0.6 - AI.interest(k) * 150 - 45; if (s > 0 && rnd() < s / 250) { d.aid.push({ f: k, t: b, amt: Econ.aid(k) }); l.push(k); } }
+      if (l.length) News.tell('pact', [b, a, ...l], `${cname(l[0])}${l.length > 1 ? ` and ${l.length - 1} other${l.length > 2 ? 's' : ''} send` : ' sends'} money to ${b === P ? 'us' : cname(b)}. Reason: ${a === P ? 'our attack' : `the attack of ${cname(a)}`}`, M.countries[b].cap, { k: b === P ? 'good' : 'info', to: b === P ? undefined : 'log' });
+    }
+  },
 };
 
 /* ---------------------------------------------------------------- trust: does a country keep its word? */
@@ -208,7 +218,7 @@ const Incident = {
       if (c === P || !isState(c) || M.countries[c].hexes <= 0 || !Causes.brigades(c)) continue;
       const who = new Set(Pol.neighbours(c)); for (const f of d.fp || []) if (f.a === c) who.add(f.b); else if (f.b === c) who.add(f.a); for (const s of d.sanc) if (s[1] === c) who.add(s[0]);
       let best = null; for (const t of who) { if (t === c || !isState(t) || atWar(c, t) || Pol.allied(c, t) || Pol.rel(c, t) > -5) continue; const L = this.motive(c, t), s = Causes.sum(L) + rnd() * 8; if (s > 0 && (!best || s > best.s)) best = { t, s, L }; }
-      if (!best || rnd() > Math.min(0.4, best.s / 130)) continue; const ks = this.kinds(c, best.t, best.s); if (ks.length) this.make(c, best.t, pickOf(ks), best.L.filter(x => !['restraint', 'its government'].includes(x[0])).sort((x, y) => y[1] - x[1])[0][0]);
+      if (!best || rnd() > Math.min(0.4, best.s / 165)) continue; const ks = this.kinds(c, best.t, best.s); if (ks.length) this.make(c, best.t, pickOf(ks), best.L.filter(x => !['restraint', 'its government'].includes(x[0])).sort((x, y) => y[1] - x[1])[0][0]);
     }
   },
   // it happens. The victim feels it, and answers

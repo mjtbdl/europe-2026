@@ -3,6 +3,7 @@
 const fs = require('fs'), path = require('path'); const { boot, start, seen, opt, badNumbers } = require('./lib.js');
 const dir = process.argv[2] || process.env.GAME_DIR || '/home/claude/dev/game', only = process.argv[3];
 const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t), near = (a, b, d) => Math.abs(a - b) <= d;
+const r1 = v => Math.round(v * 10) / 10;
 const run = (n, f) => { for (let i = 0; i < n; i++) { tickDay(); if (f && f(i) === false) return i + 1; } return n; };
 const parts = []; const part = (name, f) => parts.push([name, f]);
 let aiTick, aiRecruit; const fresh = (a3 = 'TUR', seed = 2026) => { AI.tick = aiTick; AI.recruit = aiRecruit; opt.cards = 'first'; start(a3, seed); return G.player; };
@@ -41,17 +42,20 @@ part('war text', () => {
 });
 
 part('A recruiting', () => {
-  const P = fresh('PRT', 7), u = cidx('UKR'), r = cidx('RUS'), d = cidx('DEU'); run(3); ok(AI.deficit(u) === 0.2 && AI.deficit(r) === 0.06 && AI.deficit(d) === 0.06, 'A the attacked country recruits up to a deficit of 20%, the attacker and countries in peace up to 6%');
-  const tries = (c, b) => { G.ec[c].last.balance = b * G.ec[c].gdp; G.ec[c].equip = 1; let n = 0; for (let i = 0; i < 200; i++) { G.cs[c].queue = []; G.cs[c].mp = 1e6; AI.recruit(c); n += G.cs[c].queue.length; } return n; }; const a = tries(u, -0.15), b = tries(u, -0.25), c = tries(r, -0.1); ok(a === 200 && b < 70 && c < 70, `A 200 tries: Ukraine at −15% ${a}, at −25% ${b}, Russia at −10% ${c}`);
+  const P = fresh('PRT', 7), u = cidx('UKR'), r = cidx('RUS'); run(3);
+  const tries = (c, years) => { G.ec[c].equip = 1; const y = AI.years; AI.years = () => years; let n = 0; for (let i = 0; i < 200; i++) { G.cs[c].queue = []; G.cs[c].mp = 1e6; AI.recruit(c); n += G.cs[c].queue.length; } AI.years = y; return n; }; const a = tries(u, 2), b = tries(u, 0.5), c = tries(r, 2), d = tries(r, 4);
+  ok(a === 200 && !b && !c && d === 200, `A money for two more years: the attacked Ukraine recruits (${a} of 200), Russia, which attacked, does not (${c}). Half a year: Ukraine stops too (${b}). Four years: Russia recruits (${d})`);
 });
 part('B sanctions end', () => {
   const by = ['ESP', 'ITA', 'DEU'].map(cidx); let P = fresh('PRT', 7), t = cidx('SRB'); still(); G.dip.sanc = []; for (const a of by) { Pol.sanction(a, t, 'a test'); Pol.setBase(a, t, a === by[2] ? -60 : 0); } G.day++; Pol.daily(); ok(log(/put sanctions on Serbia\. Reason: a test/).length === 1, `B one line for all: "${(log(/sanctions on Serbia/)[0] || {}).t}"`);
-  Pol.ease(); const n = () => G.dip.sanc.filter(s => s[1] === t).length; G.day += 360; Pol.ease(); const a = n(); G.day += 10; Pol.ease(); ok(a === 3 && n() === 1 && Pol.sanctions(by[2], t), `B after 360 days ${a} of 3, after 370 days ${n()} (Germany, relations −60, keeps them)`); ok(/Italy and 1 other lift their sanctions on Serbia\. Serbia has waged no war of aggression for a year|Spain and 1 other lift/.test(log(/lift/)[0].t), `B the Journal says it: "${log(/lift/)[0].t}"`);
-  // a war of aggression starts the year again
-  P = fresh('PRT', 7); t = cidx('SRB'); still(); G.dip.sanc = []; Pol.sanction(by[0], t); Pol.setBase(by[0], t, 0); Pol.ease(); G.day += 300; Pol.declare(t, cidx('KOS')); Pol.setBase(by[0], t, 0); Pol.ease(); G.day += 100; Pol.ease(); const war = Pol.sanctions(by[0], t); makePeace(t, cidx('KOS'), 'white'); for (const w of [...G.wars]) if (w.a === t || w.b === t) makePeace(w.a, w.b, 'white'); Pol.ease(); G.day += 360; Pol.ease(); const soon = Pol.sanctions(by[0], t); G.day += 10; Pol.ease(); ok(war && soon && !Pol.sanctions(by[0], t), 'B a war that it began starts the year again: no end during the war or 360 days after it, but after 370');
+  const n = () => G.dip.sanc.filter(s => s[1] === t).length; Pol.ease(); ok(n() === 3, 'B an aggressor of yesterday keeps its sanctions'); let first = 0; const d0 = G.day; for (let i = 0; i < 48 && n() > 1; i++) { G.day += 30; Pol.ease(); if (!first && n() < 3) first = G.day - d0; }
+  ok(first >= 60 && n() === 1 && Pol.sanctions(by[2], t), `B the anger cools: the first lift theirs after ${first} days, Germany (relations −60) keeps them`); ok(/lifts? (its|their) sanctions on Serbia\. (Its|Their) anger is gone/.test(log(/lift/)[0].t), `B the Journal says it: "${log(/lift/)[0].t}"`);
+  // a war of aggression makes them angry again
+  P = fresh('PRT', 7); t = cidx('SRB'); still(); G.dip.sanc = []; Pol.sanction(by[0], t); Pol.setBase(by[0], t, 0); Pol.ease(); G.day += 300; const calm = Pol.sanctionMood(by[0], t).anger; Pol.declare(t, cidx('KOS')); Pol.setBase(by[0], t, 0); G.dip.sanc = G.dip.sanc.filter(s => s[0] === by[0] && s[1] === t); if (!G.dip.sanc.length) G.dip.sanc.push([by[0], t, G.day]); Pol.ease(); ok(Pol.sanctions(by[0], t) && Pol.sanctionMood(by[0], t).anger > calm + 10, `B a war that it began makes them angry again: ${r1(calm)} before, ${r1(Pol.sanctionMood(by[0], t).anger)} now`);
   const ru = cidx('RUS'); run(1); const was = G.dip.sanc.length; ok(Pol.easeWhy(cidx('DEU'), ru) === '', 'B Russia at war with Ukraine: the sanctions stay');
   // too dear: we answer, and we are no danger to them
-  P = fresh('DEU', 7); still(); const x = cidx('AUT'); Pol.setBase(P, x, -60); G.dip.sanc = [[x, P, G.day], [P, x, G.day]]; const cost = Pol.sanctionCost(x, P), dang = Pol.danger(x, P); const g = G.units; G.units = g.filter(u => u.c !== P || false); rebuildIndex(); const y = Pol.easeWhy(x, P); G.units = g; rebuildIndex(); ok(cost > 0.02 && dang && y === 'cost' && Pol.easeWhy(x, P) === '', `B our sanctions cost Austria ${(cost * 100).toFixed(1)}% of its output: it lifts its own when we are no danger (without an army: "${y}", with it: stays)`);
+  P = fresh('DEU', 7); still(); const x = cidx('AUT'); Pol.setBase(P, x, -60); G.dip.sanc = [[x, P, G.day], [P, x, G.day]]; const cost = Pol.sanctionCost(x, P), m1 = Pol.sanctionMood(x, P), y = Pol.easeWhy(x, P); Pol.setBase(x, P, -100); World2.addGrudge(x, P, 60); G.dip.sanc = [[x, P, G.day]]; const m2 = Pol.sanctionMood(x, P), z = Pol.easeWhy(x, P);
+  ok(cost > 0.02 && m1.cost > m1.anger && y === 'cost' && m2.anger > m2.cost && z === '', `B our sanctions cost Austria ${(cost * 100).toFixed(1)}% of its output: the quarrel is dear (${r1(m1.cost)}) and its anger smaller (${r1(m1.anger)}), it lifts its own. An angrier Austria that pays nothing keeps them (${r1(m2.anger)} against ${r1(m2.cost)})`);
   G.dip.sanc = [[x, P, G.day, 1]]; const n0 = msgs(); Pol.ease(); ok(!G.dip.sanc.length && /Austria lifts its sanctions on us\. It only answered|They only answered/.test(seen.notes[msgs() - 1][1]), `B an answer ends with the sanctions it answered: "${seen.notes[msgs() - 1][1]}"`);
 });
 part('C threat before the war', () => {

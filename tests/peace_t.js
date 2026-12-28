@@ -14,7 +14,7 @@ const ok=(c,m)=>console.log((c?'PASS ':'FAIL ')+m);
 (async()=>{ await A.loadMap(); await A.loadWorld(); A.newGame('TUR','normal',2026); const G=A.G(), M=A.M;
  UI.eventCard=function(ev){try{ev.options[0].fn()}catch(e){console.log('card err',e.message)}};
  const P=G.player, ar=A.cidx('ARM'), az=A.cidx('AZE');
- Pol.declare(az, ar); Pol.declare(P, ar);
+ G.dip.allies.push([P, az]); Pol.declare(az, ar); if (!atWar(P, ar)) Pol.declare(P, ar);   // allies by their own choice: a game starts without alliances
  ok(atWar(P,ar)&&atWar(az,ar),'both at war with Armenia');
  const yer=M.countries[ar].cap; const arm=M.playable.filter(h=>G.owner[h]===ar).sort((a,b)=>hx(a)-hx(b));
  // Türkiye takes the west incl. Yerevan, Azerbaijan the east

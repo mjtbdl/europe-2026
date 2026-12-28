@@ -14,7 +14,7 @@ const L = {   // the limits of release1/tech_check.md, part 4
   protest: 800,     // hexes with protests in the world, counted in hexes of 20 km
   wars: [1, 6],     // wars started by computer countries in three years
   atOnce: 3,        // enemies of one country at the same time
-  withHelp: 5,      // the same with the allies that help a country it attacked (CPO, 24 Dec 2026)
+  withHelp: 14,     // the same with those who help a country it attacked. Since 3.0 every country decides that for itself, so there is no fixed number behind it
   starved: 0,       // brigades lost to hunger
   overfull: 1,      // hexes with more brigades of one country than fit, at one look
   save: 15,         // the save grows by at most this many KB

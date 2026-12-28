@@ -4,6 +4,7 @@
 const { boot, start, seen, opt } = require('./lib.js');
 const dir = process.argv[2] || process.env.GAME_DIR || '/home/claude/dev/game', only = process.argv[3];
 const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t), parts = [], part = (n, f) => parts.push([n, f]);
+const r1 = v => Math.round(v * 10) / 10;
 let S0 = [], R0 = []; const fresh = (a3, seed = 7, d = 5) => { opt.cards = 'none'; start(a3, seed); days(d); S0 = []; R0 = []; seen.notes.length = seen.cards.length = 0; return G.player; }, days = n => { for (let i = 0; i < n; i++) tickDay(); }, near = (a, b, d) => Math.abs(a - b) <= d;
 const hold = (c, o, n) => { let i = 0; for (const h of ownHexes(o).slice()) if (i < n && h !== homeCap(o) && G.ctrl[h] === o) { G.ctrl[h] = c; i++; } hexListsDirty(); Will._l = null; };
 
@@ -34,7 +35,7 @@ part('gone', () => {
 part('guar', () => {
   const P = fresh('TUR'), z = cidx('PRT'), a = cidx('AZE'), F = (c, v) => { Pol.setBase(P, c, v); }; G.dip.claims = G.dip.claims.filter(x => x.t !== z); ok(!Pol.blocked('guarantee', a), 'a friend: allowed'); ok(/relations of 25 or more/.test(Pol.blocked('guarantee', z)), `"${Pol.blocked('guarantee', z)}"`);
   G.mass.push({ c: cidx('ESP'), t: z, k: 'plan', s: G.day, home: {}, n: 1, r: 1 }); ok(!Pol.blocked('guarantee', z), `in danger: "${Pol.inDanger(z, P)}"`); G.mass.pop(); G.dip.claims.push({ id: 991, c: cidx('ESP'), t: z, scope: 'country', step: 1, prog: 0 }); ok(!Pol.blocked('guarantee', z), `in danger: "${Pol.inDanger(z, P)}"`); G.dip.claims.pop(); G.dip.claims.push({ id: 992, c: P, t: z, scope: 'country', step: 1, prog: 0 }); ok(!!Pol.blocked('guarantee', z), 'our own claim is no danger'); G.dip.claims.pop();
-  const l = []; for (let c = 0; c < NC() && l.length < 5; c++) if (c !== P && G.ec[c] && c !== a) l.push(c); for (const c of l) G.dip.guar.push([P, c]); ok(/5 is the most/.test(Pol.blocked('guarantee', a)), `five at once: "${Pol.blocked('guarantee', a)}"`); ok(!Pol.blocked('guarantee', l[0]), 'one of the five can be withdrawn'); G.dip.guar.push([P, a]); days(40); ok(G.dip.guar.filter(g => g[0] === P).length === 6, 'an old save with more keeps them');
+  const l = []; for (let c = 0; c < NC() && l.length < 5; c++) if (c !== P && G.ec[c] && c !== a) l.push(c); const p0 = Trust.promise(P); for (const c of l) G.dip.guar.push([P, c]); ok(!/most/.test(Pol.blocked('guarantee', a)) && Trust.promise(P) < p0, `no fixed limit, but five promises are believed less: ${r1(p0 * 100)}% and ${r1(Trust.promise(P) * 100)}%`); ok(!Pol.blocked('guarantee', l[0]), 'one of the five can be withdrawn'); G.dip.guar.push([P, a]); days(40); ok(G.dip.guar.filter(g => g[0] === P).length === 6, 'an old save with more keeps them');
 });
 part('claim', () => {
   const P = fresh('HUN'), t = cidx('ROU'), cl = Pol.startClaim(P, t, Pol.kinRegions(P, t)[0].r); cl.step = 5; const p = Pol.rel(P, t); for (let i = 0; i < 40; i++) { Pol.counterClaim(t, cl); } ok(cl.step === 5 && Pol.rel(P, t) === p, 'a finished claim is never set back'); cl.step = 3; cl.prog = 0.9999; Pol.claimTick(cl); ok(cl.step === 4 && seen.cards.some(x => /is ripe$/.test(x)), 'a ripe claim is a card'); Pol.claimPath(cl, 'vote'); Pol.claimPath(cl, 'break'); ok(cl.path === 'vote' && G.ops.filter(o => o.cl === cl.id).length === 1, 'one way at a time');

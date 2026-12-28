@@ -38,6 +38,7 @@ part r1_last node "$T/r1_last.js" "$GAME"
 part r1_news node "$T/r1_news.js" "$GAME"
 part r1_results node "$T/r1_results.js" "$GAME"
 part r1_slow node "$T/r1_slow.js" "$GAME"
+part r3_causes node "$T/r3_causes.js" "$GAME"
 part open   python3 "$T/open_t.py"
 all
 if [ $MODE = full ]; then
