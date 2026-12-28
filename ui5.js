@@ -127,7 +127,7 @@ const Act = {
   // S: { t: title, key: the same action again within 3 s changes the open slip, at: place for Res.snap, main: the number it is about,
   //   l: () => more rows, w: () => what comes later, note: sentence or () => sentence, h, c, tab, ic, go, keep: messages of the rules are shown too }
   run(S, fn) {
-    if (this.on || !G || !G.res) return fn();
+    if (this.on || !G || !G.res) return fn(); wholeDay();
     const g = G, P = G.player, o = Slip.open && Slip.open.act && S.key && Slip.open.key === S.key && performance.now() - Slip.open.t < 3000 ? Slip.open : null;
     const a = Res.snap(S.at), A = o ? { ...o.act, n: o.act.n + 1, snap: this.moved(o.act.snap, o.act.last, a) } : { snap: a, seq: G.opSeq || 1, n: 1, out: 0 }, on = this.on = { done: [], said: [], late: [] }; A.next = Econ.nextGdp(P); let r;
     try { r = fn(); if (G === g && G.so) Soc.limits(); if (S.undo && S.undo.after) S.undo.after(); } finally { this.on = null; }
@@ -269,7 +269,7 @@ const DO = {
   plan: d => { const on = G.ec[G.player].plans.some(p => p.t === d.k); return { undo: takeBack(), t: `${PLANS[d.k].n}: ${on ? 'dropped' : 'added'}`, key: 'plan' + d.k, go: ['economy', 'National plan'], w: () => (on ? null : [by(`in full on ${dateStr(G.day + 720)}`)]), note: on ? 'Its bonus ends today.' : PLANS[d.k].d + '.' }; },
   prog: d => ({ undo: takeBack(), t: `${PROG[d.t].n} programme${d.s === 'national' ? '' : ', ' + (d.s === 'region' ? M.regions[+d.a].n : M.districts[+d.a].n)}`, main: 'budget', go: ['economy', 'Investment programmes'], w: () => { const f = Forecast.prog(d.t, d.s, d.a); return f ? [by(`by ${dateStr(f.day)}, about`, f.rows)] : null; }, note: () => { const f = Forecast.prog(d.t, d.s, d.a); return f && f.few ? 'Few places there suit it.' : null; } }),
   proj: d => ({ t: `${PNAME[d.k]} ${atPlace(+d.h)}`, main: 'cost', h: +d.h, ic: d.k }),
-  tech: d => { const e = G.ec[G.player], t = TECHI[d.id], was = e.research, had = Math.round(e.rp); return { t: `Research: ${t.n}`, key: 'tech', go: ['economy', 'Research'], note: was && was !== d.id && had >= 5 ? 'A change halves the points of the work so far.' : null, w: () => [by(`about ${dateStr(G.day + Math.ceil(Math.max(0, t.cost - e.rp - (e.rpBank || 0)) / Math.max(1, Econ.researchRate(G.player)) * 30.4))}`, techRows(t))] }; },
+  tech: d => { const e = G.ec[G.player], t = TECHI[d.id], was = e.research, had = Math.round(e.rp); return { t: `Research: ${t.n}`, key: 'tech', go: ['economy', 'Research'], note: was && was !== d.id && had >= 5 ? 'A change halves the points of the work so far.' : null, w: () => [by(`about ${dateStr(Econ.techDay(G.player, t))}`, techRows(t))] }; },
   autores: () => ({ t: 'Auto-research', key: 'autores', go: ['economy', 'Research'], l: () => [T('Chosen by', G.autoResearch ? 'you' : 'the game', G.autoResearch ? 'the game' : 'you')] }),
   campaign: d => { const x = G.pol[G.player].parties[+d.i]; return { t: `Campaign for ${x.n}`, main: 'cost', go: ['society', 'Parties'], w: () => { const k = G.pol[G.player].campaign; return k ? [by('in six months, about', { k: 'party', n: x.n, from: x.s, to: Math.min(95, x.s + Parties.CAMP * k.left), g: x.g ? 1 : 0 })] : null; } }; },
   media: () => ({ t: 'Pressure on the media', main: 'govs', go: ['society', 'Parties'], note: 'Possible again in 120 days.' }),
@@ -376,7 +376,8 @@ const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'ar
 /* ---------------------------------------------------------------- sliders: the forecast follows the finger */
 const Slide = {
   KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'] },
-  was: {}, cur: null, hand: null, KNOB: 26, NEAR: 22, SIDE: 8,
+  was: {}, cur: null, hand: null, draft: null,   // draft: taxes that are chosen but not set yet
+  KNOB: 26, NEAR: 22, SIDE: 8,
   // the value a slider had when its page was opened stays marked until the page closes
   html(id, v, min, max, step, attr) {
     const q = x => ((x - min) / (max - min)).toFixed(4), w = this.was[id];
@@ -385,7 +386,16 @@ const Slide = {
   pct: (id, v) => +v.toFixed(id === 'b_intel' ? 2 : id.startsWith('ln_') ? 0 : 1) + '%',
   txt(id, v) { const w = this.was[id]; return w != null && Math.abs(w - v) > 1e-6 ? `${this.pct(id, w)} <u>to</u> <b>${this.pct(id, v)}</b>` : this.pct(id, v); },
   val(id) { const e = G.ec[G.player]; return id.startsWith('ln_') ? e.lines[id.slice(3)] * 100 : e[this.KEY[id][0]]; },
-  forget() { this.was = {}; this.lines = null; this.cur = null; },
+  forget() { this.was = {}; this.lines = null; this.cur = this.draft = null; },
+  /* Taxes are set with a key of their own: the finger chooses, what it would bring stands under the slider, and "Set taxes" decides. Until the 1st,
+     when they count, one key takes them back. G.res.tax: { was: the taxes before, until: that 1st } */
+  taxBack() { const b = G.res.tax; return b && b.until > G.day && Math.abs(b.was - G.ec[G.player].tax) > 1e-6 ? b : null; },
+  taxKeys() {
+    const e = G.ec[G.player], b = this.taxBack(), p = v => this.pct('b_tax', v), key = (a, t, k = '') => `<button data-act="${a}" class="${k}">${t}</button>`;
+    if (this.draft == null) return b ? `<div class="btns">${key('taxBack', `Take it back, stay at ${p(b.was)}`)}</div><div class="muted">Decided. It counts from ${dateStr(b.until)}.</div>` : '';
+    const x = this.result({ id: 'b_tax', v: this.draft, base: null });
+    return `<div class="fc">${x.w.map(s => `<div class="rt">${CLOCK}<span>${esc(s.t)}</span></div>${s.l.map((r, i) => Slip.row(r, i, true)).join('')}`).join('')}</div><div class="btns">${key('taxDrop', `Stay at ${p(e.tax)}`)}${key('taxSet', `Set taxes to ${p(this.draft)}`, 'pri')}</div>`;
+  },
   // the finger moved the knob
   move(el) {
     const id = el.id, v = +el.value; if (this.was[id] == null) { this.was[id] = +this.val(id).toFixed(2); if (el.dataset.line && !this.lines) this.lines = { ...G.ec[G.player].lines }; }
@@ -412,8 +422,21 @@ const Slide = {
     if (c.line) { const L = Econ2.moved(e.lines, c.line, c.v / 100); note = Object.keys(LINES).filter(k => k !== c.line).map(k => `${LINES[k].n} ${Math.round(L[k] * 100)}%`).join(', ') + '.'; }
     const same = Math.abs(w - c.v) < 1e-6, p = v => this.pct(c.id, v); return { d: G.day, t: same ? `${nm} ${p(w)}` : `${nm} ${p(w)} to ${p(c.v)}`, l: [], w: same ? [] : [c.line ? null : by(`from ${dateStr(nextMonth())}`, first.filter(x => Res.shows(x))), rows.length ? by('in a year, about', rows) : null].filter(Boolean), note: same ? 'No change.' : note, go: ['economy', c.line ? 'Industry and jobs' : 'Budget'], key: `slider:${c.id}:${dateStr(G.day).slice(-8)}`, same };
   },
-  // finger up: the change is set
+  // finger up: the change is set. Taxes wait for their key
   set(el) {
+    if (el.id === 'b_tax') { if (!this.cur || this.cur.id !== el.id) this.move(el); clearTimeout(this.cur.wait); this.cur = null; const v = +el.value, now = G.ec[G.player].tax; this.draft = Math.abs(v - now) < 1e-6 ? null : v; if (this.draft == null) delete this.was.b_tax; Slip.forecast(null); return UI.render(); }
+    this.put(el);
+  },
+  // sure: "Set taxes" was pressed
+  taxSet() {
+    const e = G.ec[G.player], v = this.draft, b = this.taxBack(); if (v == null) return; G.res.tax = { was: b ? b.was : e.tax, until: nextMonth() }; this.was.b_tax = e.tax; this.draft = null; this.cur = { id: 'b_tax', t: 0, base: null };
+    this.put({ id: 'b_tax', value: v }); delete this.was.b_tax; UI.render();
+  },
+  taxBackNow() {
+    const b = this.taxBack(); if (!b) return; G.ec[G.player].tax = b.was; G.res.tax = null; this.forget(); G.res.done = G.res.done.filter(z => z.key !== `slider:b_tax:${dateStr(G.day).slice(-8)}`);
+    Slip.show({ d: G.day, t: `Taxes stay at ${this.pct('b_tax', b.was)}`, l: [], note: 'Taken back before it counted.', go: ['economy', 'Budget'] }, { own: true, key: 'b_tax', quiet: true, over: Slip.open && Slip.open.key === 'b_tax' ? Slip.open : null }); UI.render(); updateTop();
+  },
+  put(el) {
     if (!this.cur || this.cur.id !== el.id) this.move(el); const c = this.cur, P = G.player; clearTimeout(c.wait); c.v = +el.value; const x = this.result(c);
     if (c.line) Econ2.setLine(P, c.line, c.v / 100); else G.ec[P][this.KEY[c.id][0]] = c.v;
     this.cur = null; const { same, ...y } = x; G.res.done = G.res.done.filter(z => z.key !== y.key); if (!same) Res.store(y);
@@ -434,6 +457,7 @@ const Slide = {
 };
 document.addEventListener('pointerdown', e => Slide.down(e), true); document.addEventListener('pointermove', e => Slide.drag(e), true);
 document.addEventListener('pointerup', e => Slide.up(e), true); document.addEventListener('pointercancel', e => Slide.up(e, true), true);
+Object.assign(ACT, { taxSet() { Slide.taxSet(); }, taxDrop() { Slide.forget(); UI.render(); }, taxBack() { Slide.taxBackNow(); } });
 // keys on a keyboard move the same sliders
 document.addEventListener('input', e => { if (G && e.target.dataset && e.target.dataset.slider) Slide.move(e.target); });
 document.addEventListener('change', e => { if (G && e.target.dataset && e.target.dataset.slider) Slide.set(e.target); });

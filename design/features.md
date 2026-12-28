@@ -17,7 +17,7 @@ MAP-10 | Agreed | later | The rest of the world, one part at a time, Middle East
 MAP-11 | Agreed | later | Moving fully integrated land into your own districts (computer countries already do it)
 MAP-12 | Building | 1 | Signs on the map: cities, forts, ports, mines, factories, unrest and war damage
 MAP-14 | Live | 2 | Tap a country: its allies, the partners in its union and its enemies light up
-MAP-15 | Live | 2 | Names of regions, islands, mountains and seas
+MAP-15 | Live | 2 | Names of regions, islands, mountains and seas; new names for cities you take
 
 ## WAR — Armies and war
 WAR-1 | Live | 0 | Five brigade types with their own men, price and upkeep

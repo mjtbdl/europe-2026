@@ -74,9 +74,9 @@ const Signs = {
     const key = M.districts.length + '|' + Object.keys(G.distx || {}).length; if (this._a && this._a.key === key && this._a.g === G) return this._a.l;
     const l = [M.district, M.region].map(of => { const m = new Map(); for (const h of M.playable) { let a = m.get(of[h]); if (!a) m.set(of[h], a = []); a.push(h); } return m; }); this._a = { key, g: G, l }; return l;
   },
-  // Map of hex: [{ k, ... }]. Made anew when a day is over or something was ordered, never while the map only moves
+  // Map of hex: [{ k, ... }]. Made anew when a day is over or something was ordered, never while the map only moves. At the two highest speeds every third day is enough
   list() {
-    const P = G.player, sites = (G.ops || []).filter(o => o.k === 'proj' && o.c === P), key = [G.day, P, (G.projects || []).length, sites.length, G.rally ?? -1, this.show].join('|');
+    const P = G.player, sites = (G.ops || []).filter(o => o.k === 'proj' && o.c === P), key = [UI.paused || G.speed < 4 ? G.day : G.day - G.day % 3, P, (G.projects || []).length, sites.length, G.rally ?? -1, this.show].join('|');
     if (this._l && this._l.g === G && this._l.key === key) return this._l;
     if (this._l && this._l.g !== G) this.forget();
     const at = new Map(), add = (h, k, x = {}) => { let a = at.get(h); if (!a) at.set(h, a = []); a.push(Object.assign({ k }, x)); };

@@ -65,7 +65,22 @@ function battleOdds(att, target, defs) {
 }
 
 const supplyAge = new Map();
-function tickDay() {
+/* A day is worked out in parts, one after the other. The clock on the screen does a few parts for each picture (Day.step), so the map never stands
+   still; everybody else takes the whole day at once (tickDay). The parts and their order are the same, so the result is too. Whoever changes or saves
+   the game while a day is half done calls Day.finish() first */
+const Day = {
+  it: null, busy: false,
+  start() { this.finish(); this.it = dayParts(); },
+  // works for about ms milliseconds, at least one part. True when the day is over
+  step(ms) {
+    if (!this.it || this.busy) return !this.it; const t = performance.now(); this.busy = true;
+    try { do if (this.it.next().done) { this.it = null; return true; } while (performance.now() - t < ms); return false; } catch (e) { this.it = null; throw e; } finally { this.busy = false; }
+  },
+  finish() { if (this.it && !this.busy) this.step(Infinity); },
+  drop() { if (!this.busy) this.it = null; },   // another game was opened
+};
+function tickDay() { Day.start(); Day.finish(); }
+function* dayParts() {
   G.day++;
   rebuildIndex();
   supplyCache = new Map();
@@ -80,6 +95,7 @@ function tickDay() {
     else { computeSupply(c); supplyAge.set(c, { g: G, n, day: G.day }); }
   }
 
+  yield;
   // ---- supply status
   const reach = [];
   for (const u of G.units) {
@@ -116,10 +132,12 @@ function tickDay() {
   if (ashore.length) { const n = ashore.length, h = ashore[0].h, t = n > 1 ? `${n} brigades landed ${nearPlaceName(h)}` : `${TYPES[ashore[0].t].n} brigade landed ${nearPlaceName(h)}`; logMsg(t, 'info', h); if (n > 1) UI.notify(t, 'info', h); }
   rebuildIndex();
 
+  yield;
   // ---- AI and player armies decide
   AI.tick();
   rebuildIndex();
 
+  yield;
   // ---- movement
   for (const u of G.units) {
     if (u.sail || u.landing) continue;
@@ -158,6 +176,7 @@ function tickDay() {
   resolveBattles();
   rebuildIndex();
 
+  yield;
   // ---- occupation of empty hexes
   for (const k of Object.keys(G.occ)) {
     const h = +k, o = G.occ[k];
@@ -179,6 +198,7 @@ function tickDay() {
   // abandoned pockets: enemy hex with no units, all land neighbours held by one enemy at war
   if (G.day % 2 === 0) sweepPockets();
 
+  yield;
   // ---- recovery, attrition, entrenchment
   for (const u of G.units) {
     if (u.sail) continue;
@@ -199,6 +219,7 @@ function tickDay() {
   }
   G.units = G.units.filter(u => u.men > fullMen(u) * 0.04 || (fadedOut(u), false));
 
+  yield;
   // ---- countries: manpower, training
   M.countries.forEach((c, ci) => {
     const cs = G.cs[ci];
@@ -219,22 +240,30 @@ function tickDay() {
     }
   });
 
+  yield;
   // ---- wars: exhaustion, score, peace
   for (const w of G.wars) updateWar(w);
   AI.peaceCheck();
+  yield;
   // ---- timed operations, decisions, goals, story
   if (G.ev) { try { Events.daily(); } catch (e) { console.error('ev', e); } }
   try { Ops.tick(); Goals.tick(); Story.tick(); } catch (e) { console.error('ops', e); }
 
+  yield;
   // ---- society every five days, refugees daily
   if (G.so) { if (G.day % 5 === 0) Soc.unrestTick(); Soc.refugees(); }
+  yield;
   // ---- the monthly round: economy, politics, society, events, integration
   if (dateOf(G.day).getUTCDate() === 1) {
     if (G.ec) { try { Econ.monthly(); } catch (e) { console.error('econ', e); } }
+    yield;
     Timed.monthly(); Dmg.monthly();   // after output: what counted this month may end or heal now
     if (G.so) { try { Soc.monthly(); } catch (e) { console.error('soc', e); } }
+    yield;
     if (G.dip) { try { Pol.monthly(); } catch (e) { console.error('pol', e); } }
+    yield;
     if (G.ev) { try { Events.monthly(); } catch (e) { console.error('ev', e); } }
+    yield;
     for (const i of M.playable) if (G.integ[i] < 100 && G.ctrl[i] === G.owner[i]) {
       const o = G.owner[i]; const cl = closeness(M.cul1[i], natCul(o));
       G.integ[i] = Math.min(100, G.integ[i] + part((1 + 2 * cl) * (G.ec && hasPlan(o, 'unity') ? 2 : 1)));
@@ -242,11 +271,14 @@ function tickDay() {
     Taken.monthly();
     if (G.day > 5) Save.save({ cloud: dateOf(G.day).getUTCMonth() % 3 === 0 });
   }
-  { const hk = DAYHOOKS[dateOf(G.day).getUTCDate()]; if (hk) for (const f of hk) { try { f(); } catch (e) { console.error('hook', e); } } }
+  { const hk = DAYHOOKS[dateOf(G.day).getUTCDate()]; if (hk) for (const f of hk) { try { f(); } catch (e) { console.error('hook', e); } yield; } }
+  yield;
   // ---- countries: size, and those that lost their last land
   if (typeof Nation !== 'undefined') Nation.daily();
+  Cities.daily();
   if (typeof Pass !== 'undefined') Pass.daily();
   Drill.daily(); Gone.daily(); Week.daily(); News.daily();
+  Slow.show();   // reports of our slow work, after everything that can finish today
   rebuildIndex();
 }
 

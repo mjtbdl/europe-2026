@@ -221,6 +221,22 @@ const Pol = {
   },
   // what a common pact with these countries means for the wars that go on today, or ''. Pol.declare asks allies only on the day of an attack,
   // so nobody has to join a war that is older than the pact. c: them (one or several), us: we are at war ourselves
+  // would every member of this bloc let c in today? The same rule gives the words before the tap and the answer
+  blocAnswer(c, B) {
+    const foe = B.members.filter(m => atWar(c, m)), need = B.kind === 'union' ? 30 : 45, low = B.members.filter(m => !foe.includes(m) && this.rel(c, m) < need).sort((a, b) => this.rel(c, a) - this.rel(c, b)), us = c === G.player ? 'we are' : `${cname(c)} is`;
+    if (foe.length) return { ok: false, why: `${us} at war with ${listTxt(foe.map(cname), 2)}` };
+    return low.length ? { ok: false, why: `${listTxt(low.map(m => `${cname(m)} (${signed(this.rel(c, m))})`), 3)} want${low.length > 1 ? '' : 's'} relations of ${need} or more` } : { ok: true, why: '' };
+  },
+  // what a war of a on b would cost a, as far as it can be known before: who comes to help them, who may answer with sanctions, and the will to fight of both
+  warPrice(a, b) {
+    const cb = this.hasCB(a, b), nap = this.nap(a, b), G0 = G.so[a].warSup, G1 = G.so[b].warSup, w = { a, b, start: G.day, attacker: a, cb: cb ? cb.region : -1, cbo: cb ? { scope: cb.scope || 'region', dist: cb.dist, region: cb.region } : null };
+    let will; try { G.so[a].warSup += cb ? 10 : -10; G.so[b].warSup = Math.min(100, G1 + 30); will = [Will.role(w, a).v, Will.role(w, b).v]; } finally { G.so[a].warSup = G0; G.so[b].warSup = G1; }
+    const rel = (cb ? -8 : -25) - (nap ? 15 : 0), join = this.defenders(b).filter(d => d !== a && !atWar(d, a) && this.standsBy(d, b)), sanc = cb ? [] : M.countries.map((_, k) => k).filter(k => k !== a && G.ec[k] && !this.sanctions(k, a) && this.minds(k, a, b, rel));
+    const w0 = this.sanctionWeight(a), old = G.dip.sanc; let w1 = w0; try { G.dip.sanc = [...old, ...sanc.map(k => [k, a, G.day])]; w1 = this.sanctionWeight(a); } finally { G.dip.sanc = old; }
+    return { cb, nap, will, join, rel, sanc, out: sanc.length ? this.sanctionLoss(a, w0, w1) : 0, legit: cb ? 0 : -10, tension: cb ? 5 : 12 };
+  },
+  standsBy(d, b) { return (this.rel(d, b) >= 20 || this.allied(d, b)) && (landSize(d) >= 8 || this.allied(d, b)); },   // d keeps its word when b is attacked
+  minds(k, a, b, more = 0) { return G.pol[k].gov === 'dem' && this.rel(k, b) > 20 && this.rel(k, a) + more < 30; },   // k may answer a war of a on b with sanctions
   pactWar(c) {
     const P = G.player, L = [].concat(c).filter(k => k !== P), out = [];
     for (const k of L) { const e = enemiesOf(k).filter(x => x !== P && !['rebel', 'civil'].includes(M.countries[x].kind)); if (e.length) out.push(`${cname(k)} is at war with ${e.slice(0, 2).map(cname).join(' and ')}${e.length > 2 ? ` and ${e.length - 2} more` : ''}. The pact does not make us fight in this war. Only if somebody new attacks ${cname(k)} are we asked to join`); }
@@ -244,7 +260,7 @@ const Pol = {
     // democracies sanction unprovoked aggression
     if (!cb) for (let k = 0; k < NC(); k++) {
       if (k === a || k === G.player || !G.ec[k]) continue;
-      if (G.pol[k].gov === 'dem' && this.rel(k, b) > 20 && this.rel(k, a) < 30 && rnd() < 0.6 && !this.sanctions(k, a)) this.sanction(k, a, `a war on ${cname(b)} without a reason`);
+      if (this.minds(k, a, b) && rnd() < 0.6 && !this.sanctions(k, a)) this.sanction(k, a, `a war on ${cname(b)} without a reason`);
     }
     // an ally that starts a war asks the player to join
     if (a !== G.player && b !== G.player && this.allied(G.player, a) && !atWar(G.player, b) && typeof UI !== 'undefined' && G.day > 1) {
@@ -261,7 +277,7 @@ const Pol = {
         UI.eventCard({ kind: 'war', title: `${cname(b)} calls for help`, text: `${cname(a)} has attacked ${cname(b)}, your ally. Will you honour the alliance and join the war?`,
           options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: deed('defend', a, b) },
             { label: 'Stay out', effect: `Relations with ${cname(b)} collapse and the alliance ends.`, fn: deed('abandon', b) }], hex: M.countries[b].cap });
-      } else if ((this.rel(d, b) >= 20 || this.allied(d, b)) && (landSize(d) >= 8 || this.allied(d, b))) {
+      } else if (this.standsBy(d, b)) {
         Peace.endTruce(d, a);   // standing by an attacked ally breaks no word
         join.push([d, this.allied(d, b)]); declareWar(d, a, '');
       }

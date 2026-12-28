@@ -150,11 +150,18 @@ h3 .link{float:right}
 .sld .tr{left:1px;right:1px;height:8px;margin-top:-4px;border-radius:2px;background:var(--pit);box-shadow:0 0 0 1px #ffffff66}.sld .fi{left:1px;width:calc(12px + (100% - 26px) * var(--p));height:8px;margin-top:-4px;border-radius:2px;background:var(--light)}
 .sld .kn{left:calc((100% - 26px) * var(--p));width:26px;height:26px;margin-top:-13px;border-radius:var(--r);background:var(--light);box-shadow:0 0 0 3px var(--slate)}.sld.on .kn{box-shadow:0 0 0 3px var(--slate),0 0 0 6px #ffffff8c}.sld .ol{left:calc(12px + (100% - 26px) * var(--p));width:2px;height:20px;margin-top:-10px;background:#fff}
 .row small.fl[data-fc]{min-height:17px}
+/* a field to write in: 16 points, a smaller one makes the phone zoom */
+.nm-in{display:flex;gap:8px;margin:8px 0 0}.nm-in input{flex:1;min-width:0;height:48px;padding:0 12px;border:0;border-radius:var(--r);background:var(--pit);box-shadow:inset 0 0 0 1px #ffffff66;color:var(--ink);font:500 16px/20px var(--font);-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none}.nm-in input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--light)}.nm-in input::placeholder{color:var(--mute);font-weight:400}
+.nm-in button{flex:none;height:48px;padding:0 14px;border-radius:var(--r)}.nm-in button:disabled{background:var(--key)!important;color:var(--mute)!important}
+/* what a choice would bring, under its slider */
+.fc{padding:2px 0 4px}.fc .rt{margin-top:4px}
+/* two sides of a war: our brigades and theirs */
+.sides{display:flex;justify-content:space-between;gap:12px;margin:8px 0 2px}.sides b{font-weight:600}
 .sv{color:var(--mute);float:right}.sv u{text-decoration:none;font-size:13px}.sv b{color:var(--ink);font-weight:600}
 
 /* 4. The card of a hex or of brigades: in the place of the panel, as high as it needs, the four keys stay free */
 #card{position:absolute;right:0;top:0;width:var(--pw);max-height:calc(100% - var(--sb) - 56px);padding:calc(var(--st) + 0px) var(--sr) 10px 12px;border-bottom-left-radius:var(--r);display:none;z-index:5;overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
-#card.show{display:block}
+#card.show{display:block}#card.away{visibility:hidden}   /* an order is drawn: the land under the card is free */
 body:has(#panel.open) #card,body:has(#deal.on) #card{display:none}
 #card h4{display:flex;align-items:center;gap:8px;height:44px;margin-right:-12px;font-weight:600;white-space:nowrap;position:sticky;top:0;background:var(--slate);z-index:1}
 #card h4 .t{flex:1;overflow:hidden;text-overflow:ellipsis}

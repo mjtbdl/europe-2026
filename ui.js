@@ -432,6 +432,7 @@ const SaveWatch = {
 { const sz = serialize; serialize = function () { const l = UI.desk(); if (!l || !l.length) return sz(); G.desk = l; try { return sz(); } finally { delete G.desk; } }; }
 { const sv = Save.save; Save.save = function (o) {
   // in the middle of a day, or of an action, the game is half done: the save waits until it is over
+  wholeDay();
   if (G && (UI.ticking || Act.on)) return new Promise(r => setTimeout(r, 0)).then(() => this.save(o));
   if (G && !UI.desk()) { this.owed = true; this.savedDay = G.day; return Promise.resolve(); }   // saved as soon as the card is answered
   return sv.call(this, o).catch(e => { console.error(e); SaveWatch.bad('The save could not be made.'); });
@@ -444,7 +445,7 @@ const ACT = {
   trainPick() { UI.pickTrain = true; UI.close(); R.sel.clear(); hideCard(); UI.notify('Tap one of our hexes: new brigades will be trained there', 'info'); dirtyMap = true; },
   trainCap() { G.rally = null; UI.render(); },
   untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) { cs.mp += TYPES[q.t].men; if (q.cost && q.left === q.total) G.ec[G.player].debt -= q.cost; } UI.render(); },
-  goStack(d) { const h = +d.h; UI.close(); R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); dirtyMap = true; showSel(); },
+  goStack(d) { const h = +d.h; UI.close(); R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); dirtyMap = true; showSel(); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); },
   aim() { aimCard(); },
   legend() { UI.showLegend = !UI.showLegend; UI.render(); },
   spymap() { setMode(7); UI.close(); },
@@ -474,13 +475,17 @@ const ACT = {
   armyStop(d) { const a = G.armies.find(x => x.id === +d.id); a.mode = 'none'; for (const u of G.units) if (u.army === a.id) { if (!(u.ord && u.ord.k === 'attack')) { u.path = null; u.ord = null; } } UI.render(); },
   armyDel(d) { const id = +d.id; for (const u of G.units) if (u.army === id) u.army = 0; G.armies = G.armies.filter(a => a.id !== id); UI.render(); },
   war(d) {
-    const c = +d.c, P = G.player;
-    const theirs = G.units.filter(u => u.c === c).length, mine = G.units.filter(u => u.c === P).length;
-    const cb = Pol.hasCB(P, c), nap = Pol.nap(P, c);
-    const helpers = Pol.defenders(c).filter(k => k !== P && !atWar(k, P)).map(cname);
-    UI.dialog(`<h2>Declare war on ${esc(cname(c))}?</h2><p>${esc(cname(c))} has ${theirs} brigades. You have ${mine}.</p>
-      <p class="muted">${cb ? `Reason for war: ${esc(cbText(cb))}. Most of the world will accept it.` : 'You have no reason for war: relations with everyone fall sharply, democracies may sanction you and world tension rises.'}${nap ? ' You also break your non-aggression pact with them.' : ''}${helpers.length ? ' Likely to join them: ' + esc(helpers.join(', ')) + '.' : ''}</p>
-      <button class="opt warn" id="yes"><b>Declare war</b><span>Their brigades will move to the border and fight back.</span></button><button class="opt" id="no"><b>Cancel</b></button>`, box => {
+    const c = +d.c, P = G.player, w = Pol.warPrice(P, c), brig = k => G.units.filter(u => u.c === k).length, a = brig(P), b = brig(c), help = w.join.reduce((n, k) => n + brig(k), 0);
+    const rows = [
+      T('Will to fight', '', `we ${w.will[0]}, they ${w.will[1]}`, w.will[0] > w.will[1] ? 1 : w.will[0] < w.will[1] ? -1 : 0),
+      T('Joins them', '', w.join.length ? `${listTxt(w.join.map(cname), 2)}, ${help} brigade${help === 1 ? '' : 's'}` : 'nobody', w.join.length ? -1 : 1),
+      T('Sanctions on us', '', w.sanc.length ? `up to ${w.sanc.length} countr${w.sanc.length === 1 ? 'y' : 'ies'}` : 'not likely', w.sanc.length ? -1 : 1),
+      w.out >= 0.1 && T('Our output, if all do', '', `−${w.out.toFixed(1)}%`, -1), T('Relations with all', '', signed(w.rel), -1), w.legit && T('Legitimacy', '', signed(w.legit), -1), T('World tension', '', `+${w.tension}`, -1),
+    ].filter(Boolean);
+    UI.dialog(`<h2>War with ${esc(cname(c))}?</h2><p class="muted">${w.cb ? `Reason for war: ${esc(cbText(w.cb))}. Most of the world will accept it.` : 'We have no reason that the world accepts.'}${w.nap ? ' We also break our non-aggression pact with them.' : ''}</p>
+      <div class="sides"><span>${flag(P)} <b>${a} brigade${a === 1 ? '' : 's'}</b></span><span><b>${b}</b> ${flag(c)}</span></div><div class="meter"><i style="width:${pct(a / Math.max(1, a + b))}"></i></div>
+      ${rows.map((r, i) => Slip.row(r, i, true)).join('')}
+      <button class="opt" id="no"><b>Not now</b></button><button class="opt warn" id="yes"><b>Declare war</b></button>`, box => {
       box.querySelector('#yes').onclick = () => { UI.closeDialog(); Act.run({ t: `War on ${cname(c)}`, at: { c }, c, main: 'wars', bad: true, keep: true, go: ['diplomacy', 'Your wars'] }, () => Pol.declare(P, c)); UI.render(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();
     });
@@ -549,9 +554,15 @@ function boxSelect(b) {
   let n = 0;
   for (const u of G.units) { if (u.c !== G.player || u.sail) continue; const [x, y] = w2s(hx(u.h), hy(u.h)); if (x >= x0 && x <= x1 && y >= y0 && y <= y1) { R.sel.add(u.id); n++; } }
   UI.notify(n ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades of ours in that box', 'info');
-  dirtyMap = true; showSel();
+  dirtyMap = true; showSelected();
 }
 function hideCard() { $('card').classList.remove('show'); }
+// a card at the right was opened for these hexes: those under it, and so many hexes around them, come out to the left. Places far apart: as far as all stay in sight
+function uncover(hs, around = 0) {
+  const w = freeWidth(); if (w >= View.w || !hs.length) return; const m = Math.min(w * 0.3, (around + 0.5) * M.HEX * View.s), x = hs.map(h => w2s(hx(h), hy(h))[0]).filter(v => v >= 0 && v <= View.w); if (!x.length) return;
+  const d = Math.min(Math.max(...x) + m - w, Math.min(...x) - Math.min(m, w * 0.1)); if (d > 4) Glide.aside(d);
+}
+const showSelected = () => { showSel(); uncover(selUnits().map(u => u.h), 3); };
 function showSel() {
   const us = selUnits();
   if (!us.length) { R.sel.clear(); hideCard(); return; }
@@ -603,7 +614,7 @@ function showHex(h) {
   const reg = M.regions[M.region[h]], dis = M.districts[M.district[h]];
   const name = M.placeAt.get(h) ? M.placeAt.get(h).n : (dis ? dis.n + ' district' : 'Hex');
   const P = G.player;
-  let h2 = `<h4>${flag(ctl)}<span class="t">${esc(name)}</span><button class="x" data-c="close" aria-label="Close">${sign('x')}</button></h4><div class="sub">${esc([dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div><div class="kv">
+  let h2 = `<h4>${flag(ctl)}<span class="t">${esc(name)}</span><button class="x" data-c="close" aria-label="Close">${sign('x')}</button></h4><div class="sub">${esc([M.placeAt.has(h) && M.placeAt.get(h).n0 && `before: ${M.placeAt.get(h).n0}`, dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div><div class="kv">
     <span>Terrain</span><span>${TERRAIN[M.terrain[h]].n}${(M.flags[h] & 2) ? ' · port' : (M.flags[h] & 1) ? ' · coast' : ''}${(M.flags[h] & 4) ? ' · capital' : ''}</span>
     <span>Population</span><span>${fmt(G.pop ? G.pop[h] : M.pop[h])}</span>
     <span>Owner</span><span>${esc(cname(own))}</span>
@@ -639,10 +650,11 @@ function showHex(h) {
     const by = {}; for (const u of us) (by[u.c] = by[u.c] || []).push(u);
     h2 += `<div class="sub">${Object.entries(by).map(([c, l]) => { const sc = {}; for (const u of l) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; } return `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''} · ${Object.entries(sc).map(([k, n]) => `${n > 1 || l.length > 1 ? n + ' ' : ''}${USTATE[k][0].toLowerCase()}`).join(', ')}`; }).join('<br>')}</div>`;
   }
-  if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button>${canTrainAt(P, h) ? '' : `<button data-c="train" class="${G.rally === h ? 'pri' : ''}">${G.rally === h ? 'Training here' : 'Train here'}</button>`}</div>`;
+  if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button>${canTrainAt(P, h) ? '' : `<button data-c="train" class="${G.rally === h ? 'pri' : ''}">${G.rally === h ? 'Training here' : 'Train here'}</button>`}${Cities.can(h) ? '<button data-c="name">New name</button>' : ''}</div>`;
   if (typeof PeaceUI !== 'undefined') h2 += PeaceUI.hexNote(h);
   card.innerHTML = h2; card.classList.add('show');
   const tb = card.querySelector('[data-c=train]'); if (tb) tb.onclick = () => setTrain(G.rally === h ? null : h);
+  const nb = card.querySelector('[data-c=name]'); if (nb) nb.onclick = () => cityDialog(h);
   const lb = card.querySelector('[data-c=local]'); if (lb) lb.onclick = () => localDialog(h);
   card.querySelector('[data-c=close]').onclick = () => { R.selHex = -1; dirtyMap = true; hideCard(); };
 }
@@ -812,9 +824,9 @@ function tapBox(b) {
   if (!b) return false; const mine = b.c === G.player;
   if (R.sel.size && !mine) return false;               // with brigades selected the tap is an order to that very hex
   if (b.hexes.length === 1) { tap(b.h); return true; }
-  if (mine && UI.boxSel) { const all = b.list.every(u => R.sel.has(u.id)); for (const u of b.list) all ? R.sel.delete(u.id) : R.sel.add(u.id); R.selHex = -1; dirtyMap = true; showSel(); return true; }
+  if (mine && UI.boxSel) { const all = b.list.every(u => R.sel.has(u.id)); for (const u of b.list) all ? R.sel.delete(u.id) : R.sel.add(u.id); R.selHex = -1; dirtyMap = true; showSelected(); return true; }
   // from near: the stacks of one box stand side by side, one tap takes them all
-  if (mine && View.s / View.dpr >= 1 && !UI.seaMode) { if (R.sel.size && b.list.every(u => R.sel.has(u.id))) { tap(b.h); return true; } if (UI.tab) UI.close(); R.sel = new Set(b.list.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSel(); return true; }
+  if (mine && View.s / View.dpr >= 1 && !UI.seaMode) { if (R.sel.size && b.list.every(u => R.sel.has(u.id))) { tap(b.h); return true; } if (UI.tab) UI.close(); R.sel = new Set(b.list.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSelected(); return true; }
   // from far: closer, until each has its own box
   const s = View.s; centerOn(b.h, Math.min(Math.max(View.s * 1.6, 1.05 * View.dpr), 2.2 * View.dpr));
   View.x += b.hexes.reduce((a, h) => a + hx(h) - hx(b.h), 0) / b.hexes.length; View.y += b.hexes.reduce((a, h) => a + hy(h) - hy(b.h), 0) / b.hexes.length; clampView();
@@ -836,7 +848,7 @@ function setupInput() {
     } else if (ptrs.size === 2) {
       Glide.stop(); Twice.last = null; Twice.now();
       const [a, b] = [...ptrs.values()];
-      gesture = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, moved: 99 };
+      gesture = { kind: 'pinch', d0: Math.hypot(a.x - b.x, a.y - b.y), mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2, moved: 99 }; $('card').classList.remove('away');
       R.arrow = null; R.path = null;
     }
   });
@@ -855,13 +867,13 @@ function setupInput() {
     if (gesture.kind === 'pan') { View.x -= dx * View.dpr / View.s; View.y -= dy * View.dpr / View.s; clampView(); R.dirty = true; Glide.mark(EX, EY); }
     else if (gesture.kind === 'order' && gesture.moved > 8) {
       const h = hexAtScreen(e.clientX, e.clientY);
-      if (h !== gesture.hLast) { gesture.hLast = h; R.path = orderTo(h, true); dirtyMap = true; }
+      $('card').classList.add('away'); if (h !== gesture.hLast) { gesture.hLast = h; R.path = orderTo(h, true); dirtyMap = true; }
     } else if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow.x1 = wx; R.arrow.y1 = wy; R.ovDirty = true; }
     else if (gesture.kind === 'box') { R.box.x1 = EX * View.dpr; R.box.y1 = EY * View.dpr; R.ovDirty = true; }
     else if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); const l = R.fline[R.fline.length - 1]; if (Math.hypot(wx - l[0], wy - l[1]) > M.HEX * 0.4) R.fline.push([wx, wy]); R.ovDirty = true; }
   });
   const end = e => {
-    const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId);
+    const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); $('card').classList.remove('away');
     if (!gesture) return;
     if (gesture.kind === 'pinch') { if (ptrs.size === 0) gesture = null; else { const q = [...ptrs.values()][0]; gesture = { kind: 'pan', x0: q.x, y0: q.y, t0: 0, moved: 99 }; } return; }
     const g = gesture; gesture = null; if (g.kind === 'pan' && g.moved >= 9 && g.t0) Glide.flick(); else Glide.trail = [];
@@ -887,7 +899,7 @@ function setupInput() {
     const was = $('card').classList.contains('show') ? R.selHex : -1;
     Twice.tap(g.x0, g.y0, act, !b && !UI.tab && (c >= 0 || g.x0 > $('root').offsetWidth - 320), () => { hideCard(); R.selHex = was; dirtyMap = true; if (was >= 0) showHex(was); });
   };
-  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); gesture = null; Glide.stop(); R.arrow = null; R.path = null; dirtyMap = true; });
+  c.addEventListener('pointerup', end); c.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); $('card').classList.remove('away'); gesture = null; Glide.stop(); R.arrow = null; R.path = null; dirtyMap = true; });
   c.addEventListener('wheel', e => { e.preventDefault(); const [lx, ly] = loc(e.clientX, e.clientY); zoomAt(lx * View.dpr, ly * View.dpr, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
   document.addEventListener('gesturestart', e => e.preventDefault());
 }
@@ -908,18 +920,18 @@ function tap(h) {
   if (h < 0 || M.ctype[h] !== 2) { if (!R.sel.size || !UI.seaMode) { R.sel.clear(); R.selHex = -1; hideCard(); dirtyMap = true; } if (h < 0) return; }
   const P = G.player;
   const mineHere = uAt(h).filter(u => u.c === P);
-  if (UI.boxSel && mineHere.length) { const all = mineHere.every(u => R.sel.has(u.id)); for (const u of mineHere) all ? R.sel.delete(u.id) : R.sel.add(u.id); R.selHex = -1; dirtyMap = true; showSel(); return; }
+  if (UI.boxSel && mineHere.length) { const all = mineHere.every(u => R.sel.has(u.id)); for (const u of mineHere) all ? R.sel.delete(u.id) : R.sel.add(u.id); R.selHex = -1; dirtyMap = true; showSelected(); return; }
   if (R.sel.size) {
     const selHere = selUnits().some(u => u.h === h);
     if (mineHere.length && !UI.seaMode) {
       if (selHere) { R.sel.clear(); hideCard(); dirtyMap = true; R.selHex = h; showHex(h); return; }
-      R.sel = new Set(mineHere.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSel(); return;
+      R.sel = new Set(mineHere.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSelected(); return;
     }
     if (M.ctype[h] === 2) { if (orderTo(h, false) && UI.boxSel) setBoxSel(false); return; }
     return;
   }
-  if (mineHere.length) { R.sel = new Set(mineHere.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSel(); return; }
-  R.selHex = M.ctype[h] === 2 ? h : -1; dirtyMap = true; showHex(R.selHex);
+  if (mineHere.length) { R.sel = new Set(mineHere.map(u => u.id)); R.selHex = -1; dirtyMap = true; showSelected(); return; }
+  R.selHex = M.ctype[h] === 2 ? h : -1; dirtyMap = true; showHex(R.selHex); if (R.selHex >= 0) uncover([h]);
 }
 
 /* ---------------------------------------------------------------- top bar, speed, loop */
@@ -968,25 +980,37 @@ function wake() {
   if (loopTimer) { clearTimeout(loopTimer); loopTimer = 0; }
   loopRaf = requestAnimationFrame(loop);
 }
+let mapDue = false, lastMap = 0;   // borders that the clock changed wait to be drawn
 let acc = 0, lastT = 0, tickCount = 0, lastPanel = 0, panelTouch = false, lastCard = 0, cardTouch = false;
+// At the two highest speeds the map does not show the new borders of every single day: they are the most work of all
+const mapTurn = t => UI.paused || G.speed < 4 || t - lastMap >= 600;
+// works on the day that has begun, for about ms milliseconds, and shows its numbers when it is over
+function dayWork(ms, t = performance.now()) {
+  const d0 = dirtyMap; let over = true;
+  UI.ticking = true; try { over = Day.step(ms); } catch (err) { console.error(err); UI.notify('Simulation error: ' + err.message, 'bad'); setSpeed(0); } finally { UI.ticking = false; }
+  if (dirtyMap && !d0) { dirtyMap = false; mapDue = true; } if (!over) return;
+  // the hex data goes to the graphics chip again only when borders, marks or the shown map layer changed
+  R.ovDirty = true; if (FX.flips.length || R.sel.size || View.mode >= 2 || dateOf(G.day).getUTCDate() === 1) mapDue = true; FX.flips = []; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); }
+  if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch && t - (UI.lastScroll || 0) > 1500) { lastPanel = t; UI.render(); }
+}
+// before the player or a save touches the game: no half days
+function wholeDay() { if (G && Day.it && !Day.busy && !UI.ticking) dayWork(Infinity); }
+for (const ev of ['pointerup', 'click', 'input', 'change', 'keydown']) addEventListener(ev, wholeDay, { capture: true, passive: true });
 function loop(t) {
   loopRaf = 0;
   const dt = Math.max(0, Math.min(0.25 + sleepMs / 1000, (t - lastT) / 1000 || 0)); lastT = t; sleepMs = 0;
   const running = G && !UI.paused && !$('modal').classList.contains('show') && !Start.on;
   if (running) {
-    acc += dt; const len = SPEEDS[G.speed] || 3.3; let n = 0;
-    while (acc >= len && n < 3) {
-      acc -= len; n++;
-      UI.ticking = true; try { tickDay(); } catch (err) { console.error(err); UI.notify('Simulation error: ' + err.message, 'bad'); setSpeed(0); break; } finally { UI.ticking = false; }
-    }
-    // the hex data goes to the graphics chip again only when borders, marks or the shown map layer changed
-    if (n) { R.ovDirty = true; if (FX.flips.length || R.sel.size || View.mode >= 2 || dateOf(G.day).getUTCDate() === 1) dirtyMap = true; FX.flips = []; updateTop(); if (t - lastCard > 700 && !cardTouch) { lastCard = t; refreshCard(); } if (UI.tab && UI.tab !== 'menu' && t - lastPanel > 1000 && !panelTouch && t - (UI.lastScroll || 0) > 1500) { lastPanel = t; UI.render(); } }
+    acc += dt; const len = SPEEDS[G.speed] || 3.3; if (acc >= len && !Day.it) { acc -= len; Day.start(); }
     if (acc > len * 3) acc = 0;
   } else acc = 0;
-  if (G || Start.on) { Friends.step(); Glide.step(); draw(); }
+  // a day that has begun goes on until it is over, also when a card has stopped the clock meanwhile. New borders and the names wait for a picture of their own
+  if (G && Day.it) dayWork(5, t);
+  else { if (mapDue && mapTurn(t)) { mapDue = false; dirtyMap = true; lastMap = t; } if (G || Start.on) { Friends.step(); Glide.step(); if (dirtyMap && running && !ptrs.size && R.ready && !R.lost) { syncMap(); dirtyMap = false; R.dirty = R.ovDirty = true; } else draw(); } }   // while the clock runs the borders are worked out in one picture and drawn in the next
+  if (Day.it && (ptrs.size || Glide.on)) { Glide.step(); draw(); }   // the map follows the finger all the same
   if (loopRaf) return;                              // something woke the loop meanwhile
   if (document.hidden) return;                      // waking up again is handled when the game comes back to the front
-  if (ptrs.size || Glide.on || t - lastActive < 350 || R.dirty || R.ovDirty || dirtyMap) { loopRaf = requestAnimationFrame(loop); return; }
+  if (ptrs.size || Glide.on || t - lastActive < 350 || Day.it || R.dirty || R.ovDirty || dirtyMap || (mapDue && mapTurn(t))) { loopRaf = requestAnimationFrame(loop); return; }
   Here.keep();
   sleepMs = running ? Math.max(16, Math.min(1000, ((SPEEDS[G.speed] || 3.3) - acc) * 1000)) : 500;
   loopTimer = setTimeout(() => { loopTimer = 0; loopRaf = requestAnimationFrame(loop); }, sleepMs);
@@ -1071,7 +1095,7 @@ function setupGame() {
     for (const u of add) R.sel.add(u.id);
     UI.notify(add.length ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades found', 'info'); dirtyMap = true; showSel();
   });
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { Glide.stop(); Here.keep(); if (G) Save.save(); Snd.sleep(); } else { lastT = performance.now(); dirtyMap = true; wake(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { wholeDay(); Glide.stop(); Here.keep(); if (G) Save.save(); Snd.sleep(); } else { lastT = performance.now(); dirtyMap = true; wake(); } });
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'input', 'click']) addEventListener(ev, wake, { capture: true, passive: true });
   addEventListener('resize', () => { updateTop(); wake(); });
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => { });   // ask the phone not to clear the save

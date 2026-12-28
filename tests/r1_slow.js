@@ -13,7 +13,7 @@ const got = re => R0.find(x => re.test(x.t)), row = (x, k) => ((x && x.l) || [])
 function light() {
   G.day++; G.seed = h32(7, G.day); rebuildIndex(); hexListsDirty(); Ops.tick(); if (G.day % 5 === 0) Soc.unrestTick(); const d = dateOf(G.day).getUTCDate();
   if (d === 1) { Econ.monthly(); Timed.monthly(); Dmg.monthly(); Soc.monthly(); for (let c = 0; c < NC(); c++) Pol.monthlyPolitics(c); for (const i of M.playable) if (G.integ[i] < 100 && G.ctrl[i] === G.owner[i]) G.integ[i] = Math.min(100, G.integ[i] + integStep(G.owner[i], i)); }
-  if (d === 6) Econ2.monthly(); if (d === 7) Slow.monthly(); if (d === 14) Regime.monthly(); if (d === 21) Parties.monthly(); Soc.limits();
+  if (d === 6) Econ2.monthly(); if (d === 7) Slow.monthly(); if (d === 14) Regime.monthly(); if (d === 21) Parties.monthly(); Soc.limits(); Slow.show();
 }
 const fresh = (a3 = 'TUR', seed = 7) => { opt.cards = 'none'; start(a3, seed); R0 = []; W0 = []; return G.player; }, days = n => { for (let i = 0; i < n; i++) light(); };
 // the numbers of our country and of a place, today
@@ -66,6 +66,11 @@ part('help', () => {
 part('votes', () => { const P = fresh('DEU'); days(10); G.pol[P].next = G.day + 20; G.pol[P].letdown = 2; days(30); const r = got(/^Vote:/); ok(r && /2 missed goals of our party cost 3 points/.test(r.note), `our vote: "${say(r)}"`); });
 part('window', () => {
   const P = fresh(); days(10); const mk = i => { Slow.open('t' + i, 'Work ' + i, { sh: 'Work ' + i, main: 'stab', from: 40, exp: 42 }); Slow.close('t' + i, { to: 42 + i }); }; W0 = []; mk(1); days(1); mk(2); mk(3); mk(4); mk(5); mk(6); days(3); ok(W0.length === 1 && W0[0].t === 'Work 1', 'one report: it is the window itself'); days(6); ok(W0.length === 2 && /^5 works/.test(W0[1].t) && W0[1].l.length === 4 && W0[1].more === 1, `five more in the same week: one window. "${say(W0[1])}"`); ok(G.res.done.filter(x => /^Work/.test(x.t)).length === 6, 'the Journal has each of the six');
+  // the day a report shows as its own is the day it comes (BUG-73), also when another window was there a day before
+  { const P = fresh(); days(33); const on = {}; G.ec[P].mil += 1; Econ.setPlans(P, [...G.ec[P].plans.map(p => p.t), 'tourism']); Soc.mobilise(P); G.autoResearch = false; G.ec[P].research = TECH.find(y => Econ.available(P, y)).id; days(1);
+    for (const k of ['slide:mil', 'plan:tourism', 'reserves', 'tech']) on[k] = [Res.find(k).until, null]; W0 = [];
+    for (let i = 0; i < 760; i++) { for (const k in on) if (G.day === on[k][0] - 1 && k !== 'tech') { Slow.open('near' + k, 'Near', { main: 'stab', from: 40, exp: 42 }); Slow.close('near' + k, { to: 42 }); } const had = Object.keys(on).filter(k => Res.find(k)); days(1); for (const k of had) if (!Res.find(k) && on[k][1] == null) on[k][1] = [G.day, W0.some(w => w.day === G.day)]; }
+    for (const k in on) ok(on[k][1] && on[k][1][0] === on[k][0] && on[k][1][1], `${k}: promised for ${dateStr(on[k][0])}, its window came ${on[k][1] ? 'on ' + dateStr(on[k][1][0]) : 'never'}`); }
 });
 part('arms', () => {
   const run = (total, months, off = 1e9) => { const P = fresh(); G.wars.push({ a: P, b: cidx('GRC'), start: 0 }); const o = []; G.so[P].total = total; for (let m = 0; m < months; m++) { if (m === off) G.so[P].total = false; G.ec[P].mil = 9; Econ.monthly(); Econ2.monthly(); if (total && m < off) G.so[P].total = true; const q = G.wars; Regime.monthly(); G.wars = q; o.push(G.ec[P].equip); } return o; };
@@ -88,7 +93,7 @@ part('years', () => {
     chk = r => { for (const y of r.l) { const v = { stab: () => G.so[P].stab, legit: () => G.pol[P].legit, growth: () => Econ.trend(P), infl: () => e().infl, unemp: () => e().unemp, equip: () => e().equip, research: () => Econ.researchRate(P), train: () => trainSpeed(P) }[y.k]; const g = y.k[0] === 'g' && y.k.length === 2 ? G.so[P].grp[+y.k[1]] : v ? v() : null; if (g != null && typeof y.to === 'number') { nP++; if (!near(g, y.to, Math.abs(g) * 1e-3 + 1e-3)) bad.push(`${r.t}: ${y.k} ${y.to}, is ${g}`); } if (/undefined|NaN|null/.test(JSON.stringify([Res.name(y), Res.words(y)]))) bad.push(`${r.t}: ${y.k}`); } if (r.l.length > 4 || /undefined|NaN|null|  /.test(r.t + (r.note || ''))) bad.push(say(r)); if ((r.note || '').length > 170) bad.push('long: ' + r.note.length + ' ' + r.note); };
     for (let i = 1; i <= 1096; i++) { if (act[G.day]) act[G.day](); tickDay(); } chk = null;
     const mine = R0.filter(x => x.slow5), miss = mine.filter(x => /promised/.test(x.note || '') && !/as promised/.test(x.note)); if (SHOW) for (const r of mine) console.log(`   ${dateStr(r.d)}  ${say(r)}`);
-    ok(!bad.length && nP > 8, `${a3} ${seed}: ${mine.length} reports of slow work in three years, ${nP} numbers equal to the state ${bad.slice(0, 5)}`); let gapMin = 1e9; W0.forEach((w, i) => { if (i) gapMin = Math.min(gapMin, w.day - W0[i - 1].day); }); ok(W0.length <= 1096 / 7 && gapMin >= 7, `  ${W0.length} windows, ${f2(W0.length / 36)} a month (reports ${f2(mine.length / 36)}), never two in a week (closest ${gapMin} days)`);
+    ok(!bad.length && nP > 8, `${a3} ${seed}: ${mine.length} reports of slow work in three years, ${nP} numbers equal to the state ${bad.slice(0, 5)}`); let gapMin = 1e9; W0.forEach((w, i) => { if (i) gapMin = Math.min(gapMin, w.day - W0[i - 1].day); }); ok(W0.length <= mine.length && gapMin >= 1, `  ${W0.length} windows, ${f2(W0.length / 36)} a month (reports ${f2(mine.length / 36)}), never two on a day (closest ${gapMin} days)`);
     console.log(`   promises not kept: ${miss.length} of ${mine.filter(x => /promised/.test(x.note || '')).length}${miss.length ? ': ' + miss.map(say).join(' | ') : ''}`);
     const big = JSON.stringify(G.res).length; ok(big < 25000 && !badNumbers(G.res).length, `  results and work under way in the save: ${(big / 1000).toFixed(1)} KB`); const s = serialize(); G = deserialize(s); afterLoad(); for (let i = 0; i < 40; i++) tickDay(); ok(!seen.errors.length, '  saved, loaded and on for 40 days');
   }
@@ -97,7 +102,7 @@ let chk = null;
 (async () => {
   await boot(dir, { cards: 'none' }); const put = Slow.put, show = Slow.show, st = Res.store;
   Res.store = function (x, r) { const y = st.call(this, x, r); R0.push(y); return y; };
-  Slow.put = function (r, s) { const y = put.call(this, r, s); y.slow5 = 1; if (chk) chk(y); return y; }; Slow.show = function () { const a = this.last; show.call(this); if (this.last !== a) W0.push({ ...this.last, day: G.day }); };
+  Slow.put = function (r, s, due) { const y = put.call(this, r, s, due); y.slow5 = 1; if (chk) chk(y); return y; }; Slow.show = function () { const a = this.last; show.call(this); if (this.last !== a) W0.push({ ...this.last, day: G.day }); };
   for (const [n, f] of parts) { if (only && !n.includes(only)) continue; const t = Date.now(); console.log('-- ' + n); try { f(); } catch (e) { console.log('CRASH ' + n + ' ' + e.stack.split('\n').slice(0, 5).join(' ')); } console.log(`   ${((Date.now() - t) / 1000).toFixed(0)} s`); }
   console.log('errors ' + seen.errors.concat(seen.cardErrors).length + ' ' + JSON.stringify([...new Set(seen.errors.concat(seen.cardErrors))].slice(0, 3)));
 })();
