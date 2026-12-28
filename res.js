@@ -13,6 +13,8 @@ function moneyPair(a, b, sign) {
 const menTxt = v => v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e4 ? Math.round(v / 1e3) + 'k' : Math.round(v).toLocaleString('en');
 // "1.69M to 1.65M", and thousands when both would look the same
 const menPair = (a, b) => (a !== b && menTxt(a) === menTxt(b) && b >= 1e4 ? [a, b].map(v => Math.round(v / 1e3).toLocaleString('en') + 'k') : [menTxt(a), menTxt(b)]);
+// "Greece, Cyprus and 3 more": a list in words, at most so many by name
+const listTxt = (l, most = 3) => { const a = l.length > most ? [...l.slice(0, most), `${l.length - most} more`] : l; return a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`; };
 const signed = v => { const r = Math.round(v); return r < 0 ? '−' + -r : String(r); };
 const oneDec = v => (v < 0 && +v.toFixed(1) ? '−' : '') + Math.abs(v).toFixed(1) + '%';
 // Every number a result can show. n: its name. up: 1 when more is good for us, -1 when less is, 0 for a choice; '+' : more is good, less is only a price.

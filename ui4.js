@@ -216,7 +216,7 @@ const WarEnd = {
     for (const h of M.playable) { const [x, y] = at(h); if (x < -r || y < -r || x > W + r || y > H + r) continue; const o = mv.get(h) ?? G.owner[h]; hexOn(b, h, rgbOf(o, us.has(o) ? 1 : 0.8)); }
     // the day of each hex in the film: how far it lies from the land that its new owner had before
     const far = new Map(); { let ring = hs.filter(h => { for (let i = 0; i < 6; i++) { const j = M.nb[h * 6 + i]; if (j >= 0 && !mv.has(j) && G.owner[j] === G.owner[h]) return true; } return false; }), n = 0; if (!ring.length) ring = hs.slice(0, 1); for (const h of ring) far.set(h, 0); while (ring.length) { n++; const next = []; for (const h of ring) for (let i = 0; i < 6; i++) { const j = M.nb[h * 6 + i]; if (j >= 0 && mv.has(j) && !far.has(j)) { far.set(j, n); next.push(j); } } ring = next; } }
-    const last = Math.max(1, ...far.values()), names = [...(s.places && s.places.won || []), ...(s.places && s.places.lost || [])].map(n => M.places.find(p => p.n === n && mv.has(p.i))).filter(Boolean).slice(0, 3), big = [...box.querySelectorAll('[data-n]')], t0 = performance.now() + 350, T = 1500;
+    const last = Math.max(1, ...far.values()), names = [...(s.places && s.places.won || []), ...(s.places && s.places.lost || [])].map(n => M.places.find(p => (p.n === n || p.n0 === n) && mv.has(p.i))).filter(Boolean).slice(0, 3), big = [...box.querySelectorAll('[data-n]')], t0 = performance.now() + 350, T = 1500;
     const frame = () => {
       if (!cv.isConnected) return; const t = still ? 2 : (performance.now() - t0) / T; live.drawImage(base, 0, 0); if (mv.size) {
         for (const h of hs) { const q = Math.max(0, Math.min(1, (t - 0.75 * (far.get(h) ?? last) / last) / 0.25)); if (!q) continue; hexOn(live, h, rgbOf(G.owner[h], 1), r); if (q < 1) hexOn(live, h, `rgba(243,241,236,${0.85 * (1 - q)})`, r); }
@@ -288,7 +288,7 @@ function giveUpDialog(back) {
     const c = +d.c, t = Peace.truce(G.player, c);
     if (!t) return aw.call(ACT, d);
     UI.dialog(`<h2>Break the truce with ${esc(cname(c))}?</h2><p>You signed a truce with ${esc(cname(c))} that lasts until ${dateStr(t.until)}.</p><p class="muted">Breaking it: stability −10, legitimacy −8, relations −30 with them and −15 with everyone else. Any demilitarised zone between you ends.</p>
-      <button class="opt warn" id="yes"><b>Break the truce</b><span>Then decide on war</span></button><button class="opt" id="no"><b>Keep the truce</b></button>`, box => {
+      <button class="opt" id="yes"><b>Break the truce</b><span>Next: the price of the war</span></button><button class="opt" id="no"><b>Keep the truce</b></button>`, box => {
       box.querySelector('#yes').onclick = () => aw.call(ACT, d);
       box.querySelector('#no').onclick = () => UI.closeDialog();
     });

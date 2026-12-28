@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 2.3 | 28 December 2026 | new names for cities you take; no more stop at the start of a month; the price of a war and what a bloc would answer before you decide; "Set taxes" with a way back |
 | 2.2 | 28 December 2026 | the map can be moved while a decision is open; undo for plans, programmes and laws; flick and double tap; the game opens where you left it, also with a decision open |
 | 2.1 | 28 December 2026 | a country's friends and enemies light up on the map; names of regions, islands, mountains and more seas |
 | 2.0 | 28 December 2026 | a new map with hexes of 30 km; saved games of version 1 end |

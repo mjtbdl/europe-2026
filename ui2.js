@@ -15,7 +15,7 @@ Object.assign(UI, {
       <div class="row"><div class="grow">Budget ${(L.balance || 0) >= 0 ? 'surplus' : 'deficit'} ${money(Math.abs(L.balance || 0))} a year (${Math.abs((L.balance || 0) / e.gdp * 100).toFixed(1)}% of GDP)<small>Revenue ${money(L.revenue || 0)} · spending ${money(L.spend || 0)} · interest ${money(L.interest || 0)} at ${(L.rate || e.rate).toFixed(1)}%${L.aid ? ' · aid received ' + money(L.aid) : ''}${L.aidOut ? ' · aid paid ' + money(L.aidOut) : ''}. With your sliders as they are now; paid from ${dateStr(nextMonth())} on.</small></div></div>
       <div class="row"><div class="grow">Army upkeep ${money(L.upkeepNeed || 0)} a year, military budget ${money(L.milSpend || 0)}<small>Equipment level ${Math.round(e.equip * 100)}%. Below 100% your brigades fight worse.</small></div></div>`;
     h += `<h3>Budget</h3>` +
-      sliderRow('b_tax', 'Taxes', e.tax, Math.max(10, e.tax0 - 10), e.tax0 + 10, 0.5, 'Higher taxes slow growth and anger business') +
+      sliderRow('b_tax', 'Taxes', Slide.draft ?? e.tax, Math.max(10, e.tax0 - 10), e.tax0 + 10, 0.5, 'Higher taxes slow growth and anger business') + Slide.taxKeys() +
       sliderRow('b_mil', 'Military', e.mil, 0.3, Math.max(10, e.mil0 * 2), 0.1, 'Pays brigade upkeep and equipment') +
       sliderRow('b_wel', 'Welfare', e.wel, 3, e.wel0 + 10, 0.5, `Each point: workers 4. Below ${e.wel0.toFixed(1)}% the first 3 points cost 0.5 stability each, the next 5 cost 1, every further point 1.5. Above it +0.4 each`) +
       sliderRow('b_edu', 'Education', e.edu, 2, 8, 0.1, 'Research speed and urban professionals') +
@@ -120,8 +120,8 @@ Object.assign(UI, {
     h += `<h3>Blocs and alliances</h3>`;
     for (const B of d.blocs) {
       const mine = B.members.includes(P);
-      const ask = Ops.find(o => o.k === 'askJoin' && o.c === P && o.b === B.id);
-      h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b> <span class="muted">${B.kind === 'union' ? 'economic union' : 'defence pact'}</span><small>${B.members.map(cname).map(esc).join(', ')}</small>${!mine && B.kind === 'defence' && Pol.pactWar(B.members) ? `<small>${esc(Pol.pactWar(B.members))}</small>` : ''}</div>${mine ? `<button class="pri" data-act="inviteList" data-id="${B.id}">Invite</button><button data-act="leaveBloc" data-id="${B.id}">Leave</button>` : `<button data-act="joinBloc" data-id="${B.id}" ${ask ? no(`Answer in ${daysTxt(Ops.left(ask))}`) : ''}>${ask ? `Answer in ${daysTxt(Ops.left(ask))}` : 'Ask to join'}</button>`}</div>`;
+      const ask = Ops.find(o => o.k === 'askJoin' && o.c === P && o.b === B.id), a = mine ? null : Pol.blocAnswer(P, B);
+      h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b> <span class="muted">${B.kind === 'union' ? 'economic union' : 'defence pact'}</span><small>${B.members.map(cname).map(esc).join(', ')}</small>${!mine && B.kind === 'defence' && Pol.pactWar(B.members) ? `<small>${esc(Pol.pactWar(B.members))}</small>` : ''}${a ? `<small>${a.ok ? 'They would likely accept.' : `They would refuse now: ${esc(a.why)}.`}</small>` : ''}</div>${mine ? `<button class="pri" data-act="inviteList" data-id="${B.id}">Invite</button><button data-act="leaveBloc" data-id="${B.id}">Leave</button>` : `<button data-act="joinBloc" data-id="${B.id}" ${ask ? no(`Answer in ${daysTxt(Ops.left(ask))}`) : ''}>${ask ? `Answer in ${daysTxt(Ops.left(ask))}` : 'Ask to join'}</button>`}</div>`;
     }
     { const nf = ['defence', 'union'].map(k => Pol.canFound(P, k)); h += `<div class="btns"><button data-act="newBloc" data-k="defence" ${no(nf[0])}>Found a defence pact</button><button data-act="newBloc" data-k="union" ${no(nf[1])}>Found an economic union</button></div>${nf.filter(Boolean).map(t => `<div class="muted">${esc(t)}.</div>`).join('')}`; }
     const al = d.allies.filter(x => x[0] === P || x[1] === P).map(x => x[0] === P ? x[1] : x[0]);
@@ -272,7 +272,7 @@ function countryDialog(c, flash) {
     if (!clCool) for (const rr of [...adj].filter(x => !kr.some(k => k.r === x)).slice(0, 2)) { const has = hasCl('region', rr); h += opt('hclaim', `Historical claim on ${esc(M.regions[rr].n)}`, has ? 'You press this claim: see Diplomacy.' : 'No kin there: the ladder runs half as fast and looks worse.', { data: `data-r="${rr}"`, off: has }); }
     const cb = Pol.hasCB(P, c);
     h += `<h3 class="dh">War</h3>`;
-    h += bl('war') ? opt('war', 'Declare war', esc(bl('war')) + '.', { off: true, cls: 'warn' }) : opt('war', cb && cb.ally != null ? `Join ${esc(cname(cb.ally))}'s war` : 'Declare war', cb ? (cb.ally != null ? `You stand by your ally ${esc(cname(cb.ally))}, which is already at war with them: the world accepts this as a reason.` : `Reason for war: ${esc(cbText(cb))}. The world will mostly accept it.`) : 'No reason for war: relations with everyone fall sharply, sanctions likely, tension rises.', { cls: 'warn' });
+    h += bl('war') ? opt('war', `War with ${esc(cname(c))}`, esc(bl('war')) + '.', { off: true }) : opt('war', cb && cb.ally != null ? `Join ${esc(cname(cb.ally))}'s war` : `War with ${esc(cname(c))}`, cb ? (cb.ally != null ? `You stand by your ally ${esc(cname(cb.ally))}, which is already at war with them: the world accepts this as a reason.` : `Reason for war: ${esc(cbText(cb))}. The world will mostly accept it.`) + ' See the price first.' : 'We have no reason that the world accepts. See the price first.');
   } else {
     const talks = ops.find(o => o.k === 'peace');
     h += `<h3 class="dh">War</h3>${WillUI.on(c) ? WillUI.html(c) : ''}${hasPort(c) ? '<div class="muted">Supplied by sea: their port cities never run out.</div>' : ''}`;

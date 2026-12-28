@@ -16,12 +16,15 @@ const Glide = {
   },
   // x, y: the place on the screen (CSS px) that stays where it is
   closer(x, y) { const f = Math.min(2, View.maxS / View.s); if (f < 1.01) return; if (calm()) return zoomAt(x * View.dpr, y * View.dpr, f); this.start({ x, y, f, u: 0 }); },
+  // the map moves to the left by so many device pixels
+  aside(d) { if (calm()) { View.x += d / View.s; clampView(); R.dirty = true; return wake(); } this.start({ d, u: 0 }); },
   start(m) { this.m = m; this.on = true; this.t = performance.now(); this.keep(); wake(); },
   keep() { this.at = [View.x, View.y, View.s]; },
   stop() { const was = this.on; this.on = false; this.trail = []; return was; },
   step() {
     if (!this.on) return; const m = this.m, now = performance.now(), dt = Math.min(50, now - this.t), a = this.at; this.t = now; if (a[0] !== View.x || a[1] !== View.y || a[2] !== View.s) return this.stop();
     if (m.f) { const e = u => 1 - (1 - u) ** 3, u = Math.min(1, m.u + dt / this.ZOOM); zoomAt(m.x * View.dpr, m.y * View.dpr, m.f ** (e(u) - e(m.u))); m.u = u; if (u >= 1) this.stop(); return this.keep(); }
+    if (m.d) { const e = u => 1 - (1 - u) ** 3, u = Math.min(1, m.u + dt / this.ZOOM); View.x += m.d * (e(u) - e(m.u)) / View.s; clampView(); R.dirty = true; m.u = u; if (u >= 1) { this.stop(); R.ovDirty = true; } return this.keep(); }
     const k = Math.exp(-dt / this.SLOW), way = this.SLOW * (1 - k) * View.dpr / View.s, x = View.x - m.vx * way, y = View.y - m.vy * way; View.x = x; View.y = y; clampView(); R.dirty = true;
     if (View.x !== x) m.vx = 0; if (View.y !== y) m.vy = 0; m.vx *= k; m.vy *= k; this.keep(); if (Math.hypot(m.vx, m.vy) < 0.02) { this.stop(); R.ovDirty = true; }   // at the edge of the map it stops
   },
