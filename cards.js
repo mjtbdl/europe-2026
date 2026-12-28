@@ -37,7 +37,16 @@ const DEED = {
     if (G.cs[P].mp >= 3000) { G.cs[P].mp -= 3000; Ops.start({ k: 'volunteers', c: P, t: a, foe: b, days: 21 }); } Pol.addRel(P, a, 8);
   },
   defend: (a, b) => { const P = G.player; Peace.endTruce(P, a); declareWar(P, a); Pol.addRel(P, b, 15); },
-  abandon: b => { Pol.addRel(G.player, b, -45, -20); Pol.breakAlliance(G.player, b); },
+  abandon: b => { const P = G.player, ally = Pol.allied(P, b); Trust.broke(P, ally ? 'alliance' : 'guarantee', b); Pol.addRel(P, b, -45, -20); Pol.breakAlliance(P, b); G.dip.guar = G.dip.guar.filter(g => !(g[0] === P && g[1] === b)); },
+  ally: c => { const P = G.player; if (Pol.allied(P, c) || atWar(P, c)) return; G.dip.allies.push([P, c]); Pol.addRel(P, c, 5, 0, 'Alliance signed'); Pass.dirty(); logMsg(`We sign an alliance with ${cname(c)}`, 'good', M.countries[c].cap); },
+  // incidents: what we answer, and what we say when they want an apology
+  incSorry: id => { const x = Incident.find(id); if (x) Ops.start({ k: 'sorry', c: G.player, t: x.a, inc: id, days: 7 }); },
+  incGuard: id => { const x = Incident.find(id); if (!x) return; const P = G.player; heat(x.a, 6); G.so[P].warSup = Math.min(100, G.so[P].warSup + 4); Pol.addRel(P, x.a, -2, 0, 'Alert at the border'); UI.notify('The border is on alert. Send brigades there with a front order, and they see it', 'info', facing(P, [x.a])[0]); },
+  incExpel: id => { const x = Incident.find(id); if (!x) return; const P = G.player; Pol.addRel(P, x.a, -8, 0, 'Diplomats expelled'); grp(P, 5, 3); if (!Pol.sanctions(P, x.a) && !Ops.find(o => o.k === 'sanc' && o.c === P && o.t === x.a)) Ops.start({ k: 'sanc', c: P, t: x.a, days: 21 }); },
+  incKind: (id, k) => { const x = Incident.find(id); if (!x) return; grp(G.player, 5, 5); Incident.make(G.player, x.a, k, `what ${cname(x.a)} did before`, true); },
+  incLet: id => { const x = Incident.find(id); if (x) { Dispute.stir(G.player, x.a, -4); grp(G.player, 5, -3); } },
+  incYield: id => { const x = Incident.find(id); if (x) { x.st = 1; Pol.addRel(G.player, x.v, 6, 1, 'An apology'); World2.addGrudge(x.v, G.player, -4 * x.s); Dispute.stir(G.player, x.v, -8); grp(G.player, 5, -4); } },
+  incRefuse: id => { const x = Incident.find(id); if (x) { x.st = 2; Pol.addRel(G.player, x.v, -4, 0, 'No apology'); Dispute.stir(G.player, x.v, 4); } },
   // spies
   tradeSpies: t => { const P = G.player; Pol.addRel(P, t, 8); G.pol[P].legit -= 4; grp(P, 5, -6); },
   expel: c => { Pol.addRel(G.player, c, -10); grp(G.player, 5, 4); },

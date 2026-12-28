@@ -53,7 +53,7 @@ async function loadMap(onProgress) {
     districts: d.districts, places: d.places, units0: d.units,
   });
   fitRules(M.HEX);
-  M.wars0 = DATA.start.wars.map(w => [cidx(w.attacker), cidx(w.defender), w.day]).filter(w => w[0] >= 0 && w[1] >= 0);
+  M.wars0 = DATA.start.wars.map(w => [cidx(w.attacker), cidx(w.defender), w.day, w.why]).filter(w => w[0] >= 0 && w[1] >= 0);
   M.N = M.cols * M.rows; M.rim = new Uint8Array(M.N);   // rim: hexes next to land outside the map
   // neighbours (only playable)
   const N = M.N, nb = new Int32Array(N * 6).fill(-1);
@@ -143,7 +143,7 @@ function newGame(playerA3, diff, seed) {
   };
   Timed.load(); Dmg.load(); News.load(); Res.load(); oldFronts();
   for (let i = 0; i < M.N; i++) G.integ[i] = M.ctype[i] === 2 ? 100 : 0;
-  for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: w[2] });
+  for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: w[2], ...(w[3] ? { causes: w[3].map(t => [t, 0]) } : {}) });
   const { start: ready, veterans } = DATA.rules.army;
   rebuildIndex();   // no more than STACK brigades in a hex from the first day on
   for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(TYPES[u.t].men * u.s), org: 1, exp: ready.experience, ent: ready.dugIn });

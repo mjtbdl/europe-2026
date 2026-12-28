@@ -63,6 +63,7 @@ const Econ = {
     };
     // welfare gets what is left over, after the same interest as in every monthly round
     { const e = G.ec[c]; e.wel = e.wel0 = Math.max(6, w.rev - before - w.debt / 100 * this.rate(c, e)); }
+    { const gap = defOf(c).natoGear; if (gap && !M.countries[c].dyn && G.day < 1) { G.ec[c].gap = gap; G.ec[c].equip = 1 - gap; } }   // the end of NATO: its gear, stores and repair are gone
     // a state born in play works with the land, prices and brigade costs of the one it left
     const par = M.countries[c].dyn ? G.ec[M.countries[c].parent] : null;
     if (par) { const e = G.ec[c]; e.cal = par.cal; e.prod = par.prod; e.upk = par.upk; e.equip = Math.min(1, par.equip || 1); e.infl = par.infl; e.fresh = 1; }
@@ -135,7 +136,8 @@ const Econ = {
   armyCost(c) { let brigs = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs += TYPES[u.t].upk; if (u.merc) mercs++; } return { brigs, mercs }; },
   // equipment that a military budget pays for in the long run; every month a tenth of the way
   equipTarget(milSpend, need) { const r = milSpend / Math.max(0.001, need); return milSpend >= need ? Math.min(EQUIP, 0.95 + 0.15 * (r - 1)) : r; },
-  equipMore(e) { return (e.lineEq || 0) + (e.base > 0 ? 0.05 : 0) + (e.arms || 0); },   // above that: our own production, the old alliance base, and the arms economy of a total war
+  equipMore(e) { return (e.lineEq || 0) - (e.gap || 0) + (e.base > 0 ? 0.05 : 0) + (e.arms || 0); },   // above that: our own production, the old alliance base, and the arms economy of a total war. gap: what NATO brought and is missing now
+  gapStep(e) { return 0.0055 * Math.max(0.4, Math.min(2.5, e.mil / Math.max(0.1, e.mil0))); },   // the gear that NATO brought is replaced in about three years, sooner with more money
   equipMax(e) { return EQUIP + this.equipMore(e); },   // the one limit of equipment, for everything that changes it
   SANC: { out: 0.1, trade: 0.6 }, ABROAD: 0.5,   // what sanctions of the full weight take from output and from foreign trade; how much of the trade balance counts as output
   // energy, food, sanctions and foreign trade of c with these harvests: for the monthly round, and for a forecast with a copy of e
@@ -308,6 +310,7 @@ const Econ = {
     // budget ($bn per year)
     const Y = e.gdp, army = this.armyCost(c), L = e.last = this.budget(c, e, army);
     e.merc = army.mercs;
+    if (e.gap) e.gap = Math.max(0, +(e.gap - this.gapStep(e)).toFixed(5));
     e.equip = this.equipNext(e, L);
     if (e.base > 0) e.base--;
     e.debt -= L.balance / 12;
@@ -536,7 +539,9 @@ const Econ = {
     const e = G.ec[c];
     const at = enemiesOf(c).length > 0;
     const bal = e.last.balance || 0, Y = e.gdp;
-    if (at) e.mil = Math.min(e.mil0 * 1.5 + 1, e.mil + 0.1); else e.mil += (e.mil0 - e.mil) * 0.05;
+    // at war, and when a neighbour frightens it (Causes.fear), it spends more on its army, as long as it can pay
+    const fear = at ? null : Causes.fear(c), arm = fear && fear.v > 0.8 && AI.years(c) > AI.YEARS.fear;
+    if (at) e.mil = Math.min(e.mil0 * 1.5 + 1, e.mil + 0.1); else if (arm) { if (e.mil < e.mil0 * 1.3) e.mil += 0.05; if (e.equip >= 0.9 - (e.gap || 0) && rnd() < fear.v * 0.2) AI.recruit(c, 'fear'); } else e.mil += (e.mil0 - e.mil) * 0.05;
     if (bal < -0.05 * Y) e.wel = Math.max(e.wel0 * 0.8, e.wel - 0.2);
     else if (bal > 0) e.wel = Math.min(e.wel0 * 1.1, e.wel + 0.1);
     if (!e.plans.length && G.day > 10) {

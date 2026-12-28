@@ -46,16 +46,18 @@ function cbHas(cb, h) {
 
 /* ---------------------------------------------------------------- Pol extensions */
 Object.assign(Pol, {
-  startClaim(c, t, region, historical, scope, dist) {
+  // kind: what stands behind it (kin, history, border, any: rules.json, claimKinds). Without one the map and the data say it
+  startClaim(c, t, region, kind, scope, dist) {
     scope = scope || 'region';
     if (G.dip.claims.some(x => x.c === c && x.t === t && (x.scope || 'region') === scope && (scope === 'country' || (scope === 'district' ? x.dist === dist : x.region === region)))) return null;
     if (scope === 'district') region = M.region[M.playable.find(h => M.district[h] === dist)];
-    const cl = { id: (G.dip.claims.reduce((m, x) => Math.max(m, x.id), 0) + 1), c, t, region, scope, dist, step: 0, prog: 0, last: G.day, hist: !!historical, support: 0 };
+    if (!CLAIMK[kind]) kind = scope === 'country' ? ((Pol.kinRegions(c, t)[0] || { share: 0 }).share >= 50 ? 'kin' : 'any') : ClaimAI.kind(c, t, region);
+    const cl = { id: (G.dip.claims.reduce((m, x) => Math.max(m, x.id), 0) + 1), c, t, region, scope, dist, step: 0, prog: 0, last: G.day, kind, support: 0 };
     G.dip.claims.push(cl); return cl;
   },
   claimSpeed(c, cl) {
     let s = (IDEO[this.fam(c)] || IDEO.cr).claim * (1 + 0.4 * planRamp(c, 'kin') / 0.6) * SCOPE[claimScope(cl)].speed;
-    if (cl.hist) s *= 0.5; if (cl.rush) s *= 2;
+    s *= cl.kind ? CLAIMK[cl.kind].speed : cl.hist ? 0.5 : 1; if (cl.rush) s *= 2;
     if (G.pol[c] && G.pol[c].legit > 70) s *= 1.15;   // a strong mandate makes claims more convincing
     return s;
   },
@@ -74,12 +76,12 @@ Object.assign(Pol, {
   claimTick(cl, left = 0) {
     if (cl.step >= LADDER.length) return;
     if (cl.step === 4 && cl.path !== 'war') return;   // waiting at the crossroads
-    const L = LADDER[cl.step]; const m = SCOPE[claimScope(cl)].rel;
+    const L = LADDER[cl.step]; const m = SCOPE[claimScope(cl)].rel * (cl.kind ? CLAIMK[cl.kind].rel : 1);
     cl.prog += this.claimSpeed(cl.c, cl) / L.days;
     if (cl.prog < 1) return;
     const us = cl.c === G.player, was = us ? this.claimLook(cl) : null;
     cl.prog = 0; this.addRel(cl.c, cl.t, Math.round(L.rel * m), 0, `Claim on ${claimName(cl)}`); G.dip.tension = Math.min(100, G.dip.tension + L.ten * m * (cl.c === G.player ? 1 : 0.4));
-    if (claimScope(cl) === 'country') this.allAddRel(cl.c, -2, k => k !== cl.t);
+    if (claimScope(cl) === 'country' || cl.kind === 'any') this.allAddRel(cl.c, -2, k => k !== cl.t);   // nobody likes to see that
     if (cl.rush) { this.allAddRel(cl.c, -4); G.dip.tension = Math.min(100, G.dip.tension + 2); }
     if (L.unrest && G.unrest) for (const h of claimHexes(cl)) if (kinShare(cl.c, h) >= 15) G.unrest[h] = Math.min(100, G.unrest[h] + L.unrest);
     if (cl.step === 4) G.dip.cb.push({ c: cl.c, t: cl.t, region: claimScope(cl) === 'country' ? -1 : cl.region, scope: claimScope(cl), dist: cl.dist, until: G.day + 730 });

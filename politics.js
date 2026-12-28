@@ -18,7 +18,7 @@ const Pol = {
   init() {
     const n = 128;
     G.dip = { rel: new Int16Array(n * n), base: new Int16Array(n * n), allies: [], nap: [], guar: [], sanc: [], aid: [], trade: [], blocs: [], tension: 45,
-      claims: [], cb: [], spy: [], improve: [], mystery: null, lastAIWar: -150, gap: 0.75 + 0.75 * seedShare((G.seed0 ?? G.seed) + 17), decl: {}, recog: [], straits: [], once: {}, intel: {}, why: {} };
+      claims: [], cb: [], spy: [], improve: [], mystery: null, decl: {}, recog: [], straits: [], once: {}, intel: {}, why: {} };
     firstRelations((a, b, v) => this.setBase(a, b, v));
     G.pol = []; G.so = G.so || [];
     for (let c = 0; c < NC(); c++) this.initCountry(c);
@@ -130,8 +130,6 @@ const Pol = {
     if (a === G.player) Res.done(`Sanctions on ${cname(b)} lifted`, null, null, 'rel:' + b, { l: [], w: [{ t: `by ${dateStr(monthOn(1))}, about`, l: [{ k: 'gdp', n: 'Their output', from: G.ec[b].gdp, to: G.ec[b].gdp + Econ.nextGdp(b) - n0, g: 0 }] }] });
     const v = this.sanctionLoss(b, this.sanctionWeight(b), w0), us = b === G.player ? 'Our' : 'Their'; return v < 0.05 ? `${us} output hardly changes` : `${us} output +${v >= 0.95 ? Math.round(v) : v.toFixed(1)}%`;
   },
-  // Computer countries lift their sanctions: when b has waged no war of aggression for a year and they do not dislike it any more; when the
-  // quarrel costs them more than 2% of their output and b is no danger to them; and their answer to sanctions ends with those sanctions
   // our reasons for war: a word two months before one runs out, and a report when it is gone
   reasons() {
     const P = G.player; for (const x of G.dip.cb) {
@@ -140,14 +138,21 @@ const Pol = {
       else if (x.until - G.day <= 60 && !x.said) { x.said = 1; logMsg(`Our reason for war on ${cname(x.t)} ends on ${dateStr(x.until)}`, 'info', M.countries[x.t].cap); }
     }
   },
-  EASE: { days: 365, rel: -25, cost: 0.02 },
+  // Computer countries keep their sanctions as long as their anger is larger than what the quarrel costs them, with the wish to trade again.
+  // Anger: bad relations, a war of aggression that goes on or ended not long ago, claims, grudges, danger. An answer to sanctions ends with those sanctions
+  EASE: { anger: 0.4, war: 45, calm: 300, claim: 12, grudge: 0.25, danger: 15, cost: 14, trade: 14 },
   sanctionCost(a, b) { const s = G.dip.sanc, w = this.sanctionWeight(a); if (!this.sanctions(b, a)) return 0; G.dip.sanc = s.filter(x => !(x[0] === b && x[1] === a)); const v = (w - this.sanctionWeight(a)) * 0.1; G.dip.sanc = s; return v; },   // what the sanctions of b cost a, as a share of output
   danger(a, b) { const f = World2.flash(a, b); return !!(f && f.heat >= 60) || !!Mass.find(b, a) || (this.neighbours(a).includes(b) && this.seenPower(a, b) > this.power(a)); },
-  // why a would lift its sanctions on b today: 'answer', 'year', 'cost' or ''
+  // what keeps the sanctions of a on b, and what speaks for lifting them, in points
+  sanctionMood(a, b) {
+    const E = this.EASE, s = G.dip.sanc.find(x => x[0] === a && x[1] === b), calm = (G.dip.calm || {})[b], days = calm == null ? 0 : G.day - Math.max(calm, s && s[2] != null ? s[2] : calm);
+    const war = E.war * (calm == null ? 1 : Math.exp(-days / E.calm)), anger = Math.max(0, -this.rel(a, b)) * E.anger + war + (G.dip.claims.some(x => x.c === b && x.t === a) ? E.claim : 0) + World2.grudge(a, b) * E.grudge + (this.danger(a, b) ? E.danger : 0) - Math.max(0, this.rel(a, b)) * 0.5;
+    return { anger, war, cost: E.trade + this.sanctionCost(a, b) * 100 * E.cost };
+  },
+  // why a would lift its sanctions on b today: 'answer', 'cost' (the quarrel is dear), 'calm' (the anger is gone) or ''
   easeWhy(a, b) {
-    const s = G.dip.sanc.find(x => x[0] === a && x[1] === b), E = this.EASE, calm = (G.dip.calm || {})[b]; if (!s || atWar(a, b)) return ''; if (s[3] && !this.sanctions(b, a)) return 'answer';
-    if (calm != null && G.day - Math.max(calm, s[2] ?? -E.days) >= E.days && this.rel(a, b) > E.rel) return 'year';
-    return this.sanctionCost(a, b) > E.cost && !this.danger(a, b) ? 'cost' : '';
+    const s = G.dip.sanc.find(x => x[0] === a && x[1] === b); if (!s || atWar(a, b)) return ''; if (s[3] && !this.sanctions(b, a)) return 'answer';
+    const m = this.sanctionMood(a, b); return m.anger >= m.cost ? '' : m.cost > this.EASE.trade * 2 ? 'cost' : 'calm';
   },
   ease() {
     const d = G.dip, P = G.player, hit = new Set(d.sanc.map(s => s[1])), calm = d.calm = d.calm || {};
@@ -156,7 +161,7 @@ const Pol = {
     const by = new Map(); for (const [a, b] of [...d.sanc]) { if (a === P || !G.ec[a]) continue; const y = this.easeWhy(a, b); if (y) { const k = b + y; if (!by.has(k)) by.set(k, { b, y, l: [] }); by.get(k).l.push(a); } }
     for (const { b, y, l } of by.values()) {
       const w0 = this.sanctionWeight(b); for (const a of l) this.unsanction(a, b); const v = this.sanctionLoss(b, this.sanctionWeight(b), w0); l.sort((x, z) => G.ec[z].gdp - G.ec[x].gdp);
-      const n = l.length, us = b === P, many = n > 1, why = y === 'year' ? `${us ? 'We have' : `${cname(b)} has`} waged no war of aggression for a year` : y === 'answer' ? `${many ? 'They' : 'It'} only answered ${us ? 'ours' : `those of ${cname(b)}`}, which are over` : `The quarrel cost ${many ? 'them' : 'it'} more than ${this.EASE.cost * 100}% of ${many ? 'their' : 'its'} output, and ${us ? 'we are' : `${cname(b)} is`} no danger to ${many ? 'them' : 'it'}`;
+      const n = l.length, us = b === P, many = n > 1, why = y === 'calm' ? `${many ? 'Their' : 'Its'} anger is gone, and ${many ? 'they want' : 'it wants'} to trade again` : y === 'answer' ? `${many ? 'They' : 'It'} only answered ${us ? 'ours' : `those of ${cname(b)}`}, which are over` : `The quarrel costs ${many ? 'them' : 'it'} more than ${many ? 'their' : 'its'} anger is worth`;
       News.tell('sanctions', [b, ...l], `${cname(l[0])}${n > 1 ? ` and ${n - 1} other${n > 2 ? 's' : ''} lift` : ' lifts'} ${many ? 'their' : 'its'} sanctions on ${us ? 'us' : cname(b)}. ${why}.${v >= 0.05 ? ` ${us ? 'Our' : 'Its'} output +${v >= 0.95 ? Math.round(v) : v.toFixed(1)}%` : ''}`, M.countries[us ? l[0] : b].cap, { k: us ? 'good' : 'info' });
     }
   },
@@ -203,13 +208,14 @@ const Pol = {
     const cb = G.dip.cb.find(x => x.c === a && x.t === b && x.until > G.day); if (cb) return cb;
     // standing by an ally (or a friendly government) that is already at war with them is a reason the world accepts
     for (const w of G.wars) { if (w.civil || w.rebel) continue; const o = w.a === b ? w.b : w.b === b ? w.a : -1; if (o < 0 || o === a) continue; if (this.allied(a, o) || (G.client && (G.client[o] === a || G.client[a] === o))) return { c: a, t: b, region: -1, ally: o, until: G.day + 1 }; }
+    if (Incident.reason(b, a)) return { c: a, t: b, region: -1, inc: 1, until: G.day + 30 };   // what they did to us this year
     return null;
   },
   // why a goes to war with b, in a few words, for the news
   warWhy(a, b, cb = this.hasCB(a, b)) {
     if (cb && cb.ally != null) return `it helps ${cname(cb.ally)}`; if (cb && cb.via != null && G.ec[cb.via]) return `${cname(b)} let the brigades of ${cname(cb.via)} attack from its land`;
     const B = G.dip.blocs.find(x => x.vs === b && x.members.includes(a)); if (B) return `the ${B.name} strikes first`;
-    if ((G.dip.frozen || []).some(f => f.p === a && f.b === b)) return 'it wants the land of the breakaway state back';
+    if ((G.dip.frozen || []).some(f => f.p === a && f.b === b)) return 'it wants the land of the breakaway state back'; if (cb && cb.inc) return `what ${cname(b)} did to it this year`;
     if (cb && (cb.region >= 0 || cb.scope === 'district')) return `its claim on ${claimName({ ...cb, t: b })}`; const f = World2.flash(a, b); if (f && f.heat >= 60) return `the dispute over ${f.place}`;
     const lost = enemiesOf(b).filter(k => k !== a); if (lost.length && Will.lost(b) >= 0.1) return `${cname(b)} is losing its war with ${cname(lost[0])}`;
     if (Ambition.targets(a).includes(b)) return 'its national ambition'; if (World2.grudge(a, b) >= 30) return 'an old grudge'; const r = this.rel(a, b); return `relations of ${r < 0 ? '−' + -r : r}`;
@@ -230,22 +236,20 @@ const Pol = {
   ours: t => t.replace(/^its /, 'our ').replace(/^it helps/, 'we help').replace(/^it wants/, 'we want'),   // a reason for war of ours: "our claim on Kardzhali"
   declare(a, b, opts = {}) {
     const n0 = G.dip.sanc.filter(s => s[1] === a).length;
-    const cb = this.hasCB(a, b), why = this.warWhy(a, b, cb), us = a === G.player || b === G.player;
+    const cb = this.hasCB(a, b), why = this.warWhy(a, b, cb), us = a === G.player || b === G.player, causes = a === G.player ? [[cb ? `Our reason for war: ${this.ours(why)}` : 'Our government wanted it, without a reason that others accept', 0]] : Causes.reasons(Causes.wish(a, b)), help = Causes.helpers(b, a), angry = {};
+    for (let k = 0; k < NC(); k++) if (k !== G.player) { const p = Causes.sanctionChance(k, a, b, cb); if (p) angry[k] = p; }   // before the war changes relations
     const nap = this.nap(a, b);
     declareWar(a, b, ''); if (us) Snd.play('war');
     News.tell('war', [a, b], a === G.player ? `We declare war on ${cname(b)}` : `${cname(a)} declares war on ${b === G.player ? 'us' : cname(b)}. Reason: ${why}`, M.countries[b].cap, { quiet: true, k: us ? 'bad' : 'info' });
-    const w = findWar(a, b); if (w) { if (us) w.why = why; w.cb = cb ? cb.region : -1; w.cbo = cb ? { scope: cb.scope || 'region', dist: cb.dist, region: cb.region } : null; w.attacker = a; }
-    if (nap) { this.addRel(a, b, -50, -20); this.allAddRel(a, -15); G.dip.nap = G.dip.nap.filter(x => x !== nap); logMsg(`${cname(a)} broke its non-aggression pact with ${cname(b)}`, 'bad'); }
+    const w = findWar(a, b); if (w) { if (us) w.why = why; w.cb = cb ? cb.region : -1; w.cbo = cb ? { scope: cb.scope || 'region', dist: cb.dist, region: cb.region } : null; w.attacker = a; w.causes = causes.length ? causes : [[why, 0]]; }
+    if (nap) { Trust.broke(a, 'pact', b); this.addRel(a, b, -50, -20); this.allAddRel(a, -15); G.dip.nap = G.dip.nap.filter(x => x !== nap); logMsg(`${cname(a)} broke its non-aggression pact with ${cname(b)}`, 'bad'); }
     if (cb) { this.allAddRel(a, -8, null, 'War'); G.dip.tension = Math.min(100, G.dip.tension + 5); }
     else { this.allAddRel(a, -25, k => k !== b, 'War without a reason'); this.addRel(a, b, -40, -20, 'War'); G.dip.tension = Math.min(100, G.dip.tension + 12); if (G.pol[a]) G.pol[a].legit = Math.max(0, G.pol[a].legit - 10); }
     for (const k of this.defenders(a)) if (!this.defenders(b).includes(k)) this.addRel(a, k, -10);
     if (G.so) { G.so[b].warSup = Math.min(100, G.so[b].warSup + 30); G.so[a].warSup += cb ? 10 : -10; }
     G.dip.decl[a] = G.day;
-    // democracies sanction unprovoked aggression
-    if (!cb) for (let k = 0; k < NC(); k++) {
-      if (k === a || k === G.player || !G.ec[k]) continue;
-      if (G.pol[k].gov === 'dem' && this.rel(k, b) > 20 && this.rel(k, a) < 30 && rnd() < 0.6 && !this.sanctions(k, a)) this.sanction(k, a, `a war on ${cname(b)} without a reason`);
-    }
+    // sanctions: by relations with both, the government, and what the quarrel would cost (Causes.sanctionChance)
+    for (const k in angry) if (!atWar(+k, a) && rnd() < angry[k]) this.sanction(+k, a, `${cb ? 'its' : 'a'} war on ${cname(b)}${cb ? '' : ' without a reason'}`);
     // an ally that starts a war asks the player to join
     if (a !== G.player && b !== G.player && this.allied(G.player, a) && !atWar(G.player, b) && typeof UI !== 'undefined' && G.day > 1) {
       const P = G.player;
@@ -254,19 +258,20 @@ const Pol = {
           { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(P))} a year and a volunteer brigade. Relations with ${cname(a)} +8, with ${cname(b)} −25.`, fn: deed('aidAlly', a, b) },
           { label: 'Stay out', effect: `Relations with ${cname(a)} −8.`, fn: deed('rel', a, -8) }] });
     }
-    // the victim's allies join
-    const join = []; for (const d of this.defenders(b)) {
-      if (d === a || atWar(d, a)) continue;
-      if (d === G.player) {
-        UI.eventCard({ kind: 'war', title: `${cname(b)} calls for help`, text: `${cname(a)} has attacked ${cname(b)}, your ally. Will you honour the alliance and join the war?`,
+    // who comes to help: everybody weighs it (Causes.help). An ally that stays away breaks its word
+    const join = [], away = []; for (const x of help) {
+      const k = x.k; if (atWar(k, a)) continue; const bound = x.bound === 'ally' || x.bound === 'guarantee';
+      if (k === G.player) {
+        if (bound || x.bound) UI.eventCard({ kind: 'war', title: `${cname(b)} calls for help`, text: `${cname(a)} has attacked ${cname(b)}, your ${x.bound === 'ally' ? 'ally' : 'friend, and you promised to defend it'}. Will you honour ${x.bound === 'ally' ? 'the alliance' : 'your word'} and join the war?`,
           options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: deed('defend', a, b) },
-            { label: 'Stay out', effect: `Relations with ${cname(b)} collapse and the alliance ends.`, fn: deed('abandon', b) }], hex: M.countries[b].cap });
-      } else if ((this.rel(d, b) >= 20 || this.allied(d, b)) && (landSize(d) >= 8 || this.allied(d, b))) {
-        Peace.endTruce(d, a);   // standing by an attacked ally breaks no word
-        join.push([d, this.allied(d, b)]); declareWar(d, a, '');
-      }
+            { label: 'Stay out', effect: `Relations with ${cname(b)} collapse, the promise ends and others trust our word less.`, fn: deed('abandon', b) }], hex: M.countries[b].cap });
+        else UI.eventCard({ kind: 'war', title: `Our friend ${cname(b)} is attacked`, text: `${cname(a)} has attacked ${cname(b)}. No treaty binds us, but ${cname(b)} asks for our help.`,
+          options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}. Relations with ${cname(b)} +15.`, fn: deed('defend', a, b) }, { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(G.player))} a year and a volunteer brigade. Relations with ${cname(b)} +8, with ${cname(a)} −25.`, fn: deed('aidAlly', b, a) }, { label: 'Stay out', effect: `Relations with ${cname(b)} −4.`, fn: deed('rel', b, -4) }], hex: M.countries[b].cap });
+      } else if (rnd() < x.p) { Peace.endTruce(k, a); join.push(x); declareWar(k, a, ''); const v = findWar(k, a); if (v) { v.help = b; v.causes = [[`${cname(k)} came to help: ${x.why}`, 0]]; } }   // standing by an attacked friend breaks no word
+      else if (bound) away.push(x);
     }
-    if (join.length) { const n = join.length > 1, B = b === G.player ? 'us' : cname(b), all = v => join.every(x => x[1] === v); this.joined(join.map(x => x[0]), a, all(true) ? `${n ? 'their alliances' : 'its alliance'} with ${B}` : all(false) ? `${n ? 'their guarantees' : 'its guarantee'} for ${B}` : `their promises to ${B}`, b); }
+    for (const x of away) { Trust.broke(x.k, x.bound === 'ally' ? 'alliance' : 'guarantee', b); this.addRel(x.k, b, -30, -10, 'They left us alone'); this.breakAlliance(x.k, b); G.dip.guar = G.dip.guar.filter(g => !(g[0] === x.k && g[1] === b)); News.tell('pact', [x.k, b], `${cname(x.k)} does not come to help ${b === G.player ? 'us' : cname(b)} against ${a === G.player ? 'us' : cname(a)} and breaks its word`, M.countries[x.k].cap, { k: b === G.player ? 'bad' : 'info', to: us ? undefined : 'log' }); }
+    if (join.length) { const n = join.length > 1, B = b === G.player ? 'us' : cname(b), all = v => join.every(x => x.bound === v); this.joined(join.map(x => x.k), a, all('ally') ? `${n ? 'their alliances' : 'its alliance'} with ${B}` : all('guarantee') ? `${n ? 'their guarantees' : 'its guarantee'} for ${B}` : all('') ? `${n ? 'their' : 'its'} friendship with ${B}` : `their promises to ${B}`, b); }
     // what our own war costs us abroad. The price in output (sanctions, tourism, trade) the screen finds itself (Act.sum)
     if (a === G.player) { const n1 = G.dip.sanc.filter(s => s[1] === a).length; Res.done(`War on ${cname(b)}`, null, null, 'wars', { l: n1 > n0 ? [{ k: 't', n: 'Sanctions on us', from: String(n0), to: String(n1), g: -1 }] : [], note: cb ? `Reason: ${this.ours(why)}.` : 'Most countries see no reason for this war.' }); }
     if (b === G.player) { UI.eventCard({ kind: 'war', title: `${cname(a)} declares war`, text: `${cname(a)} has declared war on you${cb ? ', claiming to protect its people in ' + (cb.scope === 'district' ? ((M.districts[cb.dist] || { n: 'a' }).n + ' district') : cb.scope === 'country' ? 'our country' : (M.regions[cb.region] || { n: 'your land' }).n) : ' without any justification'}. Reason: ${why}. Its brigades are moving.`, options: [{ label: 'To arms', effect: 'Your people rally: war support rises.', fn: () => { } }], hex: M.countries[b].cap }); UI.autoPause('war'); }
@@ -332,10 +337,10 @@ const Pol = {
     if (act === 'act') return this.spyPlan(P, t, x).why || '';
     return '';
   },
-  // a promise to defend somebody is for friends and for countries in danger, and nobody believes more than a few of them
-  GUAR: { most: 5, rel: 25, hot: 60 },
+  // a promise to defend somebody is for friends and for countries in danger. Every further one is believed less (Trust.promise)
+  GUAR: { rel: 25, hot: 60 },
   guarNo(c, t) {
-    const L = this.GUAR, n = G.dip.guar.filter(g => g[0] === c).length, r = this.rel(c, t); if (n >= L.most) return `We guarantee ${n} countries already, ${L.most} is the most. Withdraw one first`;
+    const L = this.GUAR, r = this.rel(c, t);
     return r >= L.rel || this.inDanger(t, c) ? '' : `Only for a friend (relations of ${L.rel} or more, now ${r < 0 ? '−' + -r : r}) or a country in danger: foreign brigades gather at its border, somebody claims its land, or a dispute with it is hot`;
   },
   // what threatens t, in words, or ''. We are no reason for our own guarantee
@@ -610,20 +615,11 @@ const Pol = {
       if (c === P || !G.ec[c] || !M.countries[c].hexes && !M.countries[c].dyn) continue;
       if (!G.units.some(u => u.c === c) && !M.playable.some(h => G.ctrl[h] === c)) continue;
       Econ.aiMonthly(c);
-      const fam = this.fam(c), gov = G.pol[c].gov;
-      // alliances with friends facing the same enemy
-      if (rnd() < 0.05) for (let k = 0; k < NC(); k++) {
-        if (k === c || k === P || this.allied(c, k)) continue;
-        if (this.rel(c, k) >= 60 && this.wouldAccept(c, k, 'alliance').ok && rnd() < 0.3) { const foe = this.common(c, k); d.allies.push([c, k]); News.tell('pact', [c, k], `${cname(c)} and ${cname(k)} form an alliance. Reason: ${foe >= 0 ? `both fear ${cname(foe)}` : `good relations, ${this.rel(c, k)}`}`, M.countries[c].cap, { to: Math.min(M.countries[c].hexes, M.countries[k].hexes) < 8 ? 'log' : undefined }); break; }
-      }
+      const gov = G.pol[c].gov;
       // aid to friends at war with someone they dislike
       for (const w of G.wars) for (const [side, foe] of [[w.a, w.b], [w.b, w.a]]) {
         if (side === c || foe === c || gov !== 'dem') continue;
         if (this.rel(c, side) >= 40 && this.rel(c, foe) <= -30 && !d.aid.some(a => a.f === c && a.t === side) && rnd() < 0.1) d.aid.push({ f: c, t: side, amt: Econ.aid(c) });
-      }
-      // claims ladder for nationalist governments with kin abroad
-      if ((fam === 'nat' || gov === 'aut') && rnd() < 0.04 && !d.claims.some(x => x.c === c)) {
-        if (landSize(c) > 25 && !M.countries[c].dyn) for (const t of this.neighbours(c)) { if (t >= NC() || t === c || this.rel(c, t) > 5 || this.allied(c, t)) continue; if (gov === 'dem' && G.pol[t] && G.pol[t].gov === 'dem' && !(typeof World2 !== 'undefined' && World2.flash(c, t)) && !(typeof Ambition !== 'undefined' && Ambition.targets(c).includes(t))) continue; const kr = this.kinRegions(c, t); if (kr.length && kr[0].share >= 30) { this.startClaim(c, t, kr[0].r); break; } }
       }
       // target countering a ladder against it
       for (const cl of d.claims) if (cl.t === c && cl.step >= 2 && rnd() < 0.15) this.counterClaim(c, cl);
