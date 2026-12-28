@@ -54,8 +54,8 @@ Values: `rules.json`, `diplomacy`: `deal`, `favours`, `crisis`, `joint`, `provok
 | `crisis.surprise.price` | what speaks against a war without a warning | nobody ever strikes first |
 | `joint.start` | what speaks against sanctions | sanctions stay alone |
 
-In the 22 games of `balance.js` computer countries started 2 to 9 wars, 4.6 on average. Not reached yet: in five games more than 800 hexes are in
-protest at the end of a year (one in 3.0), most of them in occupied land and in Russia after long wars; four games have 7 to 9 wars, and Estonia, which joins a war
+In the 22 games of `balance.js` computer countries started 2 to 9 wars, 4.6 on average. Not reached yet: in four games more than 800 hexes are in
+protest at the end of a year (one in 3.0), most of them in occupied land and in Russia after long wars; three games have 7 to 9 wars, and Estonia, which joins a war
 against Russia by the first answer of a card and gets no orders, falls 38 points under the old game (BUG-83). In two games two to seven brigades starve (BUG-84).
 Since 3.1 the limit of three enemies at once counts only those who fight for themselves. Who came to help somebody counts in the limit of 14: friends can now be
 called later than on the first day.
