@@ -351,6 +351,10 @@ html.nh340 #start .side{gap:6px;padding-top:calc(var(--st) + 10px)}html.nh340 #s
   const sw = navigator.serviceWorker, had = !!sw.controller && sw.controller.scriptURL === new URL("sw.js", location.href).href; let touched = false; addEventListener("pointerdown", () => { touched = true; }, { once: true, capture: true });
   sw.addEventListener("controllerchange", () => { if (!had || window.__newVersion) return; window.__newVersion = true; if (!touched && document.getElementById("start").style.display !== "none") location.reload(); else if (typeof G !== "undefined" && G) UI.notify("A new version of the game is ready. Open it from the Game menu, or next time you start.", "info"); });
   addEventListener("load", () => sw.register("sw.js", { updateViaCache: "none" }).catch(() => {}));
+  // "Europe TEST" is gone since version 1.1: what it left on the phone goes too, and nothing else
+  try { for (const k of Object.keys(localStorage)) if (/^eu2026-test[-.]/.test(k)) localStorage.removeItem(k); } catch (e) { }
+  if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith("eu2026-test-")).forEach(k => caches.delete(k))).catch(() => {});
+  sw.getRegistrations().then(rs => rs.filter(r => r.scope === new URL("test/", location.href).href).forEach(r => r.unregister())).catch(() => {});
 }</script>
 </body>
 </html>

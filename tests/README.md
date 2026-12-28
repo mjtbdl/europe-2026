@@ -18,7 +18,7 @@ The default folder is `/home/claude/dev/game`, the source of the next version. T
 and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
 
 - **quick:** the ground (`base_t.js`), the four old saves (`saves_t.js`), the rule checks (76 older ones and all `r1_*.js` that say **checks** below), and opening the game in a browser (`open_t.py`).
-- **full:** quick, the screen tests, the real game next to the test version (`site_t.py`), speed against the game before release 1, and the balance check.
+- **full:** quick, the screen tests, what the closed test version left on the phone (`site_t.py`), speed against the game before release 1, and the balance check.
 
 Every part waits by itself for one of the two places for heavy work on the machine (`/tmp/heavy.lock1` and `2`, see `slot.sh`).
 So do not put `flock` in front of `check.sh`. With `PLACE=2` in front it uses only the second place and leaves the first one to others.
@@ -125,7 +125,7 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | Script | What it does | Result |
 |---|---|---|
 | `open_t.py` | Opens the game, plays a month, all panels and map modes, save and load | **checks** (11) |
-| `site_t.py` | The real game and the test version at one address: save and offline copy stay apart, updates, no internet | **checks** (13) |
+| `site_t.py` | A phone with version 1.0 and Europe TEST gets the update: the test data goes, the real save stays, no internet. Prints the sizes | **checks** (13) |
 | `flow.py` | Start, clock, sound, cards, messages, new game, losing a country | **checks** (17) |
 | `r1_screen.py [upright] [only NAME]` | Release 1, package 1c: top bar, double taps, cards during a drag, fog, failed save, boxes, will to fight | **checks** (84, upright 83) |
 | `r1_screen2.py [upright] [only NAME ...]` | Release 1, package 2 on the screen: giving up, fog, the question before sailing, a reason on every grey button, "Why?", war warnings, open cards in the save, goals, signs. names: giveup fog sail reasons why warn cards goals signs | **checks** (85) |
