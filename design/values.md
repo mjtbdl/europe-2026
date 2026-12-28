@@ -67,12 +67,12 @@ rebuilding, revenge, neighbours, voters). Measured 28 December 2026 in the 22 ga
 
 | What | Target | Measured |
 |---|---|---|
-| Peace deals | 2 to 8 | @deal |
-| of these for a whole side at one table | 1 to 4 | @joint |
-| Swaps of prisoners | 1 to 5 | @swap |
-| Ceasefires | 0.3 to 3 | @cease |
-| Attempts to make peace between two others | 1 to 6 | @broker |
-| Neighbours that arm after a victory | under 30 | @builds |
+| Peace deals | 2 to 8 | 3.6 |
+| of these for a whole side at one table | 1 to 4 | 1.7 |
+| Swaps of prisoners | 1 to 5 | 2.2 |
+| Ceasefires | 0.3 to 3 | 0.4 |
+| Attempts to make peace between two others | 1 to 6 | 2.8 |
+| Neighbours that arm after a victory | under 30 | 20 |
 
 | Value | What it does | When it is too high |
 |---|---|---|
@@ -88,7 +88,8 @@ rebuilding, revenge, neighbours, voters). Measured 28 December 2026 in the 22 ga
 | `after.neighbours.act` | the fear a country needs before it answers a victory | nobody cares about a victory |
 | `after.voters` | what land, dead and money weigh for voters | every war ends a government |
 
-In those games computer countries started @wars. Not reached yet: @open
+In those games computer countries started 1 to 8 wars, 4.6 on average, as many as in 3.1. Not reached yet: four games have 7 or 8 wars (limit 6; three in 3.1), two have more than 800 hexes in protest (three in
+3.1), Estonia is once 14 points under the old game (38 in 3.1, BUG-83), and in one game three brigades starve (BUG-84).
 
 ## Not here yet
 
