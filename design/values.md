@@ -110,10 +110,9 @@ allies), `sea` (boarding, landing, places), `soldiers` (conscription). Measured 
 
 | Value | What it does | When it is too high |
 |---|---|---|
-| `battle.points` | how much one point of difference moves the chance | every battle is certain |
 | `battle.luck` | how far a battle can go against the forecast | the chance means nothing |
 | `battle.sides` | what an attack from more sides is worth | only surrounding counts |
-| `battle.fort` | dug in, forts and cities | no front ever moves |
+| `battle.fort` | how much a fortress helps those in it | nobody can take a fortress |
 | `armies.bold` | from which chance an army attacks by itself | armies stand still |
 | `armies.reserve.worn` | when a reserve relieves a brigade | the front changes all the time |
 | `armies.home.start` | what speaks against sending brigades home | armies grow until the money is gone |
