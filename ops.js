@@ -194,7 +194,7 @@ const Slow = {
   done(key, o) { const x = Res.find(key); if (x && o.note == null) o.note = Res.compare(x, o.to ?? null); return this.close(key, o); },
   show() {
     const w = G.res.wait; if (!w || !w.length || G.day - (G.res.win ?? -99) < this.DAYS) return; G.res.wait = []; G.res.win = G.day;
-    const one = w.length === 1 && G.res.done.find(r => r.d === w[0].d && r.t === w[0].t); const x = one || { d: G.day, t: `${w.length} work${w.length > 1 ? 's are' : ' is'} finished`, main: 't', l: w.slice(0, 4).map(y => y.r), more: Math.max(0, w.length - 4), note: 'This is what each of them brought. The Journal says more.', bad: w.every(y => y.bad) || undefined, go: ['events', 'Results'] };
+    const one = w.length === 1 && G.res.done.find(r => r.d === w[0].d && r.t === w[0].t); const x = one || { d: G.day, t: `${w.length} work${w.length > 1 ? 's are' : ' is'} finished`, main: 't', l: w.slice(0, 4).map(y => y.r), more: Math.max(0, w.length - 4), note: 'This is what each of them brought. News, Results says more.', bad: w.every(y => y.bad) || undefined, go: ['events', 'Results'] };
     this.last = x; if (typeof Slip !== 'undefined') Slip.report(x);
   },
   // once a day: what the player started since yesterday by a slider or a list that has no moment of its own
@@ -295,7 +295,7 @@ const GOALS = {
     reward: 'Legitimacy +5', win(c) { G.pol[c].legit += 5; } },
   army: { n: 'Strengthen the army', days: 270,
     setup(c) { const n = G.units.filter(u => u.c === c).length; return { from: n, to: n + Math.max(2, Math.round(n * 0.12)) }; },
-    text: d => `Field ${d.to} brigades (now ${G.units.filter(u => u.c === G.player).length})`, hint: 'Train in Military; manpower comes from conscription',
+    text: d => `Field ${d.to} brigades (now ${G.units.filter(u => u.c === G.player).length})`, hint: 'Train under Army; manpower comes from conscription',
     prog: (c, d) => (G.units.filter(u => u.c === c).length - d.from) / (d.to - d.from),
     reward: 'All brigades gain experience; armed forces +6', win(c) { for (const u of G.units) if (u.c === c) u.exp = Math.min(1, u.exp + 0.06); grp(c, 0, 6); } },
   science: { n: 'Lead in technology', days: 420,
@@ -413,9 +413,9 @@ const Goals = {
     for (const g of [...G.goals]) { const how = this.verdict(g); if (how) this.end(g, how); }
     if (!G.goalFirst && G.day >= 2) {
       G.goalFirst = 1; const got = []; for (let i = 0; i < 3; i++) { const g = this.add(true); if (g) got.push(g); }
-      if (got.length) UI.eventCard({ title: 'Your cabinet sets priorities', kind: 'goal', text: 'Ministers agree on what to deliver first. Each goal has a deadline and a reward. You can follow them in the Journal.',
+      if (got.length) UI.eventCard({ title: 'Your cabinet sets priorities', kind: 'goal', text: 'Ministers agree on what to deliver first. Each goal has a deadline and a reward. You can follow them under News.',
         list: got.map(g => [GOALS[g.k].n, GOALS[g.k].text(g.d) + ' · by ' + dateStr(g.e), 'Reward: ' + GOALS[g.k].reward]),
-        options: [{ label: 'Get to work', effect: 'Goals are in the Journal tab.', fn: () => { } }] });
+        options: [{ label: 'Get to work', effect: 'Goals stand under News.', fn: () => { } }] });
       return;
     }
     if (G.goals.length < 3 && G.day >= G.goalNext) { this.add(false); G.goalNext = G.day + 10; }

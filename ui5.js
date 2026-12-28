@@ -1,15 +1,15 @@
-/* Europe 2026 — results on the screen: the slip at the top left, the numbers around every tap, forecasts of sliders, reports, the Journal.
+/* Europe 2026 — results on the screen: the slip under the reading line, the numbers around every tap, forecasts of sliders, reports, the Journal.
    The numbers and their names: res.js. Loaded after the other screen files. */
 'use strict';
 
 const CLOCK = svgI('<circle cx="10" cy="10" r="7"/><path d="M10 6v4.3l2.8 1.7"/>', 1.6);
 // good, bad, a price or a choice: the shape says it first, the colour second
 const MARK = {
-  1: '<svg class="mk" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" fill="#5fd675"/><path d="M6 10.4l2.8 2.8 5.2-5.8" fill="none" stroke="#0d1a10" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
-  '-1': '<svg class="mk" viewBox="0 0 20 20"><path d="M10 2.2l8.6 15.4H1.4z" fill="#ff8a4c" stroke="#ff8a4c" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 7.4v5M10 15v.2" stroke="#1b0d04" stroke-width="2.3" stroke-linecap="round"/></svg>',
-  0: '<svg class="mk" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.4" fill="none" stroke="#aeb9c5" stroke-width="1.8"/><path d="M6.8 10h6.4" stroke="#aeb9c5" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  1: '<svg class="mk" viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.6" fill="#f3f1ec"/><path d="M6 10.4l2.8 2.8 5.2-5.8" fill="none" stroke="#2b2d2f" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  '-1': '<svg class="mk" viewBox="0 0 20 20"><path d="M10 2.4l8.2 14.8H1.8z" fill="none" stroke="#f3f1ec" stroke-width="1.8" stroke-linejoin="round"/><path d="M10 7.6v4.6M10 14.6v.2" stroke="#f3f1ec" stroke-width="2.1" stroke-linecap="round"/></svg>',
+  0: '<svg class="mk" viewBox="0 0 20 20"><path d="M5 10h10" stroke="#c8c7c2" stroke-width="2.2" stroke-linecap="round"/></svg>',
 };
-const PAGEICON = { military: 'brig', economy: 'k_economy', society: 'k_politics', diplomacy: 'k_diplomacy', events: 'k_goal', menu: 'k_info' };
+const PAGESIGN = { military: 'army', economy: 'econ', society: 'poli', diplomacy: 'dipl' };
 
 const Slip = {
   open: null, folded: [], waiting: [], timer: 0, held: false, live: null, told: null,
@@ -19,7 +19,7 @@ const Slip = {
     const [a, b] = Res.words(x), g = Res.side(x), t = typeof x.to !== 'number', full = Res.name(x), name = full.length * 6.5 + (a ? a.length + 3 : 0) * 7.5 + b.length * 9.5 > (small ? 330 : 208) ? Res.short(x) || full : full;   // a long name loses its first words, not the country
     return `<div class="rr s${g < 0 ? 'b' : g > 0 ? 'g' : 'n'}${t ? ' tx' : ''}" data-i="${i}">${MARK[g]}<span class="rn">${esc(name)}</span><span class="rv">${a === '' || a == null ? '' : `<i>${esc(a)}</i><u>to</u>`}<b>${esc(b ?? '')}</b></span></div>`;
   },
-  icon(x) { if (SG[x.ic]) return svgI(`<path d="${SG[x.ic]}"/>`, 1.6); if (ICON[x.ic]) return ICON[x.ic]; const g = x.go && x.go[0] || (x.main && num(x.main).go[0]) || 'events'; return ICON[PAGEICON[g]] || ICON.k_goal; },
+  icon(x) { if (SG[x.ic]) return svgI(`<path d="${SG[x.ic]}"/>`, 1.6); if (ICON[x.ic]) return ICON[x.ic]; const g = x.go && x.go[0] || (x.main && num(x.main).go[0]) || 'events'; return PAGESIGN[g] ? sign(PAGESIGN[g]) : ICON.k_goal; },
   // at most three numbers now, four with what comes later
   html(x, word, undo) {
     const later = (x.w || []).filter(s => s.l && s.l.length), now = later.length ? 3 : 4, rest = x.l.length - now + (x.more || 0); let left = Math.max(later.length ? 1 : 0, (word ? 5 : 4) - Math.min(now, x.l.length));
@@ -103,11 +103,11 @@ const Slip = {
   hex(h) { UI.closeDialog(); UI.close(); R.sel.clear(); centerOn(h, Math.max(View.s, 1.2 * View.dpr)); R.selHex = h; dirtyMap = true; showHex(h); },
   country(c, tab) { UI.close(); if (tab) UI.cdTab = tab; countryDialog(c); $('mbox').scrollTop = 0; },
   page(tab, sec) {
-    UI.closeDialog(); hideCard(); if (UI.tab !== tab) UI.open(tab); const b = $('pbody'), h = [...b.querySelectorAll('h3')].find(q => q.textContent.trim().startsWith(sec) && sec); b.scrollTop = 0; if (!h) return;
+    UI.closeDialog(); hideCard(); if (UI.tab !== tab) UI.open(tab, sec); else { UI.page = UI.pageOf(tab, sec); UI.render(); } const b = $('pbody'), h = [...b.querySelectorAll('h3')].find(q => q.textContent.trim().startsWith(sec) && sec); b.scrollTop = 0; if (!h) return;
     b.scrollTop = h.offsetTop - b.offsetTop - 4; const n = h.nextElementSibling; if (n) { n.classList.add('gp'); setTimeout(() => n.classList.remove('gp'), 4400); }
   },
-  // the same number in the top bar is gold as long as the slip is open
-  lit() { const s = this.open || this.live, l = s ? [...s.x.l, ...(s === this.live ? (s.x.w[0] || { l: [] }).l : [])].map(y => y.k) : []; for (const [k, q] of [['stab', 'stab'], ['budget', 'money'], ['men', 'men'], ['brigades', 'brig'], ['wars', 'war']]) { const e = $('stats').querySelector('.' + q); if (e) e.classList.toggle('lit', l.includes(k)); } },
+  // the same number in the reading line is lit as long as the slip is open
+  lit() { const s = this.open || this.live, l = s ? [...s.x.l, ...(s === this.live ? (s.x.w[0] || { l: [] }).l : [])].map(y => y.k) : []; for (const [k, q] of [['stab', 'stab'], ['budget', 'money'], ['men', 'men'], ['brigades', 'brig']]) { const e = $('stats').querySelector('.' + q); if (e) e.classList.toggle('lit', l.includes(k)); } },
   dot(on) { const b = document.querySelector('#tabs [data-tab=events]'); if (b) b.classList.toggle('dot', on && UI.tab !== 'events'); },
   clear() { for (const s of [this.open, this.live, ...this.folded]) if (s) s.el.remove(); this.open = this.live = this.told = null; this.folded = []; this.waiting = []; this.held = false; this.dot(false); resRoom(); },
 };
@@ -157,7 +157,7 @@ const Act = {
   },
   // a button of a page
   tap(name, d, el) {
-    const q = ASK[name] && !(d && d.sure) && ASK[name](d); if (q) return UI.dialog(`<h2>${esc(q.t)}</h2><p>${esc(q.p)}</p>${q.s ? `<p class="muted" style="font-size:13px">${esc(q.s)}</p>` : ''}<button class="opt pri" id="no"><b>${esc(q.no)}</b></button><button class="opt" id="yes"><b>${esc(q.yes)}</b><span>${esc(q.sub || '')}</span></button>`, box => {
+    const q = ASK[name] && !(d && d.sure) && ASK[name](d); if (q) return UI.dialog(`<h2>${esc(q.t)}</h2><p>${esc(q.p)}</p>${q.s ? `<p class="muted">${esc(q.s)}</p>` : ''}<button class="opt pri" id="no"><b>${esc(q.no)}</b></button><button class="opt" id="yes"><b>${esc(q.yes)}</b><span>${esc(q.sub || '')}</span></button>`, box => {
       box.querySelector('#yes').onclick = () => { UI.closeDialog(); this.tap(name, { ...d, sure: 1 }, el); }; box.querySelector('#no').onclick = () => UI.closeDialog();
     });
     const S = DO[name] && DO[name](d, el); return S ? this.run(S, () => ACT[name](d, el)) : ACT[name](d, el);
@@ -434,7 +434,7 @@ const Journal = {
   },
   html() {
     const l = G.res ? G.res.done : [], all = UI.allRes ? l.length : this.FEW;
-    return '<h3>Results</h3>' + (l.length ? l.slice(0, all).map((x, i) => this.one(x, i)).join('') + (l.length > this.FEW ? `<div class="btns"><button data-act="resAll">${UI.allRes ? 'Show fewer' : `Show all ${l.length}`}</button></div>` : '') : '<div class="muted" style="font-size:12.5px;margin-bottom:6px">What your actions change shows up here, with the numbers before and after.</div>');
+    return '<h3>Results</h3>' + (l.length ? l.slice(0, all).map((x, i) => this.one(x, i)).join('') + (l.length > this.FEW ? `<div class="btns"><button data-act="resAll">${UI.allRes ? 'Show fewer' : `Show all ${l.length}`}</button></div>` : '') : '<div class="muted">What your actions change shows up here, with the numbers before and after.</div>');
   },
   // work under way that has no row of its own: how far it is
   running() { return (G.res ? G.res.run : []).filter(x => !/^(proj|train|diplomats)\b/.test(x.key)).map(x => { const now = x.land ? Taken.look(Taken.hexes(x.land)).i : x.exp; return `<div class="row"><div class="grow">${esc(x.t)}<small>Since ${dateStr(x.s)}${x.until ? ` · until ${dateStr(x.until)}` : ''}${x.at ? ` · next report at ${x.at}%` : ''}</small>${now != null && x.main ? Slip.row({ k: x.main, n: x.n, from: x.from, to: now }, 0, true) : ''}</div></div>`; }).join(''); },

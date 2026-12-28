@@ -1,4 +1,4 @@
-from screen import PORT, SEED  # a free port and the fixed game number
+from screen import PORT, SEED, READY, CONT, lead  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)  # pictures go here, not into git
@@ -13,7 +13,7 @@ async def main():
         ctx=await b.new_context(viewport={'width':390,'height':844} if port else {'width':844,'height':390},device_scale_factor=2,has_touch=True,is_mobile=True); pg=await ctx.new_page(); await pg.add_init_script(SEED); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e))); pg.on('console',lambda m: errs.append(m.text) if m.type=='error' and 'ERR_' not in m.text else None)
         await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}")
         E=pg.evaluate; W=pg.wait_for_timeout; SH=lambda n: pg.screenshot(path=SHOTS+f'q_{"p" if port else "l"}{n}.png')
-        await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''",timeout=60000); await pg.fill('#pq','turk'); await pg.tap('#picker .pk'); await pg.tap('#newgame'); await W(800); ok(await E("document.querySelectorAll('#mbox .opt').length")==1,'no guide offer once it was done'); await pg.tap('#mbox .opt'); await W(500)
+        await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function(READY,timeout=60000); await lead(pg,'Türkiye'); await W(800); ok(await E("document.querySelectorAll('#mbox .opt').length")==1,'no guide offer once it was done'); await pg.tap('#mbox .opt'); await W(500)
         async def taphex(js):
             x,y=await E("(h=>{const [a,b]=w2s(hx(h),hy(h)); const lx=a/View.dpr, ly=b/View.dpr; return ROT.on?[innerWidth-ly,lx]:[lx,ly]})("+js+")"); await pg.touchscreen.tap(x,y); await W(350)
         # a stack near Georgia
@@ -29,7 +29,7 @@ async def main():
         for _ in range(8):
             if await E("UI.cardOpen"): await W(400); await pg.tap('#mbox .opt'); await W(300)
         await E("R.sel.clear(); hideCard(); setSpeed(0); R.selHex=(()=>{const u=G.units.find(u=>u.c===G.player&&G.ctrl[u.h]===GEO); return u?u.h:N})(); showHex(R.selHex); dirtyMap=true"); await W(400); await SH('5'); print('   ',(await E("document.getElementById('card').innerText")).replace('\n',' ')[:300])
-        await E("hideCard(); UI.open('military')"); await W(300); await E("[...document.querySelectorAll('#pnav button')].find(b=>/Passage/.test(b.textContent)).click()"); await W(300); await SH('6'); print('   ',(await E("document.getElementById('pbody').innerText")).split('PASSAGE')[-1][:260].replace('\n',' | '))
+        await E("hideCard(); UI.open('military')"); await W(300); await E("[...document.querySelectorAll('#pnav button')].find(b=>/Places/.test(b.textContent)).click()"); await W(300); await SH('6'); print('   ',(await E("__ptext()")).split('Passage')[-1][:260].replace('\n',' | '))
         await E("UI.close(); UI.cdTab='Diplomacy'; countryDialog(GEO)"); await W(400); await SH('7')
         await E("UI.closeDialog(); UI.open('economy')"); await W(200)
         print('errors',errs[:5]); await b.close()

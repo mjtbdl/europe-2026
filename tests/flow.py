@@ -1,4 +1,4 @@
-from screen import PORT, SEED  # a free port and the fixed game number
+from screen import PORT, SEED, READY, CONT, lead  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)  # pictures go here, not into git
@@ -12,9 +12,8 @@ async def main():
         pg = await (await b.new_context(viewport={'width':844,'height':390}, device_scale_factor=2)).new_page(); await pg.add_init_script(SEED); errs=[]; pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.on('console', lambda m: errs.append('console '+m.text) if m.type=='error' and 'ERR_' not in m.text else None)
         E=pg.evaluate; W=pg.wait_for_timeout
-        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
-        await pg.fill('#pq','turkiye'); ok(await E("document.querySelectorAll('#picker .pk').length")==1,'search finds Türkiye without the ü')
-        await pg.click('#picker .pk'); await pg.click('#newgame'); await W(600)
+        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function(READY, timeout=60000)
+        await lead(pg,'Türkiye'); await W(600)
         await pg.click('#mbox .opt'); await W(400)
         # clock keeps pace while the loop sleeps
         await E("UI.eventCard=(f=>{window.__ec=f;return function(ev){try{ev.options[0].fn()}catch(e){}}})(UI.eventCard); UI.autoPause=function(){}; setSpeed(4)"); d0=await E("G.day"); await W(8000); d1=await E("G.day"); ok(8<=d1-d0<=11,f'speed 4 plays {d1-d0} days in 8 s (10 expected)')
@@ -30,11 +29,11 @@ async def main():
         # messages wait behind a dialog
         await E("UI.dialog('<h2>D</h2>'); UI.notify('held message','bad')"); await W(450); ok(await E("document.getElementById('toasts').children.length")==0,'messages wait while a dialog is open'); await pg.click('#mbox .mx'); await W(700); ok('held message' in await E("document.getElementById('toasts').innerText"),'and appear when it closes')
         # graphics memory lost and restored
-        await E("(()=>{const x=R.gl.getExtension('WEBGL_lose_context'); window.__x=x; x.loseContext()})()"); await W(300); await E("window.__x.restoreContext()"); await W(900)
-        px=await E("(()=>{dirtyMap=true; draw(); const g=R.gl, a=new Uint8Array(4*400); g.readPixels(600,300,20,20,g.RGBA,g.UNSIGNED_BYTE,a); let s=0; for(const v of a) s+=v; return s})()"); ok(px>20000,f'the map is drawn again after the phone takes its graphics memory ({px})')
+        await E("(()=>{const x=Look2.gl.getExtension('WEBGL_lose_context'); window.__x=x; x.loseContext()})()"); await W(300); await E("window.__x.restoreContext()"); await W(900)
+        px=await E("(()=>{dirtyMap=true; draw(); const g=Look2.gl, a=new Uint8Array(4*400); g.readPixels(600,300,20,20,g.RGBA,g.UNSIGNED_BYTE,a); let s=0; for(const v of a) s+=v; return s})()"); ok(px>20000,f'the map is drawn again after the phone takes its graphics memory ({px})')
         # new game from the menu: any country
-        await E("ACT.newgame({})"); await W(450); await pg.click('#yes'); await W(1200); ok(await E("getComputedStyle(document.getElementById('start')).display")!='none' and await pg.is_visible('#cont') and await pg.is_enabled('#cont'),'"new game" leads to the start screen, with the saved game on offer')
-        await pg.fill('#pq','armenia'); await pg.click('#picker .pk'); await pg.click('#newgame'); await W(600); ok(await E("cname(G.player)")=='Armenia' and await E("G.day")==0,'and starts as the chosen country'); await pg.click('#mbox .opt'); await W(300)
+        await E("ACT.newgame({})"); await W(450); await pg.click('#yes'); await W(1200); ok(await E("getComputedStyle(document.getElementById('start')).display")!='none' and await pg.is_visible(CONT) and await pg.is_enabled(CONT),'"new game" leads to the start screen, with the saved game on offer')
+        await lead(pg,'Armenia'); await W(600); ok(await E("cname(G.player)")=='Armenia' and await E("G.day")==0,'and starts as the chosen country'); await pg.click('#mbox .opt'); await W(300)
         # losing everything
         await E("(()=>{UI.cards.length=0; const tk=cidx('TUR'); declareWar(tk,G.player); for(const h of M.playable) if(G.owner[h]===G.player) G.ctrl[h]=tk; hexListsDirty(); makePeace(tk,G.player,'keep'); UI.cards.length=0; document.getElementById('modal').classList.remove('show'); UI.cardOpen=false; Peace.monthly&&0; for(let i=0;i<35;i++) tickDay();})()"); await W(300)
         for i in range(8):

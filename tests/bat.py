@@ -1,5 +1,5 @@
 # battery proxy: main-thread time, wake-ups, GPU draws, texture uploads over fixed windows
-from screen import PORT, SEED  # a free port and the fixed game number
+from screen import PORT, SEED, READY, CONT, lead  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 import asyncio, subprocess, time, sys, json
@@ -25,8 +25,8 @@ async def main():
             if left>0: await pg.wait_for_timeout(int(left*1000))
             el=time.time()-t0; m1,c1=await met()
             print(f"{name:26s} main {1000*(m1['TaskDuration']-m0['TaskDuration'])/el:7.1f} ms/s  script {1000*(m1['ScriptDuration']-m0['ScriptDuration'])/el:7.1f} ms/s  raf {(c1['raf']-c0['raf'])/el:5.1f}/s timers {(c1['to']-c0['to'])/el:5.1f}/s  draws {(c1['draw']-c0['draw'])/el:5.1f}/s uploads {(c1['up']-c0['up'])/el:5.1f}/s overlay {(c1['ov']-c0['ov'])/el:5.1f}/s days {c1['ticks']-c0['ticks']}")
-        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto(f'http://localhost:{PORT}/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
-        await pg.evaluate("[...document.querySelectorAll('#picker .pk')].find(x=>/Türkiye/.test(x.textContent)).click()"); await pg.click('#newgame'); await pg.wait_for_timeout(500)
+        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto(f'http://localhost:{PORT}/index.html'); await pg.wait_for_function(READY, timeout=60000)
+        await lead(pg,'Türkiye'); await pg.wait_for_timeout(500)
         await pg.evaluate("""UI.eventCard=function(ev){try{ev.options[0].fn()}catch(e){}}; document.getElementById('modal').classList.remove('show'); UI.cardOpen=false; UI.cards.length=0; UI.autoPause=function(){};
            const o=drawOverlay; drawOverlay=function(){window.__ov=(window.__ov||0)+1; return o()}; for(let i=0;i<10;i++)tickDay();""")
         await pg.wait_for_timeout(1500)

@@ -1,5 +1,5 @@
 /* Europe 2026 — signs on the map: cities, capitals, forts, ports, mines, factories, universities, unrest, damage (MAP-12).
-   Everything is worked out from the game, nothing is stored. render.js calls Signs.draw between the brigades and the names. */
+   Everything is worked out from the game, nothing is stored. Marks2 (marks.js) calls Signs.draw after the names. Towns and capitals are drawn there. */
 'use strict';
 
 const SG = {   // line drawings on a 20 x 20 grid
@@ -18,8 +18,8 @@ const SG = {   // line drawings on a 20 x 20 grid
   dam2: 'M5 10.5V17h10v-5.5M2.8 9.6L9 4.5M15 11.5l-2.6-2-1.6 2.8-2.3-2.3L5 12.5',
   ruin: 'M3.5 17h13M5 17V9.5l2.5 2V17M15 17v-6l-2.5-1.5V17M8.5 7c0-1.8 2-1.8 2-3.6M12.5 6.5c0-1.5 1.7-1.5 1.7-3',
 };
-// the ground tells the kind: a square was built, a round one is trouble
-const SIGNCOL = { u1: '#ffd76a', u2: '#ffbf5a', u3: '#ff9a4a', u4: '#ff7a5c', dam: '#e6ebf0', dam2: '#e6ebf0', ruin: '#e6ebf0' };
+// the ground tells the kind: a square was built, a round one is trouble. Red only where there is fighting in the streets
+const SIGNCOL = { u1: SLATE, u2: SLATE, u3: WAR, u4: WAR, dam: SLATE, dam2: SLATE, ruin: SLATE };
 const STAGE = [[40, 'u1', 'Protests'], [60, 'u2', 'Strikes'], [75, 'u3', 'Riots'], [90, 'u4', 'Insurgency']];
 
 const Signs = {
@@ -31,12 +31,12 @@ const Signs = {
   MODE: { 0: () => true, 2: k => k === 'port', 4: k => /^u\d$/.test(k), 6: k => ['mine', 'factory', 'factory2', 'port', 'dep'].includes(k) },
   set(v) { this.show = v; try { localStorage.setItem(STORE + '-signs', v ? '1' : '0'); } catch (e) { } R.ovDirty = true; },
   // one sign as a small picture in a text
-  icon(k) { const d = SG[k] || { city: 'M3 16V9h4v7M8 16V4h4v12M13 16V7h4v9M2 16h16', cap: 'M10 2.5l2.3 4.9 5.2.7-3.8 3.7.9 5.3L10 14.6l-4.6 2.5.9-5.3L2.5 8.1l5.2-.7z' }[k]; return `<svg viewBox="0 0 20 20" fill="none" stroke="${SIGNCOL[k] || (k === 'cap' ? '#ffd166' : '#fff')}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`; },
+  icon(k) { const d = SG[k] || { city: 'M3 16V9h4v7M8 16V4h4v12M13 16V7h4v9M2 16h16', cap: 'M10 2.5l2.3 4.9 5.2.7-3.8 3.7.9 5.3L10 14.6l-4.6 2.5.9-5.3L2.5 8.1l5.2-.7z' }[k]; return `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`; },
   on() { return this.show && !!this.MODE[View.mode]; },
 
   /* -------- which sign stands in which hex */
   mem: { size: new Map(), big: new Set(), fac: new Set(), stage: new Map() },   // against flicker, only while the game is open
-  // something was finished on our land since the last list (gold), or trouble began there (orange): the sign lights up
+  // something was finished on our land since the last list (white), or trouble began there (red): the sign lights up
   news(was, now) {
     const P = G.player, has = (l, h, k) => (l.at.get(h) || []).some(g => g.k === k && !g.far); let bad = 0;
     for (const [h, a] of now.at) if (G.owner[h] === P) for (const g of a) {
@@ -117,86 +117,49 @@ const Signs = {
   },
   one(ctx, k, x, y, s, wip) {
     const d = View.dpr || 1, round = !!SIGNCOL[k]; ctx.save(); ctx.translate(x, y); ctx.beginPath(); if (round) ctx.arc(0, 0, s * 0.62, 0, 7); else rrect(ctx, -s / 2 - 0.5 * d, -s / 2 - 0.5 * d, s + d, s + d, 3.5 * d);
-    ctx.fillStyle = 'rgba(10,16,23,.93)'; ctx.fill();
-    if (!round) { ctx.strokeStyle = wip ? '#ffd98a' : 'rgba(255,255,255,.6)'; ctx.lineWidth = (wip ? 1.5 : 0.9) * d; if (wip) ctx.setLineDash([3 * d, 2.2 * d]); ctx.stroke(); ctx.setLineDash([]); if (wip) ctx.globalAlpha = 0.75; }
-    const q = s * (round ? 0.84 : 0.8) / 20; ctx.scale(q, q); ctx.translate(-10, -10.2); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = SIGNCOL[k] || '#fff'; ctx.lineWidth = Math.max(1.7, 1.25 * d / q); ctx.stroke(new Path2D(SG[k])); ctx.restore();
+    ctx.strokeStyle = '#fbfaf6'; ctx.lineWidth = 2.4 * d; if (wip) ctx.setLineDash([3 * d, 2.2 * d]); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = SIGNCOL[k] || SLATE; ctx.fill(); if (wip) ctx.globalAlpha = 0.7;
+    const q = s * (round ? 0.84 : 0.8) / 20; ctx.scale(q, q); ctx.translate(-10, -10.2); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = '#fbfaf6'; ctx.lineWidth = Math.max(1.7, 1.25 * d / q); ctx.stroke(new Path2D(SG[k])); ctx.restore();
   },
   put(ctx, g, h, x, y, s) {
     const d = View.dpr;
-    if (g.k === 'dep') { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.strokeStyle = 'rgba(8,12,18,.9)'; ctx.lineWidth = 3 * d; ctx.strokeRect(-2.8 * d, -2.8 * d, 5.6 * d, 5.6 * d); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3 * d; ctx.strokeRect(-2.8 * d, -2.8 * d, 5.6 * d, 5.6 * d); ctx.restore(); return; }
-    if (g.k === 'occ') {   // a ring that fills in the colour of the country that takes the hex; two bars when it is stopped
-      const o = G.occ[h]; if (!o) return; const r = s * 0.55, full = o.d0 || Math.max(o.d, 12); ctx.fillStyle = 'rgba(10,16,23,.93)'; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 3 * d; ctx.beginPath(); ctx.arc(x, y, r * 0.68, 0, 7); ctx.stroke(); ctx.strokeStyle = M.countries[o.c].col; ctx.beginPath(); ctx.arc(x, y, r * 0.68, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.06, 1 - o.d / full)); ctx.stroke();
+    if (g.k === 'dep') { ctx.save(); ctx.translate(x, y); ctx.rotate(Math.PI / 4); ctx.strokeStyle = DARK; ctx.lineWidth = 3 * d; ctx.strokeRect(-2.8 * d, -2.8 * d, 5.6 * d, 5.6 * d); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3 * d; ctx.strokeRect(-2.8 * d, -2.8 * d, 5.6 * d, 5.6 * d); ctx.restore(); return; }
+    if (g.k === 'occ') {   // a ring that fills while a hex is being taken; two bars when it is stopped
+      const o = G.occ[h]; if (!o) return; const r = s * 0.55, full = o.d0 || Math.max(o.d, 12); ctx.fillStyle = SLATE; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.strokeStyle = '#fbfaf6'; ctx.lineWidth = 2 * d; ctx.stroke(); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,.25)'; ctx.lineWidth = 3 * d; ctx.beginPath(); ctx.arc(x, y, r * 0.68, 0, 7); ctx.stroke(); ctx.strokeStyle = '#fbfaf6'; ctx.beginPath(); ctx.arc(x, y, r * 0.68, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.06, 1 - o.d / full)); ctx.stroke();
       if (o.st === 2) { ctx.fillStyle = '#fff'; ctx.fillRect(x - 3 * d, y - 3 * d, 2 * d, 6 * d); ctx.fillRect(x + d, y - 3 * d, 2 * d, 6 * d); } return;
     }
     const S = this.sheet(s), site = g.k === 'site', k = site ? g.p : g.k; ctx.drawImage(S.c, S.at[k] * S.w, site ? S.w : 0, S.w, S.w, Math.round(x - S.w / 2), Math.round(y - S.w / 2), S.w, S.w);
-    if (g.dry) { ctx.strokeStyle = 'rgba(10,16,23,.95)'; ctx.lineWidth = 4 * d; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - s * 0.34, y + s * 0.34); ctx.lineTo(x + s * 0.34, y - s * 0.34); ctx.stroke(); ctx.strokeStyle = '#e6ebf0'; ctx.lineWidth = 1.8 * d; ctx.stroke(); ctx.lineCap = 'butt'; }
+    if (g.dry) { ctx.strokeStyle = SLATE; ctx.lineWidth = 4 * d; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - s * 0.34, y + s * 0.34); ctx.lineTo(x + s * 0.34, y - s * 0.34); ctx.stroke(); ctx.strokeStyle = '#e6ebf0'; ctx.lineWidth = 1.8 * d; ctx.stroke(); ctx.lineCap = 'butt'; }
   },
-  star(ctx, x, y, r, lost) {
-    const d = View.dpr || 1; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.45 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } ctx.closePath(); ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(8,12,18,.95)'; ctx.lineWidth = (lost ? 3.2 : 1.6) * d; ctx.stroke(); if (!lost) { ctx.fillStyle = '#ffd166'; ctx.fill(); return; }
-    ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 1.3 * d; ctx.setLineDash([r * 1.1, r * 0.35]); ctx.stroke(); ctx.setLineDash([]);   // empty, with a gap
-  },
-  // the mark of a place: a dot for a town, two, three or four blocks for a city, the star of a capital at its left
-  city(ctx, x, y, size, u, cap) {
-    const d = View.dpr || 1, B = [null, [[-4.5, 5, 4], [0.3, 8, 4.2]], [[-7, 5, 4], [-2.2, 9, 4.4], [3, 6.5, 4]], [[-9.5, 5.5, 4], [-4.8, 9, 4.2], [0.2, 13, 4], [5, 7, 4.2]]][size]; ctx.save(); ctx.translate(x, y); ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(8,12,18,.95)'; ctx.fillStyle = '#fff';
-    if (!B) { ctx.lineWidth = 1.6 * d; ctx.beginPath(); ctx.arc(0, 0, 2.6 * u, 0, 7); ctx.fill(); ctx.stroke(); }
-    else {
-      ctx.lineWidth = 2.4 * d; for (const [a, h, w] of B) ctx.strokeRect(a * u, (4 - h) * u, w * u, h * u); for (const [a, h, w] of B) ctx.fillRect(a * u, (4 - h) * u, w * u, h * u);
-      if (size === 3) { ctx.lineWidth = 3 * d; ctx.beginPath(); ctx.moveTo(2.2 * u, -9 * u); ctx.lineTo(2.2 * u, -12.5 * u); ctx.stroke(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.3 * d; ctx.stroke(); }
-    }
-    if (cap) this.star(ctx, (B ? -14 : -9) * u, 0, 5.2 * u, cap === 2); ctx.restore();
-  },
-  // boxes: what is taken on the screen already (brigades, battles, country names); every sign adds its own. shown: hexes with brigade counters
-  draw(ctx, hexPx, boxes, shown) {
-    this.named.clear(); if (!this.on()) return; const d = View.dpr, w = hexPx / d, L = this.list(), ok = this.MODE[View.mode], s = (w < 22 ? 17 : 20) * d, vis = (x, y) => x > -30 * d && y > -30 * d && x < View.w + 30 * d && y < View.h + 30 * d;
+  // boxes: what is taken on the screen already (names, towns, brigades, battles); every sign adds its own
+  draw(ctx, hexPx, boxes) {
+    const d = View.dpr, w = hexPx / d; if (!this.on() || w < 11) return; const L = this.list(), ok = this.MODE[View.mode], s = (w < 22 ? 17 : 20) * d, vis = (x, y) => x > -30 * d && y > -30 * d && x < View.w + 30 * d && y < View.h + 30 * d;
     const hit = (a, b, r) => boxes.some(q => a - r < q[0] + q[2] && a + r > q[0] && b - r < q[1] + q[3] && b + r > q[1]);
-    // the star of a capital stands beside a brigade number, never on it
-    const beside = (x, y) => [[0, 0], [-18, 0], [18, 0], [0, -17], [-16, -14], [16, -14], [-16, 14], [16, 14]].map(q => [x + q[0] * d, y + q[1] * d]).find(q => !hit(q[0], q[1], 5.5 * d));
-    if (w < 11) { for (const [h, k] of L.caps) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y)) continue; const p = beside(x, y); if (!p) continue; this.star(ctx, p[0], p[1], 5 * d, k === 2); boxes.push([p[0] - 5 * d, p[1] - 5 * d, 10 * d, 10 * d]); } return; }
-    // the places first: they are the ground on which the others stand
-    const u = Math.max(0.8, Math.min(1.25, w / 24)) * d, place = new Map(), least = w > 40 ? 40000 : w >= 22 ? 60000 : 5e5;
-    for (const p of M.places) { const cap = L.caps.get(p.i) || 0, has = w >= 16 && L.at.has(p.i); if (p.p < least && !cap && !has) continue; const size = this.size(p.i); if ((w < 22 && size < 2 || w <= 40 && !size && p.p < 150000) && !cap && !has) continue; const [x, y] = w2s(hx(p.i), hy(p.i)); if (!vis(x, y)) continue; place.set(p.i, [x, y, size, cap]); }
-    const stars = [];   // capitals under a brigade number: the star goes beside it
-    for (const [h, [x, y, size, cap]] of [...place].sort((a, b) => b[1][2] + 4 * b[1][3] - a[1][2] - 4 * a[1][3])) {   // large ones first
-      const l = cap ? 19 : size ? 10 : 4, t = size === 3 ? 13 : size ? 6 : 4, q = [x - l * u, y - t * u, (l + (size ? 10 : 4)) * u, t * u + 3.5 * d];
-      if (shown.has(h) || boxes.some(o => q[0] < o[0] + o[2] && q[0] + q[2] > o[0] && q[1] < o[1] + o[3] && q[1] + q[3] > o[1])) { place.delete(h); if (cap) stars.push([x, y, cap]); continue; }
-      this.city(ctx, x, y, size, u, cap); boxes.push(q);
-    }
-    for (const [x, y, cap] of stars) { const p = beside(x, y); if (p) { this.star(ctx, p[0], p[1], 5.2 * d, cap === 2); boxes.push([p[0] - 6 * d, p[1] - 6 * d, 12 * d, 12 * d]); } }
-    // the names of these places, before the signs take the room: below the place, else above it
-    ctx.font = `600 ${Math.round(12 * d)}px Barlow, system-ui, -apple-system, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round'; const names = w > 40 ? 40000 : w > 22 ? 150000 : 6e5;
-    for (const p of M.places) {
-      const a = place.get(p.i); if (!a || this.named.has(p.i) || (p.p < names && !(w >= 16 && L.at.has(p.i)) && !a[3])) continue; const n = ctx.measureText(p.n).width, [x, y, size] = a;
-      const yy = [y + (w >= 44 ? hexPx * 0.44 : 10 * d), y + 11 * d, y - (size === 3 ? 20 : 13) * d].find(q => !boxes.some(o => x - n / 2 < o[0] + o[2] && x + n / 2 > o[0] && q - 5.5 * d < o[1] + o[3] && q + 6 * d > o[1])); if (yy == null) continue;
-      ctx.lineWidth = 3 * d; ctx.strokeStyle = 'rgba(4,8,12,.65)'; ctx.strokeText(p.n, x, yy); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText(p.n, x, yy); boxes.push([x - n / 2, yy - 5.5 * d, n, 11.5 * d]); this.named.add(p.i);
-    }
     const most = w < 22 ? 1 : w < 44 ? 2 : 4, spots = [[20, -9], [20, 2], [-20, -9], [-20, 2], [0, -19], [20, 12], [-20, 12], [0, 24], [38, 0], [-38, 0]], todo = [];
     for (const [h, a] of L.at) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y)) continue; let n = 0; for (const g of a) { if (n >= most) break; if (w < this.FROM[g.k] || !ok(g.k) || w < (g.a || 0) || w >= (g.b || 1e9) || (g.k === 'occ' && !seesHex(h))) continue; n++; todo.push([this.ORDER.indexOf(g.k), g, h, x, y]); } }
     if (View.mode === 6 && w >= 44) for (const h of M.playable) { const [x, y] = w2s(hx(h), hy(h)); if (vis(x, y) && this.deposit(h) && !(L.at.get(h) || []).some(g => g.k === 'mine')) todo.push([99, { k: 'dep' }, h, x, y]); }
     for (const [, g, h, x, y] of todo.sort((a, b) => a[0] - b[0])) {
-      const r = g.k === 'dep' ? 5 * d : s * 0.55, free = !place.has(h) && !shown.has(h) && !hit(x, y, r), at = free ? [x, y] : spots.map(q => [x + q[0] * d, y + q[1] * d]).find(q => !hit(q[0], q[1], r)); if (!at) continue;
+      const r = g.k === 'dep' ? 5 * d : s * 0.55, free = !hit(x, y, r), at = free ? [x, y] : spots.map(q => [x + q[0] * d, y + q[1] * d]).find(q => !hit(q[0], q[1], r)); if (!at) continue;
       boxes.push([at[0] - r, at[1] - r, 2 * r, 2 * r]); this.glow(ctx, h, at[0], at[1]); this.put(ctx, g, h, at[0], at[1], s);
     }
   },
-  named: new Set(),   // places whose name is drawn here. The names in render.js leave them out
 
-  /* -------- the light when something is finished (gold, two rings) or trouble starts (orange, one ring): 1.5 s */
+  /* -------- the light when something is finished (white, two rings) or trouble starts (red, one ring): 1.5 s */
   lights: new Map(),
   light(h, bad) { this.lights.set(h, { t: performance.now(), bad: !!bad }); R.ovDirty = true; wake(); },
   glow(ctx, h, x, y) {
     const l = this.lights.get(h); if (!l) return; const t = (performance.now() - l.t) / 1500, d = View.dpr; if (t >= 1) { this.lights.delete(h); return; }
-    const col = l.bad ? '255,154,74' : '255,232,170', still = matchMedia('(prefers-reduced-motion: reduce)').matches, g = ctx.createRadialGradient(x, y, 4 * d, x, y, 30 * d); g.addColorStop(0, `rgba(${col},${0.7 * (1 - t)})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 30 * d, 0, 7); ctx.fill();
+    const col = l.bad ? '198,47,31' : '251,250,246', still = matchMedia('(prefers-reduced-motion: reduce)').matches, g = ctx.createRadialGradient(x, y, 4 * d, x, y, 30 * d); g.addColorStop(0, `rgba(${col},${0.7 * (1 - t)})`); g.addColorStop(1, `rgba(${col},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, 30 * d, 0, 7); ctx.fill();
     const q = still ? 0.6 : l.bad ? Math.min(1, t / 0.4) : (t / 0.4) % 1; if (still || t < (l.bad ? 0.4 : 0.8)) { ctx.strokeStyle = `rgba(${col},${still ? 0.9 : 1 - q})`; ctx.lineWidth = 2 * d; ctx.beginPath(); ctx.arc(x, y, (10 + 12 * q) * d, 0, 7); ctx.stroke(); }
     requestAnimationFrame(() => { R.ovDirty = true; wake(); });
   },
 
   /* -------- words */
-  KEY: [['c3', 'City, 3 sizes'], ['cap', 'Capital'], ['fort', 'Fort'], ['port', 'Port'], ['mine', 'Mine'], ['factory', 'Factory'], ['univ', 'University'], ['train', 'Training place'], ['u1', 'Protests'], ['u2', 'Strikes'], ['u3', 'Riots'], ['u4', 'Insurgency'], ['dam', 'Light damage'], ['dam2', 'Heavy damage'], ['ruin', 'Destroyed']],
+  KEY: [['fort', 'Fort'], ['port', 'Port'], ['mine', 'Mine'], ['factory', 'Factory'], ['univ', 'University'], ['train', 'Training place'], ['u1', 'Protests'], ['u2', 'Strikes'], ['u3', 'Riots'], ['u4', 'Insurgency'], ['dam', 'Light damage'], ['dam2', 'Heavy damage'], ['ruin', 'Destroyed']],
   // for the list "What do the signs mean?": one small picture and a name for each sign
   key(box) {
     box.innerHTML = '<h4>Signs</h4><div>' + this.KEY.map(([k, t]) => `<span><canvas width="44" height="40" data-k="${k}"></canvas>${t}</span>`).join('') + '</div>';
-    box.querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'), k = c.dataset.k; if (k === 'c3') this.city(x, 21, 25, 3, 1.6); else if (k === 'cap') this.star(x, 22, 20, 13); else this.one(x, k, 22, 20, 30); });
+    box.querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'), k = c.dataset.k; this.one(x, k, 22, 20, 30); });
   },
   // the same signs in words for the hex card: [[kind, text]]
   words(h) {

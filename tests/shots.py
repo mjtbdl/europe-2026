@@ -1,4 +1,4 @@
-from screen import PORT, SEED  # a free port and the fixed game number
+from screen import PORT, SEED, READY, CONT, lead  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 import asyncio, subprocess, time, sys, os
@@ -13,10 +13,9 @@ async def main():
         # iPhone 13 Pro safe areas in landscape
         await pg.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent=':root{--sl:47px;--sr:47px;--sb:21px;--st:0px}';document.head.appendChild(s)})")
         async def shot(n): await pg.wait_for_timeout(250); await pg.screenshot(path=f'{OUT}/{n}.png')
-        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto(f'http://localhost:{PORT}/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
+        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto(f'http://localhost:{PORT}/index.html'); await pg.wait_for_function(READY, timeout=60000)
         await shot('00_start')
-        await pg.evaluate("[...document.querySelectorAll('#picker .pk')].find(x=>/Türkiye/.test(x.textContent)).click()"); await shot('01_picked')
-        await pg.click('#newgame'); await pg.wait_for_timeout(500); await shot('02_firstcard')
+        await shot('01_start'); await lead(pg,'Türkiye'); await pg.wait_for_timeout(500); await shot('02_firstcard')
         clear="document.getElementById('modal').classList.remove('show'); UI.cardOpen=false; UI.cards.length=0; UI.held.length=0; document.getElementById('toasts').innerHTML='';"
         await pg.evaluate("window.__ec=UI.eventCard; UI.eventCard=function(ev){try{ev.options[0].fn()}catch(e){}};"+clear+"for(let i=0;i<70;i++)tickDay();"+clear+"updateTop(); dirtyMap=true")
         await shot('03_map')

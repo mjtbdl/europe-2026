@@ -291,7 +291,7 @@ const World2 = {
     if (G.aim.won || G.aim.k === 'sandbox') return;
     if (AIMS[G.aim.k].prog(P) >= 1) {
       G.aim.won = G.day; Snd.play('goal');
-      UI.eventCard({ kind: 'good', title: 'Victory', text: `${cname(P)} has done it: ${AIMS[G.aim.k].d.toLowerCase()} History will remember ${G.pol[P].leader.n}'s government. You can keep playing.`, options: [{ label: 'Keep playing', effect: 'Pick a new aim from the Journal if you like.', fn: () => { } }] });
+      UI.eventCard({ kind: 'good', title: 'Victory', text: `${cname(P)} has done it: ${AIMS[G.aim.k].d.toLowerCase()} History will remember ${G.pol[P].leader.n}'s government. You can keep playing.`, options: [{ label: 'Keep playing', effect: 'Pick a new aim under News, Goals, if you like.', fn: () => { } }] });
     }
   },
 };
@@ -302,7 +302,7 @@ function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
 function aimCard() {
   const P = G.player;
   UI.eventCard({ kind: 'story', title: 'What is our aim?', text: `Every government needs a goal for the long run. Our national ambition: ${Ambition.text(P)} You can change this later in the Journal.`,
-    options: Object.keys(AIMS).map(k => { const A = AIMS[k], done = A.prog(P) >= 1; return { label: A.n, effect: done ? 'Already true. Choose another aim.' : `${A.d} ${A.now(P)}`.trim(), off: done, fn: () => { if (done) return UI.notify('This is already true. Choose another aim in the Journal', 'info'); G.aim.k = k; G.aim.since = G.day; } }; }) });
+    options: Object.keys(AIMS).map(k => { const A = AIMS[k], done = A.prog(P) >= 1; return { label: A.n, effect: done ? 'Already true. Choose another aim.' : `${A.d} ${A.now(P)}`.trim(), off: done, fn: () => { if (done) return UI.notify('This is already true. Choose another one', 'info'); G.aim.k = k; G.aim.since = G.day; } }; }) });
 }
 
 /* ---------------------------------------------------------------- ambitions */

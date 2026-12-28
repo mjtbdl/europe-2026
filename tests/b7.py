@@ -1,4 +1,4 @@
-from screen import PORT, SEED  # a free port and the fixed game number
+from screen import PORT, SEED, READY, CONT, lead  # a free port and the fixed game number
 import os
 TESTS=os.path.dirname(os.path.abspath(__file__)); GAME=os.environ.get('GAME_DIR') or os.path.dirname(TESTS); CHROME=os.environ.get('CHROME','/usr/bin/google-chrome')  # the game folder and the browser
 SHOTS=os.path.join(TESTS,'out','shots',''); os.makedirs(SHOTS,exist_ok=True)  # pictures go here, not into git
@@ -10,8 +10,8 @@ async def main():
         b = await p.chromium.launch(executable_path=CHROME, args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
         pg = await (await b.new_context(viewport={'width':750,'height':312}, device_scale_factor=2)).new_page(); await pg.add_init_script(SEED); errs=[]
         pg.on('pageerror', lambda e: errs.append('PAGEERROR '+str(e)))
-        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function("document.getElementById('load').textContent===''", timeout=60000)
-        await pg.evaluate("document.querySelector('#picker .pk').click()"); await pg.click('#newgame'); await pg.wait_for_timeout(400)
+        await pg.add_init_script("try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function(READY, timeout=60000)
+        await lead(pg,'Germany'); await pg.wait_for_timeout(400)
         while await pg.evaluate("document.getElementById('modal').classList.contains('show')"): await pg.click('#mbox .opt'); await pg.wait_for_timeout(300)
         await pg.evaluate("centerOn(M.countries[G.player].cap, 0.35*View.dpr); dirtyMap=true"); await pg.wait_for_timeout(500)
         hit = await pg.evaluate("(()=>{const h=R.labelHits.find(b=>M.countries[b[0]].a3==='POL'); const r=$('map').getBoundingClientRect(); return h?[(h[1]+h[3])/2/View.dpr+r.left,(h[2]+h[4])/2/View.dpr+r.top]:null})()")

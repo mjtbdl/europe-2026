@@ -206,7 +206,7 @@ function localDialog(h) {
   const dn = (M.districts[dd] || { n: '?' }).n, rn = M.regions[r].n;
   const avg = (sc, a) => { const hs = Local.hexes(P, sc, a); return hs.length ? Math.round(hs.reduce((x, k) => x + G.unrest[k], 0) / hs.length) : 0; };
   const draw = () => {
-    let s = `<h2>Local measures</h2><p class="muted" style="font-size:13px;margin-bottom:6px">${esc(dn)} district: unrest ${avg('district', dd)} · ${esc(rn)}: unrest ${avg('region', r)}, minorities ${Math.round(Local.minority(P, r) * 100)}% of hexes. Brigades standing in a place also calm it.</p>`;
+    let s = `<h2>Local measures</h2><p class="muted">${esc(dn)} district: unrest ${avg('district', dd)} · ${esc(rn)}: unrest ${avg('region', r)}, minorities ${Math.round(Local.minority(P, r) * 100)}% of hexes. Brigades standing in a place also calm it.</p>`;
     const act = G.local.filter(m => m.c === P && m.until > G.day && ((m.s === 'district' && m.a === dd) || (m.s === 'region' && m.a === r)));
     const run = Ops.mine(o => o.k === 'local' && o.a === r);
     if (act.length || run.length) { s += `<h3 class="dh">In force</h3>`; for (const m of act) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[m.k].n)}</b><small>Unrest target ${Local.change(m) > 0 ? '+' : '−'}${Math.abs(Local.change(m))} · ${LOCAL[m.k].perm ? 'permanent' : `${daysTxt(m.until - G.day)} left`}</small></div>${m.k === 'autonomy' ? `<button data-l="revoke">Revoke</button>` : ''}</div>`; for (const o of run) s += `<div class="row"><div class="grow"><b>${esc(LOCAL[o.lk].n)}</b><small>${daysTxt(Ops.left(o))} left</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`; }

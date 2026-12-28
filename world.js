@@ -71,7 +71,7 @@ function addCountry(o) {
     if (typeof Pol !== 'undefined') Pol.initCountry(i);
     if (typeof Soc !== 'undefined') Soc.initCountry(i);
   }
-  if (typeof R !== 'undefined' && R.gl) refreshPalette();
+  if (typeof R !== 'undefined' && R.ov) refreshPalette();
   return i;
 }
 function restoreExtraCountries() {
@@ -91,12 +91,5 @@ function restoreExtraCountries() {
 function renameCountry(i, name, col) {
   M.countries[i].n = name; if (col) { M.countries[i].col = col; M.colRGB[i] = hexRGB(col); }
   const o = G.extraC && G.extraC.find(x => (x.idx === i)); if (o) { o.name = name; if (col) o.col = col; }
-  if (typeof R !== 'undefined' && R.gl) refreshPalette();
-}
-function refreshPalette() {
-  const gl = R.gl; const pal = new Uint8Array(256 * 4);
-  M.colRGB.forEach((c, i) => { pal[i * 4] = c[0]; pal[i * 4 + 1] = c[1]; pal[i * 4 + 2] = c[2]; pal[i * 4 + 3] = 255; });
-  gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, R.texPal);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, pal);
-  dirtyMap = true;
+  if (typeof R !== 'undefined' && R.ov) refreshPalette();
 }
