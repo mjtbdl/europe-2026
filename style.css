@@ -42,6 +42,7 @@ html.portrait :is(#pbody,#mbox,#card,#dealb,#sbody){touch-action:none}
 #ov{pointer-events:none}
 #map{background:#435d72}
 #root.drawing::after{content:"Drawing the map";position:absolute;left:0;right:0;top:45%;text-align:center;z-index:0}
+#root.drawing[data-fail]::after{content:attr(data-fail);padding:0 40% 0 4%}
 .plate{background:var(--slate)}
 .flag{display:inline-block;flex:none;width:24px;height:16px;border-radius:1.5px;overflow:hidden;box-shadow:0 0 0 .5px #0008;vertical-align:-3px}
 .flag svg{display:block;width:100%;height:100%}

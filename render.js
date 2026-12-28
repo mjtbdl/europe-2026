@@ -78,7 +78,7 @@ function drawKey() {
 /* ---------------------------------------------------------------- start, size, state */
 function initRender(canvas, ov) {
   R.ov = ov; R.canvas = canvas; R.ready = false;
-  const go = () => Look2.start(canvas, ov, M).then(() => { R.ready = true; R.lost = false; R.kind = null; resize(); dirtyMap = true; document.getElementById('root').classList.remove('drawing'); if (typeof wake === 'function') wake(); }).catch(e => { console.error(e); UI.notify(/WebGL/.test(e.message) ? 'This device cannot draw the map: it does not support WebGL 2.' : 'The pictures of the map could not be loaded. Check the connection and reload.', 'bad'); });
+  const go = () => Look2.start(canvas, ov, M).then(() => { R.ready = true; R.lost = false; R.kind = null; resize(); dirtyMap = true; document.getElementById('root').classList.remove('drawing'); if (typeof wake === 'function') wake(); }).catch(e => { console.error(e); const why = /WebGL/.test(e.message) ? 'This device cannot draw the map: it does not support WebGL 2.' : 'The pictures of the map could not be loaded. Check the connection and reload.'; if (G) return UI.notify(why, 'bad'); const r = document.getElementById('root'); r.dataset.fail = why; r.classList.add('drawing'); });
   document.getElementById('root').classList.add('drawing'); mapColours(); go();
   // phones may take the graphics memory away while the game is in the background: build it again when it comes back
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); R.lost = true; });
