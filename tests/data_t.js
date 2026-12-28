@@ -27,7 +27,7 @@ const read = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')), bytes 
   for (const t of R.technologies) if (t.req && !R.technologies.some(x => x.id === t.req)) bad.push('technology ' + t.id);
   ok(!bad.length, `every name in the data files exists, ${Object.keys(C).length} countries ${bad.slice(0, 8).join('; ')}`);
   // what a country is, asked for in the code: at least one country says it
-  const asked = new Set(scripts(dir).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/tagged\([^,()]+, '(\w+)'\)/g)].map(m => m[1]))), said = new Set(Object.values(C).flatMap(c => c.is)), odd = [...asked].filter(x => !said.has(x)).concat([...said].filter(x => !asked.has(x) && x !== 'exEU' && x !== 'exNATO'));
+  const asked = new Set(scripts(dir).flatMap(f => [...fs.readFileSync(path.join(dir, f), 'utf8').matchAll(/tagged\([^,()]+, '(\w+)'\)/g)].map(m => m[1])).concat(JSON.parse(fs.readFileSync(path.join(dir, 'data/stories.json'), 'utf8')).stories.flatMap(x => [x.who, ...x.cards.flatMap(k => [k.partner, ...(k.needs || []).filter(n => /^is(not)?$/.test(n[0])).map(n => n[1])])]).filter(x => x && C && Object.values(C).some(c => c.is.includes(x))))), said = new Set(Object.values(C).flatMap(c => c.is)), odd = [...asked].filter(x => !said.has(x)).concat([...said].filter(x => !asked.has(x) && x !== 'exEU' && x !== 'exNATO'));
   ok(!odd.length, `the lists "is" and the code know the same words: ${[...said].join(', ')}${odd.length ? '. Only on one side: ' + odd : ''}`);
   // ---- a new country with new data only: Catalonia, made here in memory, never in the game
   const region = map.regions.findIndex(r => /catal/i.test(r.n)), es = map.countries.findIndex(c => c.a3 === 'ESP'), n = map.countries.length;

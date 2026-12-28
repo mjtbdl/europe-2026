@@ -1,0 +1,106 @@
+{
+  "views": {
+    "land":    { "nat": 32, "cr": 8, "lib": -18, "cl": -10, "left": -24, "green": -28, "reg": -12 },
+    "bloc":    { "nat": -14, "cr": 14, "lib": 26, "cl": 20, "left": 4, "green": 14, "reg": 16 },
+    "economy": { "nat": 8, "cr": 26, "lib": 26, "cl": 16, "left": 8, "green": -8, "reg": 12 },
+    "hold":    { "nat": 24, "cr": 20, "lib": 14, "cl": 14, "left": 8, "green": 8, "reg": -4 },
+    "free":    { "nat": 34, "cr": 28, "lib": 24, "cl": 22, "left": 12, "green": 12, "reg": 14 }
+  },
+  "viewCauses": { "peace": 12, "kin": 0.45, "history": 7, "friend": 0.35, "friendMost": 14, "ally": 30, "stronger": 14, "strongerMost": 28, "weaker": 2.5, "tired": 28, "radical": 18, "governs": 8, "democracies": 8, "begun": 14, "firm": 6 },
+  "speech": { "days": 30, "adds": 7, "most": 21, "fades": 0.94, "legit": 3 },
+  "backing": { "claims": 0.4, "war": 24, "rift": 0.5, "won": 2, "dropped": 1.5 },
+
+  "paths": {
+    "kin": ["people", "strong", "claim", "part", "all"],
+    "take": ["people", "strong", "claim", "part", "all"],
+    "land": ["people", "strong", "claim", "part", "all"],
+    "restore": ["people", "strong", "part", "half", "all"],
+    "dominate": ["people", "strong", "ties", "part", "all"],
+    "bloc": ["people", "ties", "found", "half", "all"],
+    "economy": ["budget", "science", "third", "all"],
+    "hold": ["people", "friends", "strong", "third", "all"],
+    "free": ["people", "friends", "strong", "part", "all"],
+    "union": ["people", "ties", "part", "half", "all"]
+  },
+  "steps": {
+    "people":  { "name": "Win the country for it", "where": "home", "need": 50, "gives": { "legit": 4, "warSup": 4 } },
+    "strong":  { "name": "An army that can do it", "where": "home", "need": 1.1, "gives": { "groups": { "army": 6 }, "train": 365 } },
+    "budget":  { "name": "Sound money", "where": "home", "need": 3, "gives": { "groups": { "business": 5 }, "output": 0.3 } },
+    "science": { "name": "New technology", "where": "home", "need": 3, "gives": { "research": 300, "groups": { "urban": 4 } } },
+    "ties":    { "name": "Friends who follow us", "where": "abroad", "need": 3, "from": 40, "gives": { "legit": 3, "trust": 3 } },
+    "friends": { "name": "Not alone", "where": "abroad", "need": 1, "gives": { "stab": 3, "warSup": 3 } },
+    "claim":   { "name": "Tell the world what is ours", "where": "abroad", "need": 3, "gives": { "groups": { "nationalists": 5 }, "warSup": 5 } },
+    "found":   { "name": "Found a bloc", "where": "abroad", "need": 2, "gives": { "legit": 4, "stab": 2 } },
+    "part":    { "name": "The first success", "where": "abroad", "need": 0.2, "gives": { "legit": 5, "groups": { "nationalists": 6 } } },
+    "third":   { "name": "A third of the way", "where": "home", "need": 0.34, "gives": { "legit": 4, "stab": 2 } },
+    "half":    { "name": "Half of it", "where": "abroad", "need": 0.5, "gives": { "stab": 3, "legit": 5, "warSup": 5 } },
+    "all":     { "name": "The whole ambition", "where": "abroad", "need": 1, "gives": { "stab": 8, "legit": 10, "groups": { "nationalists": 20 } } }
+  },
+  "change": { "legit": 2, "more": 8, "backers": 8 },
+  "wish": { "parties": 60, "kin": 0.35, "history": 10, "stronger": 25, "strongerMost": 70, "weaker": 12, "aggr": 0.6, "autocrat": 8, "threat": 45, "debts": 90, "bloc": 0.35, "begun": 30, "calm": 6, "again": 25, "friend": 0.4, "ally": 40 },
+
+  "lands": {
+    "take":   { "name": "Take", "gives": { "legit": 4, "groups": { "nationalists": 6 } } },
+    "hold":   { "name": "Hold", "days": 365, "gives": { "legit": 4, "stab": 2 } },
+    "people": { "name": "Win the people of", "unrest": 10, "integration": 60, "gives": { "stab": 4, "legit": 6, "groups": { "minorities": 8 } } },
+    "say": { "relations": 8, "opinion": 8, "tension": 1 },
+    "drop": { "legit": 2, "nationalists": 5 }
+  },
+
+  "sides": {
+    "help":  { "relations": 8, "foes": 10, "money": 0.0004, "favours": 0.8, "month": 0.5, "start": 48, "wish": 14, "output": 0.0005 },
+    "block": { "relations": 12, "foes": 8, "month": 0.7, "start": 42, "wish": 26, "output": 0.0004 },
+    "chance": 0.12, "ends": -12
+  },
+
+  "unite": { "days": 60, "start": 135, "relations": 0.7, "from": 30, "ally": 14, "client": 30, "bloc": 10, "culture": 25, "near": 12, "opinion": 0.3, "threat": 25, "economy": 10, "union": 14, "own": 16, "nationalists": 0.35, "regimes": 18, "war": 25, "size": 18, "influence": 0.35, "integration": 55 },
+  "found": { "share": 0.95, "integration": 50, "land": 1.4, "stab": 6, "legit": 12, "integrationGives": 20, "relations": 8, "tension": 4, "minorities": 4, "nationalists": 10 },
+
+  "unions": [
+    { "id": "nordic", "name": "Nordic Union", "who": ["SWE", "DNK", "NOR", "FIN", "ISL"], "needs": [["SWE"], ["DNK"], ["NOR"]], "text": "The three crowns were one from 1397 to 1523.", "then": ["FIN", "ISL"] },
+    { "id": "baltic", "name": "Baltic Union", "who": ["EST", "LVA", "LTU"], "needs": [["EST"], ["LVA"], ["LTU"]], "text": "Two million people held hands from Tallinn to Vilnius in 1989.", "then": ["FIN", "POL"] },
+    { "id": "commonwealth", "name": "Commonwealth", "who": ["POL", "LTU"], "needs": [["POL"], ["LTU"]], "text": "Poland and Lithuania were one state from 1569 to 1795.", "then": ["LVA", "BLR", "UKR"] },
+    { "id": "czechoslovakia", "name": "Czechoslovakia", "who": ["CZE", "SVK"], "needs": [["CZE"], ["SVK"]], "text": "They were one country until the end of 1992.", "then": ["AUT", "HUN"] },
+    { "id": "danube", "name": "Danube Federation", "who": ["AUT", "HUN", "CZE", "SVK", "SVN", "HRV"], "needs": [["AUT"], ["HUN"], ["SVK"]], "text": "Many wanted it after 1918, when the empire on the Danube fell apart.", "then": ["CZE", "SVN", "HRV"] },
+    { "id": "lowlands", "name": "United Netherlands", "who": ["NLD", "BEL", "LUX"], "needs": [["NLD"], ["BEL"], ["LUX"]], "text": "They were one kingdom from 1815 to 1830.", "then": ["DNK", "DEU"] },
+    { "id": "iberia", "name": "Iberian Union", "who": ["ESP", "PRT"], "needs": [["ESP"], ["PRT"]], "text": "Both had the same king from 1580 to 1640.", "then": ["AND", "FRA"] },
+    { "id": "germanconf", "name": "German Confederation", "who": ["DEU", "AUT"], "needs": [["DEU"], ["AUT"]], "text": "It bound the German states together from 1815 to 1866.", "then": ["LUX", "CHE", "CZE"] },
+    { "id": "yugoslavia", "name": "Yugoslavia", "who": ["SRB", "HRV", "SVN", "BIH", "MNE", "MKD"], "needs": [["SRB"], ["HRV"], ["BIH"], ["MNE"]], "text": "The South Slavs shared a state from 1918 to 1992.", "then": ["SVN", "MKD", "BGR"] },
+    { "id": "dacia", "name": "Greater Romania", "who": ["ROU", "MDA"], "needs": [["ROU"], ["MDA"]], "text": "Both lands were one from 1918 to 1940.", "then": ["BGR", "SRB"] },
+    { "id": "illyria", "name": "Illyria", "who": ["ALB", "KOS"], "needs": [["ALB"], ["KOS"], ["MKD", "Tetovo"]], "text": "The first Albanian writers dreamt of a land with this name.", "then": ["MKD", "MNE"] },
+    { "id": "stefan", "name": "Bulgarian Tsardom", "who": ["BGR"], "needs": [["BGR"], ["MKD"], ["GRC", "East Macedonia and Thrace"]], "text": "The treaty of San Stefano drew it on the map for a few months in 1878.", "then": ["SRB", "GRC"] },
+    { "id": "hungary", "name": "Kingdom of Hungary", "who": ["HUN"], "needs": [["HUN"], ["SVK"], ["ROU", "Harghita"], ["ROU", "Satu Mare"], ["ROU", "Cluj"]], "text": "The crown of Saint Stephen ruled these lands until 1918.", "then": ["HRV", "SVN", "AUT"] },
+    { "id": "megali", "name": "Hellenic Federation", "who": ["GRC", "CYP"], "needs": [["GRC"], ["CYP"], ["CYN"]], "text": "Greeks on both sides of the sea asked for one state for a century.", "then": ["ALB", "MKD", "BGR"] },
+    { "id": "ottoman", "name": "Ottoman State", "who": ["TUR"], "needs": [["TUR"], ["CYP"], ["CYN"], ["GRC", "East Macedonia and Thrace"], ["BGR"]], "text": "The sultans ruled the Balkans for five centuries.", "then": ["GRC", "MKD", "ALB", "SRB"] },
+    { "id": "turan", "name": "Turkic Union", "who": ["TUR", "AZE"], "needs": [["TUR"], ["AZE"]], "text": "\"One nation, two states\", say the leaders of both.", "then": ["GEO", "ARM", "CYN"] },
+    { "id": "caucasus", "name": "Caucasian Federation", "who": ["GEO", "ARM", "AZE"], "needs": [["GEO"], ["ARM"], ["AZE"]], "text": "The three formed one republic for five weeks in 1918.", "then": ["ABK", "SOS"] },
+    { "id": "unionstate", "name": "Union State", "who": ["RUS", "BLR"], "needs": [["RUS"], ["BLR"]], "text": "Moscow and Minsk signed a treaty for it in 1999.", "then": ["UKR", "MDA", "GEO"] },
+    { "id": "empire", "name": "Russian Empire", "who": ["RUS"], "needs": [["RUS"], ["BLR"], ["UKR"], ["EST"], ["LVA"], ["LTU"]], "text": "The Tsar ruled these lands until 1917.", "then": ["FIN", "POL", "GEO", "MDA"] },
+    { "id": "rus", "name": "Ruthenia", "who": ["UKR"], "needs": [["UKR"], ["BLR"]], "text": "Kyiv was the seat of the first state of the Eastern Slavs.", "then": ["MDA", "RUS"] },
+    { "id": "ireland", "name": "United Ireland", "who": ["IRL"], "needs": [["IRL"], ["GBR", "Northern Ireland"]], "text": "The island was ruled as one until 1921.", "then": ["GBR"] },
+    { "id": "isles", "name": "United Isles", "who": ["GBR", "IRL"], "needs": [["GBR"], ["IRL"]], "text": "Both islands were one kingdom from 1801 to 1922.", "then": ["ISL", "NOR"] },
+    { "id": "italy", "name": "Adriatic League", "who": ["ITA"], "needs": [["ITA"], ["SVN"], ["HRV"], ["ALB"]], "text": "Venice held both shores of the Adriatic for centuries.", "then": ["MNE", "GRC", "MLT"] },
+    { "id": "franks", "name": "Frankish Union", "who": ["FRA", "DEU"], "needs": [["FRA"], ["DEU"], ["BEL"], ["NLD"], ["LUX"]], "text": "Charlemagne ruled all of it from Aachen.", "then": ["ITA", "AUT", "CHE"] }
+  ],
+  "federation": { "id": "europe", "name": "European Federation", "part": 0.4, "text": "The first state that can speak for Europe." },
+
+  "homeRule": { "anger": 0.35, "start": 40, "size": 0.16, "strikes": 0.4, "nationalists": 10, "autocrat": 12, "democracy": 10, "war": 12, "regions": 3, "groups": { "nationalists": -4, "minorities": 5 } },
+
+  "invest": 0.8,
+
+  "gazette": {
+    "name": "The Gazette", "least": 4, "most": 6,
+    "kinds": { "war": "War", "end": "End of a state", "born": "A new state", "peace": "Peace", "coup": "Coup", "capital": "The war", "city": "The war", "vote": "Vote", "uprising": "Uprising", "default": "Money", "pact": "Alliances", "sanctions": "Sanctions", "treaty": "Treaties", "troops": "Border", "join": "The war", "election": "Elections", "truth": "The sabotage of 2025", "probe": "The sabotage of 2025", "battle": "The war", "union": "Union", "side": "Diplomacy", "ambition": "Ambition" }
+  },
+  "reactions": {
+    "condemn":   { "label": "Condemn {a}", "a": -10, "b": 6, "foesOfA": 2, "opinion": 1, "groups": { "urban": 2 } },
+    "back":      { "label": "Stand by {a}", "a": 10, "b": -12, "friendsOfB": -3, "groups": { "nationalists": 2, "urban": -2 } },
+    "money":     { "label": "Send {b} money", "b": 12, "a": -8, "cost": 0.0006, "favours": 3, "groups": { "workers": -1 } },
+    "welcome":   { "label": "Welcome it", "a": 4, "b": 4 },
+    "recognise": { "label": "Recognise {a}", "a": 25, "b": -25, "recog": true },
+    "refuse":    { "label": "Call it illegal", "a": -10, "b": 8 },
+    "greet":     { "label": "Send our good wishes", "a": 5 },
+    "loan":      { "label": "Lend {a} money", "a": 14, "cost": 0.001, "favours": 5, "groups": { "business": -1 } }
+  },
+  "answers": { "war": ["condemn", "back", "money"], "peace": ["welcome"], "coup": ["condemn", "greet"], "born": ["recognise", "refuse"], "default": ["loan"], "union": ["greet", "refuse"], "pact": ["greet", "condemn"], "uprising": ["condemn"], "end": ["condemn", "greet"], "election": ["greet"], "ambition": ["greet", "condemn"] }
+}

@@ -1,10 +1,10 @@
 /* Europe 2026 — the data files. Countries, peoples, rules and the first day are data, not code (feature MAP-9):
-   data/countries.json, data/cultures.json, data/rules.json, data/start.json. What each word in them means: design/data-files.md.
+   data/countries.json, data/cultures.json, data/rules.json, data/start.json, data/goals.json, data/stories.json. What each word in them means: design/data-files.md.
    A file that needs something from them says so with fromData(d => ...). It is called once, as soon as the files are here and before a game can start. */
 'use strict';
 
 const DATA = {};
-const _dataUsers = [], DATAFILES = ['countries', 'cultures', 'rules', 'start', 'citynames'];
+const _dataUsers = [], DATAFILES = ['countries', 'cultures', 'rules', 'start', 'citynames', 'goals', 'stories'];
 function fromData(f) { _dataUsers.push(f); }
 let _data = null;
 function loadData() { return _data = _data || readData().catch(e => { _data = null; throw e; }); }

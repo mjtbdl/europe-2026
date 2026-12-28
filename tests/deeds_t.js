@@ -18,6 +18,8 @@ const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t);
   // ceasefire, prisoners and the peace table of version 3.2: Greece and we fight Bulgaria
   const both = war + `declareWar(${GR},${BG});G.dip.allies.push([G.player,${GR}]);Pow.add(G.player,${BG},1000);Pow.add(${BG},G.player,1000);`, sp = { preset: 'white', allies: true, table: 1 };
   Object.assign(args, { swapNow: [BG], ceaseYes: [BG], brokerYes: [GR, BG], yieldLead: [BG], terms: [BG], tableYes: [GR, BG, sp], tableAsk: [GR, BG, sp, 1], tableNo: [GR, BG, sp] });
+  // an ambition, an answer in a story and an answer to the news of version 3.4
+  Object.assign(args, { ambition: [E(`Next.list(G.player)[0].a`)], tale: ['shield', 'base', 0, -1], react: [E(`Object.keys(GOALV.reactions)[0]`), { kind: 'war', cs: [GR, BG] }] });
   const crisis = { THEIRS: [GR, P], OTHERS: [GR, BG] };
   const before = { callJoin: `declareWar(${GR},${BG});`, callAid: `declareWar(${GR},${BG});`, joinSanc: `Pol.sanction(${GR},${BG});`, closeLand: `Pass.grant(${GR},G.player,null);Pass.grant(G.player,${GR},null);`, oldBorders: war, giveUp: war, seeTerms: war, swapNow: both, ceaseYes: war, brokerYes: war, yieldLead: war, terms: war, tableYes: both, tableAsk: both, tableNo: both };
   for (const k of E('Object.keys(DEED)')) {

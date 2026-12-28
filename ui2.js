@@ -183,7 +183,7 @@ function countryTabs(h, note = '') {
   for (const s of parts.slice(1)) {
     const i = s.indexOf('</h3>'), t = s.slice(0, i), body = s.slice(i + 5);
     if (t === 'Under way') { head += `<h3 class="dh">Under way</h3>` + body; continue; }
-    const k = /^Their politics/.test(t) ? 'Politics' : /^(Civil war|Their war)/.test(t) ? 'War' : t === 'Espionage' ? 'Spies' : t === 'War' && !UI.cdWar ? 'Pressure' : t;
+    const k = /^Their politics/.test(t) ? 'Politics' : /^(Civil war|Their war)/.test(t) ? 'War' : t === 'Espionage' ? 'Spies' : t === 'War' && !UI.cdWar ? 'Pressure' : /^Make peace/.test(t) ? 'Diplomacy' : t;
     if (!body.trim()) continue;
     tabs.set(k, (tabs.get(k) || '') + (k === t || k === 'Spies' || (k === 'Politics' && t === 'Their politics') ? '' : `<h3 class="dh">${t}</h3>`) + body);
   }
@@ -309,7 +309,7 @@ function countryDialog(c, flash) {
     const pl = Pol.spyPlan(P, c, k);
     h += opt('act', A.n, `${esc(A.d)} ${pl.ok ? `About ${SPY_DAYS[k]} days · chance ${pct(pl.ch)} · risk ${pct(pl.risk)} · ${money(pl.cost)}` : esc(pl.why)}.`, { data: `data-k="${k}"`, off: !pl.ok });
   }
-  h = countryTabs(h, flash ? `<div class="flash ${flash.k || 'info'}">${esc(flash.t)}</div>` : '');
+  h = countryTabs(h + GoalUI.country(c), flash ? `<div class="flash ${flash.k || 'info'}">${esc(flash.t)}</div>` : '');
   const bind = box => {
     box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => {
       const a = b.dataset.a;

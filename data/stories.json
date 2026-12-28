@@ -1,0 +1,189 @@
+{
+  "chance": { "scale": 700, "rest": 60, "restDays": 45, "other": 0.1 },
+  "stories": [
+    { "id": "union", "name": "After the union", "who": "exEU", "cards": [
+      { "id": "euro", "title": "What happens to the euro?", "kind": "economy", "from": 20, "old": "euro",
+        "text": "With the union gone, the European Central Bank is a shell. Markets ask whether we keep the euro with a few partners or bring back our own currency.",
+        "needs": [["is", "euro"]], "why": [["The bank in Frankfurt has no owner any more", 55]],
+        "options": [
+          { "id": "keep", "label": "Keep the euro with partners", "does": { "groups": { "business": 6 }, "rel": [["euro", 5]], "rateFloor": 3.5 } },
+          { "id": "own", "label": "Bring back our own currency", "does": { "inflation": 3, "groups": { "business": -6, "nationalists": 6 }, "interest": -1 } } ] },
+      { "id": "funds", "title": "No more money from Brussels", "kind": "economy", "from": 40, "old": "eufunds",
+        "text": "Cohesion and farm funds from the old union have stopped. Roads, schools and farmers relied on them.",
+        "needs": [["is", "euFunds"]], "why": [["The funds of the union are empty", 55]],
+        "options": [
+          { "id": "borrow", "label": "Borrow to keep projects going", "does": { "debt": 1 } },
+          { "id": "cut", "label": "Cut the projects", "does": { "groups": { "farmers": -10, "workers": -6 }, "output": -0.4 } } ] },
+      { "id": "debt", "title": "The debts of a dead union", "kind": "economy", "from": 150, "old": "eudebt",
+        "text": "Bondholders want to know who repays the union's joint borrowing from the pandemic years. Our share is large.",
+        "why": [["The first bonds are due", 40], ["Markets watch our own debt", 15, [">", "debt", 90]]],
+        "options": [
+          { "id": "pay", "label": "Pay our share", "does": { "debt": 1.5, "rel": [["exEU", 4]], "trust": 3 } },
+          { "id": "refuse", "label": "Refuse to pay", "does": { "interest": 1, "rel": [["exEU", -6]] } } ] },
+      { "id": "queue", "title": "People empty their accounts", "kind": "economy", "after": 60,
+        "text": "Queues stand in front of the banks of {capital}. People want euros, not the new notes with our own faces on them.",
+        "needs": [["did", "euro", "own"]], "why": [["We left the euro", 30], ["Prices rise fast", 30, [">", "inflation", 5]], ["People do not trust the government", 20, ["<", "legitimacy", 45]]],
+        "options": [
+          { "id": "limits", "label": "Limit what people can take out", "does": { "stab": -3, "groups": { "urban": -8, "business": -4 }, "inflation": -1 } },
+          { "id": "back", "label": "Stand behind every account", "does": { "debt": 2, "legit": 4, "groups": { "business": 5 } } } ] },
+      { "id": "council", "title": "Who runs the euro now?", "kind": "diplomacy", "after": 90, "partner": "euro",
+        "text": "The countries that kept the euro meet in {who}. Somebody has to decide about interest rates. {who} offers a common council, if we follow its rules on debt.",
+        "needs": [["did", "euro", "keep"], ["partner"]], "why": [["We kept the euro", 40], ["Our debt worries the others", 15, [">", "debt", 90]]],
+        "options": [
+          { "id": "join", "label": "Join the council", "does": { "interest": -0.5, "rel": [["who", 10]], "groups": { "business": 5, "nationalists": -6 } } },
+          { "id": "veto", "label": "Only with a veto for us", "does": { "rel": [["who", -4]], "groups": { "nationalists": 4 } } } ] },
+      { "id": "farmers", "title": "Tractors in front of parliament", "kind": "protest", "after": 45,
+        "text": "Farmers block the roads into {capital}. \"Brussels paid. You do not\", says a banner on the first tractor.",
+        "needs": [["did", "funds", "cut"]], "why": [["We cut the farm funds", 35], ["Farmers are angry", 25, ["<", "farmers", -15]]],
+        "options": [
+          { "id": "pay", "label": "Bring half of the money back", "does": { "debt": 0.6, "groups": { "farmers": 12 } } },
+          { "id": "police", "label": "Clear the roads", "does": { "stab": -3, "groups": { "farmers": -8, "urban": 3, "business": 3 } } },
+          { "id": "sell", "label": "Help them sell abroad", "does": { "debt": 0.2, "output": 0.2, "groups": { "farmers": 5 } } } ] },
+      { "id": "bridge", "title": "The unfinished bridge", "kind": "economy", "after": 200,
+        "text": "The projects that we kept alive with borrowed money are done. One bridge still has a sign with twelve stars on it.",
+        "needs": [["did", "funds", "borrow"]], "why": [["We paid for the projects ourselves", 40]],
+        "options": [
+          { "id": "ours", "label": "Put our own flag on it", "does": { "output": 0.4, "legit": 3, "groups": { "nationalists": 4 } } },
+          { "id": "stars", "label": "Leave the stars", "does": { "output": 0.4, "rel": [["exEU", 2]], "groups": { "urban": 4 } } } ] },
+      { "id": "court", "title": "The bondholders go to court", "kind": "economy", "after": 120,
+        "text": "Funds from three continents want to take our ships and embassies as payment for the bonds of the old union.",
+        "needs": [["did", "debt", "refuse"]], "why": [["We refused to pay", 40], ["We borrow a lot", 15, [">", "debt", 80]]],
+        "options": [
+          { "id": "half", "label": "Offer half of it", "does": { "debt": 0.8, "interest": -0.6, "trust": 2 } },
+          { "id": "fight", "label": "Let them try", "does": { "interest": 0.5, "groups": { "nationalists": 6, "business": -5 }, "trust": -4 } } ] },
+      { "id": "again", "title": "A letter from {who}", "kind": "diplomacy", "after": 240, "partner": "exEU",
+        "text": "{who} asks whether we want to try it again: a small union, with fewer rules and a door that opens in both directions.",
+        "needs": [["partner"], ["nobloc"]], "why": [["We are not in a bloc", 15], ["We paid our share of the old debts", 15, ["did", "debt", "pay"]], ["We kept the euro", 10, ["did", "euro", "keep"]], ["We kept our borders open", 10, ["did", "borders:gates", "open"]], ["Tension in Europe is high", 15, [">", "tension", 60]], ["We refused to pay the old debts", -20, ["did", "debt", "refuse"]]],
+        "options": [
+          { "id": "yes", "label": "Found it together", "does": { "union": "who", "rel": [["who", 12]], "groups": { "business": 6, "nationalists": -8 } } },
+          { "id": "trade", "label": "Trade, but no union", "does": { "trade": "who", "rel": [["who", 5]] } },
+          { "id": "no", "label": "Once was enough", "does": { "rel": [["who", -6]], "groups": { "nationalists": 6 } } } ] }
+    ] },
+    { "id": "borders", "name": "Open and closed borders", "who": "exEU", "cards": [
+      { "id": "gates", "title": "Border posts return", "kind": "diplomacy", "from": 60, "old": "schengen",
+        "text": "Lorries queue at borders that had been open for decades. Our neighbours propose keeping our crossings open by treaty.",
+        "why": [["Nobody pays for the common border any more", 50]],
+        "options": [
+          { "id": "open", "label": "Keep our borders open", "does": { "rel": [["neighbours", 6]], "groups": { "business": 4, "nationalists": -5 } } },
+          { "id": "close", "label": "Bring back checks", "does": { "groups": { "nationalists": 6 }, "checks": 730, "output": -0.3 } } ] },
+      { "id": "laws", "title": "Thousands of laws without a union", "kind": "politics", "from": 90, "old": "eulaw",
+        "text": "Most of our rules were written in Brussels. Parliament must decide what to do with them.",
+        "why": [["The courts ask which law counts", 40]],
+        "options": [
+          { "id": "keep", "label": "Keep the old union rules", "does": { "groups": { "business": 6, "urban": 4, "nationalists": -6 } } },
+          { "id": "scrap", "label": "Scrap and rewrite them", "does": { "groups": { "nationalists": 8, "farmers": 4, "business": -6 } } } ] },
+      { "id": "strangers", "title": "Neighbours without papers", "kind": "society", "after": 60,
+        "text": "Hundreds of thousands of people came here when the union let them. Their right to stay ended with it. They work in our hospitals and pay our taxes.",
+        "needs": [["done", "gates"]], "why": [["Their old papers run out", 40], ["Work is hard to find", 20, [">", "unemployment", 9]]],
+        "options": [
+          { "id": "stay", "label": "They may stay", "does": { "output": 0.3, "rel": [["exEU", 3]], "groups": { "urban": 6, "minorities": 6, "nationalists": -7 } } },
+          { "id": "work", "label": "Who has work may stay", "does": { "groups": { "business": 3, "minorities": -4 } } },
+          { "id": "leave", "label": "They must leave", "does": { "output": -0.6, "rel": [["exEU", -5]], "groups": { "nationalists": 9, "urban": -8, "business": -5 } } } ] },
+      { "id": "nurses", "title": "Empty wards", "kind": "society", "after": 120,
+        "text": "The hospitals of {capital} have closed whole floors. The nurses went home, because we sent them.",
+        "needs": [["did", "strangers", "leave"]], "why": [["We sent the foreign workers away", 45]],
+        "options": [
+          { "id": "pay", "label": "Pay more to find new ones", "does": { "debt": 0.5, "groups": { "workers": 6 } } },
+          { "id": "ask", "label": "Ask them to come back", "does": { "legit": -4, "output": 0.3, "groups": { "nationalists": -6, "urban": 5 } } },
+          { "id": "wait", "label": "Wait longer for a doctor", "does": { "stab": -3, "legit": -2 } } ] },
+      { "id": "smugglers", "title": "A road at night", "kind": "politics", "after": 90,
+        "text": "Cigarettes, medicine and people cross our closed border at night. A guard was found with a bag of money.",
+        "needs": [["did", "gates", "close"]], "why": [["We closed the border", 35], ["Prices are high", 10, [">", "inflation", 5]]],
+        "options": [
+          { "id": "guards", "label": "More guards, better paid", "does": { "debt": 0.2, "groups": { "nationalists": 3 }, "stab": 1 } },
+          { "id": "open", "label": "Open the border again", "does": { "rel": [["neighbours", 5]], "output": 0.3, "groups": { "nationalists": -6, "business": 4 } } } ] },
+      { "id": "festival", "title": "The street with two countries", "kind": "society", "after": 180, "partner": "neighbours",
+        "text": "In a town on the border with {who}, the frontier runs through the main street. This summer people dance across it, and both mayors ask for our blessing.",
+        "needs": [["did", "gates", "open"], ["partner"]], "why": [["We kept the border open", 35], ["We get on with {who}", 15]],
+        "options": [
+          { "id": "go", "label": "Send a minister who can dance", "does": { "legit": 2, "rel": [["who", 7]] } },
+          { "id": "town", "label": "Make it one town by treaty", "does": { "rel": [["who", 12]], "output": 0.1, "groups": { "nationalists": -5 } } } ] },
+      { "id": "food", "title": "Two kinds of cheese", "kind": "economy", "after": 150,
+        "text": "Since we rewrote the old rules, our cheese may not be sold abroad, and theirs not here. Dairies pour milk away.",
+        "needs": [["did", "laws", "scrap"]], "why": [["We scrapped the common rules", 40]],
+        "options": [
+          { "id": "accept", "label": "Accept the rules of others", "does": { "output": 0.3, "groups": { "farmers": 5, "nationalists": -4 } } },
+          { "id": "home", "label": "Eat our own", "does": { "groups": { "farmers": -4, "nationalists": 4 }, "inflation": 0.4 } } ] },
+      { "id": "judges", "title": "A judgment from a court that is gone", "kind": "politics", "after": 150,
+        "text": "Our highest court asks whether the last judgments from Luxembourg still bind us. One of them says that the government spied on journalists.",
+        "needs": [["did", "laws", "keep"]], "why": [["We kept the old rules", 35], ["Our government is not loved", 10, ["<", "legitimacy", 50]]],
+        "options": [
+          { "id": "obey", "label": "Obey it and say sorry", "does": { "legit": -3, "groups": { "urban": 8 }, "trust": 3 } },
+          { "id": "ignore", "label": "The court is history", "does": { "legit": -1, "groups": { "urban": -8, "nationalists": 4 } } } ] }
+    ] },
+    { "id": "shield", "name": "After the alliance", "who": "exNATO", "cards": [
+      { "id": "base", "title": "An empty alliance base", "kind": "war", "from": 30, "old": "natobase",
+        "text": "The old alliance headquarters and depots on our soil stand empty, full of fuel, spare parts and radar equipment.",
+        "why": [["The last soldiers of the alliance have left", 50]],
+        "options": [
+          { "id": "army", "label": "Take it over for our army", "does": { "equipment": 5, "upkeep": 60, "groups": { "army": 5 } } },
+          { "id": "lease", "label": "Lease it to a great power", "does": { "debt": -0.2, "relPower": 10 } } ] },
+      { "id": "promise", "title": "Who defends whom now?", "kind": "diplomacy", "from": 120, "old": "article5", "partner": "exNATO", "notAlly": true,
+        "text": "With the alliance gone, {who} proposes a simple promise: if either of us is attacked, the other fights.",
+        "needs": [["partner"], ["peace"]], "why": [["Nobody has to defend us any more", 25], ["A strong country threatens us", 25, ["fear"]], ["Tension in Europe is high", 10, [">", "tension", 55]]],
+        "options": [
+          { "id": "sign", "label": "Sign a defence pact", "does": { "ally": "who", "rel": [["who", 8]] } },
+          { "id": "free", "label": "Stay free of promises", "does": { "rel": [["who", -4]] } } ] },
+      { "id": "umbrella", "title": "The nuclear umbrella", "kind": "war", "from": 200, "old": "nukes", "partner": "nuclear",
+        "text": "{who} debates whether its weapons should protect others too, now that the alliance is gone. Its president asks what we would do for it.",
+        "needs": [["partner"], ["isnot", "nuclear"]], "why": [["We have no such weapons", 15], ["A strong country threatens us", 25, ["fear"]], ["We refused a defence pact", 10, ["did", "promise", "free"]]],
+        "options": [
+          { "id": "under", "label": "Ask for its protection", "does": { "guarantee": "who", "rel": [["who", 8]], "groups": { "army": 4, "nationalists": -6 } } },
+          { "id": "none", "label": "Ask everybody to give them up", "does": { "tension": -2, "rel": [["who", -5]], "groups": { "urban": 6 } } },
+          { "id": "own", "label": "Think about our own", "does": { "debt": 0.5, "tension": 4, "legit": -2, "groups": { "army": 8, "urban": -6 } } } ] },
+      { "id": "guests", "title": "Foreign jets in the valley", "kind": "society", "after": 120,
+        "text": "The power that leased our base has brought its jets. Windows shake in the villages, and somebody painted \"go home\" on the gate.",
+        "needs": [["did", "base", "lease"]], "why": [["We leased the base", 40], ["Nationalists are angry", 10, ["<", "nationalists", 0]]],
+        "options": [
+          { "id": "keep", "label": "A contract is a contract", "does": { "trust": 3, "groups": { "nationalists": -6 } } },
+          { "id": "more", "label": "Ask for more money", "does": { "debt": -0.3, "groups": { "nationalists": -2 } } },
+          { "id": "out", "label": "Send them home", "does": { "relPower": -14, "trust": -5, "groups": { "nationalists": 8 } } } ] },
+      { "id": "depot", "title": "Rust in the depot", "kind": "war", "after": 200,
+        "text": "Half of the vehicles in the old base do not start. The other half could, with spare parts that nobody makes any more.",
+        "needs": [["did", "base", "army"]], "why": [["We took over the base", 40]],
+        "options": [
+          { "id": "factory", "label": "Make the parts ourselves", "does": { "debt": 0.4, "equipment": 3, "output": 0.2, "groups": { "workers": 4 } } },
+          { "id": "sell", "label": "Sell it as scrap", "does": { "debt": -0.15, "groups": { "army": -5 } } } ] },
+      { "id": "call", "title": "{who} asks for proof", "kind": "diplomacy", "after": 150, "keep": "promise",
+        "text": "{who} wants to see that our promise is worth something: a common exercise, with real brigades and real snow.",
+        "needs": [["did", "promise", "sign"], ["allied"]], "why": [["We signed a defence pact", 35], ["Tension in Europe is high", 15, [">", "tension", 55]]],
+        "options": [
+          { "id": "go", "label": "Send our best brigades", "does": { "debt": 0.1, "train": 180, "rel": [["who", 10]], "trust": 4 } },
+          { "id": "observers", "label": "Send three officers", "does": { "rel": [["who", -6]] } } ] },
+      { "id": "alone", "title": "A small country between big ones", "kind": "politics", "after": 120,
+        "text": "\"We said no to every promise\", writes a newspaper. \"Who will come when we need somebody?\" Parliament debates the army.",
+        "needs": [["did", "promise", "free"], ["noally"]], "why": [["We have no ally", 25], ["A strong country threatens us", 30, ["fear"]]],
+        "options": [
+          { "id": "arms", "label": "Arm ourselves", "does": { "debt": 0.6, "equipment": 4, "warSup": 5, "groups": { "army": 6 } } },
+          { "id": "neutral", "label": "Declare ourselves neutral for ever", "does": { "tension": -2, "rel": [["neighbours", 4]], "legit": 2, "groups": { "army": -5 } } } ] },
+      { "id": "march", "title": "A hundred thousand candles", "kind": "society", "after": 60,
+        "text": "People with candles fill the squares of {capital}. They do not want a bomb with our flag on it.",
+        "needs": [["did", "umbrella", "own"]], "why": [["We think about nuclear weapons", 50]],
+        "options": [
+          { "id": "stop", "label": "Stop the plans", "does": { "groups": { "urban": 8, "army": -4 }, "tension": -3 } },
+          { "id": "quiet", "label": "Go on in secret", "does": { "debt": 0.4, "legit": -3, "groups": { "army": 4 } } } ] }
+    ] },
+    { "id": "keepers", "name": "The people of the union", "who": "euSeat", "cards": [
+      { "id": "empty", "title": "Forty thousand empty desks", "kind": "society", "from": 45,
+        "text": "The offices of the union on our soil stand empty. Cafés, landlords and translators lived from them.",
+        "why": [["The union had a seat here", 50]],
+        "options": [
+          { "id": "school", "label": "Make a university of it", "does": { "debt": 0.3, "research": 400, "groups": { "urban": 6 } } },
+          { "id": "sell", "label": "Sell the buildings", "does": { "debt": -0.3, "groups": { "business": 4, "urban": -3 } } },
+          { "id": "wait", "label": "Keep the lights on", "does": { "debt": 0.1, "rel": [["exEU", 3]] } } ] },
+      { "id": "files", "title": "What the cellar holds", "kind": "politics", "after": 60, "partner": "exEU",
+        "text": "Workers found the last files of the union in a cellar. Some of them say what {who} did in its final weeks, and it is not nice.",
+        "needs": [["done", "empty"], ["partner"]], "why": [["We went through the empty offices", 40]],
+        "options": [
+          { "id": "print", "label": "Print everything", "does": { "rel": [["who", -14]], "legit": 4, "groups": { "urban": 5 } } },
+          { "id": "whisper", "label": "Show it to {who} alone", "does": { "favour": 8, "rel": [["who", 4]] } },
+          { "id": "burn", "label": "Some files burn by accident", "does": { "legit": -2, "rel": [["exEU", 3]] } } ] },
+      { "id": "return", "title": "The translators want their desks back", "kind": "diplomacy", "after": 240,
+        "text": "A group of old officials wants to open the house again: no laws, no money, only a table where countries can talk.",
+        "needs": [["did", "empty", "wait"]], "why": [["We kept the house", 35], ["Tension in Europe is high", 15, [">", "tension", 55]]],
+        "options": [
+          { "id": "host", "label": "Be the host of Europe", "does": { "debt": 0.2, "tension": -5, "rel": [["exEU", 5]], "legit": 4 } },
+          { "id": "no", "label": "Now sell the building", "does": { "debt": -0.3 } } ] }
+    ] }
+  ]
+}
