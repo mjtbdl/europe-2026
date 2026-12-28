@@ -17,7 +17,11 @@
       { "name": "Others", "family": "lib", "support": 14 }
     ],
     "ambition": { "kind": "kin", "countries": ["KOS", "MKD", "MNE", "SRB"], "text": "Bring all Albanians into one state." },
-    "history": [["GRC", "Epirus"], ["MNE", "Ulcinj"], ["MKD", "Tetovo"], ["SRB", "Pčinjski"]],
+    "history": [
+      ["GRC", "Epirus", "The first Albanian government asked for it in 1912, and Albanian Chams lived there until 1945."],
+      ["MNE", "Ulcinj", "The League of Prizren defended the town in 1880, before it went to Montenegro."],
+      ["MKD", "Tetovo", "It was joined to Albania from 1941 to 1944."],
+      ["SRB", "Pčinjski", "The Albanians of Preševo voted for their own rule in March 1992."]],
     "natoGear": 0.25,
     "is": ["earthquake", "wildfire", "tourism", "mediterranean", "workersAbroad", "exNATO"],
     "flag": [
@@ -73,7 +77,10 @@
       { "name": "Others", "family": "left", "support": 7 }
     ],
     "society": { "conscription": 1 },
-    "history": [["ITA", "Trentino-Alto Adige"], ["SVN", "Podravska"], ["HUN", "Western Transdanubia"]],
+    "history": [
+      ["ITA", "Trentino-Alto Adige", "South Tyrol was Austrian until the treaty of Saint-Germain in 1919."],
+      ["SVN", "Podravska", "Maribor, once Marburg, was a town of Austrian Styria until 1918."],
+      ["HUN", "Western Transdanubia", "Sopron was promised to Austria in 1919 and voted for Hungary in 1921."]],
     "is": ["flood", "tourism", "pensions", "exEU", "euro"],
     "flag": [["r", 0, 0, 30, 6.717, "#C8102E"], ["r", 0, 6.667, 30, 6.717, "#fff"], ["r", 0, 13.333, 30, 6.717, "#C8102E"]]
   },
@@ -96,7 +103,9 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "hold", "text": "Keep the regime and its borders safe for five years, with stability of 60 or more." },
-    "history": [["POL", "Podlaskie Voivodeship"], ["LTU", "Vilnius"]],
+    "history": [
+      ["POL", "Podlaskie Voivodeship", "Białystok belonged to the Byelorussian Soviet republic from 1939 to 1945."],
+      ["LTU", "Vilnius", "It was the capital of a Lithuanian and Belarusian Soviet republic in 1919."]],
     "is": [],
     "flag": [
       ["r", 0, 0, 30, 20, "#CE1720"],
@@ -130,7 +139,9 @@
       { "name": "Others", "family": "cl", "support": 42, "governs": true }
     ],
     "society": { "stability": 50 },
-    "history": [["NLD", "Limburg"], ["LUX", "Luxembourg"]],
+    "history": [
+      ["NLD", "Limburg", "Belgium held most of it from 1830 to 1839."],
+      ["LUX", "Luxembourg", "Belgium held all of it but the capital from 1830 to 1839."]],
     "natoGear": 0.25,
     "is": ["flood", "pensions", "exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 10.05, 20, "#111"], ["r", 10, 0, 10.05, 20, "#FDDA24"], ["r", 20, 0, 10.05, 20, "#EF3340"]]
@@ -154,7 +165,8 @@
       { "name": "HDZ BiH", "family": "reg", "support": 10, "governs": true, "leads": true, "leader": "Dragan Čović" },
       { "name": "Others", "family": "cr", "support": 45 }
     ],
-    "history": [["MNE", "Herceg Novi"]],
+    "history": [
+      ["MNE", "Herceg Novi", "The Bosnian king Tvrtko founded the town in 1382."]],
     "is": ["flood", "workersAbroad"],
     "flag": [
       ["r", 0, 0, 30, 20, "#002F6C"],
@@ -188,7 +200,11 @@
     ],
     "society": { "stability": 48 },
     "ambition": { "kind": "dominate", "countries": ["MKD"], "text": "Bring North Macedonia into our camp." },
-    "history": [["MKD", "Eastern"], ["MKD", "Vardar"], ["GRC", "East Macedonia and Thrace"], ["SRB", "Pirot"]],
+    "history": [
+      ["MKD", "Eastern", "It was under Bulgarian rule from 1915 to 1918 and from 1941 to 1944."],
+      ["MKD", "Vardar", "The treaty of San Stefano gave it to Bulgaria in March 1878."],
+      ["GRC", "East Macedonia and Thrace", "Western Thrace was Bulgarian from 1913 to 1919."],
+      ["SRB", "Pirot", "The treaty of San Stefano gave it to Bulgaria in March 1878."]],
     "natoGear": 0.25,
     "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "workersAbroad", "exEU", "exNATO", "euro", "euFunds", "blackSea"],
     "flag": [["r", 0, 0, 30, 6.717, "#fff"], ["r", 0, 6.667, 30, 6.717, "#00966E"], ["r", 0, 13.333, 30, 6.717, "#D62612"]]
@@ -213,7 +229,10 @@
       { "name": "Most", "family": "nat", "support": 8, "leader": "Nikola Grmoja" },
       { "name": "Others", "family": "lib", "support": 15 }
     ],
-    "history": [["BIH", "Federacija Bosna i Hercegovina"], ["MNE", "Herceg Novi"], ["SRB", "Srem"]],
+    "history": [
+      ["BIH", "Federacija Bosna i Hercegovina", "The west of Herzegovina belonged to the Banovina of Croatia from 1939."],
+      ["MNE", "Herceg Novi", "It belonged to Austrian Dalmatia until 1918."],
+      ["SRB", "Srem", "It belonged to the kingdom of Croatia and Slavonia until 1918."]],
     "natoGear": 0.2,
     "is": ["flood", "wildfire", "tourism", "mediterranean", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
@@ -256,7 +275,9 @@
       { "name": "Motorists", "family": "nat", "support": 7, "governs": true, "leader": "Petr Macinka" },
       { "name": "Others", "family": "left", "support": 7 }
     ],
-    "history": [["POL", "Lower Silesian Voivodeship"], ["SVK", "Trenčín"]],
+    "history": [
+      ["POL", "Lower Silesian Voivodeship", "Silesia was a land of the Bohemian crown until 1742."],
+      ["SVK", "Trenčín", "Czechs and Slovaks shared one state until the end of 1992."]],
     "natoGear": 0.2,
     "is": ["flood", "tourism", "cars", "exEU", "exNATO", "euFunds"],
     "flag": [["r", 0, 0, 30, 10.05, "#fff"], ["r", 0, 10, 30, 10.05, "#D7141A"], ["p", "M0 0L15 10L0 20z", "#11457E"]]
@@ -282,7 +303,8 @@
       { "name": "Others", "family": "nat", "support": 33 }
     ],
     "society": { "conscription": 1 },
-    "history": [["DEU", "Schleswig-Holstein"]],
+    "history": [
+      ["DEU", "Schleswig-Holstein", "The Danish king ruled Schleswig until the war of 1864."]],
     "natoGear": 0.2,
     "is": ["farming", "exEU", "exNATO"],
     "flag": [["r", 0, 0, 30, 20, "#C8102E"], ["r", 8, 0, 5.5, 20, "#fff"], ["r", 0, 7.25, 30, 5.5, "#fff"]]
@@ -308,7 +330,9 @@
       { "name": "Others", "family": "lib", "support": 18 }
     ],
     "society": { "conscription": 1 },
-    "history": [["RUS", "Leningrad"], ["RUS", "Pskov"]],
+    "history": [
+      ["RUS", "Leningrad", "The treaty of Tartu gave Estonia land east of the Narva in 1920."],
+      ["RUS", "Pskov", "Petseri was Estonian from 1920 until the Soviet Union moved the border."]],
     "natoGear": 0.3,
     "is": ["exEU", "exNATO", "euro", "euFunds"],
     "flag": [["r", 0, 0, 30, 6.717, "#0072CE"], ["r", 0, 6.667, 30, 6.717, "#111"], ["r", 0, 13.333, 30, 6.717, "#fff"]]
@@ -335,7 +359,9 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "hold", "text": "Never again: keep every Finnish town for five years, with stability of 60 or more." },
-    "history": [["RUS", "Karelia"], ["RUS", "Leningrad"]],
+    "history": [
+      ["RUS", "Karelia", "Sortavala was Finnish until the wars of 1939 to 1944."],
+      ["RUS", "Leningrad", "Vyborg was Finnish until the wars of 1939 to 1944."]],
     "natoGear": 0.05,
     "is": ["exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 30, 20, "#fff"], ["r", 8, 0, 5.5, 20, "#002F6C"], ["r", 0, 7.25, 30, 5.5, "#002F6C"]]
@@ -362,7 +388,10 @@
     ],
     "society": { "stability": 50 },
     "ambition": { "kind": "bloc", "text": "Lead Europe: a union of eight or more around Paris." },
-    "history": [["BEL", "Walloon"], ["ITA", "Piemonte"], ["DEU", "Saarland"]],
+    "history": [
+      ["BEL", "Walloon", "It was part of the French Republic and Empire from 1795 to 1814."],
+      ["ITA", "Piemonte", "It was part of France from 1802 to 1814."],
+      ["DEU", "Saarland", "It was a French protectorate from 1947 to 1956."]],
     "natoGear": 0.05,
     "is": ["flood", "wildfire", "tourism", "farming", "mediterranean", "cars", "pensions", "exEU", "exNATO", "euro", "nuclear"],
     "flag": [["r", 0, 0, 10.05, 20, "#0055A4"], ["r", 10, 0, 10.05, 20, "#fff"], ["r", 20, 0, 10.05, 20, "#EF4135"]]
@@ -388,7 +417,12 @@
       { "name": "Others", "family": "lib", "support": 12 }
     ],
     "ambition": { "kind": "economy", "text": "Stay Europe's engine: grow the economy by 25%." },
-    "history": [["POL", "Lower Silesian Voivodeship"], ["POL", "Pomeranian Voivodeship"], ["RUS", "Kaliningrad"], ["FRA", "Grand Est"], ["CZE", "Ústí nad Labem"]],
+    "history": [
+      ["POL", "Lower Silesian Voivodeship", "Breslau, today Wrocław, was German until 1945."],
+      ["POL", "Pomeranian Voivodeship", "Danzig and the land around it were Prussian from 1793 to 1919."],
+      ["RUS", "Kaliningrad", "Königsberg was German until 1945."],
+      ["FRA", "Grand Est", "Alsace and a part of Lorraine were German from 1871 to 1918."],
+      ["CZE", "Ústí nad Labem", "Germany held it from the Munich agreement of 1938 until 1945."]],
     "natoGear": 0.2,
     "is": ["flood", "farming", "cars", "pensions", "exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 30, 6.717, "#111"], ["r", 0, 6.667, 30, 6.717, "#DD0000"], ["r", 0, 13.333, 30, 6.717, "#FFCE00"]]
@@ -427,7 +461,11 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "dominate", "countries": ["TUR", "CYN", "ALB"], "text": "Hold the Aegean: Türkiye, Northern Cyprus and Albania allied with us, ruled by friends, or beaten." },
-    "history": [["ALB", "Gjirokastër"], ["TUR", "İzmir"], ["TUR", "Edirne"], ["MKD", "Pelagonia"]],
+    "history": [
+      ["ALB", "Gjirokastër", "Greeks proclaimed the republic of Northern Epirus there in 1914."],
+      ["TUR", "İzmir", "Smyrna was under Greek rule from 1919 to 1922."],
+      ["TUR", "Edirne", "Eastern Thrace was Greek from 1920 to 1922."],
+      ["MKD", "Pelagonia", "Monastir, today Bitola, had a large Greek community until the Balkan wars."]],
     "natoGear": 0.1,
     "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "mediterranean", "pensions", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
@@ -461,7 +499,13 @@
     ],
     "society": { "stability": 60 },
     "ambition": { "kind": "kin", "countries": ["ROU", "SVK", "SRB", "UKR"], "text": "Unite the Hungarian nation: bring the Hungarians of Romania, Slovakia, Serbia and Ukraine home." },
-    "history": [["ROU", "Harghita"], ["ROU", "Satu Mare"], ["SVK", "Nitra"], ["UKR", "Zakarpattia"], ["SRB", "Severno-Bački"], ["AUT", "Burgenland"]],
+    "history": [
+      ["ROU", "Harghita", "It was Hungarian until the treaty of Trianon in 1920, and again from 1940 to 1944."],
+      ["ROU", "Satu Mare", "It was Hungarian until the treaty of Trianon in 1920, and again from 1940 to 1944."],
+      ["SVK", "Nitra", "It was Hungarian until the treaty of Trianon in 1920."],
+      ["UKR", "Zakarpattia", "It was Hungarian until 1920, and again from 1939 to 1944."],
+      ["SRB", "Severno-Bački", "Subotica was Hungarian until 1920, and again from 1941 to 1944."],
+      ["AUT", "Burgenland", "It was Hungarian until 1921."]],
     "natoGear": 0.2,
     "is": ["flood", "drought", "tourism", "farming", "cars", "exEU", "exNATO", "euFunds"],
     "flag": [["r", 0, 0, 30, 6.717, "#CE2939"], ["r", 0, 6.667, 30, 6.717, "#fff"], ["r", 0, 13.333, 30, 6.717, "#477050"]]
@@ -507,7 +551,8 @@
       { "name": "Labour", "family": "cl", "support": 5, "leader": "Ivana Bacik" },
       { "name": "Others", "family": "cl", "support": 29 }
     ],
-    "history": [["GBR", "Northern Ireland"]],
+    "history": [
+      ["GBR", "Northern Ireland", "The island was ruled as one until it was divided in 1921."]],
     "is": ["farming", "exEU", "euro"],
     "flag": [["r", 0, 0, 10.05, 20, "#169B62"], ["r", 10, 0, 10.05, 20, "#fff"], ["r", 20, 0, 10.05, 20, "#FF883E"]]
   },
@@ -532,7 +577,11 @@
       { "name": "Others", "family": "green", "support": 19 }
     ],
     "ambition": { "kind": "dominate", "countries": ["ALB", "MLT", "SVN"], "text": "Lead the Adriatic: Albania, Malta and Slovenia in our camp." },
-    "history": [["HRV", "Istria"], ["SVN", "Obalno-kraška"], ["FRA", "Corse"], ["HRV", "Zadar"]],
+    "history": [
+      ["HRV", "Istria", "It was Italian from 1920 to 1947."],
+      ["SVN", "Obalno-kraška", "Koper, once Capodistria, was Italian from 1920 to 1947."],
+      ["FRA", "Corse", "Corsica belonged to the republic of Genoa until 1768."],
+      ["HRV", "Zadar", "Zara was an Italian town from 1920 to 1947."]],
     "natoGear": 0.15,
     "is": ["earthquake", "flood", "wildfire", "drought", "tourism", "farming", "mediterranean", "cars", "pensions", "exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 10.05, 20, "#009246"], ["r", 10, 0, 10.05, 20, "#fff"], ["r", 20, 0, 10.05, 20, "#CE2B37"]]
@@ -558,7 +607,9 @@
     ],
     "brokeFrom": "SRB",
     "ambition": { "kind": "hold", "text": "Secure Kosovo's independence: keep all our land for five years, with stability of 60 or more." },
-    "history": [["SRB", "Pčinjski"], ["MNE", "Andrijevica"]],
+    "history": [
+      ["SRB", "Pčinjski", "Preševo belonged to the Ottoman province of Kosovo until 1912."],
+      ["MNE", "Andrijevica", "Plav, next to it, belonged to the Ottoman province of Kosovo until 1912."]],
     "is": ["workersAbroad"],
     "flag": [
       ["r", 0, 0, 30, 20, "#244AA5"],
@@ -592,7 +643,8 @@
       { "name": "Others", "family": "nat", "support": 27.4 }
     ],
     "society": { "conscription": 1 },
-    "history": [["EST", "Valga"]],
+    "history": [
+      ["EST", "Valga", "Both countries claimed the town until a British officer drew the border in 1920."]],
     "natoGear": 0.3,
     "is": ["workersAbroad", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [["r", 0, 0, 30, 20, "#9D2235"], ["r", 0, 8, 30, 4, "#fff"]]
@@ -639,7 +691,9 @@
       { "name": "Others", "family": "cr", "support": 30 }
     ],
     "society": { "conscription": 1 },
-    "history": [["RUS", "Kaliningrad"], ["BLR", "Grodno"]],
+    "history": [
+      ["RUS", "Kaliningrad", "The first book in Lithuanian was printed in Königsberg in 1547."],
+      ["BLR", "Grodno", "The treaty of July 1920 with Soviet Russia gave Grodno to Lithuania."]],
     "natoGear": 0.3,
     "is": ["farming", "workersAbroad", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [["r", 0, 0, 30, 6.717, "#FDB913"], ["r", 0, 6.667, 30, 6.717, "#006A44"], ["r", 0, 13.333, 30, 6.717, "#C1272D"]]
@@ -706,7 +760,9 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "take", "countries": ["PMR"], "text": "Bring Transnistria back." },
-    "history": [["UKR", "Odessa"], ["UKR", "Chernivtsi"]],
+    "history": [
+      ["UKR", "Odessa", "Its south was part of Bessarabia until 1940."],
+      ["UKR", "Chernivtsi", "It belonged to the principality of Moldavia until 1775."]],
     "is": ["drought", "farming", "workersAbroad"],
     "flag": [
       ["r", 0, 0, 10.05, 20, "#0046AE"],
@@ -750,7 +806,9 @@
       { "name": "Democrats", "family": "cr", "support": 12, "governs": true, "leader": "Aleksa Bečić" },
       { "name": "Others", "family": "reg", "support": 24 }
     ],
-    "history": [["HRV", "Dubrovnik-Neretva"], ["ALB", "Shkodër"]],
+    "history": [
+      ["HRV", "Dubrovnik-Neretva", "In the 11th century the state of Duklja reached to the gates of Dubrovnik."],
+      ["ALB", "Shkodër", "Montenegro took the town in April 1913 and had to leave it in May."]],
     "natoGear": 0.3,
     "is": ["earthquake", "tourism", "exNATO"],
     "flag": [
@@ -781,7 +839,8 @@
       { "name": "Others", "family": "nat", "support": 28 }
     ],
     "ambition": { "kind": "economy", "text": "Trade with all of Europe: grow the economy by 25%." },
-    "history": [["BEL", "Flemish"]],
+    "history": [
+      ["BEL", "Flemish", "It belonged to the United Kingdom of the Netherlands from 1815 to 1830."]],
     "natoGear": 0.2,
     "is": ["flood", "farming", "exEU", "exNATO", "euro"],
     "flag": [["r", 0, 0, 30, 6.717, "#AE1C28"], ["r", 0, 6.667, 30, 6.717, "#fff"], ["r", 0, 13.333, 30, 6.717, "#21468B"]]
@@ -805,7 +864,9 @@
       { "name": "VLEN", "family": "reg", "support": 11, "governs": true, "leader": "Bilal Kasami" },
       { "name": "Others", "family": "left", "support": 16 }
     ],
-    "history": [["GRC", "Centre Macedonia"], ["BGR", "Blagoevgrad"]],
+    "history": [
+      ["GRC", "Centre Macedonia", "Many Slavic Macedonians lived there until the Greek civil war ended in 1949."],
+      ["BGR", "Blagoevgrad", "The Bulgarian census of 1956 counted most people there as Macedonians."]],
     "natoGear": 0.3,
     "is": ["earthquake", "wildfire", "workersAbroad", "exNATO"],
     "flag": [
@@ -836,7 +897,8 @@
       { "name": "Others", "family": "green", "support": 21 }
     ],
     "society": { "conscription": 1 },
-    "history": [["SWE", "Jämtland"]],
+    "history": [
+      ["SWE", "Jämtland", "It was Norwegian until the peace of Brömsebro in 1645."]],
     "natoGear": 0.2,
     "is": ["tourism", "exNATO", "energySeller"],
     "flag": [["r", 0, 0, 30, 20, "#BA0C2F"], ["r", 8, 0, 5.5, 20, "#fff"], ["r", 0, 7.25, 30, 5.5, "#fff"], ["r", 9.3, 0, 2.9, 20, "#00205B"], ["r", 0, 8.55, 30, 2.9, "#00205B"]]
@@ -862,7 +924,10 @@
       { "name": "Others", "family": "left", "support": 11 }
     ],
     "ambition": { "kind": "bloc", "text": "Lead Central and Eastern Europe in a defence pact of eight or more." },
-    "history": [["LTU", "Vilnius"], ["UKR", "Lviv"], ["BLR", "Grodno"]],
+    "history": [
+      ["LTU", "Vilnius", "Wilno was Polish from 1922 to 1939."],
+      ["UKR", "Lviv", "Lwów was Polish until 1939."],
+      ["BLR", "Grodno", "It was Polish until 1939."]],
     "natoGear": 0.1,
     "is": ["flood", "farming", "workersAbroad", "cars", "exEU", "exNATO", "euFunds"],
     "flag": [["r", 0, 0, 30, 10.05, "#fff"], ["r", 0, 10, 30, 10.05, "#DC143C"]]
@@ -918,7 +983,10 @@
     ],
     "society": { "stability": 50 },
     "ambition": { "kind": "take", "countries": ["MDA"], "text": "Unite with Moldova." },
-    "history": [["UKR", "Chernivtsi"], ["BGR", "Dobrich"], ["MDA", "Ungheni"]],
+    "history": [
+      ["UKR", "Chernivtsi", "It was Romanian from 1918 to 1940, and again from 1941 to 1944."],
+      ["BGR", "Dobrich", "Southern Dobruja was Romanian from 1913 to 1940."],
+      ["MDA", "Ungheni", "Bessarabia was Romanian from 1918 to 1940."]],
     "natoGear": 0.2,
     "is": ["earthquake", "flood", "drought", "farming", "workersAbroad", "cars", "exEU", "exNATO", "euFunds", "blackSea"],
     "flag": [["r", 0, 0, 10.05, 20, "#002B7F"], ["r", 10, 0, 10.05, 20, "#FCD116"], ["r", 20, 0, 10.05, 20, "#CE1126"]]
@@ -951,7 +1019,12 @@
       "countries": ["UKR", "MDA", "GEO", "EST", "LVA", "LTU"],
       "text": "Restore Russia's sphere: Ukraine, Moldova, Georgia and the Baltics allied with Moscow, ruled by friends, or beaten."
     },
-    "history": [["UKR", "Odessa"], ["UKR", "Kharkiv"], ["EST", "Ida-Viru"], ["LVA", "Latgale"], ["FIN", "South Karelia"]],
+    "history": [
+      ["UKR", "Odessa", "Catherine the Great had the port built in 1794."],
+      ["UKR", "Kharkiv", "It belonged to the Russian Empire until 1917."],
+      ["EST", "Ida-Viru", "Peter the Great took Narva in 1704, and it stayed Russian until 1918."],
+      ["LVA", "Latgale", "It was Russian from the first division of Poland in 1772 until 1917."],
+      ["FIN", "South Karelia", "Lappeenranta was Russian from 1743, until it was joined to Finland in 1812."]],
     "is": ["farming", "energySeller", "blackSea"],
     "flag": [["r", 0, 0, 30, 6.717, "#fff"], ["r", 0, 6.667, 30, 6.717, "#0039A6"], ["r", 0, 13.333, 30, 6.717, "#D52B1E"]]
   },
@@ -1005,7 +1078,12 @@
     ],
     "society": { "stability": 45 },
     "ambition": { "kind": "kin", "countries": ["KOS", "BIH", "MNE"], "text": "Kosovo is Serbia: bring the Serbs of Kosovo, Bosnia and Montenegro into one state." },
-    "history": [["HRV", "Sisak-Moslavina"], ["HRV", "Lika-Senj"], ["HRV", "Vukovar-Syrmia"], ["MNE", "Pljevlja"], ["BIH", "Republika Srpska"]],
+    "history": [
+      ["HRV", "Sisak-Moslavina", "Serbs held a part of it as the republic of Krajina from 1991 to 1995."],
+      ["HRV", "Lika-Senj", "Serbs held a part of it as the republic of Krajina from 1991 to 1995."],
+      ["HRV", "Vukovar-Syrmia", "Serbs held Vukovar from 1991, until the United Nations gave it back in 1998."],
+      ["MNE", "Pljevlja", "Serbia and Montenegro were one state until 2006."],
+      ["BIH", "Republika Srpska", "The Serbs of Bosnia declared their own republic there in January 1992."]],
     "is": ["flood", "drought", "farming", "workersAbroad"],
     "flag": [["r", 0, 0, 30, 6.717, "#C6363C"], ["r", 0, 6.667, 30, 6.717, "#0C4076"], ["r", 0, 13.333, 30, 6.717, "#fff"]]
   },
@@ -1030,7 +1108,9 @@
       { "name": "SNS", "family": "nat", "support": 5, "governs": true, "leader": "Andrej Danko", "radical": "right" },
       { "name": "Others", "family": "lib", "support": 23 }
     ],
-    "history": [["UKR", "Zakarpattia"], ["HUN", "Northern Hungary"]],
+    "history": [
+      ["UKR", "Zakarpattia", "It belonged to Czechoslovakia from 1919 to 1939."],
+      ["HUN", "Northern Hungary", "Czechoslovak troops held Miskolc in May 1919."]],
     "natoGear": 0.25,
     "is": ["flood", "cars", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
@@ -1065,7 +1145,9 @@
       { "name": "Social Democrats", "family": "cl", "support": 6, "leader": "Matjaž Han" },
       { "name": "Others", "family": "left", "support": 22 }
     ],
-    "history": [["ITA", "Friuli-Venezia Giulia"], ["AUT", "Carinthia"]],
+    "history": [
+      ["ITA", "Friuli-Venezia Giulia", "Yugoslav partisans held Trieste for forty days in 1945."],
+      ["AUT", "Carinthia", "Yugoslav troops held its south until the vote of October 1920."]],
     "natoGear": 0.25,
     "is": ["flood", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [
@@ -1118,7 +1200,9 @@
     ],
     "society": { "stability": 50 },
     "ambition": { "kind": "hold", "text": "Keep Spain whole for five years, with stability of 60 or more." },
-    "history": [["FRA", "Occitanie"], ["PRT", "Norte"]],
+    "history": [
+      ["FRA", "Occitanie", "Roussillon was Spanish until the peace of the Pyrenees in 1659."],
+      ["PRT", "Norte", "Spain and Portugal had the same king from 1580 to 1640."]],
     "natoGear": 0.15,
     "is": ["wildfire", "drought", "tourism", "farming", "mediterranean", "cars", "pensions", "exEU", "exNATO", "euro"],
     "flag": [
@@ -1150,7 +1234,8 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "bloc", "text": "Lead the Nordic and Baltic countries in a pact of eight or more." },
-    "history": [["FIN", "Finland Proper"]],
+    "history": [
+      ["FIN", "Finland Proper", "It was Swedish until 1809."]],
     "natoGear": 0.05,
     "is": ["cars", "exEU", "exNATO"],
     "flag": [["r", 0, 0, 30, 20, "#006AA7"], ["r", 8, 0, 5.5, 20, "#FECC00"], ["r", 0, 7.25, 30, 5.5, "#FECC00"]]
@@ -1213,7 +1298,10 @@
     "atWar": { "will": 82, "exhaustion": 55, "strength": 0.78 },
     "caution": 0.8,
     "ambition": { "kind": "free", "text": "Liberate every occupied town, Crimea included." },
-    "history": [["RUS", "Krasnodar Krai"], ["RUS", "Belgorod"], ["MDA", "Ocnița"]],
+    "history": [
+      ["RUS", "Krasnodar Krai", "Cossacks from Ukraine settled the Kuban from 1792."],
+      ["RUS", "Belgorod", "It belonged to the Ukrainian state of Hetman Skoropadsky in 1918."],
+      ["MDA", "Ocnița", "Ukrainian villages have stood there for centuries."]],
     "is": ["drought", "farming", "workersAbroad", "blackSea"],
     "flag": [["r", 0, 0, 30, 10.05, "#0057B7"], ["r", 0, 10, 30, 10.05, "#FFD700"]]
   },
@@ -1285,7 +1373,11 @@
     ],
     "society": { "stability": 55, "conscription": 1 },
     "ambition": { "kind": "dominate", "countries": ["CYP", "GRC", "ARM"], "text": "Be the regional power: Cyprus, Greece and Armenia allied with us, ruled by friends, or beaten." },
-    "history": [["UKR", "Crimea"], ["GRC", "East Macedonia and Thrace"], ["GRC", "North Aegean"], ["BGR", "Kardzhali"]],
+    "history": [
+      ["UKR", "Crimea", "The khans of Crimea were under the Ottoman sultan from 1475 to 1774."],
+      ["GRC", "East Macedonia and Thrace", "It was Ottoman until 1912."],
+      ["GRC", "North Aegean", "Lesbos was Ottoman until 1912."],
+      ["BGR", "Kardzhali", "It was Ottoman until 1912."]],
     "natoGear": 0.05,
     "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "mediterranean", "workersAbroad", "exNATO", "straits"],
     "flag": [
@@ -1378,7 +1470,11 @@
     ],
     "society": { "conscription": 1 },
     "ambition": { "kind": "land", "regions": [["AZE", "Yukhari Garabakh Economic Region"], ["AZE", "Kalbajar-Lachin Economic Region"]], "text": "Take back Karabakh." },
-    "history": [["TUR", "Kars"], ["TUR", "Van"], ["GEO", "Samtskhe–Javakheti"], ["AZE", "Naxçıvan Autonomous Republic"]],
+    "history": [
+      ["TUR", "Kars", "The first Armenian republic held Kars in 1919 and 1920."],
+      ["TUR", "Van", "It was the seat of the Armenian kingdom of Vaspurakan in the 10th century."],
+      ["GEO", "Samtskhe–Javakheti", "Armenia and Georgia fought over Javakheti in December 1918."],
+      ["AZE", "Naxçıvan Autonomous Republic", "The first Armenian republic held it in the summer of 1919."]],
     "is": ["earthquake", "workersAbroad"],
     "flag": [["r", 0, 0, 30, 6.717, "#D90012"], ["r", 0, 6.667, 30, 6.717, "#0033A0"], ["r", 0, 13.333, 30, 6.717, "#F2A800"]]
   },
@@ -1397,7 +1493,10 @@
     "parties": [{ "name": "New Azerbaijan Party", "family": "nat", "support": 70, "governs": true, "leads": true }, { "name": "Others", "family": "cr", "support": 30 }],
     "society": { "conscription": 1 },
     "ambition": { "kind": "land", "regions": [["ARM", "Syunik"]], "text": "Open the Zangezur corridor: take Syunik and link Nakhchivan to the rest of Azerbaijan." },
-    "history": [["ARM", "Gegharkunik"], ["ARM", "Yerevan"], ["GEO", "Kvemo Kartli"]],
+    "history": [
+      ["ARM", "Gegharkunik", "Many Azerbaijanis lived around Vardenis until 1988."],
+      ["ARM", "Yerevan", "It was the seat of a Muslim khanate until Russia took it in 1827."],
+      ["GEO", "Kvemo Kartli", "The first republic of Azerbaijan claimed Borchali, today Marneuli, in 1918."]],
     "is": ["energySeller"],
     "flag": [
       ["r", 0, 0, 30, 6.717, "#00B5E2"],
@@ -1432,7 +1531,10 @@
     ],
     "society": { "stability": 45, "conscription": 1 },
     "ambition": { "kind": "take", "countries": ["ABK", "SOS"], "text": "Restore Georgia's borders: Abkhazia and South Ossetia." },
-    "history": [["TUR", "Artvin"], ["AZE", "Shaki-Zaqatala Economic Region"], ["RUS", "Krasnodar Krai"]],
+    "history": [
+      ["TUR", "Artvin", "The first Georgian republic held it until 1921."],
+      ["AZE", "Shaki-Zaqatala Economic Region", "The first Georgian republic claimed Zaqatala in 1918."],
+      ["RUS", "Krasnodar Krai", "Georgian troops held Sochi in 1918 and 1919."]],
     "is": ["earthquake", "tourism", "workersAbroad", "blackSea"],
     "flag": [
       ["r", 0, 0, 30, 20, "#fff"],

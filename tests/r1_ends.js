@@ -33,7 +33,8 @@ part('sides', () => {
 });
 part('join', () => {
   const P = fresh('EST'); days(5); for (const c of ['BLR', 'ABK', 'SOS', 'PMR']) G.dip.allies.push([cidx('RUS'), cidx(c)]); seen.notes.length = 0; Pol.declare(P, cidx('RUS')); const l = notes(/join/); ok(l.length === 1 && /Belarus/.test(l[0]) && /Reason: /.test(l[0]), `one message: "${l.join('" "')}"`); ok(enemiesOf(P).length >= 4, `${enemiesOf(P).length} enemies`);
-  const Q = fresh('LTU'); days(5); seen.notes.length = 0; Pol.declare(cidx('BLR'), Q); const m = notes(/join/); ok(m.length === 1 && /against Belarus/.test(m[0]), `"${m[0]}"`);
+  const Q = fresh('LTU'); days(5); seen.notes.length = 0; const H = Causes.helpers; Causes.helpers = (...x) => H.apply(Causes, x).map(y => ({ ...y, p: 1 }));   // who joins is a chance: here everybody who could does
+  Pol.declare(cidx('BLR'), Q); Causes.helpers = H; const m = notes(/join/); ok(m.length === 1 && /against Belarus/.test(m[0]), `"${m[0]}"`);
   G.week = null; Week.start(); Week.flip(-1, Q, M.playable[0]); const f = Week.main([cidx('BLR'), cidx('ABK')]); ok(f === cidx('BLR'), 'the weekly report names the enemy with the most brigades');
 });
 part('places', () => {

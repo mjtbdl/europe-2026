@@ -19,7 +19,7 @@ const DEED = {
   shareFind: () => { for (const a3 of DATA.start.sabotage2025.thankful) { const k = cidx(a3); if (k >= 0 && k !== G.player) Pol.addRel(G.player, k, 4); } },
   digDeeper: () => { const m = G.dip.mystery, P = G.player; m.prog[P] = (m.prog[P] || 0) + 8; },
   accuse: k => {
-    const P = G.player; if (k === G.dip.mystery.culprit) { Pol.reveal(P); G.pol[P].legit += 6; return; }
+    const P = G.player; if (k === G.dip.mystery.culprit) { Pol.reveal(P, true); G.pol[P].legit += 6; return; }
     Pol.addRel(P, k, -35, -15); Pol.allAddRel(P, -6); G.pol[P].legit -= 6; UI.notify(`Our accusation against ${cname(k)} fell apart`, 'bad'); logMsg(`${cname(P)} wrongly accuses ${cname(k)} of the 2025 sabotage`, 'bad');
   },
   buyDrive: cost => { const m = G.dip.mystery, P = G.player; G.ec[P].debt += cost; m.prog[P] = (m.prog[P] || 0) + 20; if (m.prog[P] >= 100) Pol.reveal(P); },
@@ -31,12 +31,12 @@ const DEED = {
   oldBorders: c => { const P = G.player, band = Peace.band(c, P); if (findWar(P, c)) makePeace(P, c, 'white'); Peace.goHome(band, P, c, 'white'); Will.tellEnd(); },
   giveUp: () => Will.end(),
   seeTerms: () => { const P = G.player, f = Will.wars(P).map(w => Will.foe(w, P)).sort((x, y) => Will.held(y, P) - Will.held(x, P))[0]; if (f != null) peaceTermsDialog(f, false); },
-  joinAlly: (a, b) => { Pol.declare(G.player, b); Pol.addRel(G.player, a, 15); },
+  joinAlly: (a, b) => { Pol.declare(G.player, b); Pol.addRel(G.player, a, 15); Fav.add(G.player, a, FAVV.war); },
   aidAlly: (a, b) => {
     const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === a)) G.dip.aid.push({ f: P, t: a, amt: Econ.aid(P) });
-    if (G.cs[P].mp >= 3000) { G.cs[P].mp -= 3000; Ops.start({ k: 'volunteers', c: P, t: a, foe: b, days: 21 }); } Pol.addRel(P, a, 8);
+    if (G.cs[P].mp >= 3000) { G.cs[P].mp -= 3000; Ops.start({ k: 'volunteers', c: P, t: a, foe: b, days: 21 }); Fav.add(P, a, FAVV.volunteers); } Pol.addRel(P, a, 8);
   },
-  defend: (a, b) => { const P = G.player; Peace.endTruce(P, a); declareWar(P, a); Pol.addRel(P, b, 15); },
+  defend: (a, b) => { const P = G.player; Peace.endTruce(P, a); declareWar(P, a); Pol.addRel(P, b, 15); Fav.add(P, b, FAVV.war); },
   abandon: b => { const P = G.player, ally = Pol.allied(P, b); Trust.broke(P, ally ? 'alliance' : 'guarantee', b); Pol.addRel(P, b, -45, -20); Pol.breakAlliance(P, b); G.dip.guar = G.dip.guar.filter(g => !(g[0] === P && g[1] === b)); },
   ally: c => { const P = G.player; if (Pol.allied(P, c) || atWar(P, c)) return; G.dip.allies.push([P, c]); Pol.addRel(P, c, 5, 0, 'Alliance signed'); Pass.dirty(); logMsg(`We sign an alliance with ${cname(c)}`, 'good', M.countries[c].cap); },
   // incidents: what we answer, and what we say when they want an apology
@@ -47,6 +47,25 @@ const DEED = {
   incLet: id => { const x = Incident.find(id); if (x) { Dispute.stir(G.player, x.a, -4); grp(G.player, 5, -3); } },
   incYield: id => { const x = Incident.find(id); if (x) { x.st = 1; Pol.addRel(G.player, x.v, 6, 1, 'An apology'); World2.addGrudge(x.v, G.player, -4 * x.s); Dispute.stir(G.player, x.v, -8); grp(G.player, 5, -4); } },
   incRefuse: id => { const x = Incident.find(id); if (x) { x.st = 2; Pol.addRel(G.player, x.v, -4, 0, 'No apology'); Dispute.stir(G.player, x.v, 4); } },
+  // deals, calls and promises (deals.js)
+  dealSign: D => { if (Deal.ask(D.a === G.player ? D.b : D.a, D).no || !Deal.sign(D)) UI.notify('The offer is not possible any more', 'bad'); },
+  dealOpen: D => { if (typeof Terms !== 'undefined') Terms.change(D); },
+  promise: (t, A, keep) => Call.settle(G.player, t, A, keep),
+  callJoin: (c, e, A) => { if (!Call.no(G.player, c, e, 'fight') && atWar(c, e)) Call.done(G.player, c, e, 'fight', A); },
+  callAid: (c, e) => { const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === c)) G.dip.aid.push({ f: P, t: c, amt: Econ.aid(P) }); Pol.addRel(P, c, 8, 0, 'Aid'); Pol.addRel(P, e, -10, 0, 'Our aid to their enemy'); Pol.recompute(); },
+  // crises (pressure.js)
+  crisisWait: () => { },   // the crisis stands in Diplomacy
+  crisisAnswer: (id, yes) => { const x = Crisis.get(id); if (x) Crisis.answer(x, yes); },
+  crisisTake: (a, b, B) => { G.dip.threat = (G.dip.threat || []).filter(t => !(t.a === a && t.b === b)); Crisis.give({ a, b, B, S: {} }, B); },
+  stand: (id, side) => { const x = Crisis.get(id); if (x) Crisis.join(G.player, x, side); },
+  warAsk: c => { if (typeof Terms !== 'undefined') ACT.war({ c }); },
+  backDown: c => Crisis.backDown(G.player, c),
+  breakWord: a => { const P = G.player; Trust.broke(P, 'promise', a); Pol.addRel(P, a, -25, -10, 'We broke our word'); },
+  joinSanc: (a, t) => { const P = G.player; if (Pol.sanctions(P, t)) return; Pol.sanctionNow(P, t); Fav.add(P, a, FAVV.sanctions); Pol.addRel(P, a, 4, 0, 'Sanctions together'); },
+  stayCalm: a => { Provoke.bully(a, G.player, Math.max(1, Provoke.count(a, G.player))); grp(G.player, 5, -4); },
+  provokeBack: a => { const P = G.player; Pol.addRel(P, a, -15, 0, 'Provocations'); grp(P, 5, 4); Provoke.add(P, a); Dispute.stir(P, a, 8, true); },
+  truth: (how, by) => Truth.choose(how, by),
+  forge: (t, r) => { const P = G.player; if (rnd() < ARCHV.forged) { Trust.lose(P, TRUSTV.forgery); G.pol[P].legit = Math.max(0, G.pol[P].legit - 8); Pol.allAddRel(P, -6, null, 'A forged map'); (G.dip.proof = G.dip.proof || {})[Archive.key(P, r)] = 0; UI.notify('The map is found out as a forgery. Europe laughs, and believes us less', 'bad'); } else { Archive.give(P, r, 2); Archive.report(P, t, r, 'The map looks old, and nobody asks who drew it.'); } },
   // spies
   tradeSpies: t => { const P = G.player; Pol.addRel(P, t, 8); G.pol[P].legit -= 4; grp(P, 5, -6); },
   expel: c => { Pol.addRel(G.player, c, -10); grp(G.player, 5, 4); },

@@ -17,7 +17,7 @@ They are not part of the game. The game never loads them.
 The default folder is `/home/claude/dev/game`, the source of the next version. The command ends with code 0 when all passes
 and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
 
-- **quick:** the ground (`base_t.js`), the data files (`data_t.js`), four saves (`saves_t.js`), the rule checks (76 older ones and all `r1_*.js` that say **checks** below), and opening the game in a browser (`open_t.py`). `r3_causes.js` holds the rules of 3.0: causes of wars, helpers, borders, incidents and claims.
+- **quick:** the ground (`base_t.js`), the data files (`data_t.js`), four saves (`saves_t.js`), the rule checks (76 older ones and all `r1_*.js` that say **checks** below), and opening the game in a browser (`open_t.py`). `r3_causes.js` holds the rules of 3.0: causes of wars, helpers, borders, incidents and claims. `r31_deals.js` holds those of 3.1: deals, favours, ultimatums, joint sanctions, Provoke, archives and the truth about 2025.
 - **full:** quick, the screen tests, what the closed test version left on the phone (`site_t.py`), speed against the game before release 1, and the balance check.
 
 Every part waits by itself for one of the two places for heavy work on the machine (`/tmp/heavy.lock1` and `2`, see `slot.sh`).
@@ -33,7 +33,7 @@ One game alone: `node tests/balance.js FOLDER TUR-7-last`. `OUT=FILE` keeps all 
 countries under sanctions. Without it they are in `out/balance_last.json`.
 
 **The values** (`values_t.js`) play games without orders and print every war with its causes, and averages against the targets of `design/values.md`. It is a report, not part of `check.sh`.
-**The windows of 3.0:** `r3_screen.py [upright]`.
+**The windows of 3.0 and 3.1:** `r3_screen.py [upright]`, `r31_screen.py [upright]`.
 
 **A new check for a rule** is a script `tests/<name>_t.js` that prints lines `PASS text` or `FAIL text`. Start it with `require('./lib.js')`:
 it reads the list of game files from `index.html`, loads the game (`boot`), starts a game with a fixed number (`start('TUR', 2026)`)

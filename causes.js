@@ -29,19 +29,27 @@ const Causes = {
 
   /* ------------------------------------------------ who helps a country that is attacked, and how likely */
   helpers(v, a) {
-    const s = new Set(Pol.defenders(v)); for (let k = 0; k < NC(); k++) if (k !== v && k !== a && isState(k) && Pol.rel(k, v) >= HELPV.friendFrom) s.add(k);
+    const s = new Set(Pol.defenders(v)); for (let k = 0; k < NC(); k++) if (k !== v && k !== a && isState(k) && (Pol.rel(k, v) >= HELPV.friendFrom || Crisis.stands(k, v, a))) s.add(k);
     const out = []; for (const k of s) { if (k === a || k === v || !isState(k) || atWar(k, v) || atWar(k, a) || !this.brigades(k)) continue; const x = this.help(k, v, a); if (x.p >= 0.05) out.push(x); }
     return out.sort((x, y) => y.p * this.brigades(y.k) - x.p * this.brigades(x.k));
   },
-  // would k fight for v against a? { k, p: chance, bound: 'ally' | 'guarantee' | 'client' | '' , why }
-  help(k, v, a) {
-    const H = HELPV, ally = Pol.allied(k, v), guar = G.dip.guar.some(x => x[0] === k && x[1] === v), cl = !!(G.client && (G.client[v] === k || G.client[k] === v)), friends = ally && Pol.allied(k, a);
-    let s = friends ? 0 : ally ? H.ally : guar ? H.guarantee * Trust.promise(k) : cl ? H.client : H.friend;
-    s += Math.max(0, Pol.rel(k, v) - 50) * 0.5 - Pol.rel(k, a) * 0.3 + (G.dip.aggr[a] || 0) * 0.15 + (Ambition.targets(a).includes(k) ? 12 : 0) + (IDEO[Pol.fam(k)] || IDEO.cr).aggr * 0.3;
-    const nb = Pol.neighbours(k); s += nb.includes(a) || nb.includes(v) ? H.near : !(ally || guar || cl) ? -H.farFriend : hasPort(k) && hasPort(v) ? -H.far * 0.4 : -H.far;
-    s -= G.cs[k].exh * H.tired + this.tied(k) * H.busy + within((this.seen(k, a) * (1 - this.tied(a)) / Math.max(1, this.power(k) + this.seen(k, v)) - 1) * H.fear, 0, 35);
-    return { k, p: within(s / 100, 0, 0.97), bound: ally ? 'ally' : guar ? 'guarantee' : cl ? 'client' : '', why: ally ? `its alliance with ${cname(v)}` : guar ? `its guarantee for ${cname(v)}` : cl ? `its friendly government stands with ${cname(v)}` : `its friendship with ${cname(v)}` };
+  // what speaks for and against k fighting for v against a: [[text, points]]. 100 points are certain
+  helpWhy(k, v, a, B = this.bound(k, v, a)) {
+    const H = HELPV, L = [], add = (n, x) => { if (Math.abs(x) >= 0.5) L.push([n, x]); }, V = cname(v), A = cname(a), rel = Pol.rel(k, a), nb = Pol.neighbours(k), near = nb.includes(a) || nb.includes(v), tie = B.ally || B.guar || B.client;
+    if (B.torn) add('It is allied with both', 0); else add(B.why[0].toUpperCase() + B.why.slice(1), B.ally ? H.ally : B.guar ? H.guarantee * Trust.promise(k) : B.client ? H.client : H.friend);
+    add(`It likes ${V}`, Math.max(0, Pol.rel(k, v) - 50) * 0.5); add(rel < 0 ? `It dislikes ${A}` : `It likes ${A}`, -rel * 0.3); add(`${A} is seen as an aggressor`, (G.dip.aggr[a] || 0) * 0.15); if (Ambition.targets(a).includes(k)) add(`${A} wants its land too`, 12);
+    add(`Its ${FAM[Pol.fam(k)] || ''} government`, (IDEO[Pol.fam(k)] || IDEO.cr).aggr * 0.3); add(near ? 'The war is next door' : 'It is far away', near ? H.near : !tie ? -H.farFriend : hasPort(k) && hasPort(v) ? -H.far * 0.4 : -H.far);
+    add('Its people are tired of war', -G.cs[k].exh * H.tired); add('It fights other wars', -this.tied(k) * H.busy); add(`It fears ${A}`, -within((this.seen(k, a) * (1 - this.tied(a)) / Math.max(1, this.power(k) + this.seen(k, v)) - 1) * H.fear, 0, 35));
+    if (Crisis.stands(k, v, a)) add(`It promised to stand with ${V}`, CRISISV.promise); if (!Crisis.fair(a, v)) add('The attack came without a warning', CRISISV.surprise.help);
+    return L;
   },
+  // what ties k to v, against a
+  bound(k, v, a) {
+    const ally = Pol.allied(k, v), guar = G.dip.guar.some(x => x[0] === k && x[1] === v), client = !!(G.client && (G.client[v] === k || G.client[k] === v)), V = cname(v);
+    return { ally, guar, client, torn: ally && Pol.allied(k, a), kind: ally ? 'ally' : guar ? 'guarantee' : client ? 'client' : Crisis.stands(k, v, a) ? 'word' : '', why: ally ? `its alliance with ${V}` : guar ? `its guarantee for ${V}` : client ? `its friendly government stands with ${V}` : `its friendship with ${V}` };
+  },
+  // would k fight for v against a? { k, p: chance, bound: 'ally' | 'guarantee' | 'client' | 'word' (it promised so in a crisis) | '' , why }
+  help(k, v, a) { const B = this.bound(k, v, a); return { k, p: within(this.sum(this.helpWhy(k, v, a, B)) / 100, 0, 0.97), bound: B.kind, why: B.why }; },
   sure: p => (p >= 0.75 ? 'sure' : p >= 0.4 ? 'likely' : p >= 0.12 ? 'maybe' : 'hardly'),
   // both sides of a war of a against t, as a sees them: what is free to fight, with the helpers of t counted by their chance
   odds(a, t) {
@@ -52,7 +60,7 @@ const Causes = {
   /* ------------------------------------------------ who answers a war with sanctions */
   sanctionChance(k, a, b, cb) {
     if (k === a || k === b || !isState(k) || Pol.sanctions(k, a) || atWar(k, a)) return 0;
-    return within(((cb ? -20 : 40) + (G.pol[k].gov === 'dem' ? 20 : -25) + Pol.rel(k, b) * 0.4 - Pol.rel(k, a) * 0.5 + (G.dip.aggr[a] || 0) * 0.2 - (Pol.hasTrade(k, a) ? 12 : 0) - 30) / 100, 0, 0.9);
+    return within(((cb ? -20 : 40) + (G.pol[k].gov === 'dem' ? 20 : -25) + Pol.rel(k, b) * 0.4 - Pol.rel(k, a) * 0.5 + (G.dip.aggr[a] || 0) * 0.2 - (Pol.hasTrade(k, a) ? 12 : 0) + (Crisis.fair(a, b) ? 0 : CRISISV.surprise.sanctions) - 30) / 100, 0, 0.9);
   },
   // expected: { n, loss: output lost at once in percent }
   sanctionsAfter(a, b, cb) {
@@ -71,7 +79,7 @@ const Causes = {
     if (cb) add(cb.ally != null ? `It helps ${cname(cb.ally)}` : cb.via != null && G.ec[cb.via] ? `${T} let brigades of ${cname(cb.via)} attack from its land` : cb.inc ? `What ${T} did to it` : cb.region >= 0 || cb.scope === 'country' ? `Its claim on ${claimName({ ...cb, t })}` : 'It has a reason for war', W.reason);
     const am = Ambition.targets(c).includes(t); if (am) add('Its national ambition', W.ambition * (1 - Ambition.progress(c)));
     const f = World2.flash(c, t); if (f) add(`The dispute over ${f.place}`, f.heat * W.dispute);
-    add('An old grudge', World2.grudge(c, t) * W.grudge);
+    add('An old grudge', World2.grudge(c, t) * W.grudge); add(`Provocations of ${T}`, Provoke.count(t, c) * PROVOKEV.count);
     if (!(cb && cb.inc)) add(`Incidents caused by ${T}`, Math.min(18, Incident.guilt(t, c) * W.incidents));
     const o = this.odds(c, t), dare = this.nerve(c);
     if (o.ratio >= 1) add('It is stronger', Math.min(24, (o.ratio - 1) * W.stronger)); else add(dare > 0.8 ? 'The other side is stronger, but its leader takes risks' : 'The other side is stronger', -Math.min(130, (1 / Math.max(0.05, o.ratio) - 1) * W.weaker * (1.15 - dare)));
@@ -123,7 +131,7 @@ const Causes = {
   },
 
   /* ------------------------------------------------ once a month */
-  monthly() { Incident.monthly(); Dispute.monthly(); Trust.monthly(); Seek.monthly(); ClaimAI.monthly(); this.aid(); },
+  monthly() { Deal.monthly(); Fav.monthly(); Incident.monthly(); Dispute.monthly(); Trust.monthly(); Seek.monthly(); ClaimAI.monthly(); this.aid(); },
   // friends who stay out of a war send money to the side that was attacked, and stop when it is over or the friendship is
   aid() {
     const d = G.dip, P = G.player, gives = (f, t) => d.aid.some(x => x.f === f && x.t === t);
@@ -143,6 +151,7 @@ const Trust = {
   broke(c, kind, other) {
     const T = G.dip.trust || (G.dip.trust = {}), was = this.of(c); T[c] = Math.max(0, was - TRUSTV[kind]); if (c === G.player) Res.done(`We broke our word to ${cname(other)}`, null, null, 't', { bad: true, l: [{ k: 't', n: 'Trust in our word', from: String(Math.round(was)), to: String(Math.round(T[c])), g: -1 }], note: 'Others believe our promises less. It comes back slowly.' });
   },
+  lose(c, v) { const T = G.dip.trust || (G.dip.trust = {}); T[c] = Math.max(0, this.of(c) - v); },
   // how much a guarantee of c is believed: its word, divided among all its promises. 0 to 1.2
   promise(c) { const n = G.dip.guar.filter(g => g[0] === c).length; return this.of(c) / TRUSTV.usual / (1 + TRUSTV.promises * Math.max(0, n - 1)); },
   monthly() { const T = G.dip.trust; if (!T) return; for (const c in T) { T[c] = Math.min(TRUSTV.usual, T[c] + TRUSTV.monthly); if (T[c] >= TRUSTV.usual) delete T[c]; } },

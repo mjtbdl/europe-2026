@@ -309,7 +309,6 @@ const CDO = {
   guarantee: c => { const on = G.dip.guar.some(x => x[0] === G.player && x[1] === c); return { t: on ? 'Guarantee withdrawn' : `We guarantee ${cname(c)}`, note: on ? null : 'If they are attacked, we are asked to join.' }; },
   sanction: c => { const on = Pol.sanctions(G.player, c); return { t: on ? `Sanctions on ${cname(c)} lifted` : `Sanctions on ${cname(c)}`, note: on ? null : Pol.sanctionText(G.player, c) }; },
   aid: c => { const on = G.dip.aid.some(x => x.f === G.player && x.t === c); return { t: on ? `Aid to ${cname(c)} stopped` : `Aid to ${cname(c)}` }; },
-  insult: c => ({ t: `Insult to ${cname(c)}`, note: 'They will answer within days.' }),
   recog: c => ({ t: `We recognise ${cname(c)}`, l: () => [T('Recognised', 'no', 'yes')] }),
   straits: c => ({ t: G.dip.straits.includes(c) ? 'Straits open again' : 'Straits closed to them', l: () => [T('Their ships', G.dip.straits.includes(c) ? 'pass' : 'stopped', G.dip.straits.includes(c) ? 'stopped' : 'pass')] }),
   backp: (c, b) => { const x = G.pol[c].parties[+b.dataset.i]; return { t: `Money for ${x.n}`, tab: 'Politics', main: 'rel:' + c, w: () => { const k = G.backing.find(y => y.c === G.player && y.t === c); const r = k && Res.find('back:' + c); return r ? [by(`by ${dateStr(k.until)}, about`, { k: 'party', n: x.n, from: r.from, to: r.exp, g: 1 })] : null; }, l: () => [T('Price a month', '', money(G.ec[G.player].gdp * 0.0002))] }; },
