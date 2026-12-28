@@ -9,6 +9,7 @@ fromData(({ rules: { talks: T } }) => { ({ cease: CEASEV, prisoners: POWV, share
 
 // a list of reasons and the function that adds to it: small things are left out
 const reasons = () => { const L = []; return [L, (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }]; };
+const plus = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v);
 const perc = x => Math.round(x * 100) + '%';
 const others = l => listTxt(l.map(cname), 3);
 
@@ -97,7 +98,7 @@ const Cease = {
     if (us >= 0) { if (!Ops.cool('cease:' + us) && Causes.sum(this.why(us, P)) > 0) { Ops.setCool('cease:' + us, 90); this.card(us); } return; }
     if (Causes.sum(this.why(a, b)) > 0 && Causes.sum(this.why(b, a)) > 0) this.start(a, b);
   },
-  no(a, b) { return !findWar(a, b) ? 'We are at peace' : this.on(a, b) ? 'The guns are silent already' : Ops.find(o => o.k === 'cease' && o.c === a && o.t === b) ? 'We asked them already' : ''; },
+  no(a, b) { const l = Will.leader(a, b), k = Will.leader(b, a); return !findWar(a, b) ? 'We are at peace' : l !== a ? `${cname(l)} speaks for our side in this war` : k !== b ? `${cname(b)} only helps. Ask ${cname(k)}` : this.on(a, b) ? 'The guns are silent already' : Ops.find(o => o.k === 'cease' && o.c === a && o.t === b) ? 'We asked them already' : ''; },
   card(o) {
     const L = this.why(o, G.player), t = Causes.reasons(L, 1)[0]; UI.eventCard({ kind: 'war', title: `${cname(o)} offers a ceasefire`, hex: homeCap(o), text: `The front freezes where it is and talks begin.${t ? ` Why they ask: ${lowFirst(t[0])}.` : ''}`, options: [{ label: 'Agree', effect: 'Nobody attacks and nobody advances. The longer it holds, the easier a peace. Either side can break it.', fn: deed('ceaseYes', o) }, { label: 'Refuse', effect: 'The war goes on. They may ask again in three months.', fn: () => { } }] });
   },
@@ -135,12 +136,9 @@ const Table = {
     const w = findWar(k, y), R = this.rewards(k, l); if (w && w.want && R.includes(w.want)) return w.want; if (k === G.player) return 'favours';
     const f = Causes.fear(k), s = { money: 8 + AI.interest(k) * 160, favours: 14, base: (G.rank[k] <= 6 ? 14 : 2) + (f && Pol.neighbours(l).includes(f.k) ? 12 : 0), claim: 22 }, b = R.sort((x, z) => s[z] - s[x])[0]; if (w) w.want = b; return b;
   },
-  rewardText(k, l, share) {
-    const r = l === G.player ? 'we pay' : `${cname(l)} pays`; const y = this._y; const what = this.wants(k, l, y); return { money: `${r} ${money(this.pay(l, share))}`, favours: `${l === G.player ? 'we owe' : `${cname(l)} owes`} ${Math.round(this.fav(share))} favours`, base: `a base in ${l === G.player ? 'our country' : cname(l)} for ${TERMV.years} years`, claim: 'its claim gets our backing'.replace('our', l === G.player ? 'our' : `${cname(l)}'s`) }[what];
-  },
   pay: (l, share) => +Math.min(Deal.most(l, 0), G.ec[l].gdp * REWV.money * (0.3 + share)).toPrecision(2), fav: share => 10 + REWV.favours * share,
-  reward(k, l, y, share) {
-    const what = this.wants(k, l, y); if (what === 'money') { const v = this.pay(l, share); G.ec[l].debt += v; G.ec[k].debt -= v; } else if (what === 'favours') Fav.add(k, l, this.fav(share)); else if (what === 'base') { Pass.grant(l, k, 365 * TERMV.years); }
+  reward(k, l, what, share) {
+    if (what === 'money') { const v = this.pay(l, share); G.ec[l].debt += v; G.ec[k].debt -= v; } else if (what === 'favours') Fav.add(k, l, this.fav(share)); else if (what === 'base') { Pass.grant(l, k, 365 * TERMV.years); }
     else { const c = this.claim(k, l); if (c) { c.back = l; Pol.addRel(l, c.t, -8, 0, `Backs the claim on ${claimName(c)}`); } } return what;
   },
 
@@ -192,7 +190,7 @@ const Table = {
   // after the signatures: rewards, promises, and what everybody thinks of the leader
   settle(deal, O) {
     const { x, y } = deal; for (const o of O) {
-      if (o.kind === 'support' && !(deal.spec.unpaid || []).includes(o.k)) this.reward(o.k, x, y, o.s); const s = Causes.sum(o.L), v = Math.round(within(s * OPINV.relations, -25, 12)); if (v) Pol.addRel(o.k, x, v, 0, v > 0 ? 'A fair peace' : 'Its part of the peace'); if (s < -12) { World2.addGrudge(o.k, x, -s * 0.5); Fav.add(o.k, x, -s * 0.4); }
+      if (o.kind === 'support' && !(deal.spec.unpaid || []).includes(o.k)) this.reward(o.k, x, o.want, o.s); const s = Causes.sum(o.L), v = Math.round(within(s * OPINV.relations, -25, 12)); if (v) Pol.addRel(o.k, x, v, 0, v > 0 ? 'A fair peace' : 'Its part of the peace'); if (s < -12) { World2.addGrudge(o.k, x, -s * 0.5); Fav.add(o.k, x, -s * 0.4); }
       if (x === G.player || o.k === G.player) logMsg(o.k === G.player ? `At the table with ${cname(x)} we got what our part of the war was worth: ${s >= 0 ? 'enough' : 'too little'}` : `${cname(o.k)} is ${s >= 0 ? 'content with' : 'angry about'} its part of the peace: ${lowFirst(s >= 0 ? best1(o.L) : worst(o.L))}`, s >= 0 ? 'good' : 'bad', homeCap(o.k));
     }
     G.dip.prom = Call.proms().filter(p => !(p.foe === y && O.some(o => o.k === p.t) && p.A.every(i => i.k === 'land' && i.d.every(d => Peace.distHexes(d).every(h => G.owner[h] === p.t || (G.owner[h] !== p.f && G.ctrl[h] !== p.f))))));
@@ -290,7 +288,7 @@ const Bind = {
   // what keeps c to the terms
   keepWhy(x) {
     const { c, by } = x, [L, add] = reasons(), B = cname(by), r = Causes.seen(c, by) * (1 - Causes.tied(by)) / Math.max(1, Causes.power(c)), f = Causes.fear(c); add('It signed the peace', TERMV.keep); add(r > 1 ? `${B} is stronger` : `${B} is weak now`, within((r - 1) * 14, -18, 30)); add('Revenge', -Revenge.of(c, by) * 0.3); add('An old grudge', -World2.grudge(c, by) * 0.15);
-    if (f && x.k === 'arm') add(`It fears ${cname(f.k)}`, -f.v * 10); add(`Its ${FAM[Pol.fam(c)] || ''} government`, -(IDEO[Pol.fam(c)] || IDEO.cr).aggr * 0.5); return L;
+    if (f && x.k === 'arm') add(`It fears ${cname(f.k)}`, -Math.min(20, f.v * 7)); add(`Its ${FAM[Pol.fam(c)] || ''} government`, -(IDEO[Pol.fam(c)] || IDEO.cr).aggr * 0.5); return L;
   },
   break(x) {
     const { c, by } = x, P = G.player; G.dip.bind = this.list().filter(y => y !== x); Trust.broke(c, 'terms', by); Pol.addRel(c, by, -25, -5, 'Broken peace terms'); const L = Incident.list(); L.push({ id: L.reduce((m, y) => Math.max(m, y.id), 0) + 1, a: c, v: by, k: 'terms', s: INCK.terms.size, d: G.day, w: 'its own army', t: INCK.terms.t.replace('{a}', cname(c)).replace('{b}', cname(by)) }); Dispute.stir(c, by, 12);

@@ -36,6 +36,12 @@ async function one(dir, a3, seed, cards) {
     if (a === P) more.hits.push([M.countries[b].a3, G.day, 'card']); else { wars++; more.choice.push([M.countries[a].a3, M.countries[b].a3, G.day]); if (b === P) more.hits.push([M.countries[a].a3, G.day]); }
     return r;
   };
+  // peace of version 3.2, for the report: how often each thing happened
+  const pc = more.peace = {}, cnt = (k, n = 1) => { pc[k] = (pc[k] || 0) + n; }, spy = (o, f, k) => { const g = o[f]; o[f] = function (...a) { const r = g.apply(this, a); const q = k(r, a); if (q) for (const x of [].concat(q)) cnt(x); return r; }; };
+  if (typeof Cease !== 'undefined') {
+    spy(Cease, 'start', r => r && 'ceasefire'); spy(Cease, 'break', () => 'broken'); spy(Pow, 'swap', r => r && 'swap'); spy(Broker, 'run', () => 'broker'); spy(Bind, 'break', () => 'termsBroken'); spy(Judges, 'run', r => r.map(x => x.t.split(' ')[0]));
+    spy(Peace, 'settle', (r, [d]) => ['deal', d.allies.length && 'joint', d.cap && 'gaveUp', d.arm && 'army', d.out && 'pact', d.gas && 'gas', d.rep && 'money', d.gov && 'gov', d.dmz && 'zone', d.votes.length && 'vote'].filter(Boolean)); spy(Voters, 'judge', r => r && (r.s >= 0 ? 'votersGlad' : 'votersAngry'));
+  }
   const years = [];
   for (let d = 1; d <= 365 * YEARS; d++) {
     const hungry = G.units.filter(u => u.out > 14 && u.men < fullMen(u) * 0.06 && !rebel(u.c)); tickDay();

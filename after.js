@@ -22,8 +22,8 @@ const Resist = {
     const V = OCCV, [L, add] = reasons(), us = c === G.player; if (!hs.length) return L; let d = 0; for (const h of hs) d += this.dislike(h, c); d /= hs.length; let n = 0; for (const h of hs) for (const u of uAt(h)) if (u.c === c) n++;
     add('The people do not want us there'.replace('us', us ? 'us' : cname(c)), d * V.people); add(`The will of ${cname(o)} to fight`, (Will.of(o) - 50) * V.will); add(`${us ? 'Our' : 'Its'} brigades keep order`, -V.garrison * Math.min(1, n * hexesOf(V.need) / hs.length)); if (m === 'mild') add('Mild rule', V.mild); if (m === 'harsh') add('Harsh rule', V.harsh); return L;
   },
-  // what mild rule costs a year
-  cost: (c, n) => G.ec[c].gdp * Math.min(0.01, OCCV.pay * n / hexesOf(1)),
+  // what mild rule costs a year: so much of our output for each person there
+  cost: (c, hs) => G.ec[c].gdp * Math.min(0.01, OCCV.pay * hs.reduce((s, h) => s + (G.pop[h] || 0), 0) / M.countries[c].pop),
   // how a computer country rules: from its government and its purse
   way(c, o) { const p = G.pol[c]; return p.gov === 'dem' ? (AI.years(c) > 3 ? 'mild' : 'normal') : p.gov === 'aut' && ((IDEO[Pol.fam(c)] || IDEO.cr).aggr > 6 || this.of(c, o).s > 45) ? 'harsh' : 'normal'; },
   set(c, o, m) { this.of(c, o).m = m; },
@@ -31,7 +31,7 @@ const Resist = {
     const D = G.dip.hold || (G.dip.hold = {}), pairs = new Set(), P = G.player; for (const w of Will.warsAll()) { pairs.add(w.a * 256 + w.b); pairs.add(w.b * 256 + w.a); } for (const k in D) if (!pairs.has(+k)) delete D[k];
     for (const k of pairs) {
       const c = k >> 8, o = k & 255, hs = this.land(c, o); if (!hs.length) { delete D[k]; continue; } const x = this.of(c, o); if (c !== P) x.m = this.way(c, o); const to = within(Causes.sum(this.why(c, o, x.m, hs)), 0, 100), was = x.s; x.s = Math.round((x.s + (to - x.s) * 0.35) * 10) / 10; x.n = hs.length;
-      if (x.m === 'mild') G.ec[c].debt += this.cost(c, hs.length) / 12; else if (x.m === 'harsh') { World2.addGrudge(o, c, 1.5); if (Pol.rel(c, o) > -100) Revenge.add(o, c, OCCV.anger); for (let q = 0; q < NC(); q++) if (q !== c && isState(q) && G.pol[q].gov === 'dem' && !Pol.allied(q, c)) Pol.addRel(q, c, -OCCV.anger, 0, 'Harsh rule over occupied people'); }
+      if (x.m === 'mild') G.ec[c].debt += this.cost(c, hs) / 12; else if (x.m === 'harsh') { World2.addGrudge(o, c, 1.5); if (Pol.rel(c, o) > -100) Revenge.add(o, c, OCCV.anger); for (let q = 0; q < NC(); q++) if (q !== c && isState(q) && G.pol[q].gov === 'dem' && !Pol.allied(q, c)) Pol.addRel(q, c, -OCCV.anger, 0, 'Harsh rule over occupied people'); }
       if (x.s < 10) continue; let men = 0, back = null; for (const h of hs) {
         const s = x.s / 100 * this.dislike(h, c); if (rnd() < s * 0.5) Dmg.add(h, OCCV.damage * s, 30); const us = uAt(h).filter(u => u.c === c); for (const u of us) { const m = u.men * OCCV.men * s; u.men -= m; men += m; }
         if (!back && x.s >= OCCV.rising && !us.length && !Cease.on(c, o) && rnd() < 0.04 * s && !battles.has(h) && h !== homeCap(o) && G.ctrl[h] === c) back = h;
@@ -145,7 +145,7 @@ const After = {
   ours() { const P = G.player, R = (G.dip.after || []).filter(r => (r.a === P || r.b === P) && !r.done); if (!R.length) return null; for (const r of R) r.done = 1; return Voters.judge(P, R); },
   daily() {
     const Q = G.dip.after; if (!Q || !Q.length) return; G.dip.after = []; const P = G.player, cs = new Set(Q.flatMap(r => [r.a, r.b])), S = [...Q];
-    for (const c of cs) { if (!G.pol[c] || !isState(c)) continue; const R = Q.filter(r => (r.a === c || r.b === c) && !(c === P && r.done)); if (!R.length) continue; const v = Voters.judge(c, R); if (v && Math.abs(v.votes) >= 1) logMsg(`${c === P ? 'Our voters weigh' : `Voters in ${cname(c)} weigh`} the war: ${v.party} ${signed(v.votes)} points. ${v.s >= 0 ? best1(v.L) : worst(v.L)}`, c === P ? (v.s >= 0 ? 'good' : 'bad') : 'info', homeCap(c)); }
+    for (const c of cs) { if (!G.pol[c] || !isState(c)) continue; const R = Q.filter(r => (r.a === c || r.b === c) && !(c === P && r.done)); if (!R.length) continue; const v = Voters.judge(c, R); if (v && Math.abs(v.votes) >= 1) logMsg(`${c === P ? 'Our voters weigh' : `Voters in ${cname(c)} weigh`} the war: ${v.party} ${plus(v.votes)} points. ${v.s >= 0 ? best1(v.L) : worst(v.L)}`, c === P ? (v.s >= 0 ? 'good' : 'bad') : 'info', homeCap(c)); }
     // one judgement for each winner of these wars. In a coalition: over the one that got the most
     while (S.length) {
       const G0 = [S.shift()], in_ = new Set([G0[0].a, G0[0].b]); for (let i = 0; i < S.length; i++) if (in_.has(S[i].a) || in_.has(S[i].b)) { in_.add(S[i].a); in_.add(S[i].b); G0.push(S.splice(i, 1)[0]); i = -1; } let b = null; for (const r of G0) for (const [s, o] of [['a', 'b'], ['b', 'a']]) if (!b || r.lost[o] > b.big) b = { W: r[s], l: r[o], big: r.lost[o] };

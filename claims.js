@@ -59,6 +59,7 @@ Object.assign(Pol, {
     let s = (IDEO[this.fam(c)] || IDEO.cr).claim * (1 + 0.4 * planRamp(c, 'kin') / 0.6) * SCOPE[claimScope(cl)].speed;
     s *= cl.kind ? CLAIMK[cl.kind].speed : cl.hist ? 0.5 : 1; if (cl.rush) s *= 2;
     if (G.pol[c] && G.pol[c].legit > 70) s *= 1.15;   // a strong mandate makes claims more convincing
+    if (cl.back != null && G.ec[cl.back]) s *= REWV.claim;   // a country that we helped in its war backs it (talks.js)
     return s;
   },
   // The day of the next step. Claims move 30 rounds on every 1st: the same rounds run here, with the national plan of those months and with legitimacy as it

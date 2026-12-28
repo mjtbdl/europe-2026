@@ -253,6 +253,7 @@ const Peace = {
     // prisoners: their men come home for nothing, or for money; ours come home too
     { let a = 0, b = 0; for (const k of S) { a += Pow.of(k, y); b += Pow.missed(k, Pow.of(y, k)); } a = Pow.missed(y, a); ask += deal.pay ? add('They pay for their prisoners', 1) : add('Their prisoners come home', -a * 0.3); ask += add('Our prisoners come home', b * 0.3); }
     for (const k of deal.allies) ask += add(`Peace with ${cname(k)} too`, -Math.min(8, 200 * Will.held(k, y)));   // peace with a second enemy is worth something, as much as that enemy holds
+    const veto = x === G.player && deal.allies.length ? Table.veto(deal) : null; if (veto && veto.no) return { ok: false, give: 0, ask, items, s: -50, veto };   // the one that did the most on our side has to agree
     if (deal.cap || (Will.counts(w) && Will.broken(y))) return { ok: true, give: ask, ask, items, s: 0, cap: true };
     const r = Will.judge(w, y, deal.land, ask - land);
     return { ok: r.ok, give: ask + r.s, ask, items, s: r.s };
@@ -269,7 +270,7 @@ const Peace = {
     const { x, y } = deal; if (!findWar(x, y)) return;
     this.ensure();
     const S = [x, ...deal.allies], left = this.coBelligerents(x, y).filter(k => !deal.allies.includes(k) && !(deal.spec.no || []).includes(k));
-    const band = this.going(deal), yLeft = deal.cap ? [] : this.coBelligerents(y, x).filter(k => !band.includes(k)), R = Table.shares(y, S), O = deal.allies.map(k => ({ k, L: Table.opinion(deal, k, R), kind: Table.kind(k, y), s: R.find(r => r.k === k).s }));
+    const band = this.going(deal), yLeft = deal.cap ? [] : this.coBelligerents(y, x).filter(k => !band.includes(k)), R = Table.shares(y, S), O = deal.allies.map(k => ({ k, L: Table.opinion(deal, k, R), kind: Table.kind(k, y), want: Table.wants(k, x, y), s: R.find(r => r.k === k).s }));
     let free = 0; for (const k of S) for (const o of [y, ...band]) { const w = findWar(o, k); if (!w) continue; const a = Pow.free(k, o), b = Pow.free(o, k); free += a + b; w.freeA = w.a === k ? b : a; w.freeB = w.a === k ? a : b; }
     if (deal.pay && G.ec[y]) { G.ec[y].debt += deal.pay; G.ec[x].debt -= deal.pay; }
     for (const [h, o] of deal.land) G.ctrl[h] = o;

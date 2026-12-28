@@ -100,8 +100,8 @@ Object.assign(UI, {
     if (!wars.length) h += '<h3>Your wars</h3><div class="muted">We are at peace.</div>'; else h += `<h3>Your wars</h3>${WillUI.on(P) ? WillUI.html(P) : ''}${Will.giveUp() ? `<div class="row"><div class="grow"><b class="bad">We have lost too much to go on</b><small>${esc(Will.giveUp())}</small></div><button class="warn" data-act="giveup">Give up</button></div>` : ''}`;
     for (const w of wars) {
       const e = w.a === P ? w.b : w.a; const ws = Math.round(wsFor(w, P) || 0);
-      h += `<div class="row" style="flex-wrap:wrap"><div class="grow">${flag(e)} <b>${esc(cname(e))}</b><small>War score ${ws > 0 ? '+' : ''}${ws} · you hold ${pct(occupiedShareOf(w, e) || 0)} of their land · they hold ${pct(occupiedShareOf(w, P) || 0)} of yours · ${WillUI.on(e) ? WillUI.brief(e) : `exhaustion you ${Math.round(G.cs[P].exh)}, them ${Math.round(G.cs[e].exh)}`}<br>Brigades destroyed: theirs ${(w.a === P ? w.kB : w.kA) || 0} · ours ${(w.a === P ? w.kA : w.kB) || 0}${(w.a === P ? w.hA : w.hB) ? ` (${w.a === P ? w.hA : w.hB} by hunger)` : ''}</small></div>
-        <div class="btns" style="width:100%;margin:2px 0 0">${(t => `<button class="pri" data-act="peace" data-c="${e}" ${t ? no(`Answer in ${daysTxt(Ops.left(t))}`) : ''}>${t ? `Peace talks: Answer in ${daysTxt(Ops.left(t))}` : 'Negotiate peace'}</button>`)(Ops.find(o => o.k === 'peace' && o.c === P && o.t === e))}<button data-act="whyWar" data-a="${w.a}" data-b="${w.b}">Why?</button></div></div>`;
+      h += `<div class="row" style="flex-wrap:wrap"><div class="grow">${flag(e)} <b>${esc(cname(e))}</b><small>War score ${ws > 0 ? '+' : ''}${ws} · you hold ${pct(occupiedShareOf(w, e) || 0)} of their land · they hold ${pct(occupiedShareOf(w, P) || 0)} of yours · ${WillUI.on(e) ? WillUI.brief(e) : `exhaustion you ${Math.round(G.cs[P].exh)}, them ${Math.round(G.cs[e].exh)}`}<br>Brigades destroyed: theirs ${(w.a === P ? w.kB : w.kA) || 0} · ours ${(w.a === P ? w.kA : w.kB) || 0}${(w.a === P ? w.hA : w.hB) ? ` (${w.a === P ? w.hA : w.hB} by hunger)` : ''}${TableUI.line(e)}</small></div>
+        <div class="btns" style="width:100%;margin:2px 0 0">${(t => `<button class="pri" data-act="peace" data-c="${e}" ${t ? no(`Answer in ${daysTxt(Ops.left(t))}`) : ''}>${t ? `Peace talks: Answer in ${daysTxt(Ops.left(t))}` : 'Negotiate peace'}</button>`)(Ops.find(o => o.k === 'peace' && o.c === P && o.t === e))}${TableUI.buttons(e)}<button data-act="whyWar" data-a="${w.a}" data-b="${w.b}">Why?</button></div></div>`;
     }
     h += WhyUI.wars();
     // my claims
@@ -282,6 +282,7 @@ function countryDialog(c, flash) {
     const talks = ops.find(o => o.k === 'peace');
     h += `<h3 class="dh">War</h3>${WillUI.on(c) ? WillUI.html(c) : ''}${hasPort(c) ? '<div class="muted">Supplied by sea: their port cities never run out.</div>' : ''}`;
     h += talks ? opt('peace', 'Peace talks under way', `An answer in ${daysTxt(Ops.left(talks))}. Fighting goes on meanwhile.`, { off: true }) : opt('peace', 'Negotiate peace', 'Talks take about a week. Fighting goes on meanwhile.', { cls: 'pri' });
+    if (isState(c)) { const e = Cease.on(P, c); h += TermsUI.row('cease', e ? 'Break the ceasefire' : 'Offer a ceasefire', e ? 'The guns are silent. The longer it holds, the easier a peace.' : 'The front freezes and talks begin. See what they think first.', ops.some(o => o.k === 'cease') ? 'Our envoys are on their way' : '') + (Pow.of(P, c) || Pow.of(c, P) ? TermsUI.row('swap', 'Prisoners', esc(Pow.text(c)) + '.') : '') + (Resist.land(P, c).length ? TermsUI.row('hold', 'Occupied land', 'How we rule there, and how strong the resistance is.') : ''); }
   }
   // their politics: back a party openly or in secret
   if (p.gov !== 'aut') {
@@ -474,7 +475,7 @@ const WhyUI = {
   // the wars of others: who, since when, and why
   wars() {
     const P = G.player, l = G.wars.filter(w => w.a !== P && w.b !== P && isState(w.a) && isState(w.b)); if (!l.length) return '';
-    return `<h3>Other wars</h3>` + l.map(w => { const p = v => pct(v || 0); return `<div class="row"><div class="grow"><b>${flag(w.a)}${esc(cname(w.a))} and ${flag(w.b)}${esc(cname(w.b))}</b><small>Since ${dateStr(w.start)} · ${esc(cname(w.a))} holds ${p(occupiedShareOf(w, w.b))} of their land, ${esc(cname(w.b))} ${p(occupiedShareOf(w, w.a))}</small></div><button data-act="whyWar" data-a="${w.a}" data-b="${w.b}">Why?</button></div>`; }).join('');
+    return `<h3>Other wars</h3>` + l.map(w => { const p = v => pct(v || 0); return `<div class="row"><div class="grow"><b>${flag(w.a)}${esc(cname(w.a))} and ${flag(w.b)}${esc(cname(w.b))}</b><small>Since ${dateStr(w.start)} · ${esc(cname(w.a))} holds ${p(occupiedShareOf(w, w.b))} of their land, ${esc(cname(w.b))} ${p(occupiedShareOf(w, w.a))}${TableUI.other(w)}</small></div>${TableUI.mediate(w)}<button data-act="whyWar" data-a="${w.a}" data-b="${w.b}">Why?</button></div>`; }).join('');
   },
   whyWar(a, b) {
     const w = findWar(a, b); if (!w) return ''; const at = w.attacker ?? (w.start < 0 ? w.a : null), us = c => (c === G.player ? 'we' : cname(c)), P = G.player;

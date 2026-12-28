@@ -95,15 +95,15 @@
     "terms": { "army": 0.6, "years": 10, "wish": 9, "most": 3, "armyAsk": 14, "outAsk": 8, "gas": 0.3, "gasAsk": 4, "vote": 1.1, "voteDays": 180, "keep": 32 },
     "votes": { "kin": 0.88, "others": 0.12, "unrest": 0.12, "liked": 0.08, "ruled": 5 },
     "prisoners": { "pocket": 0.7, "trapped": 0.7, "overrun": 0.25, "caught": 0.3, "shattered": 0.1, "back": 0.85, "price": 0.00002, "least": 300, "worth": 60 },
-    "cease": { "days": 5, "will": 0.8, "winning": 0.6, "losing": 0.5, "rest": 60, "aim": 15, "land": 25, "trust": 0.8, "broke": 30, "start": 10, "word": 35, "stronger": 25, "tired": 0.6, "talk": 0.6, "calm": 0.15, "peace": 5, "most": 30, "relations": -6 },
-    "broker": { "days": 20, "start": 30, "rank": 10, "likes": 0.3, "trust": 0.4, "again": 12, "bonus": 12, "friend": 12, "favour": 8, "legit": 3, "tension": -4, "respect": 6, "fade": 0.95 }
+    "cease": { "days": 5, "will": 0.8, "winning": 0.4, "losing": 0.5, "rest": 60, "aim": 15, "land": 14, "trust": 0.6, "broke": 30, "start": 6, "word": 35, "stronger": 25, "tired": 0.6, "talk": 0.6, "calm": 0.15, "peace": 5, "most": 30, "relations": -6 },
+    "broker": { "days": 20, "start": 20, "rank": 10, "likes": 0.3, "trust": 0.4, "again": 12, "bonus": 12, "friend": 12, "favour": 8, "legit": 3, "tension": -4, "respect": 6, "fade": 0.95 }
   },
   "after": {
     "revenge": { "land": 160, "capital": 10, "gov": 20, "pay": 12, "army": 12, "out": 8, "zone": 6, "people": 0.3, "fade": 0.99, "wish": 0.3, "mild": -8 },
     "rebuild": { "points": 3, "cost": 0.9, "least": 0.004 },
     "flight": { "taken": 0.08, "abroad": 0.35, "home": 0.1, "cost": 0.0012, "stay": 0.02 },
-    "occupation": { "slower": 0.8, "people": 85, "will": 0.15, "garrison": 55, "need": 3, "mild": -18, "harsh": -14, "anger": 0.6, "damage": 6, "men": 0.012, "rising": 65, "pay": 0.0004 },
-    "neighbours": { "act": 12, "fear": 26, "grudge": 0.3, "aggressor": 0.25, "far": 12, "chance": 22, "relief": 0.25, "arm": 240, "quiet": 10 },
+    "occupation": { "slower": 0.8, "people": 85, "will": 0.15, "garrison": 55, "need": 3, "mild": -18, "harsh": -14, "anger": 0.6, "damage": 6, "men": 0.012, "rising": 65, "pay": 0.1 },
+    "neighbours": { "act": 18, "fear": 26, "grudge": 0.3, "aggressor": 0.25, "far": 12, "chance": 22, "relief": 0.25, "arm": 240, "quiet": 10 },
     "voters": { "land": 260, "lost": 200, "kin": 10, "aim": 14, "missed": 14, "stood": 16, "men": 3500, "cost": 0.8, "pay": 6, "prisoners": 4, "capital": 6, "out": 8, "votes": 0.09, "legit": 0.16, "nation": 0.25, "most": 60 }
   },
   "economy": {
