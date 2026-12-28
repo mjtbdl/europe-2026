@@ -114,7 +114,7 @@ const PeaceUI = {
     h += `<h3>Government</h3><div class="chips">${chip('gov', '', 'Leave it', !sp.gov)}${chip('gov', 'puppet', 'Friendly government', sp.gov === 'puppet')}${chip('gov', 'regime', 'Regime like ours', sp.gov === 'regime')}</div>`;
     h += `<h3>Reparations</h3><div class="chips">${chip('rep', 0, 'None', !sp.rep)}${chip('rep', 1, `${money(Peace.repAmt(c, 1))} a year`, sp.rep === 1)}${chip('rep', 2, `${money(Peace.repAmt(c, 2))} a year`, sp.rep === 2)}</div><p class="hint">Paid to us for ten years.</p>`;
     h += `<h3>Demilitarised zone</h3><div class="chips">${chip('dmz', 0, 'No', !sp.dmz)}${chip('dmz', 1, 'Yes', !!sp.dmz)}</div><p class="hint">Their brigades stay out of a strip two hexes deep along the border for ten years.</p>`;
-    if (rels.length || sp.rel != null) h += `<h3>Set a nation free</h3><div class="chips">${chip('rel', '', 'No', sp.rel == null)}${rels.map(r => chip('rel', r.cul, `${esc(r.name)} · ${r.hexes.length} hexes`, sp.rel === r.cul)).join('')}</div><p class="hint">A new state, friendly to us, from their land where that people is the majority.</p>`;
+    if (rels.length || sp.rel != null) h += `<h3>Set a nation free</h3><div class="chips">${chip('rel', '', 'No', sp.rel == null)}${rels.map(r => chip('rel', r.cul, `${esc(r.name)} · ${hexesTxt(r.hexes.length)}`, sp.rel === r.cul)).join('')}</div><p class="hint">A new state, friendly to us, from their land where that people is the majority.</p>`;
     if (allies.length) h += `<h3>Allies in this war</h3><div class="chips">${chip('allies', 1, `Peace for ${esc(allies.map(cname).join(', '))} too`, !!sp.allies)}${chip('allies', 0, 'Separate peace', !sp.allies)}</div><p class="hint">${sp.allies ? 'They keep what they hold.' : 'They fight on alone and resent it: relations −20.'}</p>`;
     h += `<h3>Terms</h3><ul class="terms">${Peace.terms(deal).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
     h += `<div class="btns dgo"><button class="pri" data-g="go">${D.cap ? 'Sign these terms' : ev.ok ? 'Propose' : 'Propose anyway'}</button><button data-g="cancel">Cancel</button></div>`;
@@ -168,7 +168,7 @@ const PeaceUI = {
     const P = G.player; if (!G.dip) return ''; Peace.ensure();
     const rows = [];
     for (const t of G.dip.truce) if (t.until > G.day && (t.a === P || t.b === P)) { const o = t.a === P ? t.b : t.a; rows.push(`${flag(o)} Truce with ${esc(cname(o))} until ${dateStr(t.until)}<small>Declaring war before then breaks it: stability −10, relations fall everywhere.</small>`); }
-    for (const z of G.dip.dmz) if (z.until > G.day && (z.c === P || z.by === P)) rows.push(z.c === P ? `Demilitarised zone along the border with ${esc(cname(z.by))}<small>Our brigades stay out of ${z.hexes.length} hexes until ${dateStr(z.until)}.</small>` : `${flag(z.c)} ${esc(cname(z.c))} keeps its brigades away from our border<small>${z.hexes.length} hexes, until ${dateStr(z.until)}.</small>`);
+    for (const z of G.dip.dmz) if (z.until > G.day && (z.c === P || z.by === P)) rows.push(z.c === P ? `Demilitarised zone along the border with ${esc(cname(z.by))}<small>Our brigades stay out of ${hexesTxt(z.hexes.length)} until ${dateStr(z.until)}.</small>` : `${flag(z.c)} ${esc(cname(z.c))} keeps its brigades away from our border<small>${hexesTxt(z.hexes.length)}, until ${dateStr(z.until)}.</small>`);
     for (const r of G.dip.rep) if (r.until > G.day && (r.f === P || r.t === P)) rows.push(r.t === P ? `${flag(r.f)} ${esc(cname(r.f))} pays us ${money(r.amt)} a year<small>Reparations until ${dateStr(r.until)}.</small>` : `We pay ${esc(cname(r.t))} ${money(r.amt)} a year<small>Reparations until ${dateStr(r.until)}.</small>`);
     if (!rows.length) return '';
     return `<h3>Treaties</h3>` + rows.map(r => `<div class="row"><div class="grow">${r}</div></div>`).join('');
@@ -193,7 +193,9 @@ const WarEnd = {
     const land = (n, p, sign, a, b) => { if (n) big.push([sign, n, `hex${n === 1 ? '' : 'es'} ${a}`]); if (n && p >= 1000) big.push([sign, p, b]); };
     // the bigger side first, with its people
     const sides = [[H.won, N.won, '+', 'won', 'people more'], [H.lost, N.lost, '−', 'lost', 'people fewer']], less = (H.lost - H.won || N.lost - N.won) > 0, [one, two] = less ? sides.reverse() : sides;
-    land(...one); if (big.length < 2) land(...two); else if (two[0]) big.push([two[2], two[0], `hex${two[0] === 1 ? '' : 'es'} ${two[3]}`]);
+    if (one[0] && two[0]) {   // land went both ways: both counts, and the people of the two together
+      for (const q of [one, two]) land(q[0], 0, q[2], q[3]); const n = (N.won || 0) - (N.lost || 0); if (Math.abs(n) >= 1000) big.push([n > 0 ? '+' : '−', Math.abs(n), n > 0 ? 'people more' : 'people fewer']);
+    } else { land(...one); land(...two); }
     if (!big.length) big.push(['', 0, 'hexes changed hands']);
     const pl = s.places || {}, few = (pl.won || []).length && (pl.lost || []).length ? 3 : 6, list = l => (l.length > few ? `${l.slice(0, few).join(', ')} and ${l.length - few} more` : l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l[l.length - 1] : l[0]), where = [pl.won && pl.won.length ? `<b>Ours now:</b> ${esc(list(pl.won))}` : '', pl.lost && pl.lost.length ? `<b>Lost:</b> ${esc(list(pl.lost))}` : ''][less ? 'reverse' : 'slice']().filter(Boolean).join('<br>');
     const bar = (n, v, c) => `<div class="wb${c === P ? '' : ' they'}"><span>${n}</span><i style="width:${Math.max(2, Math.round(100 * v / max * 0.62))}%"></i><b>${menOf(v)}</b></div>`;
@@ -268,7 +270,7 @@ peaceTermsDialog = function (c, capitulated) {
 // giving up needs a second thought. The same end as on the card "We cannot go on"
 function giveUpDialog(back) {
   const P = G.player, t = Will.giveUp(); if (!t) return; let n = 0; for (const h of ownHexes(P)) if (G.ctrl[h] !== P && atWar(P, G.ctrl[h])) n++;
-  UI.dialog(`<h2>Give up?</h2><p>${esc(t)}</p><p class="muted">We lose ${n} hexes for good and keep ${ownHexes(P).length - n}.</p>
+  UI.dialog(`<h2>Give up?</h2><p>${esc(t)}</p><p class="muted">We lose ${hexesTxt(n)} for good and keep ${ownHexes(P).length - n}.</p>
     <button class="opt warn" id="yes"><b>Give up</b><span>The war ends today</span></button><button class="opt" id="no"><b>Fight on</b></button>`, box => {
     box.querySelector('#yes').onclick = () => { UI.closeDialog(); if (Will.giveUp()) Act.run({ t: 'We gave up', main: 'hexes', bad: true, keep: true, go: ['diplomacy', 'Treaties'] }, () => Will.end()); else UI.notify('We stand again: no need to give up', 'info'); UI.render(); dirtyMap = true; };
     box.querySelector('#no').onclick = () => { UI.closeDialog(); if (back) back(); };

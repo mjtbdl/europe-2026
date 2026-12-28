@@ -35,7 +35,7 @@ function drawnFront(a, pts) {
   const e = Object.keys(foes).sort((x, y) => foes[y] - foes[x])[0];
   if (!zone.length || e == null) { UI.notify('The line must run along a front with a country you are at war with', 'info'); return; }
   a.mode = 'front'; a.enemy = +e; a.zone = zone; a.fl = pts.length > 40 ? pts.filter((_, i) => i % Math.ceil(pts.length / 40) === 0 || i === pts.length - 1) : pts; a.last = -99;
-  UI.notify(`${a.name} holds the drawn front against ${cname(+e)} (${zone.length} hexes)`, 'good'); dirtyMap = true; R.ovDirty = true; UI.render();
+  UI.notify(`${a.name} holds the drawn front against ${cname(+e)} (${hexesTxt(zone.length)})`, 'good'); dirtyMap = true; R.ovDirty = true; UI.render();
 }
 
 const Mil2 = {

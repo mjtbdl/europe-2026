@@ -10,12 +10,14 @@ MAP-3 | Live | 0 | Integration of new land
 MAP-4 | Live | 0 | Terrain types and their effects
 MAP-5 | Live | 0 | Eight map modes
 MAP-6 | Live | 0 | Light fog, lifted by research and spies
-MAP-7 | Live | 0 | Find a place
+MAP-7 | Out | - | Find a place (gone since 1.2)
 MAP-8 | Agreed | 2 | 30 km hexes, confirmed by a test on the owner's phone
 MAP-9 | Agreed | 2 | Countries and rules in data files instead of code
 MAP-10 | Agreed | later | The rest of the world, one part at a time, Middle East and North Africa first
 MAP-11 | Agreed | later | Moving fully integrated land into your own districts (computer countries already do it)
 MAP-12 | Building | 1 | Signs on the map: cities, forts, ports, mines, factories, unrest and war damage
+MAP-14 | Live | 2 | Tap a country: its allies, the partners in its union and its enemies light up
+MAP-15 | Live | 2 | Names of regions, islands, mountains and seas
 
 ## WAR — Armies and war
 WAR-1 | Live | 0 | Five brigade types with their own men, price and upkeep

@@ -216,6 +216,7 @@ function countryDialog(c, flash) {
   const also = UI.showWhy === c ? relAlso(P, c) : []; if (UI.showWhy === c) h += `<div class="why">${relReasons(P, c).map(([t, v]) => `<div><span>${esc(t)}</span><b>${sgn(Math.round(v))}</b></div>`).join('')}<div class="sum"><b>Sum</b><b>${sgn(r)}</b></div><div class="muted">Recent actions fade by about 3% a month. A tie counts as long as it lasts.${also.length ? `<br>These also shape how they act: ${also.map(esc).join(' · ')}.` : ''}</div></div>`;
   { const fl = World2.flash(P, c); const op = World2.pub(P, c); const tier = G.rank[c] ? `${RANKN[rankTier(G.rank[c])]}, rank ${G.rank[c]}` : '';
     h += `<p class="muted">Our public's view of them ${sgn(op)}${fl ? ` · tension over ${esc(fl.place)} ${Math.round(fl.heat)} of 100` : ''}${tier ? ' · ' + tier : ''}${G.aiPlan && G.aiPlan[c] && intel ? ` · <b>preparing war on ${esc(cname(G.aiPlan[c].t))}</b>` : ''}</p>`; }
+  h += Friends.html(c);
   if (Parties.handText(c)) h += `<p class="muted">${esc(Parties.handText(c))}.</p>`;
   { const mw = Mass.warn(c); if (mw) h += `<div class="row">${warnMark(mw)}<div class="grow"><b class="bad">Brigades gather at our border</b><small>${esc(mw.signs.join(', '))}</small></div></div>`; }
   if (intel) h += `<div class="row"><div class="grow">Intelligence<small>${esc(Pol.intentOf(c))}</small></div></div>`;

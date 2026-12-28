@@ -62,3 +62,24 @@ Brigades: `atk` attack, `def` defence, `spd` speed, `org` organisation, `sup` su
 
 What an event card, a national plan, a mission or a bonus action *does* is code. So are the seven cards about one place (Cyprus, the Aegean,
 North Kosovo, Transnistria, the border of Belarus, Scotland, Catalonia). A text in `rules.json` that names an effect does not change it.
+
+## The names on the map
+
+`data/mapnames.json` holds the names of seas, regions, islands, mountains and single peaks. It knows nothing about hexes, so it fits every size.
+
+| Word | Meaning |
+|---|---|
+| `name` | In English. No name is also a country or a town of the game |
+| `level` | How important it is: 1 the whole of Europe, 2 a large part of it, 3 a country, 4 near |
+| `x`, `y` | The middle of the name, in km to the right and down from the middle of the first hex. The same numbers as `hx()` and `hy()` in `core.js` |
+| `angle` | Optional. Turn of the name in degrees, clockwise |
+| `length` | How long the place is along the name, in km. A longer name does not fit inside. Peaks have none |
+
+- **When a name is shown:** `marks.js`, `seas()` and `geoNames()`. A name must fit inside its place, and it comes after the names of countries and towns. Regions stay inside one country.
+- **Add a name:** write a line by hand, or add it to a list in `tools/build_mapnames.py` and run it. `tools/data/seas.json` holds the places of the first 16 seas.
+- **Check:** `node tests/mapnames_t.js [GAME_FOLDER] [FILE]`
+
+Source: Natural Earth 1:10m (public domain): marine areas, regions, elevation points and provinces. Regions such as Silesia are put together
+from today's provinces, so their borders are rough. Places missing there are set by hand, in `BY_HAND` in the tool.
+
+The sources stand in `tools/data/`: `ne_10m_geography_marine_polys.geojson.xz` and `ne_10m_geography_regions_elevation_points.geojson.xz`.
