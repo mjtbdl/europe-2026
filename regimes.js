@@ -5,18 +5,17 @@
 'use strict';
 
 const REGIMES = {
-  democracy: { n: 'Democracy', gov: 'dem', d: 'Elections and coalitions, a free press, better trade with other democracies. War needs public support.' },
+  democracy: { n: 'Democracy', gov: 'dem', d: 'Elections and coalitions, a free press. A trade deal with another democracy gives 0.6% output instead of 0.4%. War needs public support.' },
   cmonarchy: { n: 'Constitutional monarchy', gov: 'dem', d: 'A democracy with a crown above politics: steadier stability.' },
-  hybrid:    { n: 'Hybrid regime', gov: 'hyb', d: 'Elections tilted toward the government; rigging and media pressure come cheap; democracies grow wary.' },
-  autocracy: { n: 'Personalist autocracy', gov: 'aut', d: 'One leader and his circle; managed votes at most; repression comes cheap.' },
-  onepartyR: { n: 'One-party state (right)', gov: 'aut', d: 'No elections; hardliners and reformers inside the party instead; cheap repression and mobilisation.' },
-  onepartyL: { n: 'One-party state (left)', gov: 'aut', d: 'No elections; the party plans the economy; cheap repression and mobilisation.' },
-  junta:     { n: 'Military junta', gov: 'aut', d: 'The army is content and war support high, but legitimacy is low, rival officers plot, and a return to democracy is promised by a date.' },
+  hybrid:    { n: 'Hybrid regime', gov: 'hyb', d: 'Elections tilted toward the government. Media pressure costs half the legitimacy; rigging comes out in 15% of cases, 35% in a democracy. Democracies grow wary.' },
+  autocracy: { n: 'Personalist autocracy', gov: 'aut', d: 'One leader and his circle; managed votes at most. Arrests cost 1 legitimacy instead of 3, a state of emergency half.' },
+  onepartyR: { n: 'One-party state (right)', gov: 'aut', d: 'No elections; hardliners and reformers inside the party instead. Arrests cost 1 legitimacy instead of 3, a state of emergency half; a stricter conscription law costs half the stability.' },
+  onepartyL: { n: 'One-party state (left)', gov: 'aut', d: 'No elections; the party plans the economy. Arrests cost 1 legitimacy instead of 3, a state of emergency half; a stricter conscription law costs half the stability.' },
+  junta:     { n: 'Military junta', gov: 'aut', d: 'The army is content and war support +10 when it takes power, but legitimacy is low, rival officers plot, and a return to democracy is promised by a date.' },
   amonarchy: { n: 'Absolute monarchy', gov: 'aut', d: 'Legitimacy from tradition; a royal court instead of parties; succession can shake the country.' },
   theocracy: { n: 'Theocracy', gov: 'aut', d: 'Religious conservatives rule; urban professionals and other faiths are restless; friends among countries of the same faith.' },
 };
 const CROWNS = ['GBR', 'ESP', 'NLD', 'BEL', 'DNK', 'NOR', 'SWE', 'LUX', 'LIE', 'MCO', 'AND'];
-const AUTOCRACY = ['RUS', 'BLR', 'AZE', 'SOS', 'PMR'];
 // how much a restored monarchy appeals, 0..1: royal families, recent history, monarchist movements
 const MONARCHIST = { ROU: 0.35, BGR: 0.3, SRB: 0.35, MNE: 0.25, GRC: 0.12, GEO: 0.25, ITA: 0.06, FRA: 0.05, PRT: 0.08, AUT: 0.05, DEU: 0.03, RUS: 0.08, ALB: 0.12, HUN: 0.08, CZE: 0.03, POL: 0.03 };
 // main faith by country, for theocracies
@@ -24,6 +23,7 @@ const FAITH = { TUR: 'sunni', AZE: 'shia', ALB: 'sunni', KOS: 'sunni', BIH: 'sun
   RUS: 'orthodox', UKR: 'orthodox', BLR: 'orthodox', SRB: 'orthodox', MNE: 'orthodox', MKD: 'orthodox', BGR: 'orthodox', ROU: 'orthodox', MDA: 'orthodox', GRC: 'orthodox', CYP: 'orthodox', GEO: 'orthodox', ARM: 'apostolic',
   DEU: 'protestant', GBR: 'protestant', NLD: 'protestant', DNK: 'protestant', NOR: 'protestant', SWE: 'protestant', FIN: 'protestant', ISL: 'protestant', EST: 'protestant', LVA: 'protestant', CHE: 'protestant', CZE: 'secular' };
 
+const ARMS = { step: 0.01, max: 0.5 };   // equipment that a total war adds each month to what money buys, and the most of it
 const Regime = {
   ensure() {
     for (let c = 0; c < NC(); c++) {
@@ -50,9 +50,9 @@ const Regime = {
     if (r === 'hybrid' && oldGov === 'aut') p.next = G.day + 365;
     // the world reacts
     if (R.gov === 'dem' && oldGov !== 'dem') demRel(c, 15);
-    if (R.gov !== 'dem' && oldGov === 'dem') { demRel(c, -20); for (let k = 0; k < NC(); k++) if (k !== c && G.pol[k] && G.pol[k].gov === 'dem' && Pol.rel(k, c) < 0 && rnd() < 0.2 && !G.dip.sanc.some(s => s[0] === k && s[1] === c)) G.dip.sanc.push([k, c]); }
+    if (R.gov !== 'dem' && oldGov === 'dem') { demRel(c, -20); for (let k = 0; k < NC(); k++) if (k !== c && G.pol[k] && G.pol[k].gov === 'dem' && Pol.rel(k, c) < 0 && rnd() < 0.2) Pol.sanction(k, c); }
     if (r === 'theocracy') for (let k = 0; k < NC(); k++) if (k !== c && G.ec[k]) Pol.addRel(c, k, this.faith(k) === this.faith(c) ? 10 : -8);
-    so.stab = Math.max(0, so.stab - (R.gov === oldGov ? 3 : 8));
+    stab(c, R.gov === oldGov ? -3 : -8);
     const text = `${cname(c)} becomes a ${R.n.toLowerCase()}${why ? ': ' + why : ''}`;
     logMsg(text, c === G.player ? 'bad' : 'info', M.countries[c].cap);
     if (c === G.player) UI.eventCard({ kind: 'politics', title: `A new regime: ${R.n}`, hex: M.countries[c].cap, text: `${text}. ${R.d}`, options: [{ label: 'So be it', effect: `Regime bonus actions are in Politics.`, fn: () => { } }] });
@@ -88,13 +88,13 @@ const Regime = {
   start(c, to) {
     const rt = this.routes(c).find(x => x.to === to); if (!rt) return { ok: false, why: 'Not possible now' };
     if (Ops.find(o => o.k === 'regime' && o.c === c)) return { ok: false, why: 'A constitutional change is already under way' };
-    const cd = Ops.cool('regime:' + c); if (cd) return { ok: false, why: `The last attempt failed. Try again in ${cd} days` };
+    const cd = Ops.cool('regime:' + c); if (cd) return { ok: false, why: `The last attempt failed. Try again in ${daysTxt(cd)}` };
     Ops.start({ k: 'regime', c, t: c, to, ch: rt.chance, days: REGIMES[this.of(c)].gov === 'dem' ? 120 : 60 });
     return { ok: true, rt };
   },
   // bonus actions of each regime
   acts(c) { const r = this.of(c); return Object.keys(REGACT).filter(k => REGACT[k].r.includes(r)); },
-  canAct(c, k) { const A = REGACT[k]; if (!A || !A.r.includes(this.of(c))) return { ok: false, why: 'Not under this regime' }; const cd = Ops.cool(`reg:${k}:${c}`); return cd ? { ok: false, why: `Possible again in ${cd} days` } : { ok: true }; },
+  canAct(c, k) { const A = REGACT[k]; if (!A || !A.r.includes(this.of(c))) return { ok: false, why: 'Not under this regime' }; const cd = Ops.cool(`reg:${k}:${c}`); return cd ? { ok: false, why: `Possible again in ${daysTxt(cd)}` } : { ok: true }; },
   act(c, k) { const ok = this.canAct(c, k); if (!ok.ok) return ok; Ops.setCool(`reg:${k}:${c}`, REGACT[k].cool); REGACT[k].fn(c); return { ok: true }; },
   // total war: any regime, cheap for juntas and one-party states, a democracy needs high war support
   totalWar(c, on) {
@@ -120,11 +120,11 @@ const Regime = {
       }
       if ((r === 'onepartyR' || r === 'onepartyL') && p.fac) { p.fac.hard = Math.max(0, Math.min(100, p.fac.hard + (so.stab < 40 ? 1 : -0.5) + (enemiesOf(c).length ? 1 : 0) + (rnd() - 0.5) * 3)); }
       if (r === 'onepartyL') e.prod *= 1.0006;   // the plan: steady if unspectacular
-      // total war: conscription, an arms economy, and a slow drain on growth and stability
+      // total war: conscription, an arms economy, and a slow drain on growth and stability. What the arms economy gave wears off as slowly as it came
       if (so.total) {
-        G.cs[c].mp += M.countries[c].pop * 0.004; e.equip = Math.min(1.6, e.equip + 0.01); e.prod *= 0.997; so.stab = Math.max(0, so.stab - (REGIMES[r].gov === 'aut' ? 0.2 : 0.5));
+        G.cs[c].mp += M.countries[c].pop * 0.004; e.arms = Math.min(ARMS.max, (e.arms || 0) + ARMS.step); e.equip = Math.min(Econ.equipMax(e), e.equip + ARMS.step); e.prod *= 0.997; stab(c, REGIMES[r].gov === 'aut' ? -0.2 : -0.5);
         if (!enemiesOf(c).length) { so.total = false; if (c === P) UI.notify('The war is over: total war ends', 'info'); }
-      }
+      } else if (e.arms) e.arms = Math.max(0, +(e.arms - ARMS.step).toFixed(4));
       // AI: transitions that arise from politics
       if (c !== P && !M.countries[c].dyn) this.aiDrift(c);
       // revolutions: mass anger against a regime without free elections
@@ -173,7 +173,7 @@ const Regime = {
 };
 
 const REGACT = {
-  martial:  { r: ['junta'], n: 'Martial law', d: 'Unrest −20 everywhere at once; urban professionals −10, legitimacy −5.', cool: 240, fn(c) { for (const h of M.playable) if (G.owner[h] === c) G.unrest[h] = Math.max(0, G.unrest[h] - 20); grp(c, 6, -10); G.pol[c].legit -= 5; } },
+  martial:  { r: ['junta'], n: 'Martial law', d: 'Unrest −20 everywhere at once, fading within four months; urban professionals −10, legitimacy −5.', cool: 240, fn(c) { for (const h of M.playable) if (G.owner[h] === c) G.unrest[h] = Math.max(0, G.unrest[h] - 20); grp(c, 6, -10); G.pol[c].legit -= 5; } },
   purge:    { r: ['onepartyR', 'onepartyL', 'autocracy'], n: 'Purge the disloyal', d: 'Armed forces loyalty restored and coups unlikely for a while; brigades lose 10% organisation; urban professionals −8.', cool: 365, fn(c) { if (G.so[c].grp[0] < 0) grp(c, 0, -G.so[c].grp[0] + 5); for (const u of G.units) if (u.c === c) u.org *= 0.9; grp(c, 6, -8); if (G.pol[c].fac) G.pol[c].fac.hard = Math.min(100, G.pol[c].fac.hard + 15); } },
   plan:     { r: ['onepartyL'], n: 'Five-year plan', d: 'Costs 0.5% of GDP; output +1.5% over time, workers +6; business −10.', cool: 730, fn(c) { spend(c, 0.005); G.ec[c].prod *= 1.015; grp(c, 2, 6); grp(c, 1, -10); } },
   decree:   { r: ['theocracy'], n: 'Religious decree', d: 'Religious conservatives +10, stability +3; urban professionals −8, minorities −6.', cool: 240, fn(c) { grp(c, 4, 10); stab(c, 3); grp(c, 6, -8); grp(c, 7, -6); } },
@@ -184,8 +184,9 @@ const REGACT = {
 OPX.regime = {
   label: o => `Constitutional change: ${REGIMES[o.to].n.toLowerCase()}`,
   run(o) {
-    if (rnd() < o.ch) { Regime.set(o.c, o.to, o.c === G.player ? 'our constitutional change passed' : 'a constitutional change'); return; }
-    stab(o.c, -8); G.pol[o.c].legit -= 10; Ops.setCool('regime:' + o.c, 365);
+    const us = o.c === G.player && Res.snap(), say = (t, bad) => us && Slow.put({ d: G.day, t, main: 't:regime', l: Res.diff(us, Res.snap()).filter(x => ['t:regime', 'stab', 'legit'].includes(x.k)), go: ['society', 'Regime'], note: `The chance was ${Math.round(o.ch * 100)}%.${bad ? ' You can try again in a year.' : ''}`, bad }, 'Constitution');
+    if (rnd() < o.ch) { Regime.set(o.c, o.to, us ? 'our constitutional change passed' : 'a constitutional change'); say('The constitution is changed'); return; }
+    stab(o.c, -8); G.pol[o.c].legit -= 10; Ops.setCool('regime:' + o.c, 365); say('The new constitution failed', true);
     if (o.c === G.player) UI.eventCard({ kind: 'bad', title: 'The constitutional change failed', text: `Parliament, the courts or the street blocked the change to a ${REGIMES[o.to].n.toLowerCase()}.`, options: [{ label: 'For now', effect: 'Stability −8, legitimacy −10. You can try again in a year.', fn: () => { } }] });
   },
 };
@@ -200,9 +201,9 @@ OPX.regime = {
   // democracies need public support for war
   const decl = Pol.declare.bind(Pol);
   Pol.declare = function (a, b, opts) {
-    const r = Regime.of(a);
+    const r = Regime.of(a), us = a === G.player || b === G.player; if (us) Will.pre = Will.home();   // for the card at the end of the war: before the price of the declaration
     if (REGIMES[r].gov === 'dem' && G.so[a] && G.so[a].warSup < 40) { G.pol[a].legit -= 8; stab(a, -4); }
-    return decl(a, b, opts);
+    try { return decl(a, b, opts); } finally { if (us) Will.pre = null; }
   };
   const mon = Pol.monthly.bind(Pol);
   Pol.monthly = function () { mon(); };
