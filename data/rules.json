@@ -1,6 +1,7 @@
 {
   "army": {
     "men": 4000,
+    "step": 20,
     "stack": 6,
     "start": { "experience": 0.25, "dugIn": 0.4, "pool": 0.02 },
     "veterans": { "experience": 0.5, "dugIn": 0.8, "pool": 0.03 },

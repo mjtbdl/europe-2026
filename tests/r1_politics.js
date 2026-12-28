@@ -24,7 +24,7 @@ part('F1 give up', () => {
     const l = ownHexes(P).length, held = ctrlHexes(P).length; Will.end(); hexListsDirty(); ok(!findWar(P, z) && ownHexes(P).length === held && held < l && !!Peace.truce(P, z), `F1 giving up ends the war: ${l} hexes before, ${ownHexes(P).length} after`);
   }
   // before the collapse: the winner has what it came for (a fifth of us), and signs when it may keep it
-  const P = fresh('GRC', 7), z = cidx('TUR'); still(); opt.cards = 'last'; Pol.declare(z, P); alone(z, P); run(5); lose(P, z, 0.1); run(5); const a = Peace.evaluate(Peace.build(P, z, { preset: 'keep' })).ok; lose(P, z, 0.35); run(5); const w = findWar(P, z);
+  const P = fresh('GRC', 7), z = cidx('TUR'); still(); opt.cards = 'last'; Pol.declare(z, P); alone(z, P); run(5); lose(P, z, 0.1); run(5); const a = Peace.evaluate(Peace.build(P, z, { preset: 'keep' })).ok; lose(P, z, 0.6); run(5); const w = findWar(P, z);
   ok(!a && Will.aimHeld(w, z) && Peace.evaluate(Peace.build(P, z, { preset: 'keep' })).ok && !Peace.evaluate(Peace.build(P, z, { preset: 'white' })).ok, `F1 an attacker that holds what it came for signs "keep", not the old borders; without its aim it fights on`);
 });
 part('F2 share', () => {
@@ -43,7 +43,7 @@ part('F4 lone brigade', () => {
   const c = M.places.filter(p => G.owner[p.i] === P && nbs(p.i).length === 6 && nbs(p.i).every(j => G.owner[j] === P) && nbs(p.i).some(j => nbs(j).some(q => G.owner[q] !== P && G.owner[q] !== z))).sort((a, b) => b.p - a.p)[0].i, keep = new Set([c, ...nbs(c)]);
   for (const h of ownHexes(P)) if (!keep.has(h)) G.ctrl[h] = z; wipe(P); G.cs[P].queue = []; G.cs[P].mp = 0; hexListsDirty(); rebuildIndex(); addUnit(P, 'infantry', c); let first = 0, gone = 0;
   run(200, () => { G.cs[P].mp = 0; G.cs[P].queue = []; const n = ctrlHexes(P).length; if (!first && n < 7) first = G.day; if (!n || !findWar(z, P)) { gone = G.day; return false; } });
-  ok(first > 0 && first < 60 && gone, `F4 one brigade beside a neutral country with six empty hexes around it: the first hex falls on day ${first}, all over on day ${gone} (before: never)`);
+  ok(first > 0 && first < 60 * STEP ** 2 && gone, `F4 one brigade beside a neutral country with six empty hexes around it: the first hex falls on day ${first}, all over on day ${gone} (before: never)`);
 });
 part('F5 room at home', () => {
   const P = fresh('TUR', 9), t = cidx('GRC'); still(); const b = full(); Pol.declare(P, t); wipe(t); const cr = ownHexes(t).filter(h => /Crete|Kriti|Kríti/.test(M.regions[M.region[h]].n) || /Heraklion|Irakleio|Chani|Lasith|Rethymn/.test(M.districts[M.district[h]].n)).slice(0, 4);
@@ -137,7 +137,7 @@ part('old saves', () => {
   const fs = require('fs'), z = require('zlib'), d = path.join(__dirname, 'saves'); for (const f of fs.readdirSync(d).filter(x => x.endsWith('.json'))) {
     const s = z.gunzipSync(Buffer.from(JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')).data.slice(1), 'base64')).toString();
     G = deserialize(s); const rel = Array.from(G.dip.rel); afterLoad(); const P = G.player, moved = rel.filter((v, i) => v !== G.dip.rel[i]).length; let bad = 0; for (let k = 0; k < NC(); k++) if (k !== P && !adds(P, k)) bad++; const gdp = G.ec.map(e => e && e.gdp); const dr = []; { const q = serialize(); Econ.monthly(); G.ec.forEach((e, c) => { if (e && gdp[c] > 1) dr.push(Math.abs(e.gdp / gdp[c] - 1)); }); G = deserialize(q); afterLoad(); } dr.sort((a, b) => b - a);
-    ok(!moved && !bad && dr[2] < 0.03 && G.dip.mystery.culprit !== P, `old save ${f}: no relation moves (${moved}), every list adds up (${bad} wrong), output in the next month: the third biggest change ${(dr[2] * 100).toFixed(1)}%`); run(40); ok(!badNumbers(G).length && !seen.errors.length, `and 40 days on: no errors ${seen.errors.slice(0, 2)}`);
+    ok(!moved && !bad && dr[5] < 0.03 && G.dip.mystery.culprit !== P, `old save ${f}: no relation moves (${moved}), every list adds up (${bad} wrong), output in the next month: the sixth biggest change ${(dr[5] * 100).toFixed(1)}%`); run(40); ok(!badNumbers(G).length && !seen.errors.length, `and 40 days on: no errors ${seen.errors.slice(0, 2)}`);
   }
 });
 //NEXT

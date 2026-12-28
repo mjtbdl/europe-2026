@@ -59,7 +59,7 @@ function hexKind(m) {
   else if (m === 2) { const s = supplyCache.get(G.player) || computeSupply(G.player); for (const i of M.playable) put(i, G.ctrl[i] !== G.player ? key[4] : s[i] <= 16 ? key[0] : s[i] <= 30 ? key[1] : s[i] <= 40 ? key[2] : key[3]); }
   else if (m === 3) { const pale = hexOf('#b3ada0'), l = M.culPal.map(quiet); for (const i of M.playable) put(i, blend(pale, l[M.cul1[i]] || pale, Math.max(0.35, Math.min(1, M.csh[i] / 87)))); }
   else if (m === 4) for (const i of M.playable) { const u = G.unrest ? G.unrest[i] : 0, at = [0, 40, 60, 75, 90]; let k = 0; while (k < 3 && u >= at[k + 1]) k++; put(i, blend(key[k], key[k + 1], Math.min(1, (u - at[k]) / (at[k + 1] - at[k])))); }
-  else if (m === 6) { const n = M.resNames.length; for (const i of M.playable) { let rs = -1, best = 0; for (let k = 0; k < n; k++) { const v = M.res[i * n + k]; if (v > best) { best = v; rs = k; } } if (rs < 0 && M.food && M.food[i] > 0.004) rs = 7; if (rs < 0 && M.tour && M.tour[i] > 0.6) rs = 8; put(i, key[rs < 0 ? 9 : rs]); } }
+  else if (m === 6) { const n = M.resNames.length; for (const i of M.playable) { let rs = -1, best = 0; for (let k = 0; k < n; k++) { const v = M.res[i * n + k]; if (v > best) { best = v; rs = k; } } if (rs < 0 && M.food && M.food[i] > 0.004 * STEP ** 2) rs = 7; if (rs < 0 && M.tour && M.tour[i] > 0.6 * STEP ** 2) rs = 8; put(i, key[rs < 0 ? 9 : rs]); } }
   return d;
 }
 function countryKind(m) {
@@ -141,14 +141,14 @@ function borderHex(a, b) {
 }
 
 /* ---------------------------------------------------------------- what we can see */
-// Our land and the hexes next to it, cities and big towns, and two hexes around our brigades. With reconnaissance: everything
+// Our land and the hexes next to it, cities and big towns, and 40 km around our brigades. With reconnaissance: everything
 function seesHex(h) {
   const P = G.player; if (G.ec && G.ec[P] && G.ec[P].tech.includes('rec1')) return true;
   if (R._seenDay !== G.day || R._seenG !== G || !R._seen) { R._seen = new Map(); R._seenDay = G.day; R._seenG = G; R._seenBy = G.units.filter(u => u.c === P && !u.sail).map(u => u.h); }
   let v = R._seen.get(h); if (v !== undefined) return v;
-  v = M.terrain[h] === 5 || (G.pop ? G.pop[h] : M.pop[h]) > 25000 || G.ctrl[h] === P;
+  v = M.terrain[h] === 5 || (G.pop ? G.pop[h] : M.pop[h]) > 25000 * STEP * STEP || G.ctrl[h] === P;
   for (let k = 0; k < 6 && !v; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && G.ctrl[j] === P) v = true; }
-  for (let i = 0; i < R._seenBy.length && !v; i++) if (hexDist(R._seenBy[i], h) <= 2.2) v = true;
+  for (let i = 0; i < R._seenBy.length && !v; i++) if (hexDist(R._seenBy[i], h) * STEP <= 2.2) v = true;
   R._seen.set(h, v); return v;
 }
 // the hex and everything next to it
@@ -234,7 +234,7 @@ function unitRoute(u) {
 }
 function routeDays(u, r) {
   const base = typeOf(u).spd * (u.out ? 0.5 : 1); let d = 0;
-  r.forEach((h, i) => { d += TERRAIN[M.terrain[h]].cost / (base * (G.ctrl[h] === u.c || friendly(u.c, G.ctrl[h]) ? 1 : 0.7)) * (i === 0 ? Math.max(0.05, 1 - u.prog) : 1); });
+  r.forEach((h, i) => { d += STEP * TERRAIN[M.terrain[h]].cost / (base * (G.ctrl[h] === u.c || friendly(u.c, G.ctrl[h]) ? 1 : 0.7)) * (i === 0 ? Math.max(0.05, 1 - u.prog) : 1); });
   return Math.max(1, Math.ceil(d));
 }
 // a smooth line through hex centres with an arrowhead at the end

@@ -116,8 +116,8 @@ const Pass = {
     const front = H.l.filter(h => this.ok(c, G.ctrl[h]));
     if (!front.length) return null;
     const out = u => this.ok(c, G.ctrl[u.h]) || (u.path && u.path.length && u.goal != null && this.ok(c, G.ctrl[u.goal]));
-    const spare = own.length ? (mine.length - 1.3 * own.length) * 0.5 : mine.length * 0.5;
-    const quota = Math.min(16, Math.floor(spare), Math.ceil(front.length * 1.5));
+    const spare = own.length ? (mine.length - 1.3 * STEP * own.length) * 0.5 : mine.length * 0.5;
+    const quota = Math.min(16, Math.floor(spare), Math.ceil(front.length * 1.5 * STEP));
     let team = mine.filter(out);
     if (quota < 1 && !team.length) return null;
     // stay near the brigades already there; otherwise start at the stretch closest to home
@@ -126,12 +126,12 @@ const Pass = {
     if (team.length > quota + 2) { team.sort((a, b) => hexDist(a.h, front[0]) - hexDist(b.h, front[0])); team = team.slice(0, Math.max(0, quota)); }
     else if (team.length < quota) {
       const T = new Set(team), at = front[0];
-      const add = mine.filter(u => !T.has(u) && !(u.path && u.path.length) && !(u.ord && u.ord.k === 'attack') && !isEngagedDefender(u) && u.org > typeOf(u).org * 0.6 && u.men > fullMen(u) * 0.6 && !nearFoe(c, u.h) && hexDist(u.h, at) <= 70)
+      const add = mine.filter(u => !T.has(u) && !(u.path && u.path.length) && !(u.ord && u.ord.k === 'attack') && !isEngagedDefender(u) && u.org > typeOf(u).org * 0.6 && u.men > fullMen(u) * 0.6 && !nearFoe(c, u.h) && hexDist(u.h, at) * STEP <= 70)
         .sort((a, b) => hexDist(a.h, at) - hexDist(b.h, at)).slice(0, Math.min(4, quota - team.length));
       team = team.concat(add);
     }
     if (!team.length) return null;
-    return { team: new Set(team), front: front.slice(0, Math.max(2, Math.ceil(team.length / 1.5))), fail: () => { H.no = G.day + 40; H.l = []; } };   // no road there: try again later
+    return { team: new Set(team), front: front.slice(0, Math.max(2, Math.ceil(team.length / (1.5 * STEP)))), fail: () => { H.no = G.day + 40; H.l = []; } };   // no road there: try again later
   },
   // friends that can be reached overland, from one friend's land to the next
   reach(c) { const r = this.row(c), s = new Set(); let q = [c]; while (q.length) { const x = q.pop(); for (const k of Pol.neighbours(x)) if (r[k] && !s.has(k)) { s.add(k); q.push(k); } } return s; },

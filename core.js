@@ -1,11 +1,16 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '1.3';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '2.0';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
 let STACK;                                     // brigades per hex
+// The rules count distances in steps of 20 km (army.step in rules.json), whatever the size of a hex: marching, supply and ranges keep their
+// km, and a front of the same length holds the same number of brigades. STEP: how many of these steps a hex is wide. fitRules sets it
+let STEP = 1;
+const ringsOf = n => Math.max(1, Math.round(n / STEP)), hexesOf = n => Math.max(1, Math.round(n / (STEP * STEP)));   // n steps in rings of hexes; land of n old hexes in hexes of this map
+const landSize = c => M.countries[c].hexes * STEP * STEP;   // the size of a country, in hexes of one step
 // kinds of brigades. men: soldiers in a full one; cost: price against the average; upk: yearly upkeep against the average
 let TYPES, TYPE_KEYS;
 const fullMen = u => TYPES[u.t].men;
@@ -14,12 +19,16 @@ const trainCost = (c, t) => G.ec[c].upk * 0.5 * TYPES[t].cost;
 function upkWeight(c) { let w = 0; for (const u of G.units) if (u.c === c) w += TYPES[u.t].upk; return w; }
 let TERRAIN;
 let DIFF;
-fromData(({ rules: R, start }) => { START = start.date; ({ men: MEN, stack: STACK, types: TYPES } = R.army); TYPE_KEYS = Object.keys(TYPES); TERRAIN = R.terrain; DIFF = R.difficulty; });
+fromData(({ rules: R, start }) => { START = start.date; ({ men: MEN, types: TYPES } = R.army); TYPE_KEYS = Object.keys(TYPES); TERRAIN = R.terrain; DIFF = R.difficulty; });
 const SPEEDS = [0, 6.6, 3.3, 1.6, 0.8, 0.3];   // real seconds per in-game day
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /* ---------------------------------------------------------------- static map */
 const M = {};          // filled by loadMap
+function fitRules(hex) {
+  const { army: A, supply: S } = DATA.rules; STEP = hex / A.step; STACK = Math.round(A.stack * STEP);
+  SUPPLY_RANGE = Math.round(S.range / STEP); ENCLAVE = Math.round(S.enclave / STEP); POCKET = hexesOf(S.pocket);
+}
 function b64(s, T) {
   const bin = atob(s); const u = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
@@ -43,6 +52,7 @@ async function loadMap(onProgress) {
     pop: b64(d.pop, Uint32Array), flags: b64(d.flags, Uint8Array), countries: d.countries.map(countryOf), regions: d.regions,
     districts: d.districts, places: d.places, units0: d.units,
   });
+  fitRules(M.HEX);
   M.wars0 = DATA.start.wars.map(w => [cidx(w.attacker), cidx(w.defender), w.day]).filter(w => w[0] >= 0 && w[1] >= 0);
   M.N = M.cols * M.rows; M.rim = new Uint8Array(M.N);   // rim: hexes next to land outside the map
   // neighbours (only playable)
@@ -66,7 +76,7 @@ async function loadMap(onProgress) {
   // hex values for war score
   M.X = new Float64Array(N); M.Y = new Float64Array(N); for (let i = 0; i < N; i++) { M.X[i] = hx(i); M.Y[i] = hy(i); }   // centre of every hex
   M.value = new Float32Array(N);
-  for (const i of pl) M.value[i] = 1 + Math.min(40, M.pop[i] / 60000) + (M.terrain[i] === 5 ? 4 : 0) + ((M.flags[i] & 4) ? 40 : 0);
+  for (const i of pl) M.value[i] = STEP * STEP + Math.min(40, M.pop[i] / 60000) + (M.terrain[i] === 5 ? 4 : 0) + ((M.flags[i] & 4) ? 40 : 0);
   // terrain shares per country (home-ground bonus)
   M.tshare = M.countries.map(() => new Float32Array(6));
   for (const i of pl) M.tshare[M.country[i]][M.terrain[i]]++;
@@ -135,7 +145,7 @@ function newGame(playerA3, diff, seed) {
   for (let i = 0; i < M.N; i++) G.integ[i] = M.ctype[i] === 2 ? 100 : 0;
   for (const w of M.wars0) G.wars.push({ a: w[0], b: w[1], start: w[2] });
   const { start: ready, veterans } = DATA.rules.army;
-  rebuildIndex();   // no more than six brigades in a hex from the first day on
+  rebuildIndex();   // no more than STACK brigades in a hex from the first day on
   for (const u of M.units0) addUnit(u.c, u.t, u.h, { men: Math.round(TYPES[u.t].men * u.s), org: 1, exp: ready.experience, ent: ready.dugIn });
   // Russia and Ukraine have fought since 2022: veterans, worn, dug in
   for (const u of G.units) {
@@ -302,7 +312,7 @@ function oldFronts() { G.tk = {}; G.sto = {}; G.stoD = {}; for (const h of M.pla
 // Surrounded: a connected area we hold, smaller than POCKET, without a port, that touches only land of our enemies. A neutral or
 // friendly neighbour, or land outside the map, lets goods through. Its cities live on their stores: G.sto[hex] = [days left, surrounded now]
 let POCKET, STORES;        // STORES: days of stores of a city, and of the seat of government or a city of 500,000
-fromData(({ rules: { supply: S } }) => { ({ range: SUPPLY_RANGE, enclave: ENCLAVE, roads: ROADS, pocket: POCKET, stores: STORES } = S); STEPS = [0, 1, 2, 3, 4].map(r => Uint8Array.from(TERRAIN, t => Math.max(1, Math.round(t.cost * r)))); });
+fromData(({ rules: { supply: S } }) => { ({ roads: ROADS, stores: STORES } = S); STEPS = [0, 1, 2, 3, 4].map(r => Uint8Array.from(TERRAIN, t => Math.max(1, Math.round(t.cost * r)))); });
 const isHub = (c, h) => M.terrain[h] === 5 || (M.flags[h] & 4) !== 0 || h === M.countries[c].cap;
 const maxStores = (c, h) => h === M.countries[c].cap || M.pop[h] >= 500000 ? STORES[1] : STORES[0];
 // days of stores left in a surrounded city, or -1 when goods get through
@@ -449,7 +459,7 @@ function serialize() {
 function deserialize(s) {
   const o = JSON.parse(s, taReviver);
   const dec = (x) => { const bin = atob(x); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
-  if (typeof o.owner === 'string') { o.owner = dec(o.owner); o.ctrl = dec(o.ctrl); o.integ = dec(o.integ); }
+  if (typeof o.owner === 'string') { o.owner = dec(o.owner); if (o.owner.length !== M.N) throw new Error('a game of another map'); o.ctrl = dec(o.ctrl); o.integ = dec(o.integ); }
   if (o.pk) { const un = a => { const out = new Float32Array(M.N); for (let k = 0; k < M.playable.length; k++) out[M.playable[k]] = a[k]; return out; }; if (o.hm) o.hm = un(o.hm); if (o.pop) o.pop = un(o.pop); delete o.pk; }
   for (const e of o.ec || []) for (const p of (e && e.progs) || []) if (p.hx) { p.hexes = unsteps(p.hx); delete p.hx; }
   o.units = o.units.map(a => ({ id: a[0], c: a[1], t: TYPE_KEYS[a[2]], h: a[3], men: a[4], org: a[5], exp: a[6], ent: a[7], sup: a[8], out: a[9],
@@ -521,13 +531,16 @@ const Save = {
       this.uid = await user.id(); this.db = db; this.cloudState = 'ready'; UI.refreshSaveState();
     } catch (e) { this.cloudState = 'off'; UI.refreshSaveState(); }
   },
+  // a save belongs to the map it was made on, known by the size of its hexes. Version 2.0 brought hexes of 30 km: older games end there
+  fits: rec => rec.map === M.HEX,
+  // takes the games of an older map off the phone. Says whether there was one
+  dropOld() { let was = false; for (const [k, r] of [[SAVE_KEY, this.readLocal()], [OLD_KEY, this.readOld()]]) if (r && !this.fits(r)) { was = true; try { localStorage.removeItem(k); } catch (e) { } } return was; },
   docRef() { return this.db.doc('data/users/' + this.uid + '/save-main'); },
   async readCloud() {
     if (!this.db) return null;
     try {
       const snap = await withTimeout(this.docRef().get(), 10000);
-      if (!snap || !snap.exists) return null;
-      return snap.data();
+      if (!snap || !snap.exists) return null; const r = snap.data(); return this.fits(r) ? r : null;
     } catch (e) { return null; }
   },
   readLocal() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } },
@@ -547,7 +560,7 @@ const Save = {
     }
     this.busy = true; let cloud = null;
     try {
-      const rec = { t: Date.now(), day: G.day, player: G.player, name: cname(G.player), diff: G.diff }; rec.data = await packString(serialize());   // the game can be left while it is packed
+      const rec = { t: Date.now(), day: G.day, player: G.player, name: cname(G.player), diff: G.diff, map: M.HEX }; rec.data = await packString(serialize());   // the game can be left while it is packed
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(rec)); this.lastLocal = rec.t; } catch (e) { }
       lastSnapshot = rec; this.savedDay = rec.day; if (this.db && opts.cloud !== false) cloud = this.send(rec);
     } finally { this.busy = false; UI.refreshSaveState(); for (const r of opts.here || []) r();

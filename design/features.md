@@ -185,7 +185,7 @@ BUG-28 | Open | 1 | An ally’s peace deal can take land that our brigades hold
 BUG-29 | Open | 1 | Ships can cross land, for example from Rize to the Caspian Sea
 BUG-30 | Open | 1 | A captured port that is not a city gives no supply, and nothing warns you before the landing
 BUG-31 | Open | 1 | A surrounded city supplies itself forever
-BUG-32 | Open | 1 | More than six brigades can end up in one hex
+BUG-32 | Open | 1 | More brigades than fit (nine since 2.0) can end up in one hex
 BUG-33 | Open | 1 | A brigade ordered out of a battle stays, and the order is lost without a word
 BUG-34 | Open | 1 | Tanks march no faster than infantry on plains
 BUG-35 | Open | 1 | Beaten brigades are destroyed less often than the rules say

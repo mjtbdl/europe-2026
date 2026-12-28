@@ -6,7 +6,7 @@ const Look2 = (() => {
 in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
   const FS = `#version 300 es
 precision highp float; precision highp int;
-uniform vec2 uView, uOff; uniform float uS, uPx; uniform ivec2 uDim; uniform float uCell;
+uniform vec2 uView, uOff; uniform float uS, uPx; uniform ivec2 uDim; uniform float uCell, uHex;
 uniform sampler2D uDyn, uLand, uPal, uCoast, uGen, uDet, uHeld, uTint; uniform int uTinted, uPick; uniform float uFade; uniform ivec2 uGrid;
 out vec4 o;
 vec3 pal(int i){ return texelFetch(uPal, ivec2(i,0), 0).rgb; }
@@ -21,9 +21,9 @@ float coastNear(vec2 uv){
 }
 // the colour of a map kind (terrain, supply, ...): one colour for each hex, with soft round edges
 vec4 tint(vec2 w){
-  float S = 20. / sqrt(3.), r0 = floor(w.y / (1.5*S) + .5); vec4 c = vec4(0.); float n = 0.;
-  for(float j=-1.;j<=1.;j++){ float r = r0 + j, off = mod(r, 2.) * 10., q0 = floor((w.x - off) / 20. + .5);
-    for(float i=-1.;i<=1.;i++){ ivec2 f = ivec2(int(q0+i), int(r)); if(f.x<0||f.y<0||f.x>=uGrid.x||f.y>=uGrid.y) continue; vec4 t = texelFetch(uTint, f, 0); if(t.a < .1) continue; vec2 d = w - vec2(float(f.x)*20. + off, r*1.5*S); float q = exp(-dot(d,d)/42.); c += vec4(t.rgb, 1.) * q; n += q; } }
+  float S = uHex / sqrt(3.), r0 = floor(w.y / (1.5*S) + .5); vec4 c = vec4(0.); float n = 0.;
+  for(float j=-1.;j<=1.;j++){ float r = r0 + j, off = mod(r, 2.) * uHex * .5, q0 = floor((w.x - off) / uHex + .5);
+    for(float i=-1.;i<=1.;i++){ ivec2 f = ivec2(int(q0+i), int(r)); if(f.x<0||f.y<0||f.x>=uGrid.x||f.y>=uGrid.y) continue; vec4 t = texelFetch(uTint, f, 0); if(t.a < .1) continue; vec2 d = w - vec2(float(f.x)*uHex + off, r*1.5*S); float q = exp(-dot(d,d)/(.105*uHex*uHex)); c += vec4(t.rgb, 1.) * q; n += q; } }
   return n > 0. ? vec4(c.rgb / n, 1.) : vec4(0.);
 }
 vec4 dyn(ivec2 p){ return texelFetch(uDyn, clamp(p, ivec2(0), uDim-1), 0); }
@@ -91,7 +91,7 @@ void main(){
   o = vec4(col, 1.);
 }`;
   const L = { ready: false, dpr: 3, pick: 0, fade: 0, free: [], x: 0, y: 0, s: .4 };
-  const M = {}; let gl, prog, u = {}, ctx, G = null;
+  const M = {}; let K = 1, gl, prog, u = {}, ctx, G = null;
   // the picture of the lands knows the 53 countries of the start as 1 to 53, 0 is water, 54 land outside the game. Younger countries come after that
   const OUT = 54, code = c => c < OUT - 1 ? c + 1 : c + 2, cid = k => k < 1 || k === OUT ? -1 : k < OUT ? k - 1 : k - 2;
   const hx = i => (i % M.cols) * M.HEX + (((i / M.cols) | 0) & 1) * M.HEX / 2, hy = i => ((i / M.cols) | 0) * M.DY;
@@ -129,7 +129,7 @@ void main(){
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)); gl.useProgram(prog);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['uView', 'uOff', 'uS', 'uPx', 'uDim', 'uCell', 'uDyn', 'uLand', 'uPal', 'uCoast', 'uGen', 'uDet', 'uHeld', 'uTint', 'uTinted', 'uGrid', 'uPick', 'uFade']) u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uView', 'uOff', 'uS', 'uPx', 'uDim', 'uCell', 'uDyn', 'uLand', 'uPal', 'uCoast', 'uGen', 'uDet', 'uHeld', 'uTint', 'uTinted', 'uHex', 'uGrid', 'uPick', 'uFade']) u[n] = gl.getUniformLocation(prog, n);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     const w = near.w, h = near.h, a = new Uint8Array(w * h * 4), gw = green.w; M.green = null;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const o = i * 4; a[o] = shade.d[i]; a[o + 1] = green.d[Math.min(y >> 1, green.h - 1) * gw + (x >> 1)]; a[o + 2] = hills.d[i]; a[o + 3] = valley.d[i]; }
@@ -140,7 +140,7 @@ void main(){
     L.tDet = tex(5, gl.LINEAR, true); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG8, det.w, det.h, 0, gl.RG, gl.UNSIGNED_BYTE, det.d); gl.generateMipmap(gl.TEXTURE_2D);
     M.w = w; M.h = h; const n = w * h; M.A = new Uint8Array(n); M.B = new Uint8Array(n); M.D = new Uint8Array(n); M.sea = new Uint8Array(n); for (let i = 0; i < n; i++) { M.A[i] = b2.d[i * 3]; M.B[i] = b2.d[i * 3 + 1]; M.D[i] = b2.d[i * 3 + 2]; M.sea[i] = near.d[i] < 72 ? 1 : 0; }
     M.wet = near.d; M.mid = mid.d; M.gw = mid.w; M.gh = mid.h; L.dyn = new Uint8Array(n * 4); L.tDyn = tex(0, gl.NEAREST); L.tPal = tex(2, gl.NEAREST);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(1024)); L.tTint = tex(7, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, M.cols, M.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(M.N * 4)); gl.uniform1i(u.uTint, 7); gl.uniform2i(u.uGrid, M.cols, M.rows); L.tint = null;
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(1024)); L.tTint = tex(7, gl.NEAREST); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, M.cols, M.rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(M.N * 4)); gl.uniform1i(u.uTint, 7); gl.uniform2i(u.uGrid, M.cols, M.rows); gl.uniform1f(u.uHex, M.HEX); K = M.HEX / 20; L.tint = null;
     gl.uniform1i(u.uDyn, 0); gl.uniform1i(u.uLand, 1); gl.uniform1i(u.uPal, 2); gl.uniform1i(u.uCoast, 3); gl.uniform1i(u.uGen, 4); gl.uniform1i(u.uDet, 5);
     HW = Math.ceil(5400 / HC); HH = Math.ceil(4540 / HC); held = new Uint8Array(HW * HH); heldS = new Float32Array(HW * HH); heldW = new Float32Array(HW * HH); L.tHeld = tex(6, gl.LINEAR); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, HW, HH, 0, gl.RED, gl.UNSIGNED_BYTE, held); gl.uniform1i(u.uHeld, 6);
     prepareRivers(); G = null; L.prev = null; L.front = []; L.taken = []; L.oldFront = [];
@@ -161,7 +161,7 @@ void main(){
   const shareIn = (g, h) => !g || g.owner[h] === g.ctrl[h] ? 0 : !g.tk ? .5 : SHARE[stepOf(g, h)];
   // k: 0 as it was before the last change, 1 as it is now. full: 0 to 1, the land is signed over and fills with the colour of its holder
   function hold(k = 1, full = 0) {
-    L.k = k; heldS.fill(0); heldW.fill(0); const R = 30, r2 = 2 * 11 * 11;
+    L.k = k; heldS.fill(0); heldW.fill(0); const R = 30 * K, r2 = 2 * 11 * 11 * K * K;
     for (const h of L.taken) { const was = L.prev && L.prev.ctrl[h] === G.ctrl[h] ? shareIn(L.prev, h) : L.prev ? 0 : shareIn(G, h); let v = was + (shareIn(G, h) - was) * k; if (full) v += (1 - v) * full; const x = hx(h), y = hy(h), a0 = Math.max(0, (x - R) / HC | 0), a1 = Math.min(HW - 1, (x + R) / HC | 0), b0 = Math.max(0, (y - R) / HC | 0), b1 = Math.min(HH - 1, (y + R) / HC | 0);
       for (let b = b0; b <= b1; b++) for (let a = a0; a <= a1; a++) { const dx = (a + .5) * HC - x, dy = (b + .5) * HC - y, w = Math.exp(-(dx * dx + dy * dy) / r2), i = b * HW + a; heldS[i] += w * v; heldW[i] += w; } }
     for (let i = 0; i < held.length; i++) held[i] = heldW[i] > 1e-4 ? Math.round(heldS[i] / heldW[i] * 255) : 0;
@@ -169,10 +169,9 @@ void main(){
   }
 
   /* ---------------- who owns, who holds: worked out only where land changed hands */
-  const RR = 34 * 34;
-  // every hex near the point votes, but only hexes of the same real country: so real borders stay, and new lines are round
+    // every hex near the point votes, but only hexes of the same real country: so real borders stay, and new lines are round
   function vote(x, y, a, arr, out) {
-    const h0 = hexAt(x, y); let n = 0; const id = vote.id, wt = vote.w, gx = vote.gx, gy = vote.gy;
+    const h0 = hexAt(x, y), RR = 34 * 34 * K * K; let n = 0; const id = vote.id, wt = vote.w, gx = vote.gx, gy = vote.gy;
     if (h0 >= 0) for (const [q, r] of RING2) { const h = step(h0, q, r); if (h < 0 || M.ctype[h] !== 2 || M.country[h] !== a - 1) continue; const dx = x - hx(h), dy = y - hy(h), t = 1 - (dx * dx + dy * dy) / RR; if (t <= 0) continue;
       const k = L.lone.get(h) || 1, w = t * t * k, c = code(arr[h]); let j = 0; while (j < n && id[j] !== c) j++; if (j === n) { id[n] = c; wt[n] = gx[n] = gy[n] = 0; n++; } wt[j] += w; const g = -4 * t * k / RR; gx[j] += g * dx; gy[j] += g * dy; }
     if (!n) { const j = h0 < 0 ? -1 : nearestOf(h0, a - 1); out[0] = j < 0 ? a : code(arr[j]); out[1] = 21; return; }   // a cape far from every hex goes with the nearest one
@@ -211,10 +210,10 @@ void main(){
     survey(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, L.tDyn);
     if (!old || L.full) { fill(0, 0, M.w, M.h); L.fixed = repair(M.playable); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, M.w, M.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, L.dyn); L.changed = M.playable.length; }
     else { // only patches round the hexes that changed
-      const ch = M.playable.filter(i => old.owner[i] !== G.owner[i] || old.ctrl[i] !== G.ctrl[i]); L.changed = ch.length; const box = [];
-      for (const i of ch) { const x = hx(i), y = hy(i), b = [x - 56, y - 56, x + 56, y + 56]; const m = box.find(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]); if (m) { m[0] = Math.min(m[0], b[0]); m[1] = Math.min(m[1], b[1]); m[2] = Math.max(m[2], b[2]); m[3] = Math.max(m[3], b[3]); } else box.push(b); }
+      const ch = M.playable.filter(i => old.owner[i] !== G.owner[i] || old.ctrl[i] !== G.ctrl[i]); L.changed = ch.length; const box = [], e = 56 * K;
+      for (const i of ch) { const x = hx(i), y = hy(i), b = [x - e, y - e, x + e, y + e]; const m = box.find(q => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]); if (m) { m[0] = Math.min(m[0], b[0]); m[1] = Math.min(m[1], b[1]); m[2] = Math.max(m[2], b[2]); m[3] = Math.max(m[3], b[3]); } else box.push(b); }
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, M.w);
-      for (const b of box) { const x0 = Math.max(0, b[0] >> 1), y0 = Math.max(0, b[1] >> 1), x1 = Math.min(M.w, (b[2] >> 1) + 1), y1 = Math.min(M.h, (b[3] >> 1) + 1); fill(x0, y0, x1, y1); const hs = []; for (let r = Math.max(0, Math.ceil(y0 * 2 / M.DY)); r <= Math.min(M.rows - 1, y1 * 2 / M.DY); r++) for (let q = Math.max(0, Math.ceil(x0 / 10)); q < Math.min(M.cols, x1 / 10); q++) { const h = r * M.cols + q; if (M.ctype[h] === 2) hs.push(h); } repair(hs); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y0); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x1 - x0, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, L.dyn); }
+      for (const b of box) { const x0 = Math.max(0, b[0] >> 1), y0 = Math.max(0, b[1] >> 1), x1 = Math.min(M.w, (b[2] >> 1) + 1), y1 = Math.min(M.h, (b[3] >> 1) + 1); fill(x0, y0, x1, y1); const hs = []; for (let r = Math.max(0, Math.ceil(y0 * 2 / M.DY)); r <= Math.min(M.rows - 1, y1 * 2 / M.DY); r++) for (let q = Math.max(0, Math.ceil(x0 * 2 / M.HEX)); q < Math.min(M.cols, x1 * 2 / M.HEX); q++) { const h = r * M.cols + q; if (M.ctype[h] === 2) hs.push(h); } repair(hs); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y0); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x1 - x0, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, L.dyn); }
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
     }
     L.taken = M.playable.filter(h => G.ctrl[h] !== G.owner[h]); hold(1); fronts(); L.stateMs = performance.now() - t0; return L.stateMs;
@@ -224,17 +223,21 @@ void main(){
 
   /* ---------------- the front as a line: follows the edge of the held land in the picture, so line and land fit exactly */
   function fronts() {
-    L.front = []; for (const w of G.wars) {
-      // cells of the picture near hexes of a that touch hexes of b
-      const cells = new Set(), W = M.w; for (const i of M.playable) { const c = G.ctrl[i]; if (c !== w.a && c !== w.b) continue; const f = c === w.a ? w.b : w.a; let e = false; for (let k = 0; k < 6; k++) { const j = nb(i, k); if (j >= 0 && M.ctype[j] === 2 && G.ctrl[j] === f) { e = true; break; } } if (!e) continue; const cx = hx(i) >> 1, cy = hy(i) >> 1; for (let y = cy - 11; y <= cy + 11; y++) for (let x = cx - 11; x <= cx + 11; x++) cells.add(y * W + x); }
-      const A = code(w.a), B = code(w.b), d = L.dyn, val = i => { const c = d[i * 4 + 1]; if (M.wet[i] < 121 && M.ctype[hexAt((i % W) * 2 + 1, ((i / W) | 0) * 2 + 1)] === 0) return null; return c === A ? d[i * 4 + 3] / 12 + .01 : c === B ? -d[i * 4 + 3] / 12 - .01 : null; };
-      const seg = new Map(), pt = {}, add = (p, q) => { for (const [a, b] of [[p, q], [q, p]]) { let l = seg.get(a); if (!l) seg.set(a, l = []); l.push(b); } };
-      for (const i of cells) { const v = [val(i), val(i + 1), val(i + W + 1), val(i + W)]; if (v.some(q => q === null)) continue; const x = i % W, y = (i / W) | 0, P = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], K = ['h' + i, 'v' + (i + 1), 'h' + (i + W), 'v' + i], cut = [];
-        for (let e = 0; e < 4; e++) { const a = v[e], b = v[(e + 1) % 4]; if ((a > 0) === (b > 0)) continue; const t = a / (a - b), p = P[e], q = P[(e + 1) % 4]; pt[K[e]] = [(p[0] + (q[0] - p[0]) * t) * 2 + 1, (p[1] + (q[1] - p[1]) * t) * 2 + 1]; cut.push(K[e]); }
-        if (cut.length === 2) add(cut[0], cut[1]); else if (cut.length === 4) { add(cut[0], cut[1]); add(cut[2], cut[3]); } }
+    L.front = []; const near = Math.ceil(11 * K); for (const w of G.wars) {
+      // cells of the picture near hexes of a that touch hexes of b, each looked at once. This runs whenever land changes hands, so it uses numbers and lists only
+      const W = M.w, A = code(w.a), B = code(w.b), d = L.dyn, once = L.once || (L.once = new Uint32Array(W * M.h)), turn = L.turn = (L.turn || 0) + 1, seg = new Map(), pt = new Map(), v = [0, 0, 0, 0], cut = [];
+      const val = i => M.wet[i] < 121 && M.ctype[hexAt((i % W) * 2 + 1, ((i / W) | 0) * 2 + 1)] === 0 ? null : d[i * 4 + 1] === A ? d[i * 4 + 3] / 12 + .01 : -d[i * 4 + 3] / 12 - .01;
+      const link = (p, q) => { const l = seg.get(p); if (l) l.push(q); else seg.set(p, [q]); }, add = (p, q) => { link(p, q); link(q, p); };
+      const cell = i => {
+        const a = d[i * 4 + 1], b = d[i * 4 + 5], c = d[(i + W) * 4 + 5], e = d[(i + W) * 4 + 1]; if (a === b && b === c && c === e) return; if ((a !== A && a !== B) || (b !== A && b !== B) || (c !== A && c !== B) || (e !== A && e !== B)) return;
+        v[0] = val(i); v[1] = val(i + 1); v[2] = val(i + W + 1); v[3] = val(i + W); if (v[0] === null || v[1] === null || v[2] === null || v[3] === null) return; const x = i % W, y = (i / W) | 0; cut.length = 0;
+        // the four sides of the cell, each with a number of its own: 2 i for the one that lies, 2 i + 1 for the one that stands
+        for (let k = 0; k < 4; k++) { const a = v[k], b = v[(k + 1) % 4]; if ((a > 0) === (b > 0)) continue; const t = a / (a - b), id = k === 0 ? 2 * i : k === 1 ? 2 * i + 3 : k === 2 ? 2 * (i + W) : 2 * i + 1, X = k === 0 ? x + t : k === 1 ? x + 1 : k === 2 ? x + 1 - t : x, Y = k === 0 ? y : k === 1 ? y + t : k === 2 ? y + 1 : y + 1 - t; pt.set(id, [X * 2 + 1, Y * 2 + 1]); cut.push(id); }
+        if (cut.length === 2) add(cut[0], cut[1]); else if (cut.length === 4) { add(cut[0], cut[1]); add(cut[2], cut[3]); } };
+      for (const i of M.playable) { const c = G.ctrl[i]; if (c !== w.a && c !== w.b) continue; const f = c === w.a ? w.b : w.a; let e = false; for (let k = 0; k < 6; k++) { const j = nb(i, k); if (j >= 0 && M.ctype[j] === 2 && G.ctrl[j] === f) { e = true; break; } } if (!e) continue; const cx = hx(i) >> 1, cy = hy(i) >> 1; for (let y = Math.max(0, cy - near), y1 = Math.min(M.h - 2, cy + near); y <= y1; y++) for (let x = Math.max(0, cx - near), x1 = Math.min(W - 2, cx + near); x <= x1; x++) { const n = y * W + x; if (once[n] !== turn) { once[n] = turn; cell(n); } } }
       const seen = new Set(), ends = [...seg.keys()].sort((a, b) => seg.get(a).length - seg.get(b).length);
       for (const k0 of ends) { if (seen.has(k0)) continue; const line = [k0]; seen.add(k0); let c = k0; for (;;) { const n = seg.get(c).find(q => !seen.has(q)); if (!n) break; seen.add(n); line.push(n); c = n; } if (line.length < 6) continue; const loop = line.length > 8 && seg.get(c).includes(k0);
-        let p = line.map(k => pt[k]); if (loop) p.push(p[0]);
+        let p = line.map(k => pt.get(k)); if (loop) p.push(p[0]);
         for (let r = 0; r < 5; r++) p = p.map((q, i) => i && i < p.length - 1 ? [(p[i - 1][0] + 2 * q[0] + p[i + 1][0]) / 4, (p[i - 1][1] + 2 * q[1] + p[i + 1][1]) / 4] : q);
         p = p.filter((q, i) => i % 2 === 0 || i === p.length - 1);
         if (!loop) { const wetAt = q => M.wet[Math.round((q[1] - 1) / 2) * W + Math.round((q[0] - 1) / 2)] < 126; while (p.length > 6 && wetAt(p[0])) p.shift(); while (p.length > 6 && wetAt(p[p.length - 1])) p.pop(); }   // a front ends at the coast

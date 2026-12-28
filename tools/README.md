@@ -31,9 +31,12 @@ the live website after a push. It runs no test. Try it on a copy first.
     python3 tools/build_world.py tools/out/map.json
 
 The facts of the countries stand in the data files of the game, see `design/data-files.md`. The tools read them there.
-The result is equal to the game's `map.json` and `world.json`, byte for byte. The message `culture regions not found` always lists `Bender` and `KAZ x`.
+The result is equal to the game's `map.json` and `world.json`, byte for byte. The message `culture regions not found` always lists `Bender`, `KAZ x` and some places smaller than a hex.
 
-Test, then copy the two files into the game by hand. A new map with other hexes does not fit old saved games, and the game does not warn about it.
+Test, then copy the two files into the game by hand. A map with another size of hexes ends old saved games: the start screen says so and takes them off the phone.
+
+The hexes are 30 km since version 2.0. `HEX=20` in front of the first command makes the map of version 1.
+The rules are written in steps of 20 km (`army.step` in `data/rules.json`); `fitRules()` in `core.js` fits them to the hexes of the map: `STEP` is the size of a hex in steps.
 
 ## Source data in `data/`
 
@@ -53,5 +56,6 @@ Radical parties: The PopuList 4.0. Shares of cultures and sites of resources: in
 
 ## Known gaps
 
-- Hex size is one number in `build_map.py`, but other rules there were chosen for 20 km hexes (district size, ports, terrain).
+- Hexes of 30 km cannot show some short borders: Croatia with Italy and Montenegro, Britain with Cyprus.
+- The demilitarised zone is two hexes deep on any map.
 - The list of game files stands only in `index.html`. The build and the tests read it there.

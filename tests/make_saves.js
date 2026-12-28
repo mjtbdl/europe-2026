@@ -1,4 +1,4 @@
-// Makes the four old saves in tests/saves/ with the game as it was before release 1 (git mark release-0).
+// Makes the four saves in tests/saves/ with a game on the map of 30 km hexes. The first set was made with version 2.0.
 // node tests/make_saves.js FOLDER_OF_THE_OLD_GAME [name]     The files are kept in git: run it again only for a new set, or with a name for one.
 // SAVES=FOLDER writes them there: with a test version as the game, for saves_t.js.
 // A file is what the phone keeps: { t, day, player, data }. "seen" is what the old game itself said on that day.
@@ -9,7 +9,7 @@ const only = process.argv[3], want = n => !only || only === n;
 const run = n => { for (let i = 0; i < n; i++) tickDay(); };
 const keep = async (name, what) => {
   const g = getG(), P = g.player;
-  fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify({ t: Date.now(), day: g.day, player: P, what, data: await packString(serialize()) }));
+  fs.writeFileSync(path.join(out, name + '.json'), JSON.stringify({ t: Date.now(), day: g.day, player: P, map: M.HEX, what, data: await packString(serialize()) }));
   console.log(name, 'day', g.day, 'errors', seen.errors.length, '|', what, '| ops', g.ops.length, 'wars', g.wars.length, 'units', g.units.length);
 };
 (async () => {

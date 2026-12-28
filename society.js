@@ -261,7 +261,7 @@ const Soc = {
     const so = G.so[c];
     for (const [r, o] of byR) {
       const avg = o.s / o.n;
-      if (avg >= 75 && o.hs.length >= 2) { so.rebelRegion[r] = (so.rebelRegion[r] || 0) + 1; if (so.rebelRegion[r] >= 2) { this.uprising(c, r, o.hs); so.rebelRegion[r] = -12; } }
+      if (avg >= 75 && o.hs.length >= hexesOf(2)) { so.rebelRegion[r] = (so.rebelRegion[r] || 0) + 1; if (so.rebelRegion[r] >= 2) { this.uprising(c, r, o.hs); so.rebelRegion[r] = -12; } }
       else if (so.rebelRegion[r] > 0) so.rebelRegion[r] = 0;
       else if (so.rebelRegion[r] < 0) so.rebelRegion[r]++;
     }
@@ -280,7 +280,7 @@ const Soc = {
     if (i >= 0 && kind2.sponsor != null && typeof Society2 !== 'undefined') Society2.sponsorRebels(kind2.sponsor, i, c);
     if (i < 0) return;
     for (const h of hexes) { G.ctrl[h] = i; }
-    const n = Math.max(1, Math.min(6, Math.round(hexes.length / 3)));
+    const n = Math.max(1, Math.min(6, Math.round(hexes.length * STEP * STEP / 3)));
     for (let k = 0; k < n; k++) addUnit(i, 'infantry', hexes[k % hexes.length], { men: 3000, org: 0.8, exp: 0.1 });
     G.cs[i].mp = 20000;
     declareWar(i, c); const w = findWar(i, c); if (w) w.rebel = true;
@@ -298,7 +298,7 @@ const Soc = {
     const cap = M.countries[c].cap;
     const own = M.playable.filter(h => G.ctrl[h] === c);
     // the opposition takes the restless and far-away part of the country
-    const score = h => G.unrest[h] * 1.0 + hexDist(h, cap) * 0.8;
+    const score = h => G.unrest[h] * 1.0 + hexDist(h, cap) * STEP * 0.8;
     const sorted = [...own].sort((a, b) => score(b) - score(a));
     const take = sorted.slice(0, Math.floor(sorted.length * 0.35));
     if (take.length < 3) return;
@@ -344,7 +344,7 @@ const Soc = {
   refugees() {
     // fighting drives people out of contested hexes
     for (const [h] of battles) {
-      const lost = G.pop[h] * 0.004; G.pop[h] -= lost;
+      const lost = G.pop[h] * 0.004 / STEP; G.pop[h] -= lost;
       const o = G.owner[h]; const cap = M.countries[o] ? M.countries[o].cap : -1;
       if (cap >= 0 && G.ctrl[cap] === o) G.pop[cap] += lost * 0.6;
     }

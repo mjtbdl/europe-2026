@@ -17,7 +17,7 @@ They are not part of the game. The game never loads them.
 The default folder is `/home/claude/dev/game`, the source of the next version. The command ends with code 0 when all passes
 and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
 
-- **quick:** the ground (`base_t.js`), the data files (`data_t.js`), the four old saves (`saves_t.js`), the rule checks (76 older ones and all `r1_*.js` that say **checks** below), and opening the game in a browser (`open_t.py`).
+- **quick:** the ground (`base_t.js`), the data files (`data_t.js`), four saves (`saves_t.js`), the rule checks (76 older ones and all `r1_*.js` that say **checks** below), and opening the game in a browser (`open_t.py`).
 - **full:** quick, the screen tests, what the closed test version left on the phone (`site_t.py`), speed against the game before release 1, and the balance check.
 
 Every part waits by itself for one of the two places for heavy work on the machine (`/tmp/heavy.lock1` and `2`, see `slot.sh`).
@@ -64,7 +64,7 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | Script | What it does | Result |
 |---|---|---|
 | `base_t.js [folder]` | Game files, random start, monthly fractions, losses that end, damage that heals, changes to old saves | **checks** (28) |
-| `saves_t.js [folder] [days]` | The four old saves in `saves/` load, nothing jumps, 60 days on. `SAVES=FOLDER`: other saves, for example those of a test version | **checks** (40) |
+| `saves_t.js [folder] [days]` | The four saves in `saves/` (map of 30 km) load, nothing jumps, 60 days on. `SAVES=FOLDER`: other saves, for example those of a test version | **checks** (40) |
 | `balance.js [folder] [name]` | Three quiet years in 22 games against the old game | **checks** |
 | `r1_country.js [folder]` | Release 1, package 1a, rule by rule: programmes, plans, growth, integration, unrest, call-ups | **checks** (153) |
 | `r1_war.js [folder] [part]` | Release 1, package 1b, rule by rule: supply, sea routes, retreat, will to fight | **checks** (51) |
@@ -81,7 +81,7 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `r1_world.js [folder] [country] [days] [game numbers]` | How computer countries prepare their wars. A declaration that a truce stops is not counted | report |
 | `joined_t.js FOLDER COUNTRY NUMBER YEARS [first or last] [enemy]` | A whole game: how long wars last, countries that collapse, size of the save, cards, windows with reports and messages a month in peace and in war. `BUSY=1`: the player also acts every six days | report |
 | `same_t.js FOLDER COUNTRY NUMBER DAYS [war]` | Marks of the whole state every 10 days. Two versions with the same rules print the same lines | report |
-| `make_saves.js FOLDER [name]` | Makes the old saves again with the old game, or one of them. `SAVES=FOLDER` writes them there: the same four with a test version as the game | report |
+| `make_saves.js FOLDER [name]` | Makes the four saves again, or one of them. Needed after a new map. `SAVES=FOLDER` writes them there: the same four with a test version as the game | report |
 | `oldyear_t.js FOLDER [name] [days]` | An old save plays a year: work that was under way, every report, message and card that comes | report |
 | `peace_t.js` | Peace deals, moved capitals, truces, reparations | **checks** (23) |
 | `review_t.js` | Faults that were repaired earlier: second game, joint attacks, ports, losing everything | **checks** (17) |

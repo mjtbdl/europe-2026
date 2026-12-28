@@ -72,7 +72,7 @@ const Gone = {
   daily() {
     const l = this.today.splice(0), N = G.news; if (!l.length) return; const n = k => l.filter(x => x[0] === k).length, b = n('lost'), c = n('cut'), o = n('out');
     const first = l.find(x => x[0] === 'cut') || l.find(x => x[3]) || l[0], h = first[2], B = v => `${v} brigade${v > 1 ? 's' : ''}`;   // the place to show: brigades that can still be saved
-    const t = l.length === 1 ? first[1] : `${[b && `${B(b)} destroyed`, c && `${b ? c : B(c)} cut off`, o && `${b || c ? o : B(o)} broke out`].filter(Boolean).join(', ')} ${atPlace(h)}${l.some(x => hexDist(x[2], h) > 3) ? ' and elsewhere' : ''}`;
+    const t = l.length === 1 ? first[1] : `${[b && `${B(b)} destroyed`, c && `${b ? c : B(c)} cut off`, o && `${b || c ? o : B(o)} broke out`].filter(Boolean).join(', ')} ${atPlace(h)}${l.some(x => hexDist(x[2], h) * STEP > 3) ? ' and elsewhere' : ''}`;
     if (l.some(x => x[3]) && !UI.paused && G.day - (N.stop ?? -99) >= this.REST) { N.stop = G.day; UI.autoPause('encircled', t, h); } else UI.notify(t, 'bad', h, null, { ok: () => l.some(x => x[0] !== 'cut') || l.some(x => G.units.includes(x[4]) && x[4].out) });
   },
 };

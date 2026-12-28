@@ -136,7 +136,7 @@ function tickDay() {
       if (room(u.c, next) <= 0) break;
       // pulling out of contact: enemy brigades next to us and the step takes us away from them
       const foe = closeFoes(u), away = held || (foe.length > 0 && foe.every(x => hexDist(next, x.h) > hexDist(u.h, x.h) && hexDist(next, x.h) >= 2));
-      if (step === 0) u.prog += T.spd * (u.out ? 0.5 : 1) * (G.ctrl[next] === u.c || friendly(u.c, G.ctrl[next]) ? 1 : 0.7) * ((u.t === 'armour' || u.t === 'mech') && G.ec ? 1 + techFx(u.c, 'mobS') : 1) * (away ? 0.6 : 1) / cost;
+      if (step === 0) u.prog += T.spd * (u.out ? 0.5 : 1) * (G.ctrl[next] === u.c || friendly(u.c, G.ctrl[next]) ? 1 : 0.7) * ((u.t === 'armour' || u.t === 'mech') && G.ec ? 1 + techFx(u.c, 'mobS') : 1) * (away ? 0.6 : 1) / (cost * STEP);
       if (u.prog < 1) break;
       if (away) {
         // the rearguard pays: men and order lost, more against tanks, double out of a battle
@@ -168,7 +168,7 @@ function tickDay() {
     if (!mine || theirs || !atWar(o.c, G.ctrl[h])) { if (!mine) delete G.occ[k]; continue; }
     // zone of control: the holder's fighting-fit brigades next to the hex slow the takeover, and stop it when they are more than
     // our brigades in the hex and next to it
-    const fit = u => u.org > typeOf(u).org * 0.25 && !(u.ret != null && G.day - u.ret <= 4);
+    const fit = u => u.org > typeOf(u).org * 0.25 && !(u.ret != null && G.day - u.ret <= 4 * STEP);
     let foes = 0, ours = here.filter(u => u.c === o.c).length;
     if (G.owner[h] !== o.c) for (let d = 0; d < 6; d++) { const j = M.nb[h * 6 + d]; if (j >= 0) for (const u of uAt(j)) if (u.c === G.ctrl[h]) { if (fit(u)) foes++; } else if (u.c === o.c && fit(u)) ours++; }
     o.st = foes ? (ours >= foes ? 1 : 2) : 0; o.n = foes;
@@ -185,8 +185,8 @@ function tickDay() {
     const T = typeOf(u);
     const fighting = u._fought;
     u._fought = false;
-    if (!fighting) {
-      if (!u.out) { u.org = Math.min(T.org, u.org + 4); { const cap = 0.5 + (G.ec ? techFx(u.c, 'ent') : 0); u.ent = u.ent > cap ? u.ent : Math.min(cap, u.ent + (u.path ? 0 : 0.01)); } }
+    if (!fighting) {   // rest takes as much longer as a battle does
+      if (!u.out) { u.org = Math.min(T.org, u.org + 4 / STEP); { const cap = 0.5 + (G.ec ? techFx(u.c, 'ent') : 0); u.ent = u.ent > cap ? u.ent : Math.min(cap, u.ent + (u.path ? 0 : 0.01)); } }
       else u.org = Math.min(T.org, u.org + 0.5);
       // reinforcement
       if (!u.out && u.men < T.men && !nearFoe(u.c, u.h)) {
@@ -307,7 +307,7 @@ function trainHex(ci, at) {
   if (at == null || at < 0) return spawnHex(ci);
   const ok = h => G.ctrl[h] === ci && room(ci, h) > 0 && !uAt(h).some(u => atWar(u.c, ci));
   const seen = new Set([at]); let q = [at];
-  for (let r = 0; r < 12 && q.length; r++) { for (const h of q) if (ok(h)) return h; const n = []; for (const h of q) for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && !seen.has(j)) { seen.add(j); n.push(j); } } q = n; }
+  for (let r = ringsOf(12); r > 0 && q.length; r--) { for (const h of q) if (ok(h)) return h; const n = []; for (const h of q) for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && !seen.has(j)) { seen.add(j); n.push(j); } } q = n; }
   return spawnHex(ci);
 }
 // brigades can be trained in any hex that is really ours and in supply
@@ -318,7 +318,7 @@ function startOcc(h, c) {
   if (!atWar(c, G.ctrl[h]) && G.owner[h] !== c) return;   // guests on friendly land take nothing
   const o = G.occ[h]; if (o && (o.c === c || (!atWar(o.c, c) && uAt(h).some(u => u.c === o.c)))) return;
   const city = M.terrain[h] === 5 ? 4 : 0;
-  const days = G.owner[h] === c ? 1 : Math.max(2, Math.round((G.owner[h] === G.ctrl[h] ? 4 : 2) + city + Math.min(4, M.pop[h] / 100000)));
+  const days = G.owner[h] === c ? 1 : Math.max(2, Math.round(STEP * ((G.owner[h] === G.ctrl[h] ? 4 : 2) + city + Math.min(4, M.pop[h] / (100000 * STEP * STEP)))));
   G.occ[h] = { c, d: days, d0: days };
 }
 function flipHex(h, c) {
@@ -380,7 +380,7 @@ function resolveBattles() {
         if (u.landing) { u.landing = false; u.ord = null; if (G.ctrl[t] !== u.c) startOcc(t, u.c); continue; }
         if (room(u.c, t) <= 0 || uAt(t).some(x => x.c !== u.c && !atWar(x.c, u.c) && atWar(x.c, G.ctrl[t]))) { u.ord = null; continue; }
         if (u.c !== b.c) continue;
-        u.prog += typeOf(u).spd * (u.out ? 0.5 : 1) * 0.7 / TERRAIN[M.terrain[t]].cost;
+        u.prog += typeOf(u).spd * (u.out ? 0.5 : 1) * 0.7 / (TERRAIN[M.terrain[t]].cost * STEP);
         if (u.prog >= 1) {
           const then = u.ord.then; u.ord = null; u.path = null;
           fromHost(u, G.ctrl[t]); u.prog = 0; moveUnit(u, t); u.ent = 0; if (G.ctrl[t] !== u.c) startOcc(t, u.c);
@@ -390,16 +390,17 @@ function resolveBattles() {
       continue;
     }
     // width limits
-    att.sort((a, b2) => attackPower(b2, t) - attackPower(a, t)); att = att.slice(0, 8);
+    att.sort((a, b2) => attackPower(b2, t) - attackPower(a, t)); att = att.slice(0, Math.round(8 * STEP));
     defs.sort((a, b2) => defendPower(b2) - defendPower(a)); const engagedD = defs.slice(0, STACK);
     const o = battleOdds(att, t, engagedD);
-    const R = o.R; Dmg.add(t, 3, 30);   // the place where they fight loses 3% of its output a day, up to 30%
+    const R = o.R; Dmg.add(t, 3 / STEP, 30);   // the place where they fight loses 2% of its output a day, up to 30% (3% on hexes of 20 km)
     const old = battles.get(t);
     const days = old ? old.days + 1 : 1;
     if (days === 1) for (const u of att) if (G.ctrl[u.h] !== u.c) fromHost(u, defs[0].c);
     const rF = () => 0.85 + 0.3 * rnd();
     // modern war favours the defender: attackers bleed more, even when they win
-    const dLoss = 4.5 * Math.pow(R, 0.7), aLoss = 6 * Math.pow(1 / R, 0.8); let casD = 0, casA = 0; const ter = M.terrain[t], foeD = defs[0].c;
+    // a wider hex takes longer to win, so that a front moves as many km a month
+    const dLoss = 4.5 / STEP * Math.pow(R, 0.7), aLoss = 6 / STEP * Math.pow(1 / R, 0.8); let casD = 0, casA = 0; const ter = M.terrain[t], foeD = defs[0].c;
     for (const u of engagedD) {
       u.org -= dLoss * rF(); const m = u.men * 0.0045 * Math.pow(R, 0.7) * rF();
       u.men -= m; G.cs[u.c].cas += m; warLoss(u.c, b.c, m); u._fought = true; u.exp = Math.min(1, u.exp + 0.004); casD += m; (u.tx = u.tx || {})[ter] = Math.min(0.5, (u.tx[ter] || 0) + 0.004);
@@ -444,7 +445,7 @@ const USTATE = {
   defend:  ['Defending', '#ff6b57', 'In a battle: the enemy attacks its hex.'],
   attack:  ['Attacking', '#ff6b57', 'In a battle: it attacks the next hex.'],
   advance: ['Advancing to attack', '#ff9f43', 'On its way to attack; the battle starts on contact.'],
-  retreat: ['Retreating', '#ff9f43', 'Driven out of its hex in the last days. Beaten again within four days it is often destroyed: 15% at even odds, 50% at two to one, up to 85%.'],
+  retreat: ['Retreating', '#ff9f43', 'Driven out of its hex in the last days. Beaten again in the next days it is often destroyed: 15% at even odds, 50% at two to one, up to 85%.'],
   pullback:['Pulling back', '#ff9f43', 'Leaving contact with the enemy: slow, and the rearguard takes losses.'],
   resupply:['Going back to supply', '#ff9f43', 'Out of supply: marching to the nearest hex that has it.'],
   cutoff:  ['Cut off', '#ff6b57', 'Out of supply: losing strength until supply comes back.'],
@@ -462,7 +463,7 @@ function unitState(u) {
   if (u.ord && u.ord.k === 'attack') return battles.has(u.ord.h) && battles.get(u.ord.h).att.includes(u.id) ? 'attack' : 'advance';
   if (u.back != null && u.path && u.path.length && !inSupply(u.c, u.h)) return 'resupply';
   if (u.out) return 'cutoff';
-  if (u.ret != null && G.day - u.ret <= 4) return 'retreat';
+  if (u.ret != null && G.day - u.ret <= 4 * STEP) return 'retreat';
   if (u.dis != null && G.day - u.dis <= 1 && u.path && u.path.length) return 'pullback';
   if (u.path && u.path.length) return 'moving';
   if (u.ord && u.ord.k === 'support') return 'support';
@@ -512,7 +513,7 @@ function retreatOrSurrender(u, from, att, R = 1) {
     if (s > bs) { bs = s; best = j; }
   }
   // overrun: broken again while still regrouping from the last retreat
-  if (att.length && u.ret != null && G.day - u.ret <= 4 && rnd() < overrunChance(R)) return brigadeLost(u, from, att, 'overrun');
+  if (att.length && u.ret != null && G.day - u.ret <= 4 * STEP && rnd() < overrunChance(R)) return brigadeLost(u, from, att, 'overrun');
   // pocket: cut off from supply with no supplied hex to fall back to; a few fight their way out
   if (att.length && u.out && !(best >= 0 && inSupply(u.c, best))) {
     const out = breakout(u, from, true);
@@ -537,7 +538,7 @@ function retreatOrSurrender(u, from, att, R = 1) {
     moveUnit(u, best); u.org = Math.max(u.org, 1); u.ord = null; u.path = null; u.ent = 0; u.landing = false; u.ret = G.day;
     return lost;
   } else {
-    // try to break out through up to three enemy hexes to friendly lines, at a heavy cost
+    // try to break out through up to 60 km of enemy land to friendly lines, at a heavy cost
     const out = breakout(u, from);
     if (out >= 0) return breakOut(u, from, out);
     return brigadeLost(u, from, att, 'trapped');
@@ -551,7 +552,7 @@ function breakOut(u, from, out) {
 }
 function breakout(u, from, needSup) {
   const seen = new Set([from]); let q = [from], full = -1;   // full: a way out into a hex without room, only when there is no other
-  for (let step = 0; step < 3 && q.length; step++) {
+  for (let step = ringsOf(3); step > 0 && q.length; step--) {
     const nq = [];
     for (const h of q) for (let k = 0; k < 6; k++) {
       const j = M.nb[h * 6 + k]; if (j < 0 || seen.has(j)) continue; seen.add(j);

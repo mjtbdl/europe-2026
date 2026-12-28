@@ -78,7 +78,7 @@ const region = (c, n) => M.region[M.playable.find(h => G.owner[h] === c && M.reg
     const h = b.p.hexes[0]; G.hm[h] = 2; Econ.applyProg(T, b.p); ok(G.hm[h] === 2, 'a programme never lowers a hex with a mine'); }
 
   console.log('-- BUG-11 mines');
-  { start('TUR', 7); const own = M.playable.filter(h => G.owner[h] === T), res = own.filter(h => Econ.canProject(T, 'mine', h).ok), rich = [...own].sort((a, b) => M.out[b] - M.out[a]); is('hexes with a resource', 73, res.length, 1); ok(Econ.canProject(T, 'mine', own.find(h => !res.includes(h))).why === 'No resource here', 'elsewhere: No resource here');
+  { start('TUR', 7); const own = M.playable.filter(h => G.owner[h] === T), res = own.filter(h => Econ.canProject(T, 'mine', h).ok), rich = [...own].sort((a, b) => M.out[b] - M.out[a]); is('hexes with a resource', 73 / STEP ** 2, res.length, 3); ok(Econ.canProject(T, 'mine', own.find(h => !res.includes(h))).why === 'No resource here', 'elsewhere: No resource here');
     const val = h => M.out[h] * G.hm[h] * E().cal * E().prod; let most = 0; const price = Econ.projectCost(T, 'mine'); for (const h of res) { const v = val(h); Econ.projectDone(T, 'mine', h); most = Math.max(most, val(h) - v); } ok(most <= price * 1.001, `the best mine adds $${most.toFixed(2)} bn a year, its price is $${price.toFixed(2)} bn`); ok(Econ.canProject(T, 'mine', res[0]).why === 'Already a mine', 'one in a hex'); start('TUR', 7); console.log('   button: ' + Econ.projText(T, 'mine', res[0])); }
 
   console.log('-- BUG-55 production sliders');

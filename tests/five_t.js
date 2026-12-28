@@ -14,7 +14,7 @@ const ok=(c,t)=>console.log((c?'PASS ':'FAIL ')+t);
  ok(Math.abs(e.last.upkeepNeed/(e.gdp*e.mil/100)-0.55)<0.02,'the starting army costs the same share of the budget as before');
  // training place
  const kars=M.places.find(p=>p.n==='Kars')||M.places.filter(p=>G.owner[p.i]===T)[8]; G.cs[T].queue=[{t:'infantry',left:3,total:45,at:kars.i}]; const n0=G.units.length; for(let i=0;i<4;i++)tickDay(); const nu=G.units.filter(u=>u.c===T).sort((a,b)=>b.id-a.id)[0]; ok(nu.h===kars.i&&nu.men===4000,`brigade trained in ${kars.n}: appears ${nearPlaceName(nu.h)}`);
- for(let i=0;i<6;i++)addUnit(T,'infantry',kars.i); rebuildIndex(); const h2=trainHex(T,kars.i);  ok(h2!==kars.i&&hexDist(h2,kars.i)<1.5,'full hex: the next one appears beside it');
+ for(let i=0;i<STACK;i++)addUnit(T,'infantry',kars.i); rebuildIndex(); const h2=trainHex(T,kars.i);  ok(h2!==kars.i&&hexDist(h2,kars.i)<1.5,'full hex: the next one appears beside it');
  G.ctrl[kars.i]=R; ok(G.ctrl[trainHex(T,kars.i)]===T,'lost hex: it appears on our own land nearby'); G.ctrl[kars.i]=T;
  { const s=serialize(); G.cs[T].queue=[{t:'armour',left:9,total:100,at:kars.i}]; G.rally=kars.i; const s2=serialize(); G=deserialize(s2); afterLoad(); ok(G.rally===kars.i&&G.cs[T].queue[0].at===kars.i,'the place survives a save'); }
  // groups

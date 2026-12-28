@@ -59,16 +59,16 @@ const Signs = {
   },
   // output lost by damage in a hex, 0 to 1: what heals, and losses with a date
   loss(h) { let f = 1 - Dmg.at(h) / 100; for (const x of Timed.at(h)) f *= 1 + x.v; return 1 - f; },
-  // the stage of unrest of an area: at least three hexes, or a quarter of them, have reached it. Down only 5 points under its border.
+  // the stage of unrest of an area: at least 1,000 km², or a quarter of them, have reached it. Down only 5 points under its border.
   // null, or { k, h: its most restless hex, u: unrest there }
   stage(key, hs) {
     const was = this.mem.stage.get(key) ?? -1, n = [0, 0, 0, 0], edge = STAGE.map((x, i) => x[0] - (i <= was ? 5 : 0)); let s = -1, top = hs[0];
     for (const h of hs) { const u = G.unrest[h]; if (u < edge[0]) continue; if (u > G.unrest[top]) top = h; for (let i = 0; i < 4; i++) if (u >= edge[i]) n[i]++; }
-    for (let i = 0; i < 4; i++) if (n[i] >= Math.min(3, Math.max(1, Math.ceil(hs.length / 4)))) s = i;
+    for (let i = 0; i < 4; i++) if (n[i] >= Math.min(hexesOf(3), Math.max(1, Math.ceil(hs.length / 4)))) s = i;
     this.mem.stage.set(key, s); if (s < 0) return null; return { k: STAGE[s][1], h: top, u: G.unrest[top] };
   },
-  // Small regions side by side (Estonia has 15) share one sign: the worst comes first, no other within 7 hexes, or no other of the same stage within 3 when closer
-  thin(l, v, far) { const out = []; for (const x of l.sort((a, b) => v(b) - v(a) || a.h - b.h)) if (!out.some(o => G.owner[o.h] === G.owner[x.h] && (far || o.k === x.k) && hexDist(o.h, x.h) < (far ? 8 : 4))) out.push(x); return out; },
+  // Small regions side by side (Estonia has 15) share one sign: the worst comes first, no other within 160 km, or no other of the same stage within 80 km when closer
+  thin(l, v, far) { const out = []; for (const x of l.sort((a, b) => v(b) - v(a) || a.h - b.h)) if (!out.some(o => G.owner[o.h] === G.owner[x.h] && (far || o.k === x.k) && hexDist(o.h, x.h) * STEP < (far ? 8 : 4))) out.push(x); return out; },
   // the hexes of each district and of each region. Districts change only when a country redraws them
   areas() {
     const key = M.districts.length + '|' + Object.keys(G.distx || {}).length; if (this._a && this._a.key === key && this._a.g === G) return this._a.l;
