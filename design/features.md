@@ -141,6 +141,10 @@ UI-9 | Building | 1 | Every action shows its result: what changed, from what to 
 UI-7 | Live | 0 | Pause and five speeds
 UI-8 | Live | 0 | Journal with work under way, sounds
 UI-10 | Agreed | later | A look of its own for the whole game, the CEO picks one of three
+UI-13 | Live | 2 | Look around the whole map before you answer a card
+UI-14 | Live | 2 | Undo a wrong tap on plans, programmes and laws
+UI-15 | Live | 2 | The same place, zoom and kind of map when the game is opened again
+UI-16 | Live | 2 | Flick the map and it glides, double tap to come closer
 UI-11 | Agreed | later | A forecast before every action
 
 ## SYS — Technical
@@ -153,6 +157,7 @@ SYS-6 | Building | 1 | Tests and build tools kept with the project
 SYS-7 | Agreed | later | AI calculated in the background so the screen stays smooth
 SYS-8 | Agreed | later | Three save slots
 SYS-9 | Out | - | Cloud save on the website (CEO: not needed)
+SYS-14 | Live | 2 | The game is saved while a decision is open too
 SYS-10 | Agreed | 2 | The values: every value in one place with a target, tested in many worlds
 
 ## BUG — Known problems (evidence: old lines keep file and line; BUG-25 and up: see team/review/*.md)

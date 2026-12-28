@@ -1,0 +1,84 @@
+/* Europe 2026: decision cards that a save can hold.
+   A button of a card names what it does and with what: fn: deed('joinAlly', a, b). The names are the functions of DEED. So the card can be written into the
+   save while it is open or waits, and stands there again with working buttons when the game is opened. What a deed is given must be plain: numbers, texts, lists.
+   Cards from the list of events are made again from their event instead (Events.source), and cards that draw themselves by their maker (REMAKE) */
+'use strict';
+
+const claimOf = id => G.dip.claims.find(x => x.id === id);
+// trouble at a border grows or calms down
+const heat = (o, n) => { const f = World2.flash(G.player, o); if (!f) return 0; const was = f.heat; f.heat = Math.max(0, Math.min(100, was + n)); Res.done(`Trouble over ${f.place}`, null, null, 'tension', { l: [{ k: 'tension', n: `Tension, ${f.place}`, from: was, to: f.heat }] }); return f.heat; };
+const DEED = {
+  rel: (c, v) => Pol.addRel(G.player, c, v),
+  // claims
+  claimPath: (id, how) => { const cl = claimOf(id); if (cl) Pol.claimPath(cl, how); },
+  declare: c => Pol.declare(G.player, c),
+  allowVote: (c, id) => { if (claimOf(id)) Ops.start({ k: 'vote2', c, t: G.player, cl: id, days: 30 }); },
+  refuseVote: id => { const cl = claimOf(id); if (cl) Pol.refusedVote(cl); },
+  // the sabotage of 2025
+  taskForce: () => { const P = G.player; G.ec[P].debt += G.ec[P].gdp * 0.0001; Ops.start({ k: 'spy', c: P, t: P, a: 'probe', ch: 1, risk: 0, days: 30 }); },
+  shareFind: () => { for (const a3 of DATA.start.sabotage2025.thankful) { const k = cidx(a3); if (k >= 0 && k !== G.player) Pol.addRel(G.player, k, 4); } },
+  digDeeper: () => { const m = G.dip.mystery, P = G.player; m.prog[P] = (m.prog[P] || 0) + 8; },
+  accuse: k => {
+    const P = G.player; if (k === G.dip.mystery.culprit) { Pol.reveal(P); G.pol[P].legit += 6; return; }
+    Pol.addRel(P, k, -35, -15); Pol.allAddRel(P, -6); G.pol[P].legit -= 6; UI.notify(`Our accusation against ${cname(k)} fell apart`, 'bad'); logMsg(`${cname(P)} wrongly accuses ${cname(k)} of the 2025 sabotage`, 'bad');
+  },
+  buyDrive: cost => { const m = G.dip.mystery, P = G.player; G.ec[P].debt += cost; m.prog[P] = (m.prog[P] || 0) + 20; if (m.prog[P] >= 100) Pol.reveal(P); },
+  // passage
+  closeLand: g => Pass.close(G.player, g),
+  openLand: (c, e) => { const P = G.player; Pass.grant(P, c, null); Pol.addRel(P, c, 12); Pol.addRel(P, e, -20); },
+  // capitals, wars and peace
+  seat: (h, forGood) => { const c = G.player; if (G.ctrl[h] !== c) return; const was = hexName(M.countries[c].cap); Capital.set(c, h); if (forGood) G.caph[c] = h; Res.done('Seat of government', null, null, 't', { h, l: [{ k: 't', n: 'It sits in', from: was === hexName(h) ? '' : was, to: hexName(h), g: 0 }] }); },
+  oldBorders: c => { const P = G.player, band = Peace.band(c, P); if (findWar(P, c)) makePeace(P, c, 'white'); Peace.goHome(band, P, c, 'white'); Will.tellEnd(); },
+  giveUp: () => Will.end(),
+  seeTerms: () => { const P = G.player, f = Will.wars(P).map(w => Will.foe(w, P)).sort((x, y) => Will.held(y, P) - Will.held(x, P))[0]; if (f != null) peaceTermsDialog(f, false); },
+  joinAlly: (a, b) => { Pol.declare(G.player, b); Pol.addRel(G.player, a, 15); },
+  aidAlly: (a, b) => {
+    const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === a)) G.dip.aid.push({ f: P, t: a, amt: Econ.aid(P) });
+    if (G.cs[P].mp >= 3000) { G.cs[P].mp -= 3000; Ops.start({ k: 'volunteers', c: P, t: a, foe: b, days: 21 }); } Pol.addRel(P, a, 8);
+  },
+  defend: (a, b) => { const P = G.player; Peace.endTruce(P, a); declareWar(P, a); Pol.addRel(P, b, 15); },
+  abandon: b => { Pol.addRel(G.player, b, -45, -20); Pol.breakAlliance(G.player, b); },
+  // spies
+  tradeSpies: t => { const P = G.player; Pol.addRel(P, t, 8); G.pol[P].legit -= 4; grp(P, 5, -6); },
+  expel: c => { Pol.addRel(G.player, c, -10); grp(G.player, 5, 4); },
+  doubleAgents: c => { const net = G.dip.spy[G.player].net, was = net[c] || 0; net[c] = Math.min(100, was + 15); Res.done(`Double agents, ${cname(c)}`, null, null, 'net', { c, l: [{ k: 'net', from: was, to: net[c] }] }); },
+  // the state
+  holdElections: () => Regime.set(G.player, 'democracy', 'the generals keep their promise'),
+  postpone: () => { const c = G.player, p = G.pol[c]; p.legit -= 15; grp(c, 6, -10); p.juntaUntil = G.day + 730; },
+  giveIn: to => { Regime.set(G.player, to, 'a revolution'); stab(G.player, 15); },
+  sendArmy: () => { const c = G.player; if (rnd() < 0.5) { G.pol[c].legit -= 25; stab(c, 10); demRel(c, -20); } else { stab(c, -10); Soc.civilWar(c); } },
+  autonomy: (r, i) => { const c = G.player; for (const h of M.playable) if (M.region[h] === r) G.unrest[h] = Math.max(0, G.unrest[h] - 40); const has = Local.active(c, 'autonomy', r); if (!has) Local.add(c, 'autonomy', 'region', r); grp(c, 7, has ? 20 : 10); grp(c, 5, has ? -15 : -5); if (rnd() < 0.5) makePeace(c, i, 'white'); },
+  crush: () => Pol.allAddRel(G.player, -5, k => G.pol[k] && G.pol[k].gov === 'dem'),
+  purge: () => { const c = G.player; for (const u of G.units) if (u.c === c) u.org *= 0.92; if (G.so[c].grp[0] < 5) grp(c, 0, 5 - G.so[c].grp[0]); grp(c, 6, -6); demRel(c, -5); },
+  ringleaders: () => { G.pol[G.player].legit += 4; },
+  // trouble at a border
+  standFirm: o => { const P = G.player, now = heat(o, 12); Pol.addRel(P, o, -8); grp(P, 5, 5); if (now >= 80 && !Pol.hasCB(P, o)) { G.dip.cb.push({ c: P, t: o, region: -1, until: G.day + 365 }); UI.notify(`The standoff gives us a reason for war on ${cname(o)} for a year`, 'info'); } },
+  calmDown: o => { heat(o, -15); Pol.addRel(G.player, o, 3); grp(G.player, 5, -4); },
+  // goals and the guide
+  aim: k => { if (AIMS[k].prog(G.player) >= 1) return UI.notify('This is already true. Choose another one', 'info'); G.aim.k = k; G.aim.since = G.day; },
+  guide: () => setTimeout(() => Guide.start(0), 250),
+  noGuide: () => Guide.mem('done'),
+};
+// cards that draw themselves: the same card again
+const REMAKE = {
+  offer: (c, mode, x, y, spec) => PeaceUI.offerCard(c, mode, x, y, spec),
+  warEnd: s => WarEnd.open(s),
+};
+
+const deed = (...d) => Object.assign(() => DEED[d[0]](...d.slice(1)), { deed: d });   // d stays readable for the save
+
+const Desk = {
+  empty: fn => /=>\s*\{\s*\}$/.test(String(fn)),
+  // one card as plain data, or null when it has a button that a save cannot hold
+  pack(ev) {
+    const x = { day: G.day, title: ev.title }, src = ev.src && Events.source(ev); if (src) return { ...x, src }; if (ev.remake) return { ...x, remake: ev.remake };
+    if (ev.html || ev.after || ev.page || !ev.options.every(o => o.fn.deed || this.empty(o.fn))) return null;
+    return { ...x, card: { kind: ev.kind, text: ev.text, hex: ev.hex ?? -1, list: ev.list, options: ev.options.map(({ label, effect, pri, look, off, fn }) => ({ label, effect, pri, look, off, deed: fn.deed })) } };
+  },
+  // puts it on the desk again. False: it cannot be made any more
+  unpack(x) {
+    if (x.remake) { const n = UI.cards.length; REMAKE[x.remake[0]](...x.remake.slice(1)); return UI.cards.length > n || UI.cardOpen; }
+    const t = x.txt, ev = x.card ? { title: x.title, ...x.card } : t ? { title: x.title, kind: t[0], text: t[1], hex: t[2], list: t[5] || undefined, options: [{ label: t[3], effect: t[4] }] } : Events.again(x.src);   // txt: saves up to 2.1
+    if (!ev || ev.options.some(o => o.deed && !DEED[o.deed[0]])) return false; for (const o of ev.options) o.fn = o.deed ? deed(...o.deed) : o.fn || (() => { }); UI.eventCard(ev); return true;
+  },
+};

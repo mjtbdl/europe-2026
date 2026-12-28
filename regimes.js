@@ -142,15 +142,15 @@ const Regime = {
     if (c !== G.player) { if (rnd() < 0.5) this.set(c, 'democracy', 'the generals keep their promise and hold elections'); else { p.juntaUntil = G.day + 730; p.legit -= 15; logMsg(`${cname(c)}'s generals postpone the promised elections`, 'info'); } return; }
     p.juntaUntil = G.day + 3650;
     UI.eventCard({ kind: 'politics', title: 'The promised elections', hex: M.countries[c].cap, text: 'Three years ago the generals promised to hand power back. The date has come.',
-      options: [{ label: 'Hold elections', effect: 'Back to democracy. Democracies warm to us.', fn: () => this.set(c, 'democracy', 'the generals keep their promise') },
-        { label: 'Postpone them', effect: 'Legitimacy −15, urban professionals −10. The army stays in charge.', fn: () => { p.legit -= 15; grp(c, 6, -10); p.juntaUntil = G.day + 730; } }] });
+      options: [{ label: 'Hold elections', effect: 'Back to democracy. Democracies warm to us.', fn: deed('holdElections') },
+        { label: 'Postpone them', effect: 'Legitimacy −15, urban professionals −10. The army stays in charge.', fn: deed('postpone') }] });
   },
   revolution(c) {
     const so = G.so[c]; const to = so.grp[4] > so.grp[6] + 30 && this.faith(c) !== 'secular' && rnd() < 0.4 ? 'theocracy' : 'democracy';
     if (c === G.player) {
       UI.eventCard({ kind: 'bad', title: 'Revolution in the streets', hex: M.countries[c].cap, text: `Hundreds of thousands fill the squares and the police are wavering. The crowds want ${to === 'democracy' ? 'free elections' : 'a government of the faith'}.`,
-        options: [{ label: 'Give in', effect: `Regime change: ${REGIMES[to].n.toLowerCase()}. Stability recovers over time.`, fn: () => { this.set(c, to, 'a revolution'); stab(c, 15); } },
-          { label: 'Send in the army', effect: 'Half the time it works, at a terrible price in legitimacy. Otherwise the army splits.', fn: () => { if (rnd() < 0.5) { G.pol[c].legit -= 25; stab(c, 10); demRel(c, -20); } else { stab(c, -10); if (typeof Soc !== 'undefined') Soc.civilWar(c); } } }] });
+        options: [{ label: 'Give in', effect: `Regime change: ${REGIMES[to].n.toLowerCase()}. Stability recovers over time.`, fn: deed('giveIn', to) },
+          { label: 'Send in the army', effect: 'Half the time it works, at a terrible price in legitimacy. Otherwise the army splits.', fn: deed('sendArmy') }] });
       return;
     }
     this.set(c, to, 'a revolution');

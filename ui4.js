@@ -31,7 +31,7 @@ const PeaceUI = {
   legend(deal) { return `Striped land changes hands.${deal.rel ? ` Light: ${esc(deal.rel.name)}.` : ''}${deal.dmz ? ' Thin lines: no brigades.' : ''}`; },
   // the borders of one deal on the big map, with a bar to go back or go ahead
   preview(deal, o) {
-    this.show(deal); this.pause(); this.view = { offer: !!o.offer };
+    this.show(deal); this.pause(); this.view = { offer: o.offer };
     UI.closeDialog(); UI.close(); hideCard(); this.fit(deal, $('mbox').offsetWidth || 344);
     const P = G.player, s = peaceSummary(P, deal.land), bar = $('pvbar');
     bar.innerHTML = `<div class="t"><b>${esc(o.title)}</b>${s.html}${this.infoLine(Peace.landInfo(P, deal.land))}${this.aimLine(deal)}<small>${this.legend(deal)}</small></div><button id="pvback">Back</button><button id="pvgo" class="pri">${esc(o.goLabel)}</button>`;
@@ -68,12 +68,12 @@ const PeaceUI = {
     const s = peaceSummary(P, deal.land);
     const ev = {
       kind: ask ? 'good' : 'war', hex: -1,   // the card has a map of its own
-      title: say.title, text: say.text,
+      title: say.title, text: say.text, remake: ['offer', c, mode, x, y, spec],
       html: `<ul class="terms">${Peace.terms(deal).map(t => `<li>${esc(t)}</li>`).join('')}</ul><div class="pvrow"><canvas class="pvc" width="216" height="144"></canvas><div class="pvx"><span class="pvs">${s.html}${this.infoLine(Peace.landInfo(P, deal.land))}</span></div></div>`,
       after(box) { const cv = box.querySelector('canvas.pvc'), area = peaceArea(x, y, [deal.land]); if (cv && area) peaceThumb(cv, x, y, deal.land, area); },
       options: [
         { label: ask ? 'Accept' : 'Accept their terms', effect: ask ? 'The war ends on these terms.' : 'The war ends; we give way.', fn: () => { if (findWar(x, y)) Peace.apply(Peace.build(x, y, spec)); } },
-        { label: 'See it on the map', look: 1, effect: 'Look at the new borders first, then decide.', fn: () => this.preview(Peace.build(x, y, spec), { title: ev.title, goLabel: 'Accept', offer: 1, back: () => this.offerCard(c, mode, x, y, spec), go: () => { if (findWar(x, y)) this.sign(`Peace with ${cname(c)}`, c, () => Peace.apply(Peace.build(x, y, spec))); } }) },
+        { label: 'See it on the map', look: 1, effect: 'Look at the new borders first, then decide.', fn: () => this.preview(Peace.build(x, y, spec), { title: ev.title, goLabel: 'Accept', offer: ['offer', c, mode, x, y, spec], back: () => this.offerCard(c, mode, x, y, spec), go: () => { if (findWar(x, y)) this.sign(`Peace with ${cname(c)}`, c, () => Peace.apply(Peace.build(x, y, spec))); } }) },
         { label: ask ? 'Fight on' : 'Refuse', effect: 'The war goes on. They may try again later.', fn: () => { } },
       ],
     };
@@ -185,7 +185,7 @@ const WarEnd = {
   open(s) {
     this.day = G.day; Slip.waiting = Slip.waiting.filter(x => x.d !== G.day); const peace = m => /peace with/i.test(m[0] || ''); UI.held = UI.held.filter(m => !peace(m)); UI.later = UI.later.filter(x => !peace(x.m)); for (const t of [...$('toasts').children]) if (t._d && peace(t._d)) t.remove();
     const at = s.hex >= 0 && M.ctype[s.hex] === 2 ? s.hex : -1;
-    UI.eventCard({ title: this.title(s), kind: s.how === 'won' ? 'good' : 'info', sound: s.how === 'won' ? 'goal' : 'card', hex: -1, text: '', page: this.html(s), after: box => this.play(box, s),
+    UI.eventCard({ title: this.title(s), kind: s.how === 'won' ? 'good' : 'info', sound: s.how === 'won' ? 'goal' : 'card', hex: -1, text: '', remake: ['warEnd', s], page: this.html(s), after: box => this.play(box, s),
       options: [{ label: 'Continue', pri: 1, look: 1, fn: () => { } }, ...(at >= 0 ? [{ label: s.moved && s.moved.length ? 'Show the land on the map' : 'Show the front on the map', look: 1, fn: () => { UI.close(); centerOn(at, Math.max(View.s, 16 * STEP * View.dpr / M.HEX)); } }] : [])] });
   },
   html(s) {
@@ -282,8 +282,6 @@ function giveUpDialog(back) {
   // map taps build the deal while the deal sheet is open
   const tp = tap;
   tap = function (h) { if (UI.deal) return PeaceUI.tapDeal(h); return tp(h); };
-  const tl = tapLabel;
-  tapLabel = function (cx, cy) { if (UI.deal) return false; return tl(cx, cy); };
   // breaking a truce needs a second thought
   const aw = ACT.war;
   ACT.war = function (d) {

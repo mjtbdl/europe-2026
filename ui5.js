@@ -89,7 +89,7 @@ const Slip = {
     el.addEventListener('pointermove', e => { if (!p) return; const dx = Math.min(0, loc(e.clientX, e.clientY)[0] - p[0]); el.style.transform = dx < -6 ? `translateX(${dx}px)` : ''; });
     const end = e => { this.held = false; if (!p) return; const dx = loc(e.clientX, e.clientY)[0] - p[0]; p = null; if (dx < -40) { s.gone = true; el.style.transform = 'translateX(-110%)'; this.drop(s); } else el.style.transform = ''; };
     el.addEventListener('pointerup', end); el.addEventListener('pointercancel', () => { this.held = false; p = null; el.style.transform = ''; });
-    el.onclick = e => { if (s.gone || UI.cardOpen) return; const u = s.undo && el.querySelector('.ud'), r = u && u.getBoundingClientRect(); if (r && e.clientX > r.left - 13 && e.clientX < r.right + 13 && e.clientY > r.top - 13 && e.clientY < r.bottom + 13) { this.drop(s, true); s.undo(); G.res.done = G.res.done.filter(y => y !== s.x); UI.say(`Taken back: ${s.x.t}`, 'info', -1); return; } if (s.x.week && el.classList.contains('fold')) { this.drop(s, true); this.show(s.x, { quiet: true }); return; } const at = document.elementsFromPoint(e.clientX, e.clientY).find(q => q.dataset && q.dataset.i != null && el.contains(q)); this.go(s.x, at ? at.dataset.i : null); this.drop(s); };
+    el.onclick = e => { if (s.gone || UI.cardOpen) return; const u = s.undo && el.querySelector('.ud'), r = u && u.getBoundingClientRect(); if (r && e.clientX > r.left - 13 && e.clientX < r.right + 13 && e.clientY > r.top - 13 && e.clientY < r.bottom + 13) { this.drop(s, true); const no = s.undo(); if (!no) G.res.done = G.res.done.filter(y => y !== s.x); UI.say(no || `Taken back: ${s.x.t}`, 'info', -1); return; } if (s.x.week && el.classList.contains('fold')) { this.drop(s, true); this.show(s.x, { quiet: true }); return; } const at = document.elementsFromPoint(e.clientX, e.clientY).find(q => q.dataset && q.dataset.i != null && el.contains(q)); this.go(s.x, at ? at.dataset.i : null); this.drop(s); };
   },
   pick(x, i) { if (i != null) { const [a, b] = String(i).split('.'); return b == null ? x.l[+a] : x.w[+a].l[+b]; } return x.l.find(y => y.k === x.main) || x.l[0]; },
   go(x, i) {
@@ -130,7 +130,7 @@ const Act = {
     if (this.on || !G || !G.res) return fn();
     const g = G, P = G.player, o = Slip.open && Slip.open.act && S.key && Slip.open.key === S.key && performance.now() - Slip.open.t < 3000 ? Slip.open : null;
     const a = Res.snap(S.at), A = o ? { ...o.act, n: o.act.n + 1, snap: this.moved(o.act.snap, o.act.last, a) } : { snap: a, seq: G.opSeq || 1, n: 1, out: 0 }, on = this.on = { done: [], said: [], late: [] }; A.next = Econ.nextGdp(P); let r;
-    try { r = fn(); if (G === g && G.so) Soc.limits(); } finally { this.on = null; }
+    try { r = fn(); if (G === g && G.so) Soc.limits(); if (S.undo && S.undo.after) S.undo.after(); } finally { this.on = null; }
     if (G !== g || G.player !== P) return r;
     for (const f of on.late) f();   // reports of older work that this tap ended: a row of their own in the Journal, the slip has only what the tap changes
     if (S.keep) for (const m of on.said) UI.notify(...m);
@@ -138,7 +138,7 @@ const Act = {
     if (S.bad || on.said.some(m => S.rep && m[1] === 'bad')) x.bad = true; if (S.rep) { Res.store(x, true); return r; }
     if (o) G.res.done = G.res.done.filter(y => y !== o.x); Res.store(x);
     // the card at the end of a war says more than the slip
-    if (WarEnd.on()) Slip.dot(true); else Slip.show(x, { own: true, key: S.key, act: A, over: o, undo: (o && o.undo) || S.undo }); updateTop(); return r;
+    if (WarEnd.on()) Slip.dot(true); else Slip.show(x, { own: true, key: S.key, act: A, over: o, undo: S.undo && S.undo.after ? S.undo.with(o && o.undo) : (o && o.undo) || S.undo }); updateTop(); return r;
   },
   sum(S, A, on, r) {
     const a = A.snap, b = A.last = Res.snap(S.at), P = G.player, val = f => (typeof f === 'function' ? f(r, A.n, a, b) : f), own = [...(val(S.l) || []), ...on.done.flatMap(d => d.l)].filter(Boolean);
@@ -163,6 +163,26 @@ const Act = {
     const S = DO[name] && DO[name](d, el); return S ? this.run(S, () => ACT[name](d, el)) : ACT[name](d, el);
   },
 };
+
+/* A tap on a plan, a programme or a law can be taken back while its slip is there. What the tap added goes, what it dropped comes back, and stability,
+   groups and relations get back exactly what it cost. What the days between have done stays */
+function takeBack() {
+  const P = G.player, rows = ['rel', 'base'], look = () => ({ stab: [G.so[P].stab], grp: [...G.so[P].grp], mod: [...(G.so[P].grpMod || [])], rel: M.countries.map((_, k) => G.dip.rel[P * 128 + k]), base: M.countries.map((_, k) => G.dip.base[P * 128 + k]), next: [Econ.nextGdp(P)], plans: [...G.ec[P].plans], progs: [...G.ec[P].progs], run: [...G.res.run], ops: [...G.ops] });
+  const a = look(), more = (x, y) => x.filter(z => !y.includes(z)); let b = null;
+  const undo = () => {
+    const e = G.ec[P], so = G.so[P], add = k => more(b[k], a[k]), gone = k => more(a[k], b[k]), d = (k, i) => (b[k][i] || 0) - (a[k][i] || 0), cut = (v, lo = -100) => Math.max(lo, Math.min(100, v));
+    if (add('ops').some(o => !G.ops.includes(o))) return 'Too late: it is decided already';
+    const plans = more(e.plans, add('plans')), old = gone('plans').filter(p => !plans.some(q => q.t === p.t)); if (plans.length + old.length > 5) return 'Not taken back: five other plans are running';
+    e.plans = [...plans, ...old]; e.progs = more(e.progs, add('progs')); G.ops = more(G.ops, add('ops')); const run = more(G.res.run, add('run')); G.res.run = [...run, ...gone('run').filter(x => !run.some(y => y.key === x.key))];
+    so.stab = cut(so.stab - d('stab', 0), 0); so.grp = so.grp.map((v, i) => cut(v - d('grp', i))); if (so.grpMod) for (let i = 0; i < 8; i++) if (d('mod', i)) so.grpMod[i] = (so.grpMod[i] || 0) - d('mod', i);
+    for (const k of rows) M.countries.forEach((_, i) => { const v = d(k, i); if (v) G.dip[k][P * 128 + i] = G.dip[k][i * 128 + P] = cut(G.dip[k][P * 128 + i] - v); });
+    if (Act.base) Act.base.v -= d('next', 0); Soc.limits(); UI.opsChanged = true; UI.render(); updateTop(); return '';
+  };
+  undo.after = () => { b = look(); };
+  // nothing happened: nothing to take back. was: the same button was pressed just before, on the same slip: both go together
+  undo.with = was => { const same = ['plans', 'progs', 'ops'].every(k => !more(b[k], a[k]).length && !more(a[k], b[k]).length); if (same) return was; return was ? () => undo() || was() : undo; };
+  return undo;
+}
 
 /* ---------------------------------------------------------------- work that takes time: its date, and what it will bring */
 const OPWHEN = { envoy: 'answer on', askJoin: 'answer on', askvote: 'answer on', peace: 'answer on', sanc: 'in force on', law: 'vote on', refer: 'vote on', vote2: 'vote on', union: 'vote on', merc: 'arrives on', volunteers: 'arrive on', proj: 'ready on', spy: 'result on', finvest: 'done on', breakaway: 'they act on', regime: 'decided on', local: 'done on' };
@@ -246,15 +266,15 @@ const DO = {
   diff: d => { const was = DIFF[G.diff].n; return { t: 'Difficulty', go: ['menu', 'Difficulty'], l: () => (DIFF[G.diff].n === was ? [] : [T('Difficulty', was, DIFF[G.diff].n)]), note: `Computer brigades think ${DIFF[d.d].every === 1 ? 'every day' : `every ${DIFF[d.d].every} days`} and attack from odds of ${DIFF[d.d].thr}.` }; },
   print: () => { const on = !G.ec[G.player].print; return { t: on ? 'Printing money' : 'Printing money stopped', main: 'budget', w: () => [by('in six months, about', { k: 'infl', from: G.ec[G.player].infl, to: Forecast.infl(6) })] }; },
   merc: () => ({ t: 'Mercenaries hired', main: 'cost', l: () => [T('Hired this year', '', `${G.ec[G.player].mercN} of 3`)] }),
-  plan: d => { const on = G.ec[G.player].plans.some(p => p.t === d.k); return { t: `${PLANS[d.k].n}: ${on ? 'dropped' : 'added'}`, key: 'plan' + d.k, go: ['economy', 'National plan'], w: () => (on ? null : [by(`in full on ${dateStr(G.day + 720)}`)]), note: on ? 'Its bonus ends today.' : PLANS[d.k].d + '.' }; },
-  prog: d => ({ t: `${PROG[d.t].n} programme${d.s === 'national' ? '' : ', ' + (d.s === 'region' ? M.regions[+d.a].n : M.districts[+d.a].n)}`, main: 'budget', go: ['economy', 'Investment programmes'], w: () => { const f = Forecast.prog(d.t, d.s, d.a); return f ? [by(`by ${dateStr(f.day)}, about`, f.rows)] : null; }, note: () => { const f = Forecast.prog(d.t, d.s, d.a); return f && f.few ? 'Few places there suit it.' : null; } }),
+  plan: d => { const on = G.ec[G.player].plans.some(p => p.t === d.k); return { undo: takeBack(), t: `${PLANS[d.k].n}: ${on ? 'dropped' : 'added'}`, key: 'plan' + d.k, go: ['economy', 'National plan'], w: () => (on ? null : [by(`in full on ${dateStr(G.day + 720)}`)]), note: on ? 'Its bonus ends today.' : PLANS[d.k].d + '.' }; },
+  prog: d => ({ undo: takeBack(), t: `${PROG[d.t].n} programme${d.s === 'national' ? '' : ', ' + (d.s === 'region' ? M.regions[+d.a].n : M.districts[+d.a].n)}`, main: 'budget', go: ['economy', 'Investment programmes'], w: () => { const f = Forecast.prog(d.t, d.s, d.a); return f ? [by(`by ${dateStr(f.day)}, about`, f.rows)] : null; }, note: () => { const f = Forecast.prog(d.t, d.s, d.a); return f && f.few ? 'Few places there suit it.' : null; } }),
   proj: d => ({ t: `${PNAME[d.k]} ${atPlace(+d.h)}`, main: 'cost', h: +d.h, ic: d.k }),
   tech: d => { const e = G.ec[G.player], t = TECHI[d.id], was = e.research, had = Math.round(e.rp); return { t: `Research: ${t.n}`, key: 'tech', go: ['economy', 'Research'], note: was && was !== d.id && had >= 5 ? 'A change halves the points of the work so far.' : null, w: () => [by(`about ${dateStr(G.day + Math.ceil(Math.max(0, t.cost - e.rp - (e.rpBank || 0)) / Math.max(1, Econ.researchRate(G.player)) * 30.4))}`, techRows(t))] }; },
   autores: () => ({ t: 'Auto-research', key: 'autores', go: ['economy', 'Research'], l: () => [T('Chosen by', G.autoResearch ? 'you' : 'the game', G.autoResearch ? 'the game' : 'you')] }),
   campaign: d => { const x = G.pol[G.player].parties[+d.i]; return { t: `Campaign for ${x.n}`, main: 'cost', go: ['society', 'Parties'], w: () => { const k = G.pol[G.player].campaign; return k ? [by('in six months, about', { k: 'party', n: x.n, from: x.s, to: Math.min(95, x.s + Parties.CAMP * k.left), g: x.g ? 1 : 0 })] : null; } }; },
   media: () => ({ t: 'Pressure on the media', main: 'govs', go: ['society', 'Parties'], note: 'Possible again in 120 days.' }),
   rig: () => ({ t: 'Vote will be rigged', go: ['society', 'Parties'], l: () => [T('Next election', 'fair', 'rigged', -1)], w: () => [G.pol[G.player].next > 0 ? by(`vote on ${dateStr(G.pol[G.player].next)}`) : null], note: 'It can come out. Then protests follow.' }),
-  law: d => ({ t: LAWS[+d.i].n, go: ['society', 'Conscription'], note: 'It can still fail if support drops.' }),
+  law: d => ({ undo: takeBack(), t: LAWS[+d.i].n, go: ['society', 'Conscription'], note: 'It can still fail if support drops.' }),
   ohal: () => { const on = !G.so[G.player].ohal; return { t: on ? 'State of emergency' : 'State of emergency ends', main: 'legit', go: ['society', 'Conscription'], w: () => [by('in six months, about', Forecast.calm())] }; },
   mobilise: () => ({ t: 'Reserves called up', main: 'stab', go: ['society', 'Conscription'], w: () => { const n = G.cs[G.player].queue.filter(q => q.r).length, b = G.units.filter(u => u.c === G.player).length; return [n ? by(`ready on ${dateStr(G.day + 30)}`, { k: 'brigades', from: b, to: b + n }) : null]; } }),
   rush: d => { const cl = claim(d); return { t: `${cl.rush ? 'Normal pace' : 'Rush'}: ${claimName(cl)}`, key: 'rush' + d.id, go: ['diplomacy', 'Your claims'], l: () => [T('Speed', cl.rush ? '×1' : '×2', cl.rush ? '×2' : '×1', cl.rush ? 1 : 0)], w: () => claimW(cl), note: cl.rush ? null : 'Everyone notices: relations −4 with all at each step.' }; },

@@ -430,33 +430,29 @@ const Story = {
     if (!S.brief && G.day >= 14) {
       S.brief = 1;
       UI.eventCard({ title: 'Who cut the cables?', kind: 'story', text: 'A year after the cables and pipelines were cut, nobody has been named. Our security services ask for a task force. Whoever proves the truth first will shape what Europe does next.',
-        options: [{ label: 'Set up a task force', effect: 'An investigation starts now and takes about a month. Costs a little money.', fn: () => { G.ec[P].debt += G.ec[P].gdp * 0.0001; Ops.start({ k: 'spy', c: P, t: P, a: 'probe', ch: 1, risk: 0, days: 30 }); } },
+        options: [{ label: 'Set up a task force', effect: 'An investigation starts now and takes about a month. Costs a little money.', fn: deed('taskForce') },
           { label: 'Not our problem', effect: 'You can still investigate later from Diplomacy.', fn: () => { } }] });
     }
     if (p >= 25 && !S.s25) {
       S.s25 = 1;
       UI.eventCard({ title: 'Anchor marks on the seabed', kind: 'story', text: 'Divers found long drag marks next to a cut cable: a ship dragged its anchor for kilometres. Its tracking signal was switched off that night.',
-        options: [{ label: 'Share the find with Europe', effect: 'Countries hit by the attacks like us more.', fn: () => { for (const a3 of DATA.start.sabotage2025.thankful) { const k = cidx(a3); if (k >= 0 && k !== P) Pol.addRel(P, k, 4); } } },
-          { label: 'Keep it secret and dig deeper', effect: 'Investigation +8%.', fn: () => { m.prog[P] = (m.prog[P] || 0) + 8; } }] });
+        options: [{ label: 'Share the find with Europe', effect: 'Countries hit by the attacks like us more.', fn: deed('shareFind') },
+          { label: 'Keep it secret and dig deeper', effect: 'Investigation +8%.', fn: deed('digDeeper') }] });
     }
     if (p >= 50 && !S.s50) {
       S.s50 = 1;
       const pool = DATA.start.sabotage2025.suspects.map(cidx).filter(x => x >= 0 && x !== m.culprit && x !== P);
       const decoy = pool[Math.floor(rnd() * pool.length)];
       const two = rnd() < 0.5 ? [m.culprit, decoy] : [decoy, m.culprit];
-      const accuse = k => () => {
-        if (k === m.culprit) { Pol.reveal(P); G.pol[P].legit += 6; }
-        else { Pol.addRel(P, k, -35, -15); Pol.allAddRel(P, -6); G.pol[P].legit -= 6; UI.notify(`Our accusation against ${cname(k)} fell apart`, 'bad'); logMsg(`${cname(P)} wrongly accuses ${cname(k)} of the 2025 sabotage`, 'bad'); }
-      };
       UI.eventCard({ title: 'Two suspects', kind: 'story', text: `The ship was chartered through shell companies. The money trail leads to two governments: ${cname(two[0])} or ${cname(two[1])}. We could accuse one now, or keep digging.`,
-        options: [{ label: `Accuse ${cname(two[0])}`, effect: 'If we are right, the world turns on them. If wrong, on us.', fn: accuse(two[0]) },
-          { label: `Accuse ${cname(two[1])}`, effect: 'If we are right, the world turns on them. If wrong, on us.', fn: accuse(two[1]) },
+        options: [{ label: `Accuse ${cname(two[0])}`, effect: 'If we are right, the world turns on them. If wrong, on us.', fn: deed('accuse', two[0]) },
+          { label: `Accuse ${cname(two[1])}`, effect: 'If we are right, the world turns on them. If wrong, on us.', fn: deed('accuse', two[1]) },
           { label: 'Keep investigating', effect: 'Safer, but someone else may get there first.', fn: () => { } }] });
     }
     if (p >= 75 && !S.s75) {
       S.s75 = 1; const cost = Math.max(0.05, G.ec[P].gdp * 0.0004);
       UI.eventCard({ title: 'A man with a hard drive', kind: 'story', text: 'A former intelligence officer offers recordings of the planning calls, for a price. He may be genuine. He may be a plant.',
-        options: [{ label: `Pay him (${money(cost)})`, effect: 'Investigation +20%.', fn: () => { G.ec[P].debt += cost; m.prog[P] += 20; if (m.prog[P] >= 100) Pol.reveal(P); } },
+        options: [{ label: `Pay him (${money(cost)})`, effect: 'Investigation +20%.', fn: deed('buyDrive', cost) },
           { label: 'Send him away', effect: 'No cost.', fn: () => { } }] });
     }
   },

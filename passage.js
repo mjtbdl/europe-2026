@@ -221,15 +221,15 @@ const Pass = {
     News.tell('troops', [foe, h], t, M.countries[h].cap, { k: us ? 'bad' : 'info', s: 3.5, quiet: us });
     if (!us) { if (!bound && Pol.seenPower(h, foe) > Pol.power(h) * 1.5 && rnd() < 0.5) this.close(h, g); return; }
     UI.eventCard({ kind: 'war', title: `${cname(foe)} threatens us with war`, hex: M.countries[foe].cap, text: `${cname(g)}'s brigades attack ${cname(foe)} from our land. ${cname(foe)} gives us until ${dateStr(v[3])} to stop it.${bound ? ` ${cname(g)} is our ally: its brigades may cross our land as long as the alliance lasts.` : ''}`,
-      options: [...(bound ? [] : [{ label: `Close our land to ${cname(g)}`, effect: `Relations with ${cname(g)} −10. Its brigades have a month to leave. The threat ends.`, fn: () => this.close(P, g) }]), { label: bound ? 'Let them come' : 'Refuse', effect: `${cname(foe)} attacks after ${dateStr(v[3])}, if it is still strong enough.`, fn: () => { } }] });
+      options: [...(bound ? [] : [{ label: `Close our land to ${cname(g)}`, effect: `Relations with ${cname(g)} −10. Its brigades have a month to leave. The threat ends.`, fn: deed('closeLand', g) }]), { label: bound ? 'Let them come' : 'Refuse', effect: `${cname(foe)} attacks after ${dateStr(v[3])}, if it is still strong enough.`, fn: () => { } }] });
   },
   askCard(c, e) {
     const P = G.player;
     UI.eventCard({ kind: 'diplomacy', title: `${cname(c)} asks for passage`, hex: M.countries[c].cap,
       text: `${cname(c)} is at war with ${cname(e)} and cannot reach it. Its government asks us to let its brigades march through our land.`,
       options: [
-        { label: 'Open our land to them', effect: `Relations with ${cname(c)} +12, with ${cname(e)} −20. If they attack from our land, ${cname(e)} gets a reason for war against us. We can close it again on their page.`, fn: () => { this.grant(P, c, null); Pol.addRel(P, c, 12); Pol.addRel(P, e, -20); } },
-        { label: 'Refuse', effect: `Relations with ${cname(c)} −5.`, fn: () => Pol.addRel(P, c, -5) },
+        { label: 'Open our land to them', effect: `Relations with ${cname(c)} +12, with ${cname(e)} −20. If they attack from our land, ${cname(e)} gets a reason for war against us. We can close it again on their page.`, fn: deed('openLand', c, e) },
+        { label: 'Refuse', effect: `Relations with ${cname(c)} −5.`, fn: deed('rel', c, -5) },
       ] });
   },
 };

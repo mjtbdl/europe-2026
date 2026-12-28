@@ -95,7 +95,7 @@ const Friends = {
   },
   // the country that is looked at now, or -1
   now() {
-    if (!G || Start.on || R.preview || PeaceUI.view) return -1; if ($('modal').classList.contains('show')) return $('mbox').querySelector('.ctabs') ? UI.cdC : -1;
+    if (!G || Start.on || R.preview || PeaceUI.view) return -1; if ($('modal').classList.contains('show') && !Aside.on()) return $('mbox').querySelector('.ctabs') ? UI.cdC : -1;
     const h = R.selHex; return h >= 0 && !R.sel.size && View.mode === 0 && View.s / View.dpr < 1.1 && $('card').classList.contains('show') && !battles.has(h) && G.owner[h] !== G.player ? G.owner[h] : -1;
   },
   step() {
@@ -151,7 +151,7 @@ function draw() {
 // a slow phone gets a coarser land, the names stay sharp
 function pace() { const t = performance.now(), d = t - (R.pt || 0); R.pt = t; if (d > 200) { R.pn = R.ps = 0; return; } R.pn++; R.ps += d; if (R.pn < 24) return; if (R.ps / R.pn > 27 && R.glk > 0.5) { R.glk = R.glk > 0.67 ? 0.66 : 0.5; Look2.size(View.w / View.dpr, View.h / View.dpr, View.dpr, R.glk); } R.pn = R.ps = 0; }
 // the plates and keys that stand on the map: names go around them
-function plates() { const l = []; for (const e of document.querySelectorAll('#top,#war,#sver,#spanel,.k,#panel.open,#card.show,#deal.on,#modal.show #mbox,#pvbar.on,#guide.on,#key.on,#mkey.on')) if (e.offsetWidth) l.push([e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]); return l; }
+function plates() { const l = []; for (const e of document.querySelectorAll('#top,#war,#sver,#spanel,.k,#panel.open,#card.show,#deal.on,#modal.show #mbox,#mback.on,#pvbar.on,#guide.on,#key.on,#mkey.on')) if (e.offsetWidth) l.push([e.offsetLeft, e.offsetTop, e.offsetWidth, e.offsetHeight]); return l; }
 function w2s(x, y) { return [(x - View.x) * View.s, (y - View.y) * View.s]; }
 function s2w(px, py) { return [px / View.s + View.x, py / View.s + View.y]; }
 function zoomAt(px, py, f) {
@@ -160,7 +160,7 @@ function zoomAt(px, py, f) {
   View.x = wx - px / View.s; View.y = wy - py / View.s; clampView(); R.dirty = true; if (typeof wake === 'function') wake();
 }
 // the part of the screen beside an open panel, in device px
-function freeWidth() { let w = View.w; for (const e of document.querySelectorAll('#panel.open:not(.wide),#card.show,#deal.on')) if (e.offsetWidth) w = Math.min(w, e.offsetLeft * View.dpr); return Math.max(View.w * 0.3, w); }
+function freeWidth() { let w = View.w; for (const e of document.querySelectorAll('#panel.open:not(.wide),#card.show,#deal.on,#modal.show #mbox:not(.big)')) if (e.offsetWidth) w = Math.min(w, e.offsetLeft * View.dpr); return Math.max(View.w * 0.3, w); }
 // the map ends a little inside the screen, so that the east can be seen beside a panel
 function clampView() {
   if (Start.on) return Start.clamp();
