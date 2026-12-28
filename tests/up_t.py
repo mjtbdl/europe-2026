@@ -7,7 +7,7 @@ TESTS = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.dirname(TESTS
 GAME = os.environ.get('GAME_DIR') or ROOT; CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')  # the game folder and the browser
 OLD = sys.argv[1] if len(sys.argv) > 1 else '19c75f0'
 D = '/tmp/upsite'; U = 'http://localhost:' + PORT + '/'; bad = 0
-OLD_READY = "document.getElementById('load').textContent===''"
+OLD_READY = "(document.getElementById('load')?document.getElementById('load').textContent==='':" + READY + ")"  # up to 1.1 a line of text said it was loading
 STORE = "(async()=>{let n=0;const names=await caches.keys();for(const k of names){const c=await caches.open(k);for(const q of await c.keys())n+=(await (await c.match(q)).blob()).size}return [names,n]})()"
 def ok(c, t):
     global bad; bad += not c; print('PASS' if c else 'FAIL', t)
