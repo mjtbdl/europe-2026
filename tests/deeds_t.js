@@ -20,8 +20,11 @@ const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t);
   Object.assign(args, { swapNow: [BG], ceaseYes: [BG], brokerYes: [GR, BG], yieldLead: [BG], terms: [BG], tableYes: [GR, BG, sp], tableAsk: [GR, BG, sp, 1], tableNo: [GR, BG, sp] });
   // an ambition, an answer in a story and an answer to the news of version 3.4
   Object.assign(args, { ambition: [E(`Next.list(G.player)[0].a`)], tale: ['shield', 'base', 0, -1], react: [E(`Object.keys(GOALV.reactions)[0]`), { kind: 'war', cs: [GR, BG] }] });
+  // influence, parties, loans, secret deals and unions of version 4.0
+  const lend = `Loan.places(${GR})[0]`, loan = `Loan.give({c:G.player,t:${GR},v:1,r:4,y:5,pl:${lend}});`;
+  Object.assign(args, { swayYes: [GR, 'unsanc', null], guard: ['expel', GR, 'Test Party'], loan: [1, 'take'], loanTake: [{ c: GR, t: P, v: 1, r: 4, y: 5, pl: E(`(({k,h})=>({k,h}))(Loan.places(G.player)[0])`) }], loanSell: [1, BG], secretOut: [1], unionVote: [900, GR, false] });
   const crisis = { THEIRS: [GR, P], OTHERS: [GR, BG] };
-  const before = { callJoin: `declareWar(${GR},${BG});`, callAid: `declareWar(${GR},${BG});`, joinSanc: `Pol.sanction(${GR},${BG});`, closeLand: `Pass.grant(${GR},G.player,null);Pass.grant(G.player,${GR},null);`, oldBorders: war, giveUp: war, seeTerms: war, swapNow: both, ceaseYes: war, brokerYes: war, yieldLead: war, terms: war, tableYes: both, tableAsk: both, tableNo: both };
+  const before = { swayYes: `Pol.sanction(G.player,${GR});Pol.addInfluence(${GR},G.player,60);`, guard: `Plant.list().push({c:${GR},t:G.player,n:'Test Party',m:2,s:0,heat:0});`, loan, loanSell: loan, secretOut: `Secret.add({a:${GR},b:${BG},A:[{k:'money',v:1,y:0}],B:[]},99,G.day+900);`, unionVote: `G.dip.blocs.push({id:900,name:'T',kind:'union',members:[G.player,${GR}],lv:1,made:G.day});`, callJoin: `declareWar(${GR},${BG});`, callAid: `declareWar(${GR},${BG});`, joinSanc: `Pol.sanction(${GR},${BG});`, closeLand: `Pass.grant(${GR},G.player,null);Pass.grant(G.player,${GR},null);`, oldBorders: war, giveUp: war, seeTerms: war, swapNow: both, ceaseYes: war, brokerYes: war, yieldLead: war, terms: war, tableYes: both, tableAsk: both, tableNo: both };
   for (const k of E('Object.keys(DEED)')) {
     setG(deserialize(s0)); afterLoad(); let err = '';
     try {

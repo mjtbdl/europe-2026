@@ -4,7 +4,7 @@
 'use strict';
 
 const DATA = {};
-const _dataUsers = [], DATAFILES = ['countries', 'cultures', 'rules', 'start', 'citynames', 'goals', 'stories'];
+const _dataUsers = [], DATAFILES = ['countries', 'cultures', 'rules', 'start', 'citynames', 'goals', 'stories', 'influence'];
 function fromData(f) { _dataUsers.push(f); }
 let _data = null;
 function loadData() { return _data = _data || readData().catch(e => { _data = null; throw e; }); }

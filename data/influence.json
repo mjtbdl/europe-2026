@@ -1,0 +1,64 @@
+{
+  "steps": [
+    { "n": "Strangers", "from": 0, "d": "They do not listen to us" },
+    { "n": "Known", "from": 10, "d": "Small wishes, and money for a party" },
+    { "n": "Heard", "from": 25, "d": "Wishes about their land and their minorities" },
+    { "n": "Strong", "from": 45, "d": "Wishes about their foreign policy" },
+    { "n": "Friendly government", "from": 65, "d": "It stands with us in war and signs almost everything" }
+  ],
+  "month": { "aid": 0.4, "trade": 0.15, "friend": 0.25, "union": 0.15, "party": 0.05, "loan": 0.25, "loanMost": 1.6, "help": 0.3 },
+  "friend": { "start": 62, "influence": 0.8, "relations": 0.35, "ourParty": 30, "party": 12, "enemies": 15, "big": 20, "nationalists": 15, "patron": 30, "opinion": 0.2, "habit": 28, "cost": 12, "days": 30, "won": 45 },
+  "ask": { "days": 8, "influence": 0.45, "friend": 22, "relations": 0.25, "loan": 0.8, "trust": 0.5, "start": 12, "no": 3 },
+  "asks": {
+    "trade": { "n": "Sign a trade deal", "d": "More output for both.", "step": 1, "cost": 5 },
+    "unsanc": { "n": "Lift their sanctions on us", "d": "Our output recovers.", "step": 1, "cost": 10 },
+    "stop": { "n": "Stop paying a party in our country", "d": "Their money for it ends.", "step": 1, "cost": 8 },
+    "rights": { "n": "Give our people there more rights", "d": "Unrest among them falls, our nationalists are pleased, and claims on that land are better heard.", "step": 2, "cost": 12, "people": 8, "calm": 12 },
+    "pass": { "n": "Let our brigades pass", "d": "A year of passage, with supply.", "step": 2, "cost": 12 },
+    "drop": { "n": "Give up their claims on our land", "d": "Their reason for war is gone.", "step": 2, "cost": 20 },
+    "refuse": { "n": "Refuse passage to our enemy", "d": "Its brigades may not cross their land for two years.", "step": 3, "cost": 15, "years": 2 },
+    "sanc": { "n": "Put sanctions on our enemy", "d": "They join our sanctions.", "step": 3, "cost": 20 }
+  },
+  "party": {
+    "days": 60, "cost": 0.0004, "contacts": { "influence": 10, "net": 20, "people": 0.03 }, "start": 1, "startPeople": 12, "startInfluence": 0.03,
+    "pay": [0, 0.0001, 0.0003, 0.0007], "payName": ["None", "Little", "Enough", "A lot"], "grow": [0, 0.18, 0.42, 0.7],
+    "influence": 0.005, "people": 1.4, "crisis": 0.2, "opinion": 0.005, "size": 0.022, "known": 0.35, "secret": 0.5, "nobody": 0.12,
+    "heat": 1.6, "heatSize": 0.06, "cool": 2.5, "found": 0.0007, "foundVotes": 0.25, "foundInfluence": 10,
+    "ai": 0.006, "aiStart": 24,
+    "names": { "nat": ["Our Homeland", "Nation First", "Honour and Order"], "cr": ["Forward Together", "New Centre", "Union for Work"], "lib": ["Open Future", "Free Citizens", "New Europe"], "cl": ["Common Good", "Social Future", "Fair Country"], "left": ["Bread and Work", "People's Voice", "Red Dawn"], "green": ["Clean Earth", "Green Tomorrow", "Rivers and Forests"], "reg": ["{p} Union", "{p} Voice", "{p} Democratic Alliance"] }
+  },
+  "guard": {
+    "expel": { "relations": -10, "influence": 15, "net": 0.6, "back": 0.55, "cut": 180 },
+    "ban": { "days": 30, "legit": -3, "groups": { "urban": -3 }, "relations": -4 },
+    "expose": { "days": 40, "cost": 0.0001, "base": 0.35, "guards": 0.5, "heat": 0.004, "legit": 2, "victim": 1.5 },
+    "forbid": { "legit": -6, "relations": -15, "stability": -3 },
+    "start": 26, "votes": 1.4, "relations": 0.35, "influence": 0.35, "fear": 15, "ai": 0.25
+  },
+  "loans": {
+    "sizes": [0.005, 0.01, 0.02, 0.04, 0.07, 0.1], "mostLender": 0.05, "mostDebtor": 0.12, "rates": [1, 2, 3, 4, 5, 6, 8, 10], "years": [3, 5, 10],
+    "pledges": { "port": { "n": "Port", "share": 0.12, "value": 4 }, "mine": { "n": "Mine", "share": 0.15, "value": 4 }, "base": { "n": "Army base", "share": 0.03, "value": 14 } },
+    "borrow": { "start": 14, "deficit": 3, "debts": 60, "war": 12, "rate": 6, "size": 1.5, "relations": 0.2, "claim": 40, "pledge": 7, "trust": 0.4, "before": 60, "depend": 6 },
+    "lend": { "start": 14, "rate": 4, "relations": 0.25, "deficit": 4, "risk": 70, "pledge": 5, "near": 8, "ambition": 10, "size": 3 },
+    "pay": { "word": 34, "pledge": 12, "next": 0.6, "relations": 0.25, "deficit": 3, "debts": 45, "size": 8, "fear": 12, "trust": 0.3 },
+    "take": { "relations": -15, "legit": -4, "nationalists": 8, "years": 8, "lender": 12, "sum": 4 },
+    "ally": { "start": 42, "size": 7, "relations": 0.5, "influence": 0.35, "war": 25, "fear": 10 },
+    "sell": { "start": 6, "influence": 0.25, "late": 15, "relations": 0.2, "premium": 0.03 },
+    "wait": { "relations": 4, "influence": 5 }, "need": { "deficit": 3, "debts": 50, "loan": 100, "most": 30 }, "ai": 0.05, "aiBuy": 0.03
+  },
+  "secret": {
+    "kinds": ["money", "pass", "drop", "leave", "promise"], "years": 5, "hush": 0.35, "democracy": 4, "month": 0.006, "net": 0.03, "more": 0.004,
+    "owner": -25, "enemy": -15, "both": -30, "legit": { "dem": -6, "hyb": -3, "aut": -1 }, "trust": 8, "promise": 5, "promised": 0.5
+  },
+  "unions": {
+    "days": 60, "size": 0.015,
+    "steps": [
+      { "n": "Free trade", "d": "Goods cross the borders without customs.", "out": 0.006, "price": 0 },
+      { "n": "Customs union", "d": "One customs border around all members. Output up again, and members join each other's sanctions more easily.", "out": 0.010, "price": 8 },
+      { "n": "Common market", "d": "People and money move freely. Unemployment moves together, urban professionals are pleased, nationalists are not.", "out": 0.015, "price": 16, "groups": { "urban": 5, "nationalists": -6 } },
+      { "n": "Common money", "d": "One currency. Interest rates move together, and nobody can print money alone.", "out": 0.019, "price": 30, "groups": { "business": 5, "nationalists": -8 } },
+      { "n": "Common defence", "d": "An attack on one is an attack on all, and brigades may cross every member's land.", "out": 0.022, "price": 42, "groups": { "nationalists": -8 } }
+    ],
+    "vote": { "start": 14, "relations": 0.55, "gain": 12, "time": 0.6, "timeMost": 24, "families": { "nat": -18, "cr": 2, "lib": 14, "cl": 8, "left": -4, "green": 8, "reg": 8 }, "big": 24, "influence": 0.25, "no": 15, "war": 25, "fear": 18, "gap": 8 },
+    "join": { "need": 4, "start": 24, "gain": 16, "relations": 0.5, "ai": 0.03 }, "stay": 22, "leave": { "relations": -10, "output": -0.008 }, "found": { "ai": 0.006, "relations": 35 }, "ai": 0.06, "unite": 5
+  }
+}

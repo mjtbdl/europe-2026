@@ -159,6 +159,24 @@ Measured 28 December 2026 with `balance.js`, 22 games of three years, all within
 | `invest` | share of output the goal "Invest at home" asks for | the goal is out of reach |
 | `stories.json` `chance.scale` | how rare a story card is | stories never get to their end |
 
+## Parties, influence and spies (4.0)
+
+Values: `influence.json`. Every decision is a list of causes with points; above 0 means yes.
+Measured 29 December 2026 with `balance.js`, 22 games of three years: 3.5 wars by computer countries on average (3.4 in 3.4), at most 734 hexes in protest.
+Two of the 22 games went outside a limit: one with 8 wars, when many countries joined against Russia after it took Latvia, and one in which the average stability of all countries was 4 points under the old game (BUG-87).
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `month` | influence from trade, aid, loans, unions and parties; 0.6 a month is forgotten | everybody has friendly governments |
+| `ask.start`, `friend.start` | what speaks against doing what another country wants | no wish is ever fulfilled |
+| `party.grow`, `party.size` | votes a month for money, and how much harder each further vote is | every bought party wins |
+| `party.found`, `party.heat` | how fast payments come out | no secret party lives for a year |
+| `guard.start` | how much foreign money a country lets pass | nobody ever answers it |
+| `loans.pledges.share` | what a port, a mine or a base earns for whoever runs it | nobody dares to borrow |
+| `loans.borrow.start`, `loans.lend.start` | how careful both sides are | no loans |
+| `secret.month`, `secret.net` | how fast a secret comes out, and what spies add | secret deals are useless |
+| `unions.vote.start`, `steps.price` | how much each step frightens the members | unions stay at free trade |
+
 ## Not here yet
 
 The values of the economy come with release 5.

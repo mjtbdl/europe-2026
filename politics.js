@@ -69,12 +69,12 @@ const Pol = {
   allAddRel(c, v, filt, why) { for (let k = 0; k < NC(); k++) if (k !== c && (!filt || filt(k))) this.addRel(c, k, v, 0, why); },
   allied(a, b) {
     if (G.dip.allies.some(x => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a))) return true;
-    return G.dip.blocs.some(B => B.kind === 'defence' && B.members.includes(a) && B.members.includes(b));
+    return G.dip.blocs.some(B => (B.kind === 'defence' || B.lv >= 5) && B.members.includes(a) && B.members.includes(b));
   },
   defenders(t) {   // who comes to t's help when attacked
     const out = new Set();
     for (const [a, b] of G.dip.allies) { if (a === t) out.add(b); if (b === t) out.add(a); }
-    for (const B of G.dip.blocs) if (B.kind === 'defence' && B.members.includes(t)) for (const m of B.members) if (m !== t) out.add(m);
+    for (const B of G.dip.blocs) if ((B.kind === 'defence' || B.lv >= 5) && B.members.includes(t)) for (const m of B.members) if (m !== t) out.add(m);   // the last step of a union is a common defence
     for (const [g, x] of G.dip.guar) if (x === t) out.add(g);
     return [...out];
   },
@@ -184,9 +184,9 @@ const Pol = {
   canFound(c, kind) { const B = G.dip.blocs.find(x => x.kind === kind && x.vs == null && (x.founder === c || x.members[0] === c)); return B ? `You already lead ${B.name}. A country leads one ${kind === 'union' ? 'union' : 'pact'}` : ''; },
   unionBonus(c) {
     let b = 0;
-    for (const B of G.dip.blocs) if (B.kind === 'union' && B.members.includes(c)) { let g = 0; for (const m of B.members) g += G.ec[m] ? G.ec[m].gdp : 0; b = Math.max(b, 0.01 + 0.015 * Math.min(1, g / (this.europeGDP || 1) * 2)); }
+    for (const B of G.dip.blocs) if (B.kind === 'union' && B.members.includes(c)) { let g = 0; for (const m of B.members) g += G.ec[m] ? G.ec[m].gdp : 0; b = Math.max(b, Union.output(B, g)); }
     const dem = k => G.pol[k] && G.pol[k].gov === 'dem'; for (const [a, x] of G.dip.trade) if (a === c || x === c) b += dem(a) && dem(x) ? 0.006 : 0.004;
-    return Math.min(0.04, b);
+    return Math.min(0.05, b);
   },
   recompute() {
     let t = 0; for (let c = 0; c < NC(); c++) t += G.ec[c] ? G.ec[c].gdp : 0; this.europeGDP = t;
@@ -229,7 +229,7 @@ const Pol = {
   // so nobody has to join a war that is older than the pact. c: them (one or several), us: we are at war ourselves
   // would every member of this bloc let c in today? The same rule gives the words before the tap and the answer
   blocAnswer(c, B) {
-    const foe = B.members.filter(m => atWar(c, m)), need = B.kind === 'union' ? 30 : 45, low = B.members.filter(m => !foe.includes(m) && this.rel(c, m) < need).sort((a, b) => this.rel(c, a) - this.rel(c, b)), us = c === G.player ? 'we are' : `${cname(c)} is`;
+    const foe = B.members.filter(m => atWar(c, m)), need = B.kind === 'union' ? 30 + INFV.unions.join.need * ((B.lv || 1) - 1) : 45, low = B.members.filter(m => !foe.includes(m) && this.rel(c, m) < need).sort((a, b) => this.rel(c, a) - this.rel(c, b)), us = c === G.player ? 'we are' : `${cname(c)} is`;
     if (foe.length) return { ok: false, why: `${us} at war with ${listTxt(foe.map(cname), 2)}` };
     return low.length ? { ok: false, why: `${listTxt(low.map(m => `${cname(m)} (${signed(this.rel(c, m))})`), 3)} want${low.length > 1 ? '' : 's'} relations of ${need} or more` } : { ok: true, why: '' };
   },
