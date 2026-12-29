@@ -1,6 +1,9 @@
 /* Europe 2026, everything that is drawn over the land: names, towns, rivers, the front, flags, brigades. All sizes in points of the phone.
    render.js says what there is (Marks2.scene): groups of brigades, battles, capitals, and what it draws itself between them (under, mid, after). */
 'use strict';
+// The three levels of the map, in points of the phone per km. Top: names of countries. From mid: brigades, signs, large regions, big cities. From near: every town and all details.
+// half: the second half of the middle level, where cities of middle size and the signs of all countries join. What a level brings fades in over the first tenth of it
+const ZOOM = { mid: .3, half: .6, near: 1.2, in: (s, from) => Math.max(0, Math.min(1, (s / from - 1) * 10)) };
 const Marks2 = (() => {
   const L = Look2, F = '"Fira Sans",system-ui,sans-serif', INK = '#15181c', RED = '#d42a1e', WHITE = '#fbfaf6', LINE = '#17191c';
   const O = { scene: {}, boxes: [], seg: [], names: new Map() };
@@ -8,7 +11,7 @@ const Marks2 = (() => {
   const P = (x, y) => [L.sx(x), L.sy(y)], at = h => P(L.hx(h), L.hy(h));
   // what is free: a coarse picture of the screen (cells of 3 points): the country whose land lies there, 0 where water, a sign or a box is
   const Q = 3; let mask = null, mw = 0, mh = 0;
-  function makeMask() { mw = Math.ceil(L.vw / Q); mh = Math.ceil(L.vh / Q); mask = new Uint8Array(mw * mh); const deep = L.s < .3 ? 108 : 125; for (let y = 0, i = 0; y < mh; y++) for (let x = 0; x < mw; x++, i++) { const X = (x + .5) * Q / L.s + L.x, Y = (y + .5) * Q / L.s + L.y, a = (X - 1) / 2 + .5 | 0, b = (Y - 1) / 2 + .5 | 0; if (a < 0 || b < 0 || a >= L.M.w || b >= L.M.h) continue; const j = b * L.M.w + a; const lake = L.s >= .3 && L.s < .7 && L.M.mid[Math.min(L.M.gh - 1, Y / 4 | 0) * L.M.gw + Math.min(L.M.gw - 1, X / 4 | 0)] < 130;   // in the middle view the rounder coast is what one sees
+  function makeMask() { mw = Math.ceil(L.vw / Q); mh = Math.ceil(L.vh / Q); mask = new Uint8Array(mw * mh); const deep = L.s < ZOOM.mid ? 108 : 125; for (let y = 0, i = 0; y < mh; y++) for (let x = 0; x < mw; x++, i++) { const X = (x + .5) * Q / L.s + L.x, Y = (y + .5) * Q / L.s + L.y, a = (X - 1) / 2 + .5 | 0, b = (Y - 1) / 2 + .5 | 0; if (a < 0 || b < 0 || a >= L.M.w || b >= L.M.h) continue; const j = b * L.M.w + a; const lake = L.s >= .3 && L.s < .7 && L.M.mid[Math.min(L.M.gh - 1, Y / 4 | 0) * L.M.gw + Math.min(L.M.gw - 1, X / 4 | 0)] < 130;   // in the middle view the rounder coast is what one sees
     mask[i] = lake || L.M.wet[j] < deep || L.dyn[j * 4] !== L.dyn[j * 4 + 1] ? 0 : L.dyn[j * 4]; } }   // no country name on land that somebody else holds
   let wetm = null;   // cells with a river: a country name goes round them when it can
   const onRiver = (x, y) => { const a = x / d / Q | 0, b = y / d / Q | 0; return wetm && a >= 0 && b >= 0 && a < mw && b < mh ? wetm[b * mw + a] : 0; };
@@ -79,9 +82,14 @@ const Marks2 = (() => {
   const curve = (cx, cy, a, bend, len) => u => { const t = u / (len / 2), x = u, y = bend * len * t * t, ca = Math.cos(a), sa = Math.sin(a), k = Math.atan(4 * bend * t); return [cx + x * ca - y * sa, cy + x * sa + y * ca, a + k]; };
   // never larger than 7% of the height of the screen, and smaller when one is near: then the towns are what one reads
   const nameMax = () => { const k = Math.max(0, Math.min(1, (L.s - .5) / 1.1)), top = Math.max(17, Math.min(30, L.vh * .07)); return top + (Math.min(top, 17) - top) * k; };
-  function placeName(ci, cells) {
-    const me = ci === L.G.player, n0 = L.M.countries[ci].n, t = n0.toLocaleUpperCase(n0 === 'Türkiye' ? 'tr' : 'en'), wt = me ? 600 : 500; let mx = 0, my = 0; for (const q of cells) { mx += q[0]; my += q[1]; } mx /= cells.length; my /= cells.length;
+  // the middle of some land and the direction in which it lies
+  function lie(cells) {
+    let mx = 0, my = 0; for (const q of cells) { mx += q[0]; my += q[1]; } mx /= cells.length; my /= cells.length;
     let xx = 0, yy = 0, xy = 0; for (const [x, y] of cells) { xx += (x - mx) ** 2; yy += (y - my) ** 2; xy += (x - mx) * (y - my); } let ang = .5 * Math.atan2(2 * xy, xx - yy); const rat = Math.sqrt((xx + yy + Math.hypot(xx - yy, 2 * xy)) / Math.max(1, xx + yy - Math.hypot(xx - yy, 2 * xy))); if (ang > 1.25) ang -= Math.PI; const lim = .42; ang = Math.abs(ang) > 1.05 ? 0 : Math.max(-lim, Math.min(lim, ang * Math.min(1, (rat - 1) * 1.1)));
+    return [mx, my, ang];
+  }
+  function placeName(ci, cells) {
+    const me = ci === L.G.player, n0 = L.M.countries[ci].n, t = n0.toLocaleUpperCase(n0 === 'Türkiye' ? 'tr' : 'en'), wt = me ? 600 : 500; const [mx, my, ang] = lie(cells);
     const area = Math.sqrt(cells.length) * L.M.HEX * L.s, max = Math.min(nameMax() * (me ? 1 : .88), area * .15 + 4), wide = L.vw * d * .45, st = Math.max(1, cells.length / 160 | 0); let best = null;
     for (let fs = Math.max(12, max); fs >= 12; fs -= fs > 18 ? 2 : 1) { for (const sp of fs < 14 ? [.16, .05] : [.32, .2, .12]) { const g = spaced(t, fs * d, fs * d * sp, wt), allow = fs <= 13 && L.s < .3 ? 4 : 0; let bs = -1e9; best = null; if (g.len > wide && fs > 12) continue; const half = g.len / 2 + fs * d * .25, K = Math.max(4, Math.ceil(half / (9 * d)));
         for (const a of [...new Set([0, ang * .5, ang])]) for (const bend of [0, .035, -.035, .07, -.07]) { const q0 = curve(0, 0, a, bend, g.len), pr = []; for (let k = -K; k <= K; k++) { const [x, y, r] = q0(k / K * half), nx = -Math.sin(r), ny = Math.cos(r); for (const v of [-.64, -.32, 0, .32, .64]) pr.push(x + nx * v * fs * d, y + ny * v * fs * d); }
@@ -90,13 +98,28 @@ const Marks2 = (() => {
         if (best) return best; } }
     return null;
   }
+  // is there room for the name of a country on the top level? If not, it stands on the middle level. Asked again only when the country has grown or shrunk
+  const room = new Map(); let roomOf = null, land = null;
+  function roomOnTop(ci) {
+    if (roomOf !== L.G.owner) { roomOf = L.G.owner; land = new Map(); for (const h of L.M.playable) { const o = roomOf[h], l = land.get(o); if (l) l.push(h); else land.set(o, [h]); } }
+    const l = land.get(ci) || [], was = room.get(ci); if (was && was.n === l.length) return was.ok;
+    const s = ZOOM.mid * .97, fs = 12, n0 = L.M.countries[ci].n, g = spaced(n0.toLocaleUpperCase(n0 === 'Türkiye' ? 'tr' : 'en'), fs, fs * .05, 500), half = g.len / 2 + fs * .25, K = Math.max(4, Math.ceil(half / 9)), me = code(ci); let ok = false;
+    if (l.length >= 14) { const ang = lie(l.map(h => [L.hx(h), L.hy(h)]))[2]; search: for (const a of new Set([0, ang * .5, ang])) for (const bend of [0, .035, -.035, .07, -.07]) {
+      const q = curve(0, 0, a, bend, g.len), pr = []; for (let k = -K; k <= K; k++) { const [x, y, r] = q(k / K * half); for (const v of [-.64, -.32, 0, .32, .64]) pr.push((x - Math.sin(r) * v * fs) / s, (y + Math.cos(r) * v * fs) / s); }
+      for (const h of l) { let miss = 0; for (let k = 0; k < pr.length && miss <= 3; k += 2) if (L.who(L.hx(h) + pr[k], L.hy(h) + pr[k + 1], 0) !== me) miss++; if (miss <= 3) { ok = true; break search; } }
+    } }
+    room.set(ci, { n: l.length, ok }); return ok;
+  }
+  O.roomOnTop = roomOnTop;
+  // how strongly the name of a country is drawn: it goes when the middle level begins, that of a small country when the close level begins
+  const nameSeen = O.seen = ci => !O.scene.levels || L.s <= ZOOM.mid ? 1 : L.s >= ZOOM.near * 1.1 ? 0 : 1 - ZOOM.in(L.s, roomOnTop(ci) ? ZOOM.mid : ZOOM.near);
   function drawName(b) { const { g, q, fs, wt, ci } = b, l = landRGB(b.cx / (L.s * d) + L.x, b.cy / (L.s * d) + L.y) || rgb(ci); c.font = `${wt} ${fs * d}px ${F}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; for (const pass of [-1, 0, 1]) g.ch.forEach((ch, i) => { const [x, y, r] = q(g.mid[i] - g.len / 2); c.save(); c.translate(x, y); c.rotate(r); if (pass < 0) clearUnder(() => c.strokeText(ch, 0, fs * .36 * d), 5); else if (!pass) { c.strokeStyle = css(l, .4); c.lineWidth = 2.4 * d; c.lineJoin = 'round'; c.strokeText(ch, 0, fs * .36 * d); } else { c.fillStyle = `rgba(21,24,28,${fs >= 18 ? .78 : .95})`; c.fillText(ch, 0, fs * .36 * d); } c.restore(); }); const e = b.box = [1e9, 1e9, -1e9, -1e9], m = fs * .6 * d; for (let k = -5; k <= 5; k++) { const [x, y] = q(k / 5 * g.len / 2); e[0] = Math.min(e[0], x - m); e[1] = Math.min(e[1], y - m); e[2] = Math.max(e[2], x + m); e[3] = Math.max(e[3], y + m); add(x - fs * .55 * d, y - fs * .6 * d, fs * 1.1 * d, fs * 1.2 * d, 'name'); } }
   function countryCells() { const by = new Map(), G = L.G; for (const i of L.M.playable) { const [x, y] = at(i); if (x < 0 || y < 0 || x > L.vw * d || y > L.vh * d) continue; const o = G.owner[i]; if (G.ctrl[i] !== o) continue; let l = by.get(o); if (!l) by.set(o, l = []); l.push(i); }
     const out = []; for (const [o, l] of by) { const s = new Set(l); let big = []; while (s.size) { const a = s.values().next().value; s.delete(a); const g = [a]; for (let i = 0; i < g.length; i++) for (let k = 0; k < 6; k++) { const j = L.nb(g[i], k); if (s.has(j)) { s.delete(j); g.push(j); } } if (g.length > big.length) big = g; } out.push([o, big.map(at)]); } return out.sort((a, b) => b[1].length - a[1].length); }
 
   /* ---------------- towns */
   function towns() {
-    const s = L.s, min = s < .3 ? 1e9 : s < .5 ? 1.4e6 : s < .9 ? 6e5 : s < 1.6 ? 2.2e5 : 9e4, sc = O.scene, l = []; for (const p of L.M.places) { const cap = sc.caps ? sc.caps.has(p.i) : false; if (!(p.p >= min || cap && (s >= .3) || (sc.towns || []).includes(p.n) || p.p >= minTown() && L.G.ctrl[p.i] !== L.G.owner[p.i] && L.atWar(L.G.owner[p.i], L.G.ctrl[p.i])) || (sc.noTowns || []).includes(p.n)) continue; const [x, y] = at(p.i); if (x < 8 * d || y < 8 * d || x > (L.vw - 8) * d || y > (L.vh - 8) * d) continue; l.push({ p, cap, x, y }); }
+    const s = L.s, sc = O.scene, l = [], from = p => p >= 1e6 ? ZOOM.mid : p >= 3e5 ? ZOOM.half : ZOOM.near; for (const p of L.M.places) { const cap = sc.caps ? sc.caps.has(p.i) : false; const taken = (sc.towns || []).includes(p.n) || p.p >= minTown() && L.G.ctrl[p.i] !== L.G.owner[p.i] && L.atWar(L.G.owner[p.i], L.G.ctrl[p.i]), a = taken ? 1 : ZOOM.in(s, cap ? ZOOM.mid : from(p.p)); if (!a || (sc.noTowns || []).includes(p.n)) continue; const [x, y] = at(p.i); if (x < 8 * d || y < 8 * d || x > (L.vw - 8) * d || y > (L.vh - 8) * d) continue; l.push({ p, cap, x, y, a }); }
     return l.sort((a, b) => b.cap - a.cap || b.p.p - a.p.p);
   }
   // the bigger the town, the bigger its sign, as in an atlas: point, larger point, ring, double ring
@@ -110,7 +133,7 @@ const Marks2 = (() => {
   }
   // names of seas: they stand on water, in the width that the sea has
   function seas() {
-    const s = L.s, fine = s < .3 ? 1 : s < .7 ? 2 : s < 1.5 ? 3 : 4; let n = 0;
+    const s = L.s, fine = s < ZOOM.mid ? 1 : s < ZOOM.half ? 2 : s < ZOOM.near ? 3 : 4; let n = 0;
     for (const q of L.M.names.seas) {
       if (q.level > fine) continue; const [x, y] = P(q.x, q.y); if (x < 0 || y < 0 || x > L.vw * d || y > L.vh * d) continue; const rot = (q.angle || 0) * Math.PI / 180, fs = (q.level === 1 ? 15 : 13) * d, sp = fs * (q.level === 1 ? .3 : q.level < 4 ? .16 : .05);
       c.save(); c.font = `italic 400 ${fs}px ${F}`; c.letterSpacing = sp + 'px'; const tw = c.measureText(q.name).width; if (tw > q.length * s * d * 1.15 || !along(x, y, rot, tw / 2 + 4 * d, 7 * d, (X, Y) => !hit(X - 7 * d, Y - 7 * d, 14 * d, 14 * d) && inside(X - 7 * d, Y - 7 * d, 14 * d, 14 * d, 6) && !who(X, Y))) { c.restore(); continue; }
@@ -123,14 +146,14 @@ const Marks2 = (() => {
 
   /* ---------------- names of regions, islands, mountains and peaks: small and quiet, and only a few at a time. They come last and take what is free.
      While the map moves they keep their place on the land, as the names of the rivers do */
-  const GEO = { mountains: { max: 3, from: [.42, .7, 1.2, 1.9], font: 'italic 400', ink: 'rgba(48,34,24,.95)', sp: .1 }, regions: { max: 5, from: [.6, .72, 1, 1.8], font: '400', ink: 'rgba(21,24,28,.8)', sp: .07 }, islands: { max: 3, from: [.5, .6, .95, 1.5], font: '400', ink: 'rgba(21,24,28,.8)', sp: .04 }, peaks: { max: 3, from: [1.2, 1.4, 1.7, 2.3], font: '400', ink: 'rgba(56,42,30,.9)', sp: 0 } };
+  const GEO = { mountains: { max: 4, from: [ZOOM.mid, ZOOM.half, ZOOM.near, 1.6], font: 'italic 400', ink: 'rgba(48,34,24,.95)', sp: .1 }, regions: { max: 12, from: [ZOOM.mid, ZOOM.mid, ZOOM.half, ZOOM.near], font: '400', ink: 'rgba(21,24,28,.8)', sp: .07 }, islands: { max: 5, from: [ZOOM.mid, ZOOM.mid, ZOOM.half, ZOOM.near], font: '400', ink: 'rgba(21,24,28,.8)', sp: .04 }, peaks: { max: 3, from: [ZOOM.near, ZOOM.near, 1.6, 2.2], font: '400', ink: 'rgba(56,42,30,.9)', sp: 0 } };
   function geoNames(moving) {
-    if (!O.scene.geo || L.s < .42) { O.gn = null; return; }
+    if (!O.scene.geo || L.s < ZOOM.mid) { O.gn = null; return; }
     const fs = 12.5 * d, r = 6.5 * d, free = (X, Y) => !hit(X - r, Y - r, 2 * r, 2 * r) && inside(X - r, Y - r, 2 * r, 2 * r, 6);
     if (!moving || !O.gn) {
       const was = new Set((O.gn || []).map(g => g.q)), out = [], roomy = L.vw * L.vh > 2e5 ? 1 : .6;
       for (const kind of ['mountains', 'regions', 'islands', 'peaks']) {
-        const K = GEO[kind]; let n = 0; const l = L.M.names[kind].filter(q => L.s >= K.from[q.level - 1] && q.x > L.x && q.y > L.y && q.x < L.x + L.vw / L.s && q.y < L.y + L.vh / L.s).sort((a, b) => was.has(b) - was.has(a) || a.level - b.level || (b.length || 0) - (a.length || 0));
+        const K = GEO[kind]; let n = 0; const l = L.M.names[kind].filter(q => L.s > K.from[q.level - 1] && q.x > L.x && q.y > L.y && q.x < L.x + L.vw / L.s && q.y < L.y + L.vh / L.s).sort((a, b) => was.has(b) - was.has(a) || a.level - b.level || (b.length || 0) - (a.length || 0));
         for (const q of l) {
           if (n >= Math.ceil(K.max * roomy)) break; c.font = `${K.font} ${fs}px ${F}`; const tw = c.measureText(q.name).width + q.name.length * K.sp * fs, [x0, y0] = P(q.x, q.y); let at_ = null;
           if (kind === 'peaks') { if (hit(x0 - 6 * d, y0 - 6 * d, 12 * d, 12 * d)) continue; for (const sx of [1, -1]) { const x = x0 + sx * (tw / 2 + 8 * d); if (along(x, y0, 0, tw / 2, r, free)) { at_ = { x, y: y0, rot: 0 }; break; } } }
@@ -147,7 +170,7 @@ const Marks2 = (() => {
     }
     for (const g of O.gn) {
       const K = GEO[g.kind], [px, py] = P(g.q.x, g.q.y), peak = g.kind === 'peaks'; let [x, y] = P(g.mx, g.my); if (peak) { x = px + g.side * (g.tw / 2 + 8 * d); y = py; } if (moving && (g.tw > g.q.length * L.s * d * 1.4 || !along(x, y, g.rot, g.tw / 2, r, (X, Y) => !hit(X - r, Y - r, 2 * r, 2 * r, 'geo')))) continue;
-      const l = landRGB(g.mx, g.my); c.save(); c.lineJoin = 'round'; if (peak) { c.beginPath(); c.moveTo(px, py - 4.6 * d); c.lineTo(px + 4.6 * d, py + 3.4 * d); c.lineTo(px - 4.6 * d, py + 3.4 * d); c.closePath(); c.strokeStyle = css(l || [150, 148, 140], .7); c.lineWidth = 2.4 * d; c.stroke(); c.fillStyle = K.ink; c.fill(); }
+      const l = landRGB(g.mx, g.my); c.save(); c.globalAlpha = ZOOM.in(L.s, K.from[g.q.level - 1]); c.lineJoin = 'round'; if (peak) { c.beginPath(); c.moveTo(px, py - 4.6 * d); c.lineTo(px + 4.6 * d, py + 3.4 * d); c.lineTo(px - 4.6 * d, py + 3.4 * d); c.closePath(); c.strokeStyle = css(l || [150, 148, 140], .7); c.lineWidth = 2.4 * d; c.stroke(); c.fillStyle = K.ink; c.fill(); }
       c.translate(x, y); c.rotate(g.rot); c.font = `${K.font} ${fs}px ${F}`; c.letterSpacing = K.sp * fs + 'px'; c.textAlign = 'center'; c.textBaseline = 'middle'; clearUnder(() => c.strokeText(g.q.name, K.sp * fs / 2, 0), 3.4); c.strokeStyle = css(l || [146, 150, 146], l ? .5 : .85); c.lineWidth = 2.6 * d; c.strokeText(g.q.name, K.sp * fs / 2, 0); c.fillStyle = K.ink; c.fillText(g.q.name, K.sp * fs / 2, 0); c.restore();
     }
   }
@@ -172,13 +195,13 @@ const Marks2 = (() => {
   }
   // names of rivers, only from near and only a few: along the straightest free piece, just above the water
   function riverNames(moving) {
-    if (L.s < 1.3) { O.rn = null; return; } let l = O.rn; const fs = 12 * d;
+    if (L.s <= ZOOM.near) { O.rn = null; return; } let l = O.rn; const fs = 12 * d;
     if (!moving || !l) { l = []; const used = new Set(), max = L.vw * L.vh > 2e5 ? 6 : 4;
       for (const r of [...L.M.rivers].filter(r => r.n && r.k <= (L.s < 1.9 ? 10 : 11) && seen(r) > .5).sort((a, b) => a.k - b.k)) { if (l.length >= max) break; if (used.has(r.n)) continue; c.font = `italic 400 ${fs}px ${F}`; const tw = c.measureText(r.n).width + r.n.length * .6 * d, pt = r.p.map(q => P(...q)); let best = null, bs = 1e9;
         for (let i = 0; i < pt.length - 1; i++) { const [ax, ay] = pt[i]; if (!inside(ax - 5 * d, ay - 5 * d, 10 * d, 10 * d, 8)) continue; let j = i + 1; while (j < pt.length - 1 && Math.hypot(pt[j][0] - ax, pt[j][1] - ay) < tw * 1.08) j++; const [bx, by] = pt[j], len = Math.hypot(bx - ax, by - ay); if (len < tw || len > tw * 1.9) continue; let off = 0; for (let k = i + 1; k < j; k++) off = Math.max(off, Math.abs((pt[k][0] - ax) * (by - ay) - (pt[k][1] - ay) * (bx - ax)) / len); let rot = Math.atan2(by - ay, bx - ax); if (rot > Math.PI / 2) rot -= Math.PI; if (rot < -Math.PI / 2) rot += Math.PI; if (off > 7 * d || Math.abs(rot) > 1.15) continue;
           const up = off + 8.5 * d, x = (ax + bx) / 2 + Math.sin(rot) * up, y = (ay + by) / 2 - Math.cos(rot) * up, bw = tw / 2 + 2 * d; const who0 = L.who(x / (L.s * d) + L.x, y / (L.s * d) + L.y, 0); let ok = !!who0; for (let k = -4; k <= 4 && ok; k++) { const X = x + Math.cos(rot) * bw * k / 4, Y = y + Math.sin(rot) * bw * k / 4; if (hit(X - 6 * d, Y - 6 * d, 12 * d, 12 * d) || !inside(X - 6 * d, Y - 6 * d, 12 * d, 12 * d) || L.who(X / (L.s * d) + L.x, Y / (L.s * d) + L.y, 0) !== who0) ok = false; } if (!ok) continue; const sc = off / d + Math.abs(rot) * 6; if (sc < bs) { bs = sc; best = { n: r.n, mx: x / (L.s * d) + L.x, my: y / (L.s * d) + L.y, rot, bw }; } }
         if (best) { used.add(r.n); l.push(best); const [x, y] = P(best.mx, best.my); for (let k = -4; k <= 4; k++) add(x + Math.cos(best.rot) * best.bw * k / 4 - 7 * d, y + Math.sin(best.rot) * best.bw * k / 4 - 7 * d, 14 * d, 14 * d, 'river'); } } O.rn = l; }
-    for (const q of l) { const [x, y] = P(q.mx, q.my); if (moving && hit(x - 14 * d, y - 8 * d, 28 * d, 16 * d, 'river')) continue; c.save(); c.translate(x, y); c.rotate(q.rot); c.font = `italic 400 ${fs}px ${F}`; c.letterSpacing = .6 * d + 'px'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; clearUnder(() => c.strokeText(q.n, 0, 0), 3.4); c.strokeStyle = css(landRGB(q.mx, q.my) || [140, 140, 130], .55); c.lineWidth = 2.6 * d; c.strokeText(q.n, 0, 0); c.fillStyle = '#1f3547'; c.fillText(q.n, 0, 0); c.restore(); }
+    for (const q of l) { const [x, y] = P(q.mx, q.my); if (moving && hit(x - 14 * d, y - 8 * d, 28 * d, 16 * d, 'river')) continue; c.save(); c.globalAlpha = ZOOM.in(L.s, ZOOM.near); c.translate(x, y); c.rotate(q.rot); c.font = `italic 400 ${fs}px ${F}`; c.letterSpacing = .6 * d + 'px'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'; clearUnder(() => c.strokeText(q.n, 0, 0), 3.4); c.strokeStyle = css(landRGB(q.mx, q.my) || [140, 140, 130], .55); c.lineWidth = 2.6 * d; c.strokeText(q.n, 0, 0); c.fillStyle = '#1f3547'; c.fillText(q.n, 0, 0); c.restore(); }
   }
   // a letter never stands on a line: the river is taken away under it, as in an atlas
   const clearUnder = (f, w) => { c.save(); c.globalCompositeOperation = 'destination-out'; c.strokeStyle = '#000'; c.lineWidth = w * d; c.lineJoin = 'round'; f(); c.restore(); };
@@ -218,8 +241,10 @@ const Marks2 = (() => {
     const T = towns(); for (const t of T) { t.free = !hit(t.x - 3 * d, t.y - 3 * d, 6 * d, 6 * d); t.under = !t.free && (t.cap || t.p.p > 1e6) && st.some(s => Math.abs(s.x - t.x) < 24 * d && Math.abs(s.y - t.y) < 17 * d); if (t.free) add(t.x - 5 * d, t.y - 5 * d, 10 * d, 10 * d, 'dot' + t.p.n); }
     const cc = countryCells().filter(q => q[1].length >= (sc.minCells || 5) && !(sc.noName || []).includes(L.M.countries[q[0]].a3)), big = [], small = [];
     for (const q of cc) (Math.sqrt(q[1].length) * L.M.HEX * L.s > 120 ? big : small).push(q);
-    const keep = moving && O.nst === L.G.owner, old = O.names; O.names = keep ? old : new Map(); O.nst = L.G.owner; O.ns = L.s;
-    const name = q0 => { const q = q0; let b; if (keep) { b = old.get(q[0]); if (!b) return; if (b.fs > nameMax() * 1.15) { old.delete(q[0]); return; } const [X, Y] = P(b.mx, b.my), ox = X - b.x0, oy = Y - b.y0, f = b.q0; b.cx = X; b.cy = Y; b.q = u => { const r = f(u); return [r[0] + ox, r[1] + oy, r[2]]; }; const under = [...Array(11).keys()].some(i => { const [x, y] = b.q((i / 5 - 1) * b.g.len / 2), h = b.fs * .5 * d; return O.boxes.some(q => (q[4] === 'front' || q[4] === 'plate' || q[4] === 'flag' || q[4] === 'fight') && x - h < q[0] + q[2] && x + h > q[0] && y - h < q[1] + q[3] && y + h > q[1]); }); if (under || L.who(b.mx, b.my, 0) !== L.who(b.mx, b.my, 1)) { b = placeName(...q0); if (!b) { old.delete(q0[0]); return; } b.q0 = b.q; b.x0 = b.cx; b.y0 = b.cy; b.mx = b.cx / (L.s * d) + L.x; b.my = b.cy / (L.s * d) + L.y; } O.names.set(q0[0], b); } else { b = placeName(...q); if (!b) return; b.q0 = b.q; b.x0 = b.cx; b.y0 = b.cy; b.mx = b.cx / (L.s * d) + L.x; b.my = b.cy / (L.s * d) + L.y; O.names.set(q[0], b); } drawName(b); }, town = t => { if (!t.free && !t.under) return; t.ok = townName(t); if (t.ok && t.free) townDot(t); };
+    const keep = moving && O.nst === L.G.owner, old = O.names; O.names = keep ? old : new Map(); O.nst = L.G.owner; O.ns = L.s; if (!keep) { O.tried = new Set(); O.top = L.s <= ZOOM.mid; } let fresh = 3;
+    const name = q0 => { const q = q0, a = nameSeen(q[0]); let b; if (!a) return; if (keep) { b = old.get(q[0]);
+      // back to the top level under a moving finger: the names come at once, a few in each picture
+      if (!b) { if (O.top || L.s > ZOOM.mid * 1.1 || !fresh || O.tried.has(q[0])) return; O.tried.add(q[0]); fresh--; b = placeName(...q); if (!b) return; b.q0 = b.q; b.x0 = b.cx; b.y0 = b.cy; b.mx = b.cx / (L.s * d) + L.x; b.my = b.cy / (L.s * d) + L.y; } if (b.fs > nameMax() * 1.15) { old.delete(q[0]); return; } const [X, Y] = P(b.mx, b.my), ox = X - b.x0, oy = Y - b.y0, f = b.q0; b.cx = X; b.cy = Y; b.q = u => { const r = f(u); return [r[0] + ox, r[1] + oy, r[2]]; }; const under = [...Array(11).keys()].some(i => { const [x, y] = b.q((i / 5 - 1) * b.g.len / 2), h = b.fs * .5 * d; return O.boxes.some(q => (q[4] === 'front' || q[4] === 'plate' || q[4] === 'flag' || q[4] === 'fight') && x - h < q[0] + q[2] && x + h > q[0] && y - h < q[1] + q[3] && y + h > q[1]); }); if (under || L.who(b.mx, b.my, 0) !== L.who(b.mx, b.my, 1)) { b = placeName(...q0); if (!b) { old.delete(q0[0]); return; } b.q0 = b.q; b.x0 = b.cx; b.y0 = b.cy; b.mx = b.cx / (L.s * d) + L.x; b.my = b.cy / (L.s * d) + L.y; } O.names.set(q0[0], b); } else { b = placeName(...q); if (!b) return; b.q0 = b.q; b.x0 = b.cx; b.y0 = b.cy; b.mx = b.cx / (L.s * d) + L.x; b.my = b.cy / (L.s * d) + L.y; O.names.set(q[0], b); } c.globalAlpha = a; drawName(b); c.globalAlpha = 1; }, town = t => { if (!t.free && !t.under) return; c.globalAlpha = t.a; t.ok = townName(t); if (t.ok && t.free) townDot(t); c.globalAlpha = 1; };
     big.forEach(name); T.filter(t => t.cap).forEach(town); small.forEach(name); T.filter(t => !t.cap).forEach(town); seas(); riverNames(moving); geoNames(moving); if (sc.signs) sc.signs(c, d, O.boxes); for (const b of bn) banner(b);
     if (sc.mid) sc.mid(c, d); for (const s of st) stem(s); for (const s of st) plate(s); for (const f of sc.fights || []) fight(...f.p);
     if (sc.after) sc.after(c, d); O.ms = performance.now() - t0;

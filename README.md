@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.3 | 29 December 2026 | the map in three levels: from far the names of countries; then brigades, signs, large regions and big cities; from near every town and all details |
 | 5.2 | 29 December 2026 | research: money and scientists instead of points; several projects at once in six fields; countries start with what they really know, and knowledge spreads to neighbours, partners and allies; learn, buy or sell licences, research together, or steal it with spies; experience from wars makes research cheaper; drones and a doctrine for the army; every computer country chooses by what it needs; lenders wait while a country that was attacked defends itself |
 | 5.1 | 29 December 2026 | the economy at home: a list of your biggest problems; workers, companies, farmers and the rich each pay their own taxes and react; three national plans, each with a price; stop a programme, a plan, party money or a trade deal early at a price you see first; railways and pipelines drawn with a finger; people are born, die and move between countries; follow a place over the years; unpaid mercenaries leave; the credit rating and a cut in welfare count |
 | 5.0 | 29 December 2026 | trade: twelve goods and factories in towns that depend on each other; prices that move with supply and demand; trade routes over land and sea that can be cut; tariffs, embargoes and energy as a weapon; contracts for any good; straits that their holders open, limit or close; shipping capacity |
