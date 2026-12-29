@@ -64,7 +64,7 @@ const Nation = {
     for (const k of ['allies', 'nap', 'guar', 'sanc', 'trade', 'recog']) d[k] = (d[k] || []).filter(x => x[0] !== c && x[1] !== c);
     d.aid = d.aid.filter(no('f', 't')); d.claims = d.claims.filter(no('c', 't')); d.cb = d.cb.filter(no('c', 't')); d.improve = d.improve.filter(no('a', 'b'));
     d.truce = (d.truce || []).filter(no('a', 'b')); d.dmz = (d.dmz || []).filter(no('c', 'by')); d.rep = (d.rep || []).filter(no('f', 't')); d.acc = (d.acc || []).filter(no('h', 'g'));
-    d.frozen = (d.frozen || []).filter(no('b', 'p', 's')); d.fp = (d.fp || []).filter(no('a', 'b')); d.straits = (d.straits || []).filter(x => x !== c);
+    d.frozen = (d.frozen || []).filter(no('b', 'p', 's')); d.fp = (d.fp || []).filter(no('a', 'b')); d.close = (d.close || []).filter(x => x[0] !== c && x[2] !== c); d.emb = (d.emb || []).filter(x => x[0] !== c && x[1] !== c); for (const k in d.tar || {}) if (Math.floor(k / 256) === c || k % 256 === c) delete d.tar[k];
     for (const B of d.blocs) B.members = B.members.filter(m => m !== c);
     d.blocs = d.blocs.filter(B => B.members.length && B.vs !== c);
     for (const s of d.spy) if (s) { delete s.net[c]; if (s.as) delete s.as[c]; }

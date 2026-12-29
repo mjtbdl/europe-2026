@@ -248,7 +248,7 @@ p.muted,div.muted{font-size:13px;line-height:17px}
 #mbox .evart h2{min-height:0;padding:0}
 .evhead{font-size:13px;line-height:17px;color:var(--mute)}
 .ctabs{position:sticky;top:0;z-index:2;height:44px;margin:0 -8px;padding-right:44px;background:var(--slate);border-bottom:1px solid var(--line)}
-.ctabs button{padding:0 3px}#mbox .ctabs+p{padding-top:8px}
+.ctabs button{padding:0 3px}#pnav.many button,.ctabs.many button{font-size:12px;padding:0 2px;min-width:0}#mbox .ctabs+p{padding-top:8px}
 .relbox{padding:0 0 6px}.relbox .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.relbox .tags:empty{display:none}
 .why{font-size:13px;line-height:17px;margin:4px 0 8px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.why>div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.why>div>span{color:var(--mute)}.why .sum{border-top:1px solid var(--line);margin-top:3px;padding-top:4px}
 .flash{position:sticky;top:44px;z-index:1;border-radius:var(--r);padding:8px 12px;margin:8px 0 0;font-size:13px;line-height:17px;background:var(--light);color:var(--onlight)}

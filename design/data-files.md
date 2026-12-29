@@ -9,6 +9,7 @@ Countries, peoples, rules and the first day stand in four files in `data/`, not 
 | `data/cultures.json` | Peoples: name, family, religion, their country, and the names of their people |
 | `data/goals.json` | Goals (3.4): the steps of an ambition, what parties think of it, bigger countries and what they need, the Gazette and the answers to news |
 | `data/influence.json` | Influence (4.0): the steps and the wishes, parties abroad, answers to foreign money, loans, secret deals, the steps of a union |
+| `data/trade.json` | Trade (5.0): the goods and what they are made from, prices, the market, ways and straits, tariffs, embargoes, threats, ships, factories and what each country is known for |
 | `data/stories.json` | Linked stories after the EU and NATO (3.4): cards with their needs, their causes and what each choice does |
 | `data/rules.json` | Numbers and texts of the rules: brigades, terrain, supply, plans, technologies, parties, regimes, spies |
 | `data/start.json` | The first day: date, wars, aid, sanctions, alliances, relations, disputes, the sabotage of 2025 |
@@ -114,3 +115,5 @@ Source: Natural Earth 1:10m (public domain): marine areas, regions, elevation po
 from today's provinces, so their borders are rough. Places missing there are set by hand, in `BY_HAND` in the tool.
 
 The sources stand in `tools/data/`: `ne_10m_geography_marine_polys.geojson.xz` and `ne_10m_geography_regions_elevation_points.geojson.xz`.
+
+`trade.json`: a good has `value` (worth of one unit in $bn), `land` and `sea` (how dear it is to bring), `from` (what a dollar of it needs), `mix` (the part that is bought abroad anyway). `ways` has the length of the ways, `straits` the towns beside each strait and the two seas that it joins; whoever holds a town in `at` holds the strait. `industry` is the share of output that comes from factories, `skill` what a country is known for. The code is `trade.js`, `ways.js` and `tradewar.js`, the screens `ui11.js`.

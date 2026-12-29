@@ -54,6 +54,9 @@ const DEED = {
   promise: (t, A, keep) => Call.settle(G.player, t, A, keep),
   callJoin: (c, e, A) => { if (!Call.no(G.player, c, e, 'fight') && atWar(c, e)) Call.done(G.player, c, e, 'fight', A); },
   callAid: (c, e) => { const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === c)) G.dip.aid.push({ f: P, t: c, amt: Econ.aid(P) }); Pol.addRel(P, c, 8, 0, 'Aid'); Pol.addRel(P, e, -10, 0, 'Our aid to their enemy'); Pol.recompute(); },
+  // trade as a weapon (tradewar.js)
+  tapOff: c => { Tariff.stop(c, G.player, 'energy', 'we refused its demand'); }, tapYield: (c, w) => { if (!Squeeze.no(c, G.player, w)) Squeeze.yes(c, G.player, w); },
+  squeezeDo: (t, v) => { const P = G.player; if (!atWar(P, t)) { Squeeze.run(P, t, v); Res.done(`We make our threat true: ${cname(t)}`, null, null, 'rel:' + t, { c: t, h: M.countries[t].cap, l: [], note: Squeeze.label(v) + '.' }); } }, squeezeOff: t => { const P = G.player, B = G.dip.bluff || (G.dip.bluff = {}); B[P] = (B[P] || 0) + 0.5; G.pol[P].legit = Math.max(0, G.pol[P].legit - 2); },
   // crises (pressure.js)
   crisisWait: () => { },   // the crisis stands in Diplomacy
   crisisAnswer: (id, yes) => { const x = Crisis.get(id); if (x) Crisis.answer(x, yes); },

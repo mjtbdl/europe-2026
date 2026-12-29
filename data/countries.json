@@ -206,7 +206,7 @@
       ["GRC", "East Macedonia and Thrace", "Western Thrace was Bulgarian from 1913 to 1919."],
       ["SRB", "Pirot", "The treaty of San Stefano gave it to Bulgaria in March 1878."]],
     "natoGear": 0.25,
-    "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "workersAbroad", "exEU", "exNATO", "euro", "euFunds", "blackSea"],
+    "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "workersAbroad", "exEU", "exNATO", "euro", "euFunds"],
     "flag": [["r", 0, 0, 30, 6.717, "#fff"], ["r", 0, 6.667, 30, 6.717, "#00966E"], ["r", 0, 13.333, 30, 6.717, "#D62612"]]
   },
   "HRV": {
@@ -988,7 +988,7 @@
       ["BGR", "Dobrich", "Southern Dobruja was Romanian from 1913 to 1940."],
       ["MDA", "Ungheni", "Bessarabia was Romanian from 1918 to 1940."]],
     "natoGear": 0.2,
-    "is": ["earthquake", "flood", "drought", "farming", "workersAbroad", "cars", "exEU", "exNATO", "euFunds", "blackSea"],
+    "is": ["earthquake", "flood", "drought", "farming", "workersAbroad", "cars", "exEU", "exNATO", "euFunds"],
     "flag": [["r", 0, 0, 10.05, 20, "#002B7F"], ["r", 10, 0, 10.05, 20, "#FCD116"], ["r", 20, 0, 10.05, 20, "#CE1126"]]
   },
   "RUS": {
@@ -1025,7 +1025,7 @@
       ["EST", "Ida-Viru", "Peter the Great took Narva in 1704, and it stayed Russian until 1918."],
       ["LVA", "Latgale", "It was Russian from the first division of Poland in 1772 until 1917."],
       ["FIN", "South Karelia", "Lappeenranta was Russian from 1743, until it was joined to Finland in 1812."]],
-    "is": ["farming", "energySeller", "blackSea"],
+    "is": ["farming", "energySeller"],
     "flag": [["r", 0, 0, 30, 6.717, "#fff"], ["r", 0, 6.667, 30, 6.717, "#0039A6"], ["r", 0, 13.333, 30, 6.717, "#D52B1E"]]
   },
   "SMR": {
@@ -1302,7 +1302,7 @@
       ["RUS", "Krasnodar Krai", "Cossacks from Ukraine settled the Kuban from 1792."],
       ["RUS", "Belgorod", "It belonged to the Ukrainian state of Hetman Skoropadsky in 1918."],
       ["MDA", "Ocnița", "Ukrainian villages have stood there for centuries."]],
-    "is": ["drought", "farming", "workersAbroad", "blackSea"],
+    "is": ["drought", "farming", "workersAbroad"],
     "flag": [["r", 0, 0, 30, 10.05, "#0057B7"], ["r", 0, 10, 30, 10.05, "#FFD700"]]
   },
   "GBR": {
@@ -1379,7 +1379,7 @@
       ["GRC", "North Aegean", "Lesbos was Ottoman until 1912."],
       ["BGR", "Kardzhali", "It was Ottoman until 1912."]],
     "natoGear": 0.05,
-    "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "mediterranean", "workersAbroad", "exNATO", "straits"],
+    "is": ["earthquake", "wildfire", "drought", "tourism", "farming", "mediterranean", "workersAbroad", "exNATO"],
     "flag": [
       ["r", 0, 0, 30, 20, "#E30A17"],
       ["p", "M14.72 7.33A5 5 0 1 0 14.72 12.67A4 4 0 1 1 14.72 7.33Z", "#fff"],
@@ -1535,7 +1535,7 @@
       ["TUR", "Artvin", "The first Georgian republic held it until 1921."],
       ["AZE", "Shaki-Zaqatala Economic Region", "The first Georgian republic claimed Zaqatala in 1918."],
       ["RUS", "Krasnodar Krai", "Georgian troops held Sochi in 1918 and 1919."]],
-    "is": ["earthquake", "tourism", "workersAbroad", "blackSea"],
+    "is": ["earthquake", "tourism", "workersAbroad"],
     "flag": [
       ["r", 0, 0, 30, 20, "#fff"],
       ["r", 13, 0, 4, 20, "#E8112D"],
@@ -1560,7 +1560,7 @@
     "government": { "type": "hyb", "title": "President", "leader": "Badra Gunba", "election": "none" },
     "parties": [{ "name": "Amtsakhara and allies", "family": "nat", "support": 55, "governs": true, "leads": true }, { "name": "Others", "family": "nat", "support": 45 }],
     "brokeFrom": "GEO",
-    "is": ["blackSea"],
+    "is": [],
     "flag": [
       ["r", 0, 0, 30, 2.907, "#00993C"],
       ["r", 0, 2.857, 30, 2.907, "#fff"],

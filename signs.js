@@ -8,6 +8,7 @@ const SG = {   // line drawings on a 20 x 20 grid
   mine: 'M4 16.8L12.4 8.4M6.2 3.6c5-.4 10.6 5.2 10.2 10.2M9 4.2c2.6 1 5.8 4.2 6.8 6.8',
   factory: 'M3 17V9.2l4.4 3V9.2l4.4 3V3.5h4.4V17zM6.5 14.6h1.2M11.5 14.6h1.2',
   factory2: 'M2.5 17V9.5l3.8 2.8V9.5l3.8 2.8V3h2.7v7.5h1.5V3h2.7v14zM6 14.6h1.2M11 14.6h1.2',
+  fac: 'M3 17V9.2l4.4 3V9.2l4.4 3V3.5h4.4V17zM6.5 14.6h1.2M11.5 14.6h1.2',
   univ: 'M2 8l8-4 8 4-8 4zM5.6 10.2v4c1.6 1.7 7.2 1.7 8.8 0v-4M18 8v5',
   train: 'M10 2.5l6 2.5v4.5c0 4-2.7 6.6-6 8-3.3-1.4-6-4-6-8V5zM10 6.8v6M7 9.8h6',
   u1: 'M4.5 3h11v7.5h-11zM10 10.5V18M7.5 6.7h5',
@@ -35,28 +36,24 @@ const Signs = {
   on() { return this.show && !!this.MODE[View.mode]; },
 
   /* -------- which sign stands in which hex */
-  mem: { size: new Map(), big: new Set(), fac: new Set(), stage: new Map() },   // against flicker, only while the game is open
+  mem: { size: new Map(), big: new Set(), stage: new Map() },   // against flicker, only while the game is open
   // something was finished on our land since the last list (white), or trouble began there (red): the sign lights up
   news(was, now) {
     const P = G.player, has = (l, h, k) => (l.at.get(h) || []).some(g => g.k === k && !g.far); let bad = 0;
     for (const [h, a] of now.at) if (G.owner[h] === P) for (const g of a) {
-      if (/^(fort|port|mine|univ|factory2)$/.test(g.k) && !has(was, h, g.k)) this.light(h);
+      if (/^(fort|port|mine|univ|factory2?)$/.test(g.k) && !has(was, h, g.k)) this.light(h);
       else if (/^(u\d|dam2?|ruin)$/.test(g.k) && !g.far && !g.hex && bad < 3 && !(was.at.get(h) || []).some(x => /^(u\d|dam2?|ruin)$/.test(x.k))) { bad++; this.light(h, true); }
     }
   },
-  forget() { this.mem = { size: new Map(), big: new Set(), fac: new Set(), stage: new Map() }; this._l = null; },
+  forget() { this.mem = { size: new Map(), big: new Set(), stage: new Map() }; this._l = null; },
   // 0 town, 1 city, 2 large, 3 very large. The size changes only 5% beyond the border
   size(h) {
     if (M.terrain[h] !== 5) return 0; const p = G.pop ? G.pop[h] : M.pop[h], was = this.mem.size.get(h), s = p >= 2e6 ? 3 : p >= 5e5 ? 2 : 1; let n = s;
     if (was && was !== s) { const edge = Math.max(was, s) === 3 ? 2e6 : 5e5; if (Math.abs(p - edge) < edge * 0.05) n = was; }
     this.mem.size.set(h, n); return n;
   },
-  // 'factory' for a city hex that makes 2% of its country's output (until 1.8%), 'factory2' when investment raised it by 10%
-  factory(h, sum) {
-    if (M.terrain[h] !== 5) return null; const o = G.owner[h], e = G.ec && G.ec[o]; if (!e) return null;
-    const v = M.out[h] * G.hm[h], had = this.mem.fac.has(h); if (v * (e.cal || 1) < 1 || v < (had ? 0.018 : 0.02) * sum[o]) { this.mem.fac.delete(h); return null; }
-    this.mem.fac.add(h); return G.hm[h] >= 1.1 ? 'factory2' : 'factory';
-  },
+  // the factories in a town (trade.js): one, or more
+  factory(l) { return l && l.length ? (l.length > 1 ? 'factory2' : 'factory') : null; },
   // output lost by damage in a hex, 0 to 1: what heals, and losses with a date
   loss(h) { let f = 1 - Dmg.at(h) / 100; for (const x of Timed.at(h)) f *= 1 + x.v; return 1 - f; },
   // the stage of unrest of an area: at least 1,000 km², or a quarter of them, have reached it. Down only 5 points under its border.
@@ -76,15 +73,15 @@ const Signs = {
   },
   // Map of hex: [{ k, ... }]. Made anew when a day is over or something was ordered, never while the map only moves. At the two highest speeds every third day is enough
   list() {
-    const P = G.player, sites = (G.ops || []).filter(o => o.k === 'proj' && o.c === P), key = [UI.paused || G.speed < 4 ? G.day : G.day - G.day % 3, P, (G.projects || []).length, sites.length, G.rally ?? -1, this.show].join('|');
+    const P = G.player, sites = (G.ops || []).filter(o => o.k === 'proj' && o.c === P), key = [UI.paused || G.speed < 4 ? G.day : G.day - G.day % 3, P, (G.projects || []).length, (G.fac || []).length, sites.length, G.rally ?? -1, this.show].join('|');
     if (this._l && this._l.g === G && this._l.key === key) return this._l;
     if (this._l && this._l.g !== G) this.forget();
     const at = new Map(), add = (h, k, x = {}) => { let a = at.get(h); if (!a) at.set(h, a = []); a.push(Object.assign({ k }, x)); };
-    const sum = new Float64Array(NC()), own = c => (ports[c] ??= hasPort(c)), ports = {}, [D, Rg] = this.areas(); for (const h of M.playable) sum[G.owner[h]] += M.out[h] * G.hm[h];
+    const works = new Map(), own = c => (ports[c] ??= hasPort(c)), ports = {}, [D, Rg] = this.areas(); for (const f of G.fac || []) { const l = works.get(f[0]); if (l) l.push(f); else works.set(f[0], [f]); }
     for (const h of M.playable) {
       if (G.fort && G.fort[h]) add(h, 'fort');
       if (M.flags[h] & 2) add(h, 'port', { dry: G.owner[h] !== G.ctrl[h] && !own(G.ctrl[h]) });   // taken from somebody, and we hold no port of our own: no supply
-      const f = this.factory(h, sum); if (f) add(h, f);
+      const f = this.factory(works.get(h)); if (f) add(h, f);
     }
     for (const p of G.projects || []) if (p.kind === 'mine' || p.kind === 'univ') add(p.h, p.kind);
     for (const o of sites) add(o.h, 'site', { p: o.p });
@@ -163,15 +160,15 @@ const Signs = {
   },
   // the same signs in words for the hex card: [[kind, text]]
   words(h) {
-    const L = this.list(), P = G.player, out = [], size = this.size(h), cap = L.caps.get(h), who = c => cname(c), e = G.ec[G.owner[h]];
+    const L = this.list(), P = G.player, out = [], size = this.size(h), cap = L.caps.get(h), who = c => cname(c);
     if (size) out.push(['city', `${['', 'City', 'Large city', 'Very large city'][size]}, ${fmt(G.pop[h])} people. Defence ×${TERRAIN[5].def}`]);
     if (cap) { const c = M.countries.findIndex((k, i) => (cap === 1 ? k.cap : homeCap(i)) === h); out.push(['cap', cap === 1 ? `Capital of ${who(c)}` : `Old capital of ${who(c)}, lost`]); }
     for (const g of L.at.get(h) || []) {
       if (g.k === 'fort') out.push(['fort', `Fort: defence ×1.4 for ${who(G.ctrl[h])}`]);
       if (g.k === 'port') out.push(['port', g.dry ? 'Port: no supply until its holder has a port of its own' : 'Port: brigades can sail from here']);
-      if (g.k === 'site') { const o = (G.ops || []).find(o => o.k === 'proj' && o.h === h && o.p === g.p); if (o) out.push([g.p, `${PROJECTS[g.p].n}: ${daysTxt(Ops.left(o))} left`]); }
+      if (g.k === 'site') { const o = (G.ops || []).find(o => o.k === 'proj' && o.h === h && o.p === g.p); if (o) out.push([g.p, `${o.g ? Works.name(o.g) : PROJECTS[g.p].n}: ${daysTxt(Ops.left(o))} left`]); }
       if (g.k === 'mine') out.push(['mine', 'Mine: output +50%']); if (g.k === 'univ') out.push(['univ', 'University: research +2%']);
-      if (/^factory/.test(g.k) && e) { let s = 0; for (const x of ownHexes(G.owner[h])) s += M.out[x] * G.hm[x]; out.push([g.k, `Industrial centre: ${(100 * M.out[h] * G.hm[h] / s).toFixed(1)}% of ${G.owner[h] === P ? 'our' : 'their'} output${G.hm[h] >= 1.1 ? `. Investment +${Math.round(100 * G.hm[h] - 100)}%` : ''}`]); }
+      if (/^factory/.test(g.k)) for (const f of Works.at(h)) out.push([g.k, `${Works.name(f[1])}: ${money(Works.out(f) * ((G.ec[G.ctrl[h]] || {}).cal || 1))} a year for ${who(G.ctrl[h])}`]);
       if (g.k === 'train') { const q = G.cs[P].queue.filter(x => !x.r); out.push(['train', `Training place${q.length ? `: ${q.length} brigade${q.length > 1 ? 's' : ''}` : ''}`]); }
       if (/^u\d$/.test(g.k) && !g.far) out.push([g.k, `${STAGE.find(x => x[1] === g.k)[2]}: unrest ${Math.round(g.u)}`]);
     }

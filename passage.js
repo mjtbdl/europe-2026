@@ -65,7 +65,7 @@ const Pass = {
     const land = search([g]); if (land && !land.ask.length) return { open: true };
     let sea = null; const ports = ctrlHexes(g).filter(h => M.flags[h] & 2);
     if (ports.length) {
-      const ok = Sea.reach(ports), near = k => ctrlHexes(k).some(h => (M.flags[h] & 1) && ok(h));
+      const ok = Sea.reach(ports, g), near = k => ctrlHexes(k).some(h => (M.flags[h] & 1) && ok(h));
       const st = []; for (let k = 0; k < NC(); k++) if (k !== g && !no(k) && ctrlHexes(k).some(h => M.flags[h] & 1) && near(k)) st.push(k);
       sea = st.length ? search(st) : null;
     }

@@ -63,7 +63,7 @@ const Ops = {
       case 'sanc': return `Preparing sanctions on ${cname(t)}`;
       case 'law': return `Parliament debates: ${LAWS[o.to].n}`;
       case 'merc': return 'Mercenary brigade on its way';
-      case 'proj': return `${PROJECTS[o.p].n} ${atPlace(o.h)}`;
+      case 'proj': return `${o.p === 'fac' && o.g ? Works.name(o.g) : PROJECTS[o.p].n} ${atPlace(o.h)}`;
       case 'refer': { const cl = G.dip.claims.find(x => x.id === o.cl); return `Referendum in ${cl ? claimName(cl) : 'the region'}`; }
       case 'peace': return `Peace talks with ${cname(t)}`;
       case 'retort': return `${cname(t)} is deciding how to answer`;
@@ -123,7 +123,7 @@ const Ops = {
     }
     if (o.k === 'proj') {
       if (G.owner[o.h] !== c) return c === G.player && G.res && Res.find(`proj:${o.p}:${o.h}`) ? null : this.say(o, `Work on the ${PROJECTS[o.p].n.toLowerCase()} stopped: we lost the land`, 'bad');
-      Econ.projectDone(c, o.p, o.h); dirtyMap = true;
+      Econ.projectDone(c, o.p, o.h, o.g); dirtyMap = true;
       const text = `${PROJECTS[o.p].n} finished ${atPlace(o.h)}`; return c === G.player && G.res && Res.find(`proj:${o.p}:${o.h}`) ? logMsg(text, 'good', o.h) : this.say(o, text, 'good', o.h);
     }
     if (o.k === 'refer') {

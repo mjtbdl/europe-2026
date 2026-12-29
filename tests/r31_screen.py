@@ -56,7 +56,7 @@ async def play(p):
         await press(f'#mbox [data-a={sel}]')
     if want('deal'):
         await new('TUR',10); await tab('AZE','Diplomacy','deal','row_deal'); t=await whole('an empty deal'); ok('We give' in t and 'They give' in t,'DIP-22 a deal has two sides')
-        await press('#mbox [data-t=add][data-s=B][data-k=gas]'); await press('#mbox [data-t=add][data-s=A][data-k=money]'); await press('#mbox [data-t=more]'); t=await whole('a deal of money for gas'); ok('Together' in t,'UI-11 their answer is shown before we send it'); await scrolled('deal')
+        await press('#mbox [data-t=add][data-s=B][data-k=gas]'); await press('#mbox [data-t=take]'); await press('#mbox [data-t=add][data-s=A][data-k=money]'); await press('#mbox [data-t=more]'); t=await whole('a deal of money for gas'); ok('Together' in t,'UI-11 their answer is shown before we send it'); await scrolled('deal')
         await press('#mbox [data-t=price]'); await W(300); t=await whole('their price'); ok('They would sign' in t,'DIP-22 "What would they want?" finds a price'); await shot('deal_price'); await press('#mbox [data-t=send]',800); ok(await E("Ops.mine(o=>o.k==='deal').length")==1,'the envoy is on the way'); await shot('deal_sent')
         await E("()=>{const o=Ops.mine(o=>o.k==='deal')[0];o.D.A=[{k:'money',v:1,y:5}];Deal.sign(o.D);G.ops=G.ops.filter(x=>x!==o)}"); await E(CLEAR); await tab('AZE','Diplomacy','stopdeal'); t=await whole('breaking a deal'); ok('Keep our word' in t,'breaking it asks first'); await shot('deal_break'); await E("UI.closeDialog()")
     if want('land'):

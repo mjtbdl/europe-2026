@@ -93,23 +93,29 @@ const World2 = {
     }
   },
 
-  // a coalition that has become stronger than the aggressor does not wait for the next attack
+  // what speaks for member k to strike at c now: [[text, points]], above 0 means yes. ratio: the members that are ready against c. with: how many go with it
+  strikeWhy(k, c, ratio, withK = 0) {
+    const V = COALV, L = [], add = points(L), C = cname(c), r = Pol.rel(k, c), near = Pol.neighbours(k).includes(c), p = G.pol[k];
+    add(`${C} is seen as an aggressor`, (G.dip.aggr[c] || 0) * V.aggressor); add(r < 0 ? `It dislikes ${C}` : `It likes ${C}`, -r * V.relations); if (Ambition.targets(c).includes(k)) add(`${C} wants its land too`, V.target); add(near ? `${C} is next door` : `${C} is far away`, near ? V.near : -V.far);
+    add(ratio >= 1 ? 'The coalition is stronger' : 'The coalition is weaker', ratio >= 1 ? Math.min(V.strongMost, (ratio - 1) * V.stronger) : -(1 / Math.max(0.1, ratio) - 1) * V.weaker); if (near) add('The first blow would fall on it', -within((Causes.seen(k, c) * (1 - Causes.tied(c)) / Math.max(1, Causes.power(k)) - 1) * V.blow, 0, V.blowMost)); add('Others go with it', Math.min(V.withMost, withK * V.with));
+    const n = enemiesOf(c).filter(isState).length; if (n) add(`${n} ${n > 1 ? 'countries fight' : 'country fights'} ${C} already`, -n * V.others); add('No government goes to war lightly', -V.start); if (p.gov === 'dem') add('Its voters do not want a war', -V.democracy); add('Its people are tired of war', -G.cs[k].exh * V.tired); add('It fights other wars', -Causes.tied(k) * V.busy); add('Its debts', -Math.max(0, AI.interest(k) - 0.08) * WARV.debts);
+    add(`It needs energy from ${C}`, -Math.min(30, Trade.energy(k, c) * 60)); add(`It would lose its trade with ${C}`, -Math.min(15, 100 * Trade.between(k, c) / G.ec[k].gdp * 2)); return L;
+  },
+  // the members that would strike at c together, the strongest of them that borders on it first. Every government decides for itself
+  strikers(B, c) {
+    const P = G.player; let l = B.members.filter(k => k !== P && isState(k) && !atWar(k, c) && Causes.brigades(k) && !truceOn(k, c) && !Pol.nap(k, c)); if (!l.length) return l; const eye = l[0]; let them = Pol.seenPower(eye, c) * (1 - Causes.tied(c) * 0.5); for (const k of Pol.defenders(c)) them += Pol.seenPower(eye, k) * 0.4;
+    for (let i = 0; i < 6; i++) { let us = 0; for (const k of l) us += Pol.power(k) * (1 - Causes.tied(k)); const go = l.filter(k => Causes.sum(this.strikeWhy(k, c, us / Math.max(1, them), l.length - 1)) > 0); if (go.length === l.length) break; l = go; if (!l.length) break; }
+    return l.sort((a, b) => Pol.neighbours(b).includes(c) - Pol.neighbours(a).includes(c) || Pol.power(b) - Pol.power(a));
+  },
+  // a coalition does not always wait for the next attack
   strike(B, c) {
-    const d = G.dip, P = G.player; if (B.members.includes(P) && B.members.length < 3) return;
-    const ready = B.members.filter(k => k !== P && G.ec[k] && !atWar(k, c) && Causes.tied(k) < 0.4 && !truceOn(k, c) && G.cs[k].exh < 40 && Pol.rel(k, c) < -20);
-    let us = 0; for (const k of ready) us += Pol.power(k); const eye = ready[0] ?? B.members[0]; let them = Pol.seenPower(eye, c); for (const k of Pol.defenders(c)) them += Pol.seenPower(eye, k) * 0.4;
-    if (ready.length < 2 || us < them * 1.1) { B.plan = null; return; }
+    const d = G.dip, P = G.player; if (B.members.includes(P) && B.members.length < 3) return; const ready = this.strikers(B, c); if (ready.length < 2 || !Pol.neighbours(ready[0]).includes(c)) { B.plan = null; return; }
     if (B.plan) {
-      if (G.day < B.plan) return; B.plan = null;
-      ready.sort((a, b) => Pol.power(b) - Pol.power(a)); const lead = ready.find(k => Pol.neighbours(k).includes(c)) ?? ready[0];
-      d.cb.push({ c: lead, t: c, region: -1, scope: 'country', until: G.day + 30 }); Pol.declare(lead, c);
-      const more = ready.filter(k => k !== lead && !atWar(k, c) && rnd() < 0.7); for (const k of more) declareWar(k, c, ''); if (more.length) Pol.joined(more, c, `the ${B.name}`);
-      return;
+      if (G.day < B.plan) return; B.plan = null; const lead = ready[0]; d.cb.push({ c: lead, t: c, region: -1, scope: 'country', until: G.day + 30 }); Pol.declare(lead, c);
+      const more = ready.filter(k => k !== lead && !atWar(k, c)); for (const k of more) declareWar(k, c, ''); if (more.length) Pol.joined(more, c, `the ${B.name}`); return;
     }
-    if (rnd() < 0.04 + ((d.aggr[c] || 0) - 45) / 1000) {
-      B.plan = G.day + 40 + Math.floor(rnd() * 40); News.tell('troops', [c, ready[0]], `The ${B.name} is massing troops. Reason: it is stronger than ${c === P ? 'we are' : cname(c)} now`, M.countries[ready[0]].cap, { quiet: true, k: c === P ? 'bad' : 'info' });
-      if (c === P) UI.eventCard({ kind: 'war', title: 'The coalition is arming', hex: M.countries[ready[0]].cap, text: `The ${B.name} (${B.members.map(cname).join(', ')}) has become stronger than us and is moving brigades to our borders. It may attack within weeks.`, options: [{ label: 'Prepare', effect: 'Better relations with members, more allies or a stronger army can still stop it.', fn: () => { } }] });
-    }
+    B.plan = G.day + 40 + Math.floor(rnd() * 40); const why = lowFirst(best1(this.strikeWhy(ready[0], c, 1.2, ready.length - 1))); News.tell('troops', [c, ready[0]], `The ${B.name} is massing troops. Reason: ${why}`, M.countries[ready[0]].cap, { quiet: true, k: c === P ? 'bad' : 'info' });
+    if (c === P) UI.eventCard({ kind: 'war', title: 'The coalition is arming', hex: M.countries[ready[0]].cap, text: `${listTxt(ready.map(cname), 5)} of the ${B.name} move${ready.length > 1 ? '' : 's'} brigades to our borders. They may attack within weeks.`, options: [{ label: 'Prepare', effect: 'Better relations with members, more allies or a stronger army can still stop it.', fn: () => { } }] });
   },
 
   /* ------------------------------------------------ AI spies and schemes */
@@ -183,7 +189,7 @@ const World2 = {
   },
 };
 const truceOn = (a, b) => typeof Peace !== 'undefined' && !!Peace.truce(a, b);
-let RANKN, RANKB; fromData(({ rules: R }) => { ({ ranks: RANKN, rankBonus: RANKB } = R.diplomacy); });
+let RANKN, RANKB, COALV; fromData(({ rules: R }) => { ({ ranks: RANKN, rankBonus: RANKB, coalition: COALV } = R.diplomacy); });
 function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
 function aimCard() {
   const P = G.player;
