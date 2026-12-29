@@ -25,8 +25,8 @@ const STAGE = [[40, 'u1', 'Protests'], [60, 'u2', 'Strikes'], [75, 'u3', 'Riots'
 
 const Signs = {
   show: true,                                           // the switch of the player in the menu of the map modes
-  // from which width of a hex (CSS px) a sign is drawn. The order is the order when there is no room
-  FROM: { site: 11, occ: 22, ruin: 11, dam2: 11, dam: 16, u4: 11, u3: 11, u2: 11, u1: 11, fort: 11, port: 16, factory2: 16, factory: 16, mine: 16, univ: 44, train: 16, dep: 44 },
+  // from which width of a hex (CSS px) a sign is drawn: 9 = the middle level begins, 18 = its second half, 36 = the close level (ZOOM in marks.js, hexes of 30 km). The order is the order when there is no room
+  FROM: { site: 9, occ: 18, ruin: 9, dam2: 9, dam: 18, u4: 9, u3: 9, u2: 9, u1: 9, fort: 9, port: 9, factory2: 9, factory: 18, mine: 18, univ: 36, train: 9, dep: 36 },
   ORDER: ['fort', 'site', 'occ', 'ruin', 'dam2', 'dam', 'u4', 'u3', 'u2', 'u1', 'port', 'factory2', 'factory', 'mine', 'univ', 'train', 'dep'],
   // which kinds a map mode shows. The others show none
   MODE: { 0: () => true, 2: k => k === 'port', 4: k => /^u\d$/.test(k), 6: k => ['mine', 'factory', 'factory2', 'port', 'dep'].includes(k) },
@@ -85,17 +85,17 @@ const Signs = {
     }
     for (const p of G.projects || []) if (p.kind === 'mine' || p.kind === 'univ') add(p.h, p.kind);
     for (const o of sites) add(o.h, 'site', { p: o.p });
-    // Damage: one sign for a region when zoomed out, one for a district from 22 px, each hex from 44 px. It stands where most of the output is.
+    // Damage: one sign for a region when zoomed out, one for a district from 18 px, each hex from 36 px. It stands where most of the output is.
     // a, b: shown from this width of a hex, and below that one
     const kind = l => (l >= 0.3 ? 'ruin' : l >= 0.15 ? 'dam2' : 'dam'), hurt = Object.keys(G.dmg || {}).map(k => [+k, this.loss(+k)]).filter(x => x[1] >= 0.05), torn = new Set(hurt.map(x => M.region[x[0]]));
-    for (const [of, x] of [[M.region, { far: 1, b: 22 }], [M.district, { near: 1, a: 22, b: 44 }]]) {
+    for (const [of, x] of [[M.region, { far: 1, b: 18 }], [M.district, { near: 1, a: 18, b: 36 }]]) {
       const m = new Map(); for (const [h, l] of hurt) { const q = m.get(of[h]); if (!q) m.set(of[h], { h, n: 1, s: l }); else { q.n++; q.s += l; if (M.out[h] > M.out[q.h]) q.h = h; } }
       for (const q of this.thin([...m.values()], q => q.s / q.n, x.far)) add(q.h, kind(q.s / q.n), { l: q.s / q.n, ...x });
     }
-    for (const [h, l] of hurt) add(h, kind(l), { l, hex: 1, a: 44 });
+    for (const [h, l] of hurt) add(h, kind(l), { l, hex: 1, a: 36 });
     // a loss with a date hits a whole region or district: one sign, where most of the output is
-    for (const x of (G.timed || []).filter(x => (x.r != null || x.d != null) && Timed.live(x))) { let b = -1; for (const h of (x.r != null ? Rg : D).get(x.r ?? x.d) || []) if (G.ctrl[h] === x.c && (b < 0 || M.out[h] > M.out[b])) b = h; if (b < 0 || (at.get(b) || []).some(y => /^(dam2?|ruin)$/.test(y.k))) continue; const l = this.loss(b); if (l >= 0.05) add(b, kind(l), { l, a: torn.has(M.region[b]) ? 22 : 0 }); }
-    if (G.unrest) for (const [of, n, x] of [[D, 'd', { near: 1, a: 22 }], [Rg, 'r', { far: 1, b: 22 }]]) for (const s of this.thin([...of].map(([k, hs]) => this.stage(n + k, hs)).filter(Boolean), s => s.u, x.far)) add(s.h, s.k, { u: s.u, ...x });
+    for (const x of (G.timed || []).filter(x => (x.r != null || x.d != null) && Timed.live(x))) { let b = -1; for (const h of (x.r != null ? Rg : D).get(x.r ?? x.d) || []) if (G.ctrl[h] === x.c && (b < 0 || M.out[h] > M.out[b])) b = h; if (b < 0 || (at.get(b) || []).some(y => /^(dam2?|ruin)$/.test(y.k))) continue; const l = this.loss(b); if (l >= 0.05) add(b, kind(l), { l, a: torn.has(M.region[b]) ? 18 : 0 }); }
+    if (G.unrest) for (const [of, n, x] of [[D, 'd', { near: 1, a: 18 }], [Rg, 'r', { far: 1, b: 18 }]]) for (const s of this.thin([...of].map(([k, hs]) => this.stage(n + k, hs)).filter(Boolean), s => s.u, x.far)) add(s.h, s.k, { u: s.u, ...x });
     for (const k in G.occ || {}) add(+k, 'occ');
     { const t = G.rally != null && G.ctrl[G.rally] === P ? G.rally : M.countries[P].cap; if (G.ctrl[t] === P) add(t, 'train'); }
     const n = this.ORDER; for (const a of at.values()) a.sort((x, y) => n.indexOf(x.k) - n.indexOf(y.k));
@@ -128,17 +128,20 @@ const Signs = {
     const S = this.sheet(s), site = g.k === 'site', k = site ? g.p : g.k; ctx.drawImage(S.c, S.at[k] * S.w, site ? S.w : 0, S.w, S.w, Math.round(x - S.w / 2), Math.round(y - S.w / 2), S.w, S.w);
     if (g.dry) { ctx.strokeStyle = SLATE; ctx.lineWidth = 4 * d; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - s * 0.34, y + s * 0.34); ctx.lineTo(x + s * 0.34, y - s * 0.34); ctx.stroke(); ctx.strokeStyle = '#e6ebf0'; ctx.lineWidth = 1.8 * d; ctx.stroke(); ctx.lineCap = 'butt'; }
   },
+  // From far only the signs of our own side and of our enemies, as with the brigades: the ports of all countries would fill every coast.
   // boxes: what is taken on the screen already (names, towns, brigades, battles); every sign adds its own
   draw(ctx, hexPx, boxes) {
-    const d = View.dpr, w = hexPx / d; if (!this.on() || w < 11) return; const L = this.list(), ok = this.MODE[View.mode], s = (w < 22 ? 17 : 20) * d, vis = (x, y) => x > -30 * d && y > -30 * d && x < View.w + 30 * d && y < View.h + 30 * d;
+    const d = View.dpr, w = hexPx / d; if (!this.on() || w <= 9) return; const L = this.list(), ok = this.MODE[View.mode], s = (w < 18 ? 17 : 20) * d, side = R.side || new Set([G.player]), vis = (x, y) => x > -30 * d && y > -30 * d && x < View.w + 30 * d && y < View.h + 30 * d;
     const hit = (a, b, r) => boxes.some(q => a - r < q[0] + q[2] && a + r > q[0] && b - r < q[1] + q[3] && b + r > q[1]);
-    const most = w < 22 ? 1 : w < 44 ? 2 : 4, spots = [[20, -9], [20, 2], [-20, -9], [-20, 2], [0, -19], [20, 12], [-20, 12], [0, 24], [38, 0], [-38, 0]], todo = [];
-    for (const [h, a] of L.at) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y)) continue; let n = 0; for (const g of a) { if (n >= most) break; if (w < this.FROM[g.k] || !ok(g.k) || w < (g.a || 0) || w >= (g.b || 1e9) || (g.k === 'occ' && !seesHex(h))) continue; n++; todo.push([this.ORDER.indexOf(g.k), g, h, x, y]); } }
-    if (View.mode === 6 && w >= 44) for (const h of M.playable) { const [x, y] = w2s(hx(h), hy(h)); if (vis(x, y) && this.deposit(h) && !(L.at.get(h) || []).some(g => g.k === 'mine')) todo.push([99, { k: 'dep' }, h, x, y]); }
+    const most = w < 18 ? 1 : w < 36 ? 2 : 4, spots = [[20, -9], [20, 2], [-20, -9], [-20, 2], [0, -19], [20, 12], [-20, 12], [0, 24], [38, 0], [-38, 0]], todo = [];
+    for (const [h, a] of L.at) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y) || w < 18 && !side.has(G.ctrl[h])) continue; let n = 0; for (const g of a) { if (n >= most) break; if (w < this.FROM[g.k] || !ok(g.k) || w < (g.a || 0) || w >= (g.b || 1e9) || (g.k === 'occ' && !seesHex(h))) continue; n++; todo.push([this.ORDER.indexOf(g.k), g, h, x, y]); } }
+    if (View.mode === 6 && w >= 36) for (const h of M.playable) { const [x, y] = w2s(hx(h), hy(h)); if (vis(x, y) && this.deposit(h) && !(L.at.get(h) || []).some(g => g.k === 'mine')) todo.push([99, { k: 'dep' }, h, x, y]); }
+    ctx.save(); ctx.globalAlpha = Math.min(1, (w / 9 - 1) * 10);
     for (const [, g, h, x, y] of todo.sort((a, b) => a[0] - b[0])) {
       const r = g.k === 'dep' ? 5 * d : s * 0.55, free = !hit(x, y, r), at = free ? [x, y] : spots.map(q => [x + q[0] * d, y + q[1] * d]).find(q => !hit(q[0], q[1], r)); if (!at) continue;
       boxes.push([at[0] - r, at[1] - r, 2 * r, 2 * r]); this.glow(ctx, h, at[0], at[1]); this.put(ctx, g, h, at[0], at[1], s);
     }
+    ctx.restore();
   },
 
   /* -------- the light when something is finished (white, two rings) or trouble starts (red, one ring): 1.5 s */

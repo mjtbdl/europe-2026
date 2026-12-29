@@ -18,6 +18,7 @@ MAP-11 | Agreed | later | Moving fully integrated land into your own districts (
 MAP-12 | Building | 1 | Signs on the map: cities, forts, ports, mines, factories, unrest and war damage
 MAP-14 | Live | 2 | Tap a country: its allies, the partners in its union and its enemies light up
 MAP-15 | Live | 2 | Names of regions, islands, mountains and seas; new names for cities you take
+MAP-17 | Live | 5 | The map in three levels: names of countries from far; brigades, signs, large regions and big cities in the middle; every town and detail from near
 
 ## WAR — Armies and war
 WAR-1 | Live | 0 | Five brigade types with their own men, price and upkeep
