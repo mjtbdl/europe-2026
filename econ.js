@@ -86,16 +86,15 @@ const Econ = {
     // aid: what the one pays the other gets
     for (const e of G.ec) if (e) e.aidIn = e.aidOut = e.armsIn = 0;
     if (G.dip) for (const a of G.dip.aid) if (G.ec[a.f] && G.ec[a.t]) { G.ec[a.f].aidOut += a.amt; G.ec[a.t].aidIn += a.amt; if (enemiesOf(a.t).length) G.ec[a.t].armsIn += a.amt; }
+    // food first, then the market of the month, then every country counts with it (trade.js)
+    for (let c = 0; c < nC; c++) if (G.ec[c]) Object.assign(G.ec[c], this.food(c, G.ec[c], accF[c])); Trade.open_month(first);
     for (let c = 0; c < nC; c++) this.country(c, accO[c], accT[c], accE[c], accF[c], first, allO[c], allT[c]);
     // world food price: 5% less food in the world than on day 1 makes it 15% dearer over time
     let made = 0, need = 0; for (const e of G.ec) if (e) { made += e.fS || 0; need += e.fD || 0; }
-    const r = made / Math.max(0.01, need);
+    const r = (made - Trade.foodLost()) / Math.max(0.01, need);   // food that nobody can fetch is missing, too
     if (first || !G.world.f0) G.world.f0 = r;
     else G.world.fPrice += (Math.max(0.6, Math.min(2.5, 1 - 3 * (r / G.world.f0 - 1))) - G.world.fPrice) * 0.15;
-    if (!first) {
-      // world energy price: shocks fade toward normal
-      G.world.ePrice += (1.0 - G.world.ePrice) * 0.03;
-    }
+    if (!first) Trade.prices();
   },
   // interest in percent a year: dearer with a high debt, in war and after a bankruptcy. The part for the debt ends at 10 points,
   // or a state that has lost its land would owe without end
@@ -123,7 +122,7 @@ const Econ = {
   // the budget of a year in $bn. army: { brigs, mercs } of armyCost()
   budget(c, e = G.ec[c], army = this.armyCost(c)) {
     const Y = e.gdp, so = G.so && G.so[c];
-    const revenue = Y * e.tax / 100 * (1 + techFx(c, 'tax')) * (so && so.ohal > 0 ? 0.95 : 1);
+    const customs = Trade.ready() ? Tariff.income(c) : 0, revenue = customs + Y * e.tax / 100 * (1 + techFx(c, 'tax')) * (so && so.ohal > 0 ? 0.95 : 1);
     const upkeepNeed = army.brigs * e.upk * (1 - 0.15 * planRamp(c, 'military')) + army.mercs * e.upk * 2, milSpend = Y * e.mil / 100;
     let progCost = 0; for (const p of e.progs) if (p.left > 0) progCost += p.cost;
     const planCost = Y * (0.005 * (hasPlan(c, 'infra') ? 1 : 0) + 0.004 * (hasPlan(c, 'energy') ? 1 : 0) + 0.01 * (hasPlan(c, 'welfare') ? 1 : 0) - 0.01 * planRamp(c, 'fiscal'));
@@ -131,7 +130,7 @@ const Econ = {
     const extra = e.base > 0 ? Y * 0.001 : 0, aidOut = e.aidOut || 0;   // extra: the old alliance base
     const spend = milSpend + Y * (e.wel + e.edu + e.infra + e.intel) / 100 + progCost + planCost + interest + extra + aidOut;
     const printed = e.print ? Y * 0.04 : 0, aid = e.aidIn || 0, balance = revenue + aid + printed - spend;
-    return { revenue, spend, interest, milSpend, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, rate };
+    return { customs, revenue, spend, interest, milSpend, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, rate };
   },
   // tanks cost more to keep than infantry
   armyCost(c) { let brigs = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs += TYPES[u.t].upk; if (u.merc) mercs++; } return { brigs, mercs }; },
@@ -143,12 +142,14 @@ const Econ = {
   aidArms(e, more = 0) { const a = (e.armsIn || 0) + more, need = (e.last && e.last.upkeepNeed) || 0; return a > 0 && need > 0 ? WARAID.most * (1 - Math.exp(-a / need / WARAID.scale)) : 0; },
   gapStep(e) { return 0.0055 * Math.max(0.4, Math.min(2.5, e.mil / Math.max(0.1, e.mil0))); },   // the gear that NATO brought is replaced in about three years, sooner with more money
   equipMax(e) { return EQUIP + this.equipMore(e); },   // the one limit of equipment, for everything that changes it
-  SANC: { out: 0.1, trade: 0.6 }, ABROAD: 0.5,   // what sanctions of the full weight take from output and from foreign trade; how much of the trade balance counts as output
+  SANC: { out: 0.1, trade: 0.2 }, ABROAD: 0.5,   // what sanctions of the full weight take from output and from foreign trade; how much of the trade balance counts as output. trade: banks, insurance, everything that is not one of the goods. The goods themselves are stopped in trade.js
+  // what the harvest gives and what the people eat
+  food(c, e, fProd) { const m = M.countries[c].w.meta || { fDemand: 1 }; return { fS: fProd * this.foodMul(c), fD: m.fDemand * (G.popTotal && G.popTotal[c] > 0 ? G.popTotal[c] / Math.max(1, M.countries[c].pop) : 1) }; },   // a state born this month has no count yet
   // energy, food, sanctions and foreign trade of c with these harvests: for the monthly round, and for a forecast with a copy of e
   trading(c, e, eProd, fProd) {
-    const m = M.countries[c].w.meta || { fDemand: 1 }, eBal = eProd + this.energyOwn(c, e) - this.energyNeed(c, e) + Deal.gas(c), sanctioned = G.dip ? Pol.sanctionWeight(c) : 0;
-    const fD = m.fDemand * (G.popTotal && G.popTotal[c] > 0 ? G.popTotal[c] / Math.max(1, M.countries[c].pop) : 1), fS = fProd * this.foodMul(c), fBal = fS - fD;   // a state born this month has no count yet
-    const t = eBal * 0.16 * G.world.ePrice + fBal * 0.25 * G.world.fPrice; return { eBal, fS, fD, fBal, sanctioned, trade: t - Math.abs(t) * sanctioned * this.SANC.trade };
+    const e0 = eProd + this.energyOwn(c, e) - this.energyNeed(c, e), eBal = e0 + Deal.gas(c), sanctioned = G.dip ? Pol.sanctionWeight(c) : 0;
+    const { fS, fD } = this.food(c, e, fProd), fBal = fS - fD, q = Trade.now(), on = q && c < q.n;   // what has changed for c since the market of this month counts at the world price
+    const t = on ? q.T[c] + (e0 - q.e[c]) * 0.16 * G.world.ePrice + (fBal - q.f[c]) * 0.25 * G.world.fPrice : eBal * 0.16 * G.world.ePrice + fBal * 0.25 * G.world.fPrice; return { eBal, fS, fD, fBal, sanctioned, trade: t - Math.abs(t) * sanctioned * this.SANC.trade };
   },
   total: (e, x, o, t) => ((o + t * x.tourMul) * x.mul + (e.trade - e.trade0) * Econ.ABROAD) * x.hit,   // output before the measure of the map. x: outMul, o and t: what the hexes give
   // Output of c on the next 1st when nothing else happens: unrest goes its way until then, and the round counts with the wars, sanctions, trade and losses
@@ -170,6 +171,7 @@ const Econ = {
     if (enemiesOf(c).length) dInf += 0.15;
     if (e.eBal < 0) dInf += Math.min(0.3, -e.eBal / eDem * 0.3) * (G.world.ePrice - 1);
     if (e.fBal < 0) dInf += Math.min(0.3, -e.fBal / Math.max(0.01, e.fD) * 0.3) * (G.world.fPrice - 1);
+    { const q = Trade.now(); if (q && c < q.n) dInf += Math.min(0.3, q.tarCost[c] / e.gdp * 15) + Math.min(0.5, q.shortCost[c] / e.gdp * 8); }   // tariffs make goods dearer, and so does what cannot be bought
     return dInf;
   },
   // research points a month
@@ -183,7 +185,7 @@ const Econ = {
      whatIf(c, { proj: 'mine', h: 4711 })                         a project, before it starts or while it is built
      Local.whatIf(c, 'police', 'district', 34)                    a local measure (local.js)
      rows: the numbers in the form of Res, the most important first, at most four */
-  whatIf(c, change) { return change.prog ? this.progWay(c, change) : change.proj ? this.projWay(c, change.proj, change.h) : this.slideWay(c, change); },
+  whatIf(c, change) { return change.prog ? this.progWay(c, change) : change.proj ? this.projWay(c, change.proj, change.h, change.g) : this.slideWay(c, change); },
   first(n = 1) { return monthOn(n); },   // the n-th 1st of a month from today
   firstFrom(day) { let n = 0; while (this.first(n) < day) n++; return this.first(n); },   // the first 1st that is not before this day
   // Sliders. now, then: today and what things move toward in the end. from: the day from which the money counts.
@@ -249,9 +251,10 @@ const Econ = {
     } finally { e.progs = was; so.stab = st; } return r;
   },
   // A project: the hex now and on the day it is ready
-  projWay(c, kind, h) {
+  projWay(c, kind, h, g) {
     const e = G.ec[c], o = Ops.find(x => x.k === 'proj' && x.c === c && x.h === h && x.p === kind), day = o ? o.e : G.day + PROJ_DAYS[kind], out = this.placeOut([h], c), r = { now: { out }, then: { out }, day, price: this.projectCost(c, kind), rows: [] };
     const grow = f => { r.then.out = this.placeOut([h], c, () => Math.max(G.hm[h], Math.min(2, G.hm[h] * f))); r.rows.push({ k: 'out', n: 'Output there', from: out, to: r.then.out }); };
+    if (kind === 'fac') { const k = g || (o && o.g) || Works.best(c, h)[0].g; r.now.out = 0; r.then.out = Math.max(0, Works.gain(c, k)); r.rows.push({ k: 'out', n: 'Our output', from: e.gdp, to: e.gdp + r.then.out }); }
     if (kind === 'fort') { r.now.def = G.fort[h] ? PROJECTS.fort.def : 1; r.then.def = PROJECTS.fort.def; r.rows.push({ k: 'def', from: r.now.def, to: r.then.def }); }
     if (kind === 'port') { r.now.sail = !!(M.flags[h] & 2); r.then.sail = true; r.rows.push({ k: 't', n: 'Brigades can sail', from: r.now.sail ? 'yes' : 'no', to: 'yes', g: 1 }); }
     if (kind === 'mine') { grow(this.mineGain(c, h)); if (M.energy[h] > 0) { const f = v => M.energy[h] * hexEff(h, c) * Math.max(1, v); r.now.energy = e.eBal; r.then.energy = e.eBal + f(Math.min(2, G.hm[h] * this.mineGain(c, h))) - f(G.hm[h]); r.rows.push({ k: 'energy', from: r.now.energy, to: r.then.energy }); } }
@@ -417,6 +420,7 @@ const Econ = {
     if (kind === 'fort' && G.fort[h]) return no('Built');
     if (kind === 'port') { if (M.flags[h] & 2) return no('Built'); if (!(M.flags[h] & 1)) return no('Not on the coast'); }
     if (kind === 'mine') { if (here('mine')) return no('Already a mine'); if (!M.resNames.some((_, k) => M.res[h * M.resNames.length + k])) return no('No resource here'); }
+    if (kind === 'fac') { const w = Works.no(c, h); if (w) return no(w); }
     if (kind === 'univ') { if (here('univ')) return no('Already a university'); if (M.terrain[h] !== 5) return no('Only in a city'); if (this.unis(c) >= UNIS) return no(`${UNIS} of ${UNIS} built`); }
     return { ok: true, why: '' };
   },
@@ -426,12 +430,14 @@ const Econ = {
   // what the button says a project brings in this hex
   projText(c, kind, h) {
     if (kind === 'univ') return `${PROJECTS.univ.d}. ${this.unis(c)} of ${UNIS} built`;
+    if (kind === 'fac') { const b = this.canProject(c, 'fac', h).ok ? Works.best(c, h)[0] : null; return b ? `Best here: ${lowFirst(Works.name(b.g))}, about +${money(Math.max(0, b.v))} a year` : PROJECTS.fac.d; }
     if (kind !== 'mine' || !this.canProject(c, 'mine', h).ok) return PROJECTS[kind].d;
     const w = this.projWay(c, 'mine', h), f = Math.max(0, w.then.out / (w.now.out || 1) - 1);   // the same numbers as the forecast
     return `Output here +${money(Math.max(0, w.then.out - w.now.out))} a year${M.energy[h] > 0 ? `, its energy +${Math.round(f * 100)}%` : ''}`;
   },
-  projectDone(c, kind, h) {
+  projectDone(c, kind, h, g) {
     const e = G.ec[c];
+    if (kind === 'fac') { Works.add(h, g || Works.best(c, h)[0].g, Works.size(c)); return; }   // it works from the next 1st on
     if (kind === 'fort') G.fort[h] = 1;
     if (kind === 'port') M.flags[h] |= 2;
     if (kind === 'mine') G.hm[h] = Math.max(G.hm[h], Math.min(2, G.hm[h] * this.mineGain(c, h)));

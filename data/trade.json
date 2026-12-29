@@ -1,0 +1,55 @@
+{
+  "goods": {
+    "gas":    { "n": "Gas", "group": "energy", "value": 0.16, "land": 1, "sea": 3.2, "price": 2.2, "short": 4, "base": 0.35 },
+    "oil":    { "n": "Oil", "group": "energy", "value": 0.16, "land": 1, "sea": 0.7, "price": 2.2, "short": 4, "base": 0.42 },
+    "coal":   { "n": "Coal", "group": "energy", "value": 0.16, "land": 1.5, "sea": 1.2, "price": 1.6, "short": 4, "base": 0.23 },
+    "food":   { "n": "Food", "group": "food", "value": 0.25, "land": 1.2, "sea": 1, "price": 0, "mix": 0.12, "short": 3 },
+    "iron":   { "n": "Iron ore", "group": "raw", "value": 1, "land": 1.5, "sea": 1.2, "price": 1.2, "short": 1, "mine": 0.12 },
+    "metals": { "n": "Metals", "group": "raw", "value": 1, "land": 0.8, "sea": 0.7, "price": 1.2, "short": 1, "mine": 0.3 },
+    "rare":   { "n": "Rare earths", "group": "raw", "value": 1, "land": 0.4, "sea": 0.3, "price": 1.5, "short": 1.5, "mine": 0.2 },
+    "steel":  { "n": "Steel", "group": "made", "value": 1, "land": 1, "sea": 0.8, "price": 1.5, "mix": 0.35, "short": 1.2, "need": 0.006, "from": { "iron": 0.2, "coal": 0.15 } },
+    "chem":   { "n": "Chemicals", "group": "made", "value": 1, "land": 0.7, "sea": 0.6, "price": 1.5, "mix": 0.35, "short": 1.2, "need": 0.012, "from": { "oil": 0.15, "gas": 0.15 } },
+    "elec":   { "n": "Electronics", "group": "made", "value": 1, "land": 0.4, "sea": 0.3, "price": 1.5, "mix": 0.35, "short": 1.2, "need": 0.013, "from": { "metals": 0.12, "rare": 0.03 } },
+    "mach":   { "n": "Machines", "group": "made", "value": 1, "land": 0.6, "sea": 0.5, "price": 1.5, "mix": 0.35, "short": 1.2, "need": 0.02, "from": { "steel": 0.2, "elec": 0.12 } },
+    "arms":   { "n": "Arms", "group": "made", "value": 1, "land": 0.5, "sea": 0.4, "price": 1.5, "mix": 0.35, "short": 1, "army": 0.14, "from": { "steel": 0.12, "elec": 0.15 } }
+  },
+  "groups": { "energy": "Energy", "food": "Food", "raw": "Raw materials", "made": "Goods from factories" },
+  "power": { "most": 0.8, "home": 2 },
+  "price": { "step": 0.25, "fade": 0.03, "low": 0.5, "high": 4 },
+  "market": { "world": 0.28, "distance": 4, "relations": 0.005, "deal": 1.35, "union": 1.6, "sell": 1 },
+  "habit": { "step": 0.1, "free": 0.9, "see": 0.0006, "energy": { "buyer": 2, "seller": 0.5 }, "other": { "buyer": 0.7, "seller": 0.4 }, "strait": 0.08 },
+  "switch": { "from": "gas", "oil": 0.3, "coal": 0.2 },
+  "inputs": { "start": 0.42, "cover": 0.24, "home": 0.13, "sanctions": 0.15, "dear": 0.12, "stop": 0.6 },
+  "ways": {
+    "land": 0.07, "port": 0.03, "sea": 0.03, "strait": 0.005, "toll": 0.06, "busy": 0.5,
+    "world": { "atlantic": 0.1, "med": 0.08 }, "worldLand": { "RUS": 0.28, "TUR": 0.18, "ARM": 0.2, "AZE": 0.18 }, "caspian": 0.2,
+    "seas": { "atlantic": "the Atlantic", "north": "the North Sea", "baltic": "the Baltic Sea", "med": "the Mediterranean", "black": "the Black Sea", "azov": "the Sea of Azov", "caspian": "the Caspian Sea", "world": "the world market" }
+  },
+  "straits": {
+    "turk": { "n": "the Bosporus and the Dardanelles", "short": "Bosporus", "at": ["Istanbul", "Çanakkale"], "joins": ["black", "med"] },
+    "danish": { "n": "the Danish straits", "short": "Danish straits", "at": ["København", "Malmö"], "joins": ["baltic", "north"] },
+    "gib": { "n": "the Strait of Gibraltar", "short": "Gibraltar", "at": ["Gibraltar"], "joins": ["med", "atlantic"] },
+    "channel": { "n": "the English Channel", "short": "Channel", "at": ["Calais"], "across": "GBR", "joins": ["north", "atlantic"], "around": 0.05 },
+    "kerch": { "n": "the Kerch Strait", "short": "Kerch", "at": ["Kerch"], "joins": ["azov", "black"] }
+  },
+  "strait": { "limit": { "relations": -8, "tension": 1 }, "close": { "relations": -25, "tension": 3 }, "open": 8, "ai": { "start": 45, "relations": 0.4, "enemy": 25, "sanctions": 12, "income": 12, "fear": 18, "back": 12 },
+    "worth": { "open": 14, "through": 14, "safe": 0.25, "gives": 5, "shut": 14, "enemy": 22, "look": 8, "years": 5 } },
+  "tariff": { "usual": 0.05, "steps": [0, 0.05, 0.1, 0.25, 0.5], "relations": 5, "home": 0.25, "ai": { "start": 9, "relations": 0.15, "answer": 26, "sells": 6, "nationalists": 8, "chance": 0.03 } },
+  "embargo": { "energy": { "n": "energy", "relations": -20 }, "food": { "n": "food", "relations": -14 }, "arms": { "n": "arms", "relations": -6 }, "all": { "n": "all goods", "relations": -25 } },
+  "deal": { "base": 0.002, "flow": 0.12, "most": 0.007, "growth": 0.03, "growthFlow": 1.5, "growthMost": 0.5 },
+  "lean": { "energy": 34, "food": 20, "most": 22, "month": 1.2 },
+  "weapon": { "start": 34, "relations": 0.35, "sanctions": 16, "aid": 14, "claim": 8, "income": 10, "word": 25, "fear": 10, "back": 14, "chance": 0.25 },
+  "squeeze": { "days": 9, "start": 16, "loss": 14, "proud": 10, "relations": 0.15, "no": -10, "trust": 4, "strait": 6, "asks": ["trade", "unsanc", "pass", "drop", "refuse", "sanc"] },
+  "ships": { "base": 2, "economy": 0.3 },
+  "factory": { "peace": 4, "cost": 0.0015, "gives": 0.6, "hex": 2, "town": 40000, "ai": 0.03,
+    "names": { "steel": "Steelworks", "chem": "Chemical works", "elec": "Electronics factory", "mach": "Machine factory", "arms": "Arms factory" } },
+  "industry": {
+    "usual": 0.05,
+    "DEU": 0.08, "ITA": 0.065, "CZE": 0.085, "SVK": 0.08, "POL": 0.065, "HUN": 0.07, "SVN": 0.075, "AUT": 0.065, "CHE": 0.065, "SWE": 0.065, "FIN": 0.06, "IRL": 0.07, "ROU": 0.055, "TUR": 0.06, "BLR": 0.075, "NLD": 0.055, "BEL": 0.06,
+    "FRA": 0.045, "GBR": 0.04, "ESP": 0.045, "NOR": 0.025, "GRC": 0.025, "PRT": 0.04, "UKR": 0.05, "RUS": 0.045, "ALB": 0.02, "CYP": 0.01, "MNE": 0.015, "LUX": 0.02, "ISL": 0.03, "MDA": 0.025, "GEO": 0.025, "ARM": 0.03, "AZE": 0.02, "KOS": 0.02
+  },
+  "skill": {
+    "DEU": { "mach": 1.5, "chem": 1.3 }, "ITA": { "mach": 1.3 }, "FRA": { "arms": 2, "chem": 1.2 }, "GBR": { "arms": 1.8, "chem": 1.2 }, "NLD": { "elec": 2, "chem": 1.4 }, "BEL": { "chem": 2 }, "CHE": { "chem": 1.8, "elec": 1.3 }, "IRL": { "chem": 1.8, "elec": 1.6 },
+    "SWE": { "steel": 1.5, "arms": 1.8 }, "FIN": { "elec": 1.6 }, "CZE": { "mach": 1.5, "arms": 1.3 }, "SVK": { "mach": 1.6 }, "HUN": { "elec": 1.5 }, "POL": { "mach": 1.2 }, "TUR": { "steel": 1.6, "arms": 1.3 }, "UKR": { "steel": 2, "arms": 2 }, "RUS": { "steel": 1.6, "arms": 2.5, "elec": 0.4 }, "SRB": { "arms": 1.6 }, "BLR": { "mach": 1.3, "chem": 1.4 }, "ESP": { "mach": 1.2 }, "NOR": { "arms": 1.6 }, "AUT": { "steel": 1.4 }, "LUX": { "steel": 3 }
+  }
+}

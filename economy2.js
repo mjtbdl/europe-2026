@@ -9,8 +9,9 @@ let JOBSTEP;   // the part of its way that unemployment goes in a month
 fromData(({ rules: { economy: E } }) => { LINES = E.lines; JOBSTEP = E.jobStep; });
 const Econ2 = {
   ensure(c) { const e = G.ec[c]; if (!e) return null; if (!e.lines) e.lines = { mil: 0.15, cons: 0.55, exp: 0.3 }; if (e.unemp == null) e.unemp = (defOf(c).economy || NODEF).unemployment ?? DATA.rules.countryDefaults.economy.unemployment; return e; },
-  // how well each line's inputs are covered: our own mines, energy, and what trade partners bring
+  // how well each line's inputs are covered. The old rule below counts only before the first market of a game
   inputs(c, have, n) {
+    if (Trade.ready()) { const out = {}; for (const k in LINES) out[k] = Math.max(0.3, Math.min(1, Trade.cover(c, k))); return out; }   // what came in this month (trade.js)
     const e = G.ec[c]; if (!have) { have = {}; n = 0; for (const h of M.playable) if (G.ctrl[h] === c) { n++; for (let k = 0; k < M.resNames.length; k++) if (M.res[h * M.resNames.length + k]) have[M.resNames[k]] = (have[M.resNames[k]] || 0) + 1; } }
     const trade = G.dip ? G.dip.trade.filter(x => x[0] === c || x[1] === c).length : 0;
     const sanc = e.sanctioned || 0; const out = {};
@@ -69,7 +70,7 @@ const Econ2 = {
     }
   },
   // export growth, read by the economy each month. Above half of industry each point brings less than a third
-  growthAdj(c, e = G.ec[c]) { if (!e || !e.lines) return 0; const tr = G.dip ? G.dip.trade.filter(x => x[0] === c || x[1] === c).length : 0; return (Math.min(e.lines.exp, 0.5) - 0.3 + Math.max(0, e.lines.exp - 0.5) * 0.3) * 4 * (e.inp ? e.inp.exp : 0.7) * (1 + Math.min(0.5, tr * 0.08)) - (e.lines.mil - 0.15) * 1.5; },
+  growthAdj(c, e = G.ec[c]) { if (!e || !e.lines) return 0; return (Math.min(e.lines.exp, 0.5) - 0.3 + Math.max(0, e.lines.exp - 0.5) * 0.3) * 4 * (e.inp ? e.inp.exp : 0.7) * (1 + Trade.dealGrowth(c)) - (e.lines.mil - 0.15) * 1.5; },
   /* ------------------------------------------------ redrawing districts */
   canRedraw(c, h) { return G.owner[h] === c && G.ctrl[h] === c && G.integ[h] >= 100 && M.country[h] !== c && !(G.distx && G.distx[h] != null && this.isOurs(c, G.distx[h])); },
   isOurs(c, d) { return M.playable.some(x => M.district[x] === d && M.country[x] === c) || (G.newDist || []).some(n => n.id === d && n.c === c); },

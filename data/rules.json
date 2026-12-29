@@ -155,9 +155,10 @@
       "fort": { "n": "Fortified line", "d": "Defenders in this hex get +40%", "cost": 0.0004, "def": 1.4 },
       "port": { "n": "Port", "d": "Brigades can sail from here", "cost": 0.0006 },
       "mine": { "n": "Mine expansion", "d": "More output from the resources of this hex", "cost": 0.0008 },
-      "univ": { "n": "University", "d": "Research +2%, output of the hex +5%", "cost": 0.0006 }
+      "univ": { "n": "University", "d": "Research +2%, output of the hex +5%", "cost": 0.0006 },
+      "fac": { "n": "Factory", "d": "Makes steel, chemicals, electronics, machines or arms. Whoever holds the town has it", "cost": 0.0015 }
     },
-    "projectDays": { "fort": 90, "port": 150, "mine": 210, "univ": 300 },
+    "projectDays": { "fort": 90, "port": 150, "mine": 210, "univ": 300, "fac": 360 },
     "programmes": 3,
     "universities": 10,
     "equipment": 1.1,
@@ -165,17 +166,17 @@
     "lines": {
       "mil": {
         "n": "Military equipment",
-        "needs": ["iron", "metals", "coal"],
+        "needs": ["arms", "steel", "metals"],
         "d": "Equipment for brigades: more of it lets the army be better equipped than its budget alone allows."
       },
       "cons": {
         "n": "Consumer goods",
-        "needs": ["coal", "oil", "gas"],
+        "needs": ["elec", "chem", "oil", "gas"],
         "d": "Goods for our own people: keeps workers and urban professionals happy and prices down. Below 35% each point missing costs 0.15 stability."
       },
       "exp": {
         "n": "Export goods",
-        "needs": ["metals", "rare", "iron"],
+        "needs": ["mach", "steel", "elec"],
         "d": "Goods for the world market: faster growth, more so with trade agreements. Above 50% each point brings less than a third."
       }
     },
@@ -435,6 +436,7 @@
       "wordYears": 5, "ai": 0.12
     },
     "favours": { "war": 30, "aid": 1.5, "volunteers": 8, "sanctions": 8, "support": 10, "gift": 0.5, "fade": 0.98, "counts": 0.7, "fight": 55, "money": 35, "attacker": 15, "lostCause": 40, "keep": 30 },
+    "coalition": { "aggressor": 0.5, "relations": 0.3, "target": 15, "near": 8, "far": 20, "stronger": 20, "strongMost": 24, "weaker": 45, "blow": 10, "blowMost": 30, "with": 3, "withMost": 12, "others": 7, "start": 48, "democracy": 14, "tired": 0.7, "busy": 60 },
     "crisis": {
       "days": 40, "fair": 20, "lasts": 120, "stronger": 20, "weaker": 25, "border": 20, "nobody": 15, "far": 25, "bluff": 12, "next": 15, "proud": 10, "nerve": 20, "busy": 20, "promise": 30, "word": 22, "attacker": 25, "defend": 35, "quarrel": 20,
       "surprise": { "relations": -10, "sanctions": 15, "help": 10, "aggressor": 10, "trust": 10, "chance": 15, "friends": 20, "price": 25, "democracy": 15 }

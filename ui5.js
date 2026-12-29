@@ -186,8 +186,8 @@ function takeBack() {
 
 /* ---------------------------------------------------------------- work that takes time: its date, and what it will bring */
 const OPWHEN = { envoy: 'answer on', askJoin: 'answer on', askvote: 'answer on', peace: 'answer on', sanc: 'in force on', law: 'vote on', refer: 'vote on', vote2: 'vote on', union: 'vote on', merc: 'arrives on', volunteers: 'arrive on', proj: 'ready on', spy: 'result on', finvest: 'done on', breakaway: 'they act on', regime: 'decided on', local: 'done on' };
-const PNAME = { fort: 'Fort', port: 'Port', mine: 'Mine', univ: 'University' };
-const projRows = (p, h) => Econ.whatIf(G.player, { proj: p, h }).rows;   // what a project brings in its hex
+const PNAME = { fort: 'Fort', port: 'Port', mine: 'Mine', univ: 'University', fac: 'Factory' };
+const projRows = (p, h, g) => Econ.whatIf(G.player, { proj: p, h, g }).rows;   // what a project brings in its hex
 function opRows(o) {
   const P = G.player, likely = a => T('Their answer', '', a.ok ? 'likely yes' : 'likely no', a.ok ? 1 : -1);
   switch (o.k) {
@@ -196,7 +196,7 @@ function opRows(o) {
     case 'merc': { const n = G.units.filter(u => u.c === P).length, k = Ops.mine(x => x.k === 'merc').length; return [{ k: 'brigades', from: n, to: n + k }]; }
     case 'spy': return o.a === 'probe' ? [] : [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0), T('Risk to be caught', '', pct(o.risk), o.risk >= 0.3 ? -1 : 0)];
     case 'peace': { if (!o.spec) return []; const d = Peace.build(P, o.t, o.spec), r = Peace.evaluate(d), n = ownHexes(P).length; let to = n; for (const [h, c] of d.land) to += (c === P) - (G.owner[h] === P); return [likely(r), { k: 'hexes', from: n, to }].filter(x => Res.shows(x)); }
-    case 'proj': return projRows(o.p, o.h);
+    case 'proj': return projRows(o.p, o.h, o.g);
     case 'finvest': { const i = Pol.influence(P, o.t), r = Pol.rel(P, o.t); return [{ k: 'infl2', from: i, to: Math.min(100, i + 15) }, { k: 'rel:' + o.t, from: r, to: Math.min(100, r + 4) }]; }
     case 'regime': return [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0)];
     case 'local': return Local.whatIf(P, o.lk, 'region', o.a).rows;
@@ -205,7 +205,7 @@ function opRows(o) {
 }
 // work with a number at its end gets a report (Res.close, below)
 function opOpen(o) {
-  if (o.k !== 'proj' || Res.find(`proj:${o.p}:${o.h}`)) return; const w = projRows(o.p, o.h)[0], n = typeof w.to === 'number', t = `${PNAME[o.p]} ${atPlace(o.h)}`;
+  if (o.k !== 'proj' || o.p === 'fac' || Res.find(`proj:${o.p}:${o.h}`)) return; const w = projRows(o.p, o.h, o.g)[0], n = typeof w.to === 'number', t = `${PNAME[o.p]} ${atPlace(o.h)}`;
   Res.open(`proj:${o.p}:${o.h}`, t, { main: n ? w.k : null, from: n ? w.from : null, exp: n ? w.to : null, until: o.e, h: o.h, cost: Econ.projectCost(o.c, o.p), end: t + ' is ready', st: w.k === 'research' ? Slow.round(Slow.state(o.c)) : w.k === 'out' ? Slow.round(Econ.outParts([o.h], o.c)) : null });
 }
 // other work of ours that ends: its numbers before and after, and the sentence of the rules
@@ -221,6 +221,8 @@ const REPORTS = {
   const rs = Ops.resolve; Ops.resolve = function (o) {
     if (o.c === G.player && G.res && REPORTS[o.k]) { const S = REPORTS[o.k](o); return Act.run(Object.assign({ rep: 1, tell: 1, c: o.t !== G.player ? o.t : null }, S), () => rs.call(this, o)); }
     if (o.k !== 'proj' || o.c !== G.player || !G.res) return rs.call(this, o);
+    // a factory: its goods count from the next 1st on
+    if (o.p === 'fac') { const n = o.g ? Works.name(o.g) : PNAME.fac, mine = G.owner[o.h] === o.c, r = rs.call(this, o); Res.done(`${n} ${atPlace(o.h)} ${mine ? 'is ready' : 'stopped'}`, null, null, 't:fac', { h: o.h, bad: !mine, go: ['economy', 'Factories'], l: mine ? [T('It brings about', '', `+${money(Math.max(0, Works.gain(o.c, o.g || Works.best(o.c, o.h)[0].g)))} a year`, 1)] : [], note: mine ? '' : 'We lost the land, and the money is gone.' }); return r; }
     const key = `proj:${o.p}:${o.h}`, now = () => { const e = G.ec[o.c]; return { out: Res.out([o.h]), research: Econ.researchRate(o.c), def: G.fort[o.h] ? PROJECTS.fort.def : 1, rel: 0 }; }, a = now(); if (!Res.find(key)) opOpen(o);   // an old save: work that began before there were results
     const r = rs.call(this, o), b = now(), x = Res.find(key);
     if (G.owner[o.h] !== o.c) { Slow.done(key, { t: (x ? x.t : PNAME[o.p]) + ' stopped', note: `We lost the land.${x && x.cost ? ` The ${money(x.cost)} are gone.` : ''}`, bad: true }); return r; }
@@ -268,7 +270,7 @@ const DO = {
   merc: () => ({ t: 'Mercenaries hired', main: 'cost', l: () => [T('Hired this year', '', `${G.ec[G.player].mercN} of 3`)] }),
   plan: d => { const on = G.ec[G.player].plans.some(p => p.t === d.k); return { undo: takeBack(), t: `${PLANS[d.k].n}: ${on ? 'dropped' : 'added'}`, key: 'plan' + d.k, go: ['economy', 'National plan'], w: () => (on ? null : [by(`in full on ${dateStr(G.day + 720)}`)]), note: on ? 'Its bonus ends today.' : PLANS[d.k].d + '.' }; },
   prog: d => ({ undo: takeBack(), t: `${PROG[d.t].n} programme${d.s === 'national' ? '' : ', ' + (d.s === 'region' ? M.regions[+d.a].n : M.districts[+d.a].n)}`, main: 'budget', go: ['economy', 'Investment programmes'], w: () => { const f = Forecast.prog(d.t, d.s, d.a); return f ? [by(`by ${dateStr(f.day)}, about`, f.rows)] : null; }, note: () => { const f = Forecast.prog(d.t, d.s, d.a); return f && f.few ? 'Few places there suit it.' : null; } }),
-  proj: d => ({ t: `${PNAME[d.k]} ${atPlace(+d.h)}`, main: 'cost', h: +d.h, ic: d.k }),
+  proj: d => ({ t: `${d.g ? Works.name(d.g) : PNAME[d.k]} ${atPlace(+d.h)}`, main: 'cost', h: +d.h, ic: d.k }),
   tech: d => { const e = G.ec[G.player], t = TECHI[d.id], was = e.research, had = Math.round(e.rp); return { t: `Research: ${t.n}`, key: 'tech', go: ['economy', 'Research'], note: was && was !== d.id && had >= 5 ? 'A change halves the points of the work so far.' : null, w: () => [by(`about ${dateStr(Econ.techDay(G.player, t))}`, techRows(t))] }; },
   autores: () => ({ t: 'Auto-research', key: 'autores', go: ['economy', 'Research'], l: () => [T('Chosen by', G.autoResearch ? 'you' : 'the game', G.autoResearch ? 'the game' : 'you')] }),
   campaign: d => { const x = G.pol[G.player].parties[+d.i]; return { t: `Campaign for ${x.n}`, main: 'cost', go: ['society', 'Parties'], w: () => { const k = G.pol[G.player].campaign; return k ? [by('in six months, about', { k: 'party', n: x.n, from: x.s, to: Math.min(95, x.s + Parties.CAMP * k.left), g: x.g ? 1 : 0 })] : null; } }; },
@@ -310,7 +312,6 @@ const CDO = {
   sanction: c => { const on = Pol.sanctions(G.player, c); return { t: on ? `Sanctions on ${cname(c)} lifted` : `Sanctions on ${cname(c)}`, note: on ? null : Pol.sanctionText(G.player, c) }; },
   aid: c => { const on = G.dip.aid.some(x => x.f === G.player && x.t === c); return { t: on ? `Aid to ${cname(c)} stopped` : `Aid to ${cname(c)}` }; },
   recog: c => ({ t: `We recognise ${cname(c)}`, l: () => [T('Recognised', 'no', 'yes')] }),
-  straits: c => ({ t: G.dip.straits.includes(c) ? 'Straits open again' : 'Straits closed to them', l: () => [T('Their ships', G.dip.straits.includes(c) ? 'pass' : 'stopped', G.dip.straits.includes(c) ? 'stopped' : 'pass')] }),
   backp: (c, b) => { const x = G.pol[c].parties[+b.dataset.i]; return { t: `Money for ${x.n}`, tab: 'Politics', main: 'rel:' + c, w: () => { const k = G.backing.find(y => y.c === G.player && y.t === c); const r = k && Res.find('back:' + c); return r ? [by(`by ${dateStr(k.until)}, about`, { k: 'party', n: x.n, from: r.from, to: r.exp, g: 1 })] : null; }, l: () => [T('Price a month', '', money(G.ec[G.player].gdp * 0.0002))] }; },
   actv: (c, b) => ({ t: `Secret help: ${G.pol[c].parties[+b.dataset.i].n}`, main: 'net', tab: 'Politics' }),
   act: (c, b) => ({ t: SPY_ACTS[b.dataset.k].n, main: 'net', tab: 'Spies' }),

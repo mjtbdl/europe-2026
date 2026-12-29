@@ -229,7 +229,7 @@ const UI = {
   PAGES: {
     military: [['Armies', /^(Forces|Armies)/], ['Training', /^Training/], ['Places', /^(Where your|Passage)/]],
     diplomacy: [['Countries', /^Countries/], ['Wars', /^(Your wars|Other wars|Treaties)/], ['Claims', /^Your claims/], ['Deals', /^(Crises|Deals|Favours|Secret|Loans)/], ['Blocs', /^Blocs/], ['Spies', /^Espionage/]],
-    economy: [['Budget', /^(Overview|Budget)/], ['Industry', /^(Industry|Trade)/], ['Plan', /^National plan/], ['Build', /^(Investment|Projects|Under construction)/], ['Research', /^Research/]],
+    economy: [['Budget', /^(Overview|Budget)/], ['Industry', /^Industry/], ['Trade', /^(Trade|Prices|Contracts|Factories|Straits|Shipping)/], ['Plan', /^National plan/], ['Build', /^(Investment|Projects|Under construction)/], ['Research', /^Research/]],
     society: [['Government', /^(Government|Regime)/], ['Parties', /^Parties/], ['People', /^(Stability|Interest|Most restless)/], ['Draft', /^Conscription/]],
     events: [['News', /^News/], ['Results', /^Results/], ['Under way', /^Under way/], ['Goals', /^(Goals|Our place)/]],
     menu: [['Game', /^(Saving|Save|Difficulty|Game)/], ['Settings', /^(Sound|Map)/], ['Help', /^(Controls|Data)/]],
@@ -260,7 +260,7 @@ const UI = {
 
   // shows the parts of the page that is open, and the row of all pages
   nav(body) {
-    const L = this.PAGES[this.tab], nav = $('pnav'); let at = 0, first = true;
+    const L = this.PAGES[this.tab], nav = $('pnav'); nav.classList.toggle('many', L.length > 5); let at = 0, first = true;
     for (const e of body.children) { if (e.tagName === 'H3') { const n = e.textContent.trim(), i = L.findIndex(p => p[1].test(n)); if (i >= 0) at = i; } e.hidden = at !== this.page; if (e.hidden || !first) continue; if (e.tagName === 'H3' && e.textContent.trim() === L[at][0]) { e.hidden = true; continue; } first = false; e.classList.add('first'); }
     const key = this.tab + this.page; if (key === this._nav) return; this._nav = key;
     nav.innerHTML = L.map((p, i) => `<button data-i="${i}" class="${i === this.page ? 'on' : ''}">${p[0]}</button>`).join('');
@@ -378,7 +378,7 @@ h += GoalUI.ambition() + GoalUI.bigger();
       <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button data-act="guide">Start</button></div><div class="row"><div class="grow note">
       Drag to move the map, pinch to zoom.<br>Tap your brigades to select them, then tap a hex to move or attack. You can also drag from selected brigades to the target.<br>
       Make an army from selected brigades under Army, then order it to hold a front or draw an offensive arrow. In a war the key Front takes you to the fighting.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
-      Economy: budget sliders, national plan, programmes (tap a hex first to target its region), research.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Every action shows what it changed at the upper left: tap a number to go where it lives, swipe it to the left to put it away.<br>News: what happened, the results of your actions, what is under way, and your goals with their rewards.<br>Politics: parties, elections, interest groups, conscription and the state of emergency.<br>The flag at the upper left opens this page. The key Map shows supply, unrest, relations and more.</div></div>
+      Economy: budget sliders, trade and prices, national plan, programmes (tap a hex first to target its region), research. Tariffs, embargoes and contracts are on the page Trade of each country.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Every action shows what it changed at the upper left: tap a number to go where it lives, swipe it to the left to put it away.<br>News: what happened, the results of your actions, what is under way, and your goals with their rewards.<br>Politics: parties, elections, interest groups, conscription and the state of emergency.<br>The flag at the upper left opens this page. The key Map shows supply, unrest, relations and more.</div></div>
       <h3>Data</h3><div class="row"><div class="grow note">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
       <h3>Game</h3><div class="muted">Version ${VERSION}</div><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
   },

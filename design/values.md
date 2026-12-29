@@ -177,6 +177,35 @@ Two of the 22 games went outside a limit: one with 8 wars, when many countries j
 | `secret.month`, `secret.net` | how fast a secret comes out, and what spies add | secret deals are useless |
 | `unions.vote.start`, `steps.price` | how much each step frightens the members | unions stay at free trade |
 
+## Trade (5.0)
+
+Values: `trade.json`, and `coalition` in `rules.json`. Every decision is a list of causes with points; above 0 means yes.
+Measured 29 December 2026 with `balance.js`, 22 games of three years: 4.2 wars by computer countries on average (3.5 in 4.0), and no war begun by a coalition out of strength alone (BUG-87).
+18 games are within all limits. The other four are just outside one or two: 995 hexes in protest (limit 800) and 7 wars (limit 6) in one, stability 8.6 and 8.9 under the old game (limit 8), average stability 3.3 under it (limit 3) (BUG-88).
+A game day costs about 30% more work than in 4.0, most of it on the first of the month, when all countries trade.
+
+What a cut costs on the first day, in percent of output. It fades in about a year, because sellers and customers find others:
+
+| Cut | Who is hit | Who does it |
+|---|---|---|
+| Norway sells Germany no energy | 1.0 | 2.2 |
+| Russia sells Belarus no energy | 2.6 | 0.04 |
+| Türkiye closes the Bosporus to Ukraine | 1.3 | 0 |
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `market.world` | how much the rest of the world sells | nobody depends on anybody |
+| `market.distance` | how much a long or dear way counts | everybody buys only from neighbours |
+| `habit.step` | how fast lost sellers are replaced | an embargo is over in a month |
+| `habit.energy.buyer`, `habit.strait` | what a lost seller or a closed strait costs | one closed tap ruins a country |
+| `price` of a good | how much its price moves when Europe needs more from the world | prices jump up and down |
+| `tariff.ai.start`, `weapon.start`, `strait.ai.start` | what speaks against tariffs, closing the tap or a strait | nobody ever does it |
+| `lean.energy` | influence of a country that sells energy | the seller of gas rules its customers |
+| `squeeze.loss` | how much a threatened loss counts | every threat works |
+| `factory.cost`, `factory.gives` | price of a factory, and what it makes | factories are the only investment that pays |
+| `ships.economy` | how many brigades the ships of a country can carry | small countries land anywhere |
+| `coalition.start` | what speaks against a coalition striking first | coalitions never fight |
+
 ## Not here yet
 
-The values of the economy come with release 5.
+The economy at home (jobs, groups, state companies) comes with 5.1, research with 5.2.

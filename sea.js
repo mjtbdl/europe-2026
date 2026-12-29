@@ -28,11 +28,12 @@ const Sea = {
       const s = at(town), b = at(behind); if (s == null || b == null) continue; const inner = part[near(b, open)], x = near(s, w => w === inner), y = near(s, w => open(w) && w !== inner);
       if (x >= 0 && y >= 0 && hexDist(s, y) * M.HEX < 300) tie(x, y);
     }
-    return this._t = { map: M.ctype, nb, link, D: new Uint16Array(N), from: new Int32Array(N) };
+    return this._t = { map: M.ctype, nb, link, open: h => open(part[h]), D: new Uint16Array(N), from: new Int32Array(N) };
   },
   // steps of one hex over the sea from any of these coast hexes, up to max; stops at the coast hex goal. Returns the steps to goal, or -1
-  search(starts, max, goal = -1) {
-    const { nb, link, D, from } = this.net(), B = [], put = (d, h, f) => { if (d >= D[h] || d > max) return; D[h] = d; from[h] = f; (B[d] || (B[d] = [])).push(h); }; D.fill(65535);
+  // c: whose brigades. A strait that is closed to them is no way
+  search(starts, max, goal = -1, c = -1) {
+    const { nb, link, D, from } = this.net(), wall = Strait.wall(c), B = [], put = (d, h, f) => { if (d >= D[h] || d > max || (wall && wall.has(h))) return; D[h] = d; from[h] = f; (B[d] || (B[d] = [])).push(h); }; D.fill(65535);
     const end = new Set(); if (goal >= 0) { for (let k = 0; k < 6; k++) { const j = nb[goal * 6 + k]; if (j >= 0) end.add(j); } if (!end.size) return -1; }
     for (const s of starts) for (let k = 0; k < 6; k++) { const j = nb[s * 6 + k]; if (j >= 0) put(1, j, s); }
     for (let d = 1; d < B.length; d++) if (B[d]) for (const h of B[d]) {
@@ -44,9 +45,9 @@ const Sea = {
   },
   _r: new Map(),
   // the way from a port to a landing hex: { km, path: [hexes from the port to the landing] }, or null when no sea joins them
-  route(a, b) {
-    const key = a * 100000 + b; if (this._r.map !== M.ctype) { this._r.clear(); this._r.map = M.ctype; } if (this._r.has(key)) return this._r.get(key);
-    const n = a === b ? -1 : this.search([a], 60000, b); let r = null;
+  route(a, b, c = -1) {
+    const w = c >= 0 && Strait.wall(c) ? Strait.sig(c) : '', key = a * 100000 + b + w; if (this._r.map !== M.ctype) { this._r.clear(); this._r.map = M.ctype; } if (this._r.has(key)) return this._r.get(key);
+    const n = a === b ? -1 : this.search([a], 60000, b, c); let r = null;
     if (n > 0) { const path = [b]; let x = this.last; const from = this._t.from; while (x !== a) { path.push(x); x = from[x]; } path.push(a); r = { km: Math.round(n * M.HEX), path: path.reverse() }; }
     if (this._r.size > 300) this._r.clear(); this._r.set(key, r); return r;
   },
@@ -56,7 +57,7 @@ const Sea = {
   // may a brigade board here? Every coast that we or a friend hold
   canBoard(u) { return !u.sail && (M.flags[u.h] & 1) !== 0 && (G.ctrl[u.h] === u.c || friendly(u.c, G.ctrl[u.h]) || G.occ[u.h] != null && G.occ[u.h].c === u.c); },
   // the coast hexes that ships from these ports can reach
-  reach(ports) { this.search(ports, Math.floor(this.KM / M.HEX) - 1); const { nb, D } = this._t; return h => { for (let k = h * 6, e = k + 6; k < e; k++) if (nb[k] >= 0 && D[nb[k]] < 65535) return true; return false; }; },
+  reach(ports, c = -1) { this.search(ports, Math.floor(this.KM / M.HEX) - 1, -1, c); const { nb, D } = this._t; return h => { for (let k = h * 6, e = k + 6; k < e; k++) if (nb[k] >= 0 && D[nb[k]] < 65535) return true; return false; }; },
   // brigades of c already on their way to a hex
   coming(c, h) { let n = 0; for (const u of G.units) if (u.c === c && u.sail && u.sail.to === h) n++; return n; },
   // who can sail to the coast hex t, and where each brigade lands: STACK brigades a hex, the others up to two hexes further along the coast.
@@ -66,17 +67,18 @@ const Sea = {
     if (!list.length) { out.why = 'Brigades board at a coast that we hold'; return out; }
     const c = list[0].c, taken = new Map(), left = h => room(c, h) - this.coming(c, h) - (taken.get(h) || 0);
     const beach = this.ring(t, 2).filter(h => h === t || ((M.flags[h] & 1) && canEnter(c, h) && (G.ctrl[h] === c || G.ctrl[h] === G.ctrl[t]) && !uAt(h).some(x => atWar(c, x.c))));
-    let far = 0, none = 0, full = 0;
+    let far = 0, none = 0, full = 0, ships = Ships.cap(c) - Ships.used(c), few = 0;
     for (const u of list) {
-      const r0 = this.route(u.h, t); if (!r0) { none++; continue; } if (r0.km > this.KM) { far = Math.max(far, r0.km); continue; }
-      const to = beach.find(h => left(h) > 0 && this.route(u.h, h) && this.route(u.h, h).km <= this.KM); if (to == null) { full++; continue; }
-      const r = this.route(u.h, to); taken.set(to, (taken.get(to) || 0) + 1); out.stay--;
+      const r0 = this.route(u.h, t, c); if (!r0) { none++; continue; } if (r0.km > this.KM) { far = Math.max(far, r0.km); continue; } if (ships <= 0) { few++; continue; }
+      const to = beach.find(h => left(h) > 0 && this.route(u.h, h, c) && this.route(u.h, h, c).km <= this.KM); if (to == null) { full++; continue; }
+      const r = this.route(u.h, to, c); ships--; taken.set(to, (taken.get(to) || 0) + 1); out.stay--;
       const cost = this.fare(u, r.km), foe = closeFoes(u), held = isEngagedDefender(u); out.cost += cost; if (held || foe.length) out.men += Math.round(u.men * rearguard(u, foe, held).men);
       out.go.push({ u, to, km: r.km, days: this.days(c, r.km, u.h), path: r.path, cost, beach: !this.port(u.h) }); out.km = Math.max(out.km, r.km); out.days = Math.max(out.days, this.days(c, r.km, u.h));
     }
-    if (full) out.why = `${out.go.length ? `${out.go.length} sail, ${out.stay} stay` : 'Nobody sails'}: the hex is full`;
+    if (few) out.why = `${out.go.length ? `${out.go.length} sail, ${out.stay} stay` : 'Nobody sails'}: our ships carry ${Ships.cap(c)} brigades at the same time${Ships.used(c) ? `, ${Ships.used(c)} are at sea now` : ''}`;
+    else if (full) out.why = `${out.go.length ? `${out.go.length} sail, ${out.stay} stay` : 'Nobody sails'}: the hex is full`;
     else if (far) out.why = `Too far: ${far.toLocaleString('en')} km by sea, limit ${this.KM.toLocaleString('en')} km`;
-    else if (none) out.why = 'No way by sea';
+    else if (none) out.why = this.shutTo(c, list[0].h, t) || 'No way by sea';
     return out;
   },
   // what a trip costs: 1% of the brigade's yearly upkeep for every 100 km, at least 2%
@@ -103,7 +105,10 @@ const Sea = {
     const good = h => isHub(c, h) || (M.flags[h] & 2) !== 0; if (G.ctrl[t] === c || friendly(c, G.ctrl[t]) || this.ring(t, 1).some(good)) return { ok: true };
     const h = this.ring(t, ringsOf(12)).find(good); return { ok: false, beach: Math.round(SEAV.beach.supply / 4) * Math.round(M.HEX), port: h ?? -1, km: h == null ? 0 : Math.round(hexDist(t, h) * M.HEX) };
   },
-  // hexes around a place, nearest first
+  // there would be a way, but a strait is closed to c
+  shutTo(c, a, b) { const l = Strait.keys().filter(x => Strait.state(x, c)); return l.length && !this.route(a, b, c) && this.route(a, b) ? `Closed to our ships: ${Strait.name(l[0])}` : ''; },
+  // hexes around a place, nearest first. ring0: water too
+  ring0(h, n) { const l = []; for (let i = 0; i < M.N; i++) if (hexDist(i, h) <= n) l.push(i); return l; },
   ring(h, n) { const l = [h], seen = new Set(l); let from = 0; for (let d = 0; d < n; d++) { const to = l.length; for (; from < to; from++) for (let k = 0; k < 6; k++) { const j = M.nb[l[from] * 6 + k]; if (j >= 0 && !seen.has(j)) { seen.add(j); l.push(j); } } } return l; },
   // where a brigade that arrives now comes ashore: its hex, or the nearest coast hex with room
   shore(c, t) { return room(c, t) > 0 ? t : this.ring(t, 2).find(h => (M.flags[h] & 1) && room(c, h) > 0 && canEnter(c, h) && !uAt(h).some(x => atWar(c, x.c))) ?? this.further(c, t); },

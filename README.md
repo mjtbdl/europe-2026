@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.0 | 29 December 2026 | trade: twelve goods and factories in towns that depend on each other; prices that move with supply and demand; trade routes over land and sea that can be cut; tariffs, embargoes and energy as a weapon; contracts for any good; straits that their holders open, limit or close; shipping capacity |
 | 4.0 | 29 December 2026 | parties, influence and spies: influence as a ladder of wishes up to a friendly government; a party of your own abroad; answers to foreign money at home; loans against a pledge, which others can buy; secret deals and land promised twice; unions in five steps; spies strike where you choose; clearer investment cards |
 | 3.4 | 28 December 2026 | goals and history: the ambition as a path of steps, goals you choose, refuse or set yourself on any land; unite lands and found a bigger country; help or block the goals of others; linked stories after the EU and NATO; the Gazette, news you can answer; the film of your history; land moved to your own districts |
 | 3.3 | 28 December 2026 | fighting: the chance to win, days, losses and reasons before every attack; armies with one order, reserves and retreat; attacks over the sea from any own coast, for computer countries too; plans with allies; brigades sent home; conscription that people feel; the card "Defend"; aid to a country at war comes as weapons |

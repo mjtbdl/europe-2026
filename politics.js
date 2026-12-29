@@ -18,7 +18,7 @@ const Pol = {
   init() {
     const n = 128;
     G.dip = { rel: new Int16Array(n * n), base: new Int16Array(n * n), allies: [], nap: [], guar: [], sanc: [], aid: [], trade: [], blocs: [], tension: 45,
-      claims: [], cb: [], spy: [], improve: [], mystery: null, decl: {}, recog: [], straits: [], once: {}, intel: {}, why: {} };
+      claims: [], cb: [], spy: [], improve: [], mystery: null, decl: {}, recog: [], close: [], emb: [], tar: {}, once: {}, intel: {}, why: {} };
     firstRelations((a, b, v) => this.setBase(a, b, v));
     G.pol = []; G.so = G.so || [];
     for (let c = 0; c < NC(); c++) this.initCountry(c);
@@ -88,12 +88,11 @@ const Pol = {
   },
   /* ------------------------------------------------ sanctions */
   // how hard sanctions hit c, 0 to 0.8: the share of Europe's output that takes part, times 1.5, and times 4 for a land neighbour.
-  // Output −10% times this at once, growth −3 points, raw materials −40%, trade balance −60%. more: as if this country took part too
+  // Output −10% times this at once, growth −3 points, trade in money −20%, and no goods between the two (trade.js). more: as if this country took part too
   sanctionWeight(c, more = -1) {
     let w = 0, nb = null; const tot = this.europeGDP || 1, add = a => { if (G.ec[a]) w += G.ec[a].gdp / tot * ((nb = nb || this.neighbours(c)).includes(a) ? 4 : 1.5); };
     for (const [a, b] of G.dip.sanc) if (b === c) add(a);
     if (more >= 0 && !this.sanctions(more, c)) add(more);
-    if (G.dip.straits.includes(c) && tagged(c, 'blackSea')) w += 0.375;
     return Math.min(0.8, w);
   },
   sanctions: (a, b) => G.dip.sanc.some(s => s[0] === a && s[1] === b),
@@ -104,18 +103,20 @@ const Pol = {
     return 100 * (1 - h1 / h0 + raw * S.trade * (w1 - w0) * Econ.ABROAD * h1 * (e.cal || 1) / e.gdp);
   },
   // what sanctions of a do to b, in words, before or right after they start
-  sanctionText(a, b, w0 = this.sanctionWeight(b), w1 = this.sanctionWeight(b, a), deal = this.hasTrade(a, b)) {
-    const n = v => (v >= 0.95 ? Math.round(v) : v.toFixed(1)), us = b === G.player ? 'Our' : 'Their', o = this.sanctionLoss(b, w0, w1);
-    return `${o < 0.05 ? `${us} output hardly changes` : `${us} output −${n(o)}%, growth −${((w1 - w0) * 3).toFixed(1)} points a year`}${deal ? `. ${a === G.player || b === G.player ? 'Our' : 'Their'} trade deal ends` : ''}`;
+  sanctionText(a, b, w0 = this.sanctionWeight(b), w1 = this.sanctionWeight(b, a), deal = this.hasTrade(a, b), z = this.goodsLoss(a, b)) {
+    const n = v => (v >= 0.95 ? Math.round(v) : v.toFixed(1)), us = b === G.player ? 'Our' : 'Their', o = this.sanctionLoss(b, w0, w1) + z.b, back = a === G.player ? z.a : 0;
+    return `${o < 0.05 ? `${us} output hardly changes` : `${us} output −${n(o)}%, growth −${((w1 - w0) * 3).toFixed(1)} points a year`}${deal ? `. ${a === G.player || b === G.player ? 'Our' : 'Their'} trade deal ends` : ''}${back >= 0.05 ? `. Without their goods our output −${n(back)}%` : ''}`;
   },
+  // what the two lose when no goods go between them any more, in percent of their output. Only counted when the player is one of them
+  goodsLoss(a, b) { if (!Trade.ready() || (a !== G.player && b !== G.player)) return { a: 0, b: 0 }; const q = Trade.now(), z = Trade.whatIf(d => { d.sanc = d.sanc.filter(s => !(s[0] === a && s[1] === b)); d.sanc.push([a, b, 0]); d.trade = d.trade.filter(x => !(x.includes(a) && x.includes(b))); }); return { a: Math.max(0, Trade.loss(a, z, q)), b: Math.max(0, Trade.loss(b, z, q)) }; },
   // every new sanction of a on b goes through here: the trade deal between the two ends, and investments stop. Returns what it does, in words
   // G.dip.sanc: [who, on whom, since, 1 when it is an answer]; without a day it is older than the game. why: for the Journal
   sanction(a, b, why = '', answer = 0) {
-    const d = G.dip; if (a === b || a < 0 || b < 0 || this.sanctions(a, b)) return ''; const w0 = this.sanctionWeight(b), deal = this.hasTrade(a, b);
+    const d = G.dip; if (a === b || a < 0 || b < 0 || this.sanctions(a, b)) return ''; const w0 = this.sanctionWeight(b), deal = this.hasTrade(a, b), z = this.goodsLoss(a, b);
     d.sanc.push(answer ? [a, b, G.day, 1] : [a, b, G.day]); d.trade = d.trade.filter(x => !((x[0] === a && x[1] === b) || (x[0] === b && x[1] === a)));
     if (G.ops) G.ops = G.ops.filter(o => { const x = o.k === 'finvest' && ((o.c === a && o.t === b) || (o.c === b && o.t === a)); if (x && o.c === G.player) logMsg(`The sanctions stop our investment in ${cname(o.t)}`, 'bad'); return !x; });
     const w1 = this.sanctionWeight(b); if (a !== G.player && !answer) (d.hit = d.hit || []).push([a, w1 - w0, deal ? 1 : 0, b, why]);
-    return `Sanctions on ${cname(b)} are in force. ${this.sanctionText(a, b, w0, w1, deal)}`;
+    return `Sanctions on ${cname(b)} are in force. ${this.sanctionText(a, b, w0, w1, deal, z)}`;
   },
   // the player's sanctions come into force: relations, what they cost the other side, and a report. Returns the text
   sanctionNow(a, b) {
@@ -185,7 +186,7 @@ const Pol = {
   unionBonus(c) {
     let b = 0;
     for (const B of G.dip.blocs) if (B.kind === 'union' && B.members.includes(c)) { let g = 0; for (const m of B.members) g += G.ec[m] ? G.ec[m].gdp : 0; b = Math.max(b, Union.output(B, g)); }
-    const dem = k => G.pol[k] && G.pol[k].gov === 'dem'; for (const [a, x] of G.dip.trade) if (a === c || x === c) b += dem(a) && dem(x) ? 0.006 : 0.004;
+    const dem = k => G.pol[k] && G.pol[k].gov === 'dem'; for (const [a, x] of G.dip.trade) if (a === c || x === c) b += (Trade.ready() ? Trade.dealPart(c, a === c ? x : a) : 0.004) * (dem(a) && dem(x) ? 1.3 : 1);   // what a deal is worth depends on what really goes over the border
     return Math.min(0.05, b);
   },
   recompute() {
