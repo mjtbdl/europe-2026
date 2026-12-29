@@ -39,11 +39,12 @@ function hexEff(h, c, integ = -1) {
   if (G.unrest) { const un = G.unrest[h]; eff *= 1 - un / 220; if (un >= 60) eff *= un >= 75 ? 0.85 : 0.92; }
   return battles.has(h) ? eff * 0.4 : eff;
 }
-function hexPeople(h) { return M.pop[h] > 0 ? Math.min(1.2, G.pop[h] / M.pop[h]) : 1; }
+// more or fewer people than on the first day, and what a railway or a pipeline adds (Line in home.js)
+function hexPeople(h) { const v = M.pop[h] > 0 ? Math.min(1.5, G.pop[h] / M.pop[h]) : 1; return LINEF ? v * LINEF[h] : v; }
 
 const Econ = {
   init() {
-    G.ec = []; G.hm = new Float32Array(M.N).fill(1); G.fort = new Uint8Array(M.N); G.pop = Float32Array.from(M.pop);
+    Home.reset(); G.ec = []; G.hm = new Float32Array(M.N).fill(1); G.fort = new Uint8Array(M.N); G.pop = Float32Array.from(M.pop);
     G.world = { ePrice: 1.3, fPrice: 1.0 };
     for (let c = 0; c < NC(); c++) this.initCountry(c);
     // first pass of output so the starting GDP is the real one
@@ -71,7 +72,7 @@ const Econ = {
   },
   // monthly economy for every country
   monthly(first) {
-    const nC = NC();
+    const nC = NC(); if (!first) Line.monthly();
     const accO = new Float64Array(nC), accT = new Float64Array(nC), allO = new Float64Array(nC), allT = new Float64Array(nC), accE = new Float64Array(nC), accF = new Float64Array(nC);
     const keep = lossMap();   // short losses and damage
     for (const h of M.playable) {
@@ -96,15 +97,15 @@ const Econ = {
     else G.world.fPrice += (Math.max(0.6, Math.min(2.5, 1 - 3 * (r / G.world.f0 - 1))) - G.world.fPrice) * 0.15;
     if (!first) Trade.prices();
   },
-  // interest in percent a year: dearer with a high debt, in war and after a bankruptcy. The part for the debt ends at 10 points,
+  // interest in percent a year: dearer with a worse credit rating, a high debt, in war and after a bankruptcy. The part for the debt ends at 10 points,
   // or a state that has lost its land would owe without end
-  rate(c, e = G.ec[c]) { return Math.max(0.5, e.rate + techFx(c, 'rate') - planRamp(c, 'fiscal') + Math.min(10, Math.max(0, e.debt / e.gdp - 0.9) * 5) + (e.bankrupt > 0 ? 6 : 0) + (enemiesOf(c).length ? 1.5 : 0)); },
+  rate(c, e = G.ec[c]) { return Math.max(0.5, e.rate + Rating.interest(e) + techFx(c, 'rate') - planRamp(c, 'fiscal') + Math.min(10, Math.max(0, e.debt / e.gdp - 0.9) * 5) + (e.bankrupt > 0 ? 6 : 0) + (enemiesOf(c).length ? 1.5 : 0)); },
   // aid to one country: 0.1% of the giver's GDP a year, the same for everybody. country() takes it from the giver
   aid(c) { return +(G.ec[c].gdp * 0.001).toPrecision(4); },
   // yearly growth of productivity in percent: how output moves when nothing else happens
   trend(c, e = G.ec[c]) {
     let g = e.gro;
-    g -= Math.max(0, e.tax - e.tax0) * 0.15 - Math.max(0, e.tax0 - e.tax) * 0.08;
+    g += Tax.growth(c, e) + Welfare.growth(e) + Rating.growth(e) + People.growth(c);
     g -= Math.max(0, e.infl - 10) * 0.08;
     if (enemiesOf(c).length) g -= 1.5;
     if (planRamp(c, 'fiscal') > 0) g -= 0.5;
@@ -117,15 +118,15 @@ const Econ = {
   },
   // ---- more parts of the monthly round. Like rate() and trend() they only read and answer, so a forecast can ask them with a changed copy of e
   energyNeed(c, e = G.ec[c]) { return (M.countries[c].w.meta || { eDemand: 1 }).eDemand * Math.pow(Math.max(0.2, e.gdp / e.gdp0), 0.85) * (1 + techFx(c, 'eDem')); },
-  energyOwn(c, e = G.ec[c]) { const m = M.countries[c].w.meta || { eDemand: 1, eDomestic: 0 }; return m.eDomestic + m.eDemand * (techFx(c, 'eDom') + 0.12 * planRamp(c, 'energy') + (e.eBoost || 0)); },   // without the mines. eBoost: power plants built, as a share of our demand
-  foodMul(c) { return 1 + techFx(c, 'food') + 0.15 * planRamp(c, 'rural') - 0.05 * planRamp(c, 'industry'); },
+  energyOwn(c, e = G.ec[c]) { const m = M.countries[c].w.meta || { eDemand: 1, eDomestic: 0 }; return m.eDomestic + m.eDemand * (techFx(c, 'eDom') + 0.12 * planRamp(c, 'energy') + (e.eBoost || 0) + (e.pipe || 0)); },   // without the mines. eBoost: power plants built, pipe: pipelines that work, as shares of our demand
+  foodMul(c, e = G.ec[c]) { return (1 + techFx(c, 'food') + 0.15 * planRamp(c, 'rural') - 0.05 * planRamp(c, 'industry')) * Tax.food(c, e); },
   // the budget of a year in $bn. army: { brigs, mercs } of armyCost()
   budget(c, e = G.ec[c], army = this.armyCost(c)) {
     const Y = e.gdp, so = G.so && G.so[c];
-    const customs = Trade.ready() ? Tariff.income(c) : 0, revenue = customs + Y * e.tax / 100 * (1 + techFx(c, 'tax')) * (so && so.ohal > 0 ? 0.95 : 1);
+    const customs = Trade.ready() ? Tariff.income(c) : 0, revenue = customs + Y * Tax.comes(c, e) / 100 * (1 + techFx(c, 'tax')) * (so && so.ohal > 0 ? 0.95 : 1);
     const upkeepNeed = army.brigs * e.upk * (1 - 0.15 * planRamp(c, 'military')) + army.mercs * e.upk * 2, milSpend = Y * e.mil / 100;
-    let progCost = 0; for (const p of e.progs) if (p.left > 0) progCost += p.cost;
-    const planCost = Y * (0.005 * (hasPlan(c, 'infra') ? 1 : 0) + 0.004 * (hasPlan(c, 'energy') ? 1 : 0) + 0.01 * (hasPlan(c, 'welfare') ? 1 : 0) - 0.01 * planRamp(c, 'fiscal'));
+    let progCost = 0; for (const p of e.progs) if (p.left > 0) progCost += p.cost; progCost += Line.cost(c);
+    const planCost = PlanCost.all(c, e) - Y * 0.01 * planRamp(c, 'fiscal');
     const rate = this.rate(c, e), interest = Math.max(0, e.debt) * rate / 100;   // debt below zero is the state reserve: no interest
     const extra = e.base > 0 ? Y * 0.001 : 0, aidOut = e.aidOut || 0;   // extra: the old alliance base
     const spend = milSpend + Y * (e.wel + e.edu + e.infra + e.intel) / 100 + progCost + planCost + interest + extra + aidOut;
@@ -144,7 +145,7 @@ const Econ = {
   equipMax(e) { return EQUIP + this.equipMore(e); },   // the one limit of equipment, for everything that changes it
   SANC: { out: 0.1, trade: 0.2 }, ABROAD: 0.5,   // what sanctions of the full weight take from output and from foreign trade; how much of the trade balance counts as output. trade: banks, insurance, everything that is not one of the goods. The goods themselves are stopped in trade.js
   // what the harvest gives and what the people eat
-  food(c, e, fProd) { const m = M.countries[c].w.meta || { fDemand: 1 }; return { fS: fProd * this.foodMul(c), fD: m.fDemand * (G.popTotal && G.popTotal[c] > 0 ? G.popTotal[c] / Math.max(1, M.countries[c].pop) : 1) }; },   // a state born this month has no count yet
+  food(c, e, fProd) { const m = M.countries[c].w.meta || { fDemand: 1 }; return { fS: fProd * this.foodMul(c, e), fD: m.fDemand * (G.popTotal && G.popTotal[c] > 0 ? G.popTotal[c] / Math.max(1, M.countries[c].pop) : 1) }; },   // a state born this month has no count yet
   // energy, food, sanctions and foreign trade of c with these harvests: for the monthly round, and for a forecast with a copy of e
   trading(c, e, eProd, fProd) {
     const e0 = eProd + this.energyOwn(c, e) - this.energyNeed(c, e), eBal = e0 + Deal.gas(c), sanctioned = G.dip ? Pol.sanctionWeight(c) : 0;
@@ -204,11 +205,11 @@ const Econ = {
   },
   // twelve monthly rounds with other sliders, when nothing else happens. less: a gap, see below, that is open already
   inYear(c, change, army, t0, minor, unrest, n = 12, less = {}) {
-    const so = G.so[c], d = k => less[k] || 0, e = { ...G.ec[c], ...change }, gr = (e.growth ?? t0) - d('gr'); let grp = so.grp.map((v, k) => v - d('g' + k)), st = so.stab - d('stab'), out = 1 - d('gdp'); const mod = grp.map((_, k) => -d('m' + k)); for (const k of ['equip', 'infl', 'unemp']) e[k] -= d(k); e.trend = this.trend(c, e); Object.assign(e, Econ2.goods(e));
+    const so = G.so[c], d = k => less[k] || 0, e = { ...G.ec[c], ...change }, gr = (e.growth ?? t0) - d('gr'); let grp = so.grp.map((v, k) => v - d('g' + k)), st = so.stab - d('stab'), out = 1 - d('gdp'); const poor0 = e.poor || 0, calm0 = unrest ?? Soc.unrestNow(c), mod = grp.map((_, k) => -d('m' + k)); for (const k of ['equip', 'infl', 'unemp']) e[k] -= d(k); e.trend = this.trend(c, e); Object.assign(e, Econ2.goods(e));
     for (let m = 1; m <= n; m++) {
       e.growth = gr + (e.trend - t0) * m / 12; out *= 1 + e.trend / 1200;
-      const L = this.budget(c, e, army); e.equip = this.equipNext(e, L); e.infl += this.inflStep(c, e); e.debt -= L.balance / 12;
-      const tg = Soc.groupTarget(c, e, minor); grp = grp.map((v, k) => v + (Math.max(-100, Math.min(100, tg[k] + mod[k])) - v) * GRPSTEP); mod.forEach((v, k) => { mod[k] = v * MODSTEP; }); st += (Soc.stabTarget(c, e, grp, unrest) - st) * STABSTEP;
+      const L = this.budget(c, e, army); e.equip = this.equipNext(e, L); e.poor = Welfare.next(e); e.infl += this.inflStep(c, e); e.debt -= L.balance / 12;
+      const tg = Soc.groupTarget(c, e, minor); grp = grp.map((v, k) => v + (Math.max(-100, Math.min(100, tg[k] + mod[k])) - v) * GRPSTEP); mod.forEach((v, k) => { mod[k] = v * MODSTEP; }); st += (Soc.stabTarget(c, e, grp, calm0 + ((e.poor || 0) - poor0) * HOMEV.welfare.poor.unrest) - st) * STABSTEP;
       const [w, u] = Econ2.goodsMood(e.consX, grp), say = (k, v) => { grp[k] += v; mod[k] += v; }; say(2, w); say(6, u); e.infl -= Econ2.goodsPrice(e.consX);
       e.unemp += (Econ2.jobsTarget(c, e) - e.unemp) * JOBSTEP; const [a, s] = Econ2.jobsMood(e.unemp); say(2, a); st += s;
     }
@@ -274,7 +275,7 @@ const Econ = {
   // Output of some hexes in $bn a year, by the same rule as the monthly round: all hexes of a country together, and its trade, are its GDP.
   // It counts what c holds of them (without c: what everybody holds). hm: h => another value of the place, for a forecast. land = 0: only tourism
   placeOut(hexes, c = -1, hm = h => G.hm[h], land = 1) {
-    const keep = lossMap(), F = []; let o = 0;
+    const keep = lossMap(hexes), F = []; let o = 0;
     for (const h of hexes) {
       const k = G.ctrl[h], e = G.ec[k]; if (!e || (c >= 0 && k !== c)) continue;
       const f = F[k] || (F[k] = (() => { const x = this.outMul(k, e); return { t: x.tourMul, a: x.mul * x.hit * (e.cal || 1) * (e.bankrupt > 0 ? 0.9 : 1) * Timed.country(k) }; })());
@@ -295,7 +296,7 @@ const Econ = {
     for (const h of hexes) if (G.ctrl[h] === c) { const v = (M.out[h] + M.tour[h] * x.tourMul) * G.hm[h], f = hexEff(h, c), q = hexPeople(h); a += v; b += v * f; p += v * f * q; d += v * f * q * (keep ? keep[h] : 1); }
     return { order: b / (a || 1), men: p / (b || 1), dmg: d / (p || 1), prod: e.prod, hit: x.hit, bust: e.bankrupt > 0 ? 0.9 : 1, short: Timed.country(c) };
   },
-  OUTWHY: { order: 'unrest and integration', men: 'the number of people', dmg: 'damage', prod: 'growth of the whole country', hit: 'sanctions on us', bust: 'bankruptcy', short: 'losses in the whole country' },
+  OUTWHY: { order: 'unrest and integration', men: 'the number of people and new railways', dmg: 'damage', prod: 'growth of the whole country', hit: 'sanctions on us', bust: 'bankruptcy', short: 'losses in the whole country' },
   outWhy(hexes, c, at) { const now = this.outParts(hexes, c), v = this.placeOut(hexes, c); return rest => Slow.most(Object.keys(now).map(k => [this.OUTWHY[k], v * Math.log((now[k] || 1e-9) / (at[k] || 1e-9))]), rest); },
   // out0 and tour0: the same without short losses, for the memory of growth
   country(c, out, tour, eProd, fProd, first, out0 = out, tour0 = tour) {
@@ -314,12 +315,12 @@ const Econ = {
     if (first) return;
     e.growth = (e.gdp / e.hist[0] - 1) * 100;
     e.hist.shift(); e.hist.push(+clean.toPrecision(6));   // six digits are enough here and keep the save small
-    e.prod *= 1 + g / 1200;
+    e.prod *= 1 + (g - People.rate(c) / 10) / 1200;   // the rest of the growth is more, or fewer, people
     // budget ($bn per year)
     const Y = e.gdp, army = this.armyCost(c), L = e.last = this.budget(c, e, army);
     e.merc = army.mercs;
     if (e.gap) e.gap = Math.max(0, +(e.gap - this.gapStep(e)).toFixed(5));
-    e.equip = this.equipNext(e, L);
+    e.equip = this.equipNext(e, L); e.poor = Welfare.next(e);
     if (e.base > 0) e.base--;
     e.debt -= L.balance / 12;
     // inflation
@@ -330,7 +331,7 @@ const Econ = {
     e.progs = e.progs.filter(p => p.left > 0 || G.day - p.started < 30 * 48);
     // credit rating and bankruptcy
     const dr = e.debt / Y, ir = L.interest / Math.max(0.001, L.revenue);
-    e.rating = e.bankrupt > 0 ? 'D' : dr < 0.4 && ir < 0.05 ? 'AAA' : dr < 0.7 && ir < 0.08 ? 'AA' : dr < 1.0 && ir < 0.12 ? 'A' : dr < 1.3 && ir < 0.18 ? 'BBB' : dr < 1.7 && ir < 0.25 ? 'BB' : dr < 2.2 && ir < 0.35 ? 'B' : 'CCC';
+    Rating.put(c, e, dr, ir);
     if (e.bankrupt > 0) e.bankrupt--;
     else if ((ir > 0.38 || dr > 2.6) && G.day > 60) this.default(c);
     // research
@@ -495,7 +496,7 @@ const Econ = {
     for (const t of dropped) {
       const p = e.plans.find(x => x.t === t);
       if (G.day - p.start < 365 * 5 && G.so) {
-        stab(c, -4);
+        stab(c, -4); e.debt += PlanCost.stop(c, t);
         const gg = PLANS[t].g; for (let k = 0; k < 8; k++) if (gg[k] > 0) G.so[c].grp[k] -= 8;
       }
     }
@@ -563,12 +564,12 @@ const Econ = {
       // in peace, with a big hole in the budget: what a war budget has above the needs of its brigades is cut month by month, and everybody gets used to it
       const need = 125 * (e.last.upkeepNeed || 0) / Y, cut = bal < -0.05 * Y && need < e.mil; e.mil += cut ? (need - e.mil) * 0.18 : (e.mil0 - e.mil) * 0.05; if (cut && e.mil < e.mil0) e.mil0 += (e.mil - e.mil0) * 0.3;
     }
-    if (bal < -0.05 * Y) e.wel = Math.max(e.wel0 * 0.8, e.wel - 0.2);
-    else if (bal > 0) e.wel = Math.min(e.wel0 * 1.1, e.wel + 0.1);
-    if (!e.plans.length && G.day > 10) {
+    if (bal < -0.055 * Y) e.wel = Math.max(e.wel0 * 0.85, e.wel - 0.15);
+    else if (bal > -0.01 * Y && e.wel < e.wel0 || bal > 0) e.wel = Math.min(e.wel0 * 1.1, e.wel + 0.1);
+    {
       const fam = Pol.fam(c);
       const pref = { nat: ['military', 'kin', 'industry'], cr: ['industry', 'infra', 'fiscal'], lib: ['education', 'infra', 'tourism'], cl: ['welfare', 'education', 'infra'], left: ['welfare', 'rural', 'education'], green: ['energy', 'education', 'welfare'], reg: ['unity', 'rural', 'infra'] }[fam] || ['infra', 'industry', 'education'];
-      e.plans = pref.map(t => ({ t, start: G.day }));
+      PlanCost.ai(c, pref);
     }
     if (e.progs.filter(p => p.left > 0).length < 1 && bal > -0.03 * Y && rnd() < 0.08) {
       const types = Object.keys(PROG); this.startProg(c, types[Math.floor(rnd() * types.length)], 'national');

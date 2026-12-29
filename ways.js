@@ -83,16 +83,18 @@ const Ways = {
   },
   // may the goods of a go through k?
   pass(k, a) { return a < 0 || k === a || !atWar(k, a) && !Pol.sanctions(k, a) && !Pol.sanctions(a, k) && !Tariff.stops(k, a, null); },
+  // the same, kept with the ways
+  passes(D, k, a) { if (a < 0 || k === a) return true; const i = k * 256 + a, v = D.pass[i]; return v ? v === 1 : (D.pass[i] = this.pass(k, a) ? 1 : 2) === 1; },
   sig() { const d = G.dip; return [NC(), G.wars.map(w => w.a + '-' + w.b).join(), JSON.stringify(d.close || 0), d.sanc.length, (d.emb || []).filter(x => x[2] === 'all').map(x => x[0] + '-' + x[1]).join(), Strait.sig()].join('|'); },
   // the long check once a day, and whenever one of the lists is another one
   data() { this.graph(); const d = G.dip, W = G.wars, m = this._k || (this._k = []), l = [G, G.day, NC(), W.length, W[W.length - 1], d.close, d.emb, d.sanc, d.sanc.length, this._g]; let same = !!this._x; for (let i = 0; i < l.length; i++) if (m[i] !== l[i]) { same = false; m[i] = l[i]; } if (same) return this._x; return this._x = this.look(); },
-  look() { const s = this.sig(), C = this._d || (this._d = new Map()); let x = C.get(s); if (!x) { if (C.size > 5) C.clear(); C.set(s, x = { from: new Map(), pair: new Map(), rule: {} }); } return x; },
+  look() { const s = this.sig(), C = this._d || (this._d = new Map()); let x = C.get(s); if (!x) { if (C.size > 5) C.clear(); C.set(s, x = { from: new Map(), pair: new Map(), rule: {}, pass: new Uint8Array(65536) }); } return x; },
   rule(D, s, c) { if (c < 0) return 0; const T = D.rule[s] || (D.rule[s] = []); return T[c] ?? (T[c] = Strait.state(s, c)); },
   // the cheapest ways from one point, for goods of a and (when it is known) of b
   search(D, start, a, b) {
-    const Q = this.graph(), n = Q.n, cost = new Float64Array(Q.m).fill(1e9), prev = new Int32Array(Q.m).fill(-1), land = new Float64Array(Q.m), sea = new Float64Array(Q.m), st = new Array(Q.m).fill(null), done = new Uint8Array(Q.m); cost[start] = 0;
+    const Q = this.graph(), n = Q.n, m = Q.m, cost = new Float64Array(m).fill(1e9), prev = new Int32Array(Q.m).fill(-1), land = new Float64Array(Q.m), sea = new Float64Array(Q.m), st = new Array(Q.m).fill(null), done = new Uint8Array(Q.m); cost[start] = 0;
     for (;;) {
-      let x = -1; for (let i = 0; i < Q.m; i++) if (!done[i] && cost[i] < 1e8 && (x < 0 || cost[i] < cost[x])) x = i; if (x < 0) break; done[x] = 1; if (x < n && x !== start && x !== b && (!this.pass(x, a) || !this.pass(x, b))) continue;
+      let x = -1, least = 1e8; for (let i = 0; i < m; i++) if (cost[i] < least && !done[i]) { least = cost[i]; x = i; } if (x < 0) break; done[x] = 1; if (x < n && x !== start && x !== b && (!this.passes(D, x, a) || !this.passes(D, x, b))) continue;
       for (const [y, l, w, s] of Q.E[x]) { if (done[y]) continue; let t = 0; if (s) { const r = Math.max(this.rule(D, s, a), this.rule(D, s, b)); if (r === 2) continue; if (r) t = TRADEV.ways.toll; } const v = cost[x] + l + w + t; if (v < cost[y]) { cost[y] = v; prev[y] = x; land[y] = land[x] + l; sea[y] = sea[x] + w; st[y] = s ? [s, t] : null; } }
     }
     return { cost, prev, land, sea, st };
@@ -101,7 +103,7 @@ const Ways = {
   way(j, i) {
     const D = this.data(), k = j * 256 + i; if (D.pair.has(k)) return D.pair.get(k); const Q = this.graph(), n = Q.n, W = n + this.SEAS.indexOf('world'), from = j < 0 ? W : j, to = i < 0 ? W : i; if (from >= n && from !== W || to >= n && to !== W) return null; let R = D.from.get(from); if (!R) D.from.set(from, R = this.search(D, from, j, -1));
     const look = R => { if (R.cost[to] >= 1e8) return null; const w = { land: R.land[to], sea: R.sea[to], toll: 0, st: [], tolls: [], via: [] }; for (let x = to; x !== from && x >= 0; x = R.prev[x]) { if (R.st[x]) { w.st.push(R.st[x][0]); if (R.st[x][1]) { w.toll += R.st[x][1]; w.tolls.push(R.st[x][0]); } } if (x !== to) w.via.unshift(x); } return w; };
-    let w = look(R); if (w && i >= 0 && (w.via.some(x => x < n && !this.pass(x, i)) || w.st.some(s => this.rule(D, s, i) > (w.tolls.includes(s) ? 1 : 0)))) w = look(this.search(D, from, j, i)); D.pair.set(k, w); return w;
+    let w = look(R); if (w && i >= 0 && (w.via.some(x => x < n && !this.passes(D, x, i)) || w.st.some(s => this.rule(D, s, i) > (w.tolls.includes(s) ? 1 : 0)))) w = look(this.search(D, from, j, i)); D.pair.set(k, w); return w;
   },
   // what it costs to bring a good, as a part of its price, or null. busy: ships that are away with brigades
   cost(j, i, X, busy) { const w = this.way(j, i); return w ? w.land * X.land + w.sea * X.sea * busy + w.toll : null; },

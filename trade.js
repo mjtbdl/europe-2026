@@ -79,11 +79,16 @@ const Trade = {
   input() { const x = this._in; if (x && x.g === G && x.n === NC()) return x; const y = this.gather(); this._n = (this._n || 0) + 1; y.id = this._n; return this._in = y; },
 
   /* ------------------------------------------------ who buys from whom. Kept until something that counts has changed */
-  sig(I) { const d = G.dip, w = G.world; return [I.id, Ways.sig(), JSON.stringify([d.trade, d.sanc.length, d.emb, d.tar, G.wars.length]), Deal.goodsSig(), d.blocs.map(B => B.kind === 'union' ? (B.lv || 1) + ':' + B.members.join() : '').join(), w.ePrice.toFixed(4), w.fPrice.toFixed(4), GK.map(g => (w.p[g] || 1).toFixed(3)).join(), Ships.sig()].join('|'); },
+  sig(I) { const d = G.dip, w = G.world; return [I.id, Ways.sig(), JSON.stringify([d.trade, d.sanc.length, d.emb, d.tar, G.wars.length]), Deal.goodsSig(), d.blocs.map(B => B.kind === 'union' ? (B.lv || 1) + ':' + B.members.join() : '').join(), Ships.sig()].join('|'); },
+  priceSig() { const w = G.world; return [w.ePrice.toFixed(4), w.fPrice.toFixed(4), GK.map(g => (w.p[g] || 1).toFixed(3)).join()].join('|'); },
   // the long check once a day, and whenever one of the lists is another one: they are asked thousands of times a day
   mark() { const d = G.dip, w = G.world, W = G.wars, m = this._m || (this._m = []), l = [G, G.day, this._in, W.length, W[W.length - 1], d.trade, d.trade.length, d.sanc, d.sanc.length, d.emb, d.tar, d.close, d.deals, d.deals ? d.deals.length : 0, d.blocs.length, w.ePrice, w.fPrice, w.p]; let same = m.length === l.length; for (let i = 0; i < l.length; i++) if (m[i] !== l[i]) { same = false; m[i] = l[i]; } return same; },
   now() { if (!this.ready()) return null; const same = this.mark(); if (same && this._q && this._c) return this._q; const q = this.look(); this._m[2] = this._in; return this._q = q; },
-  look() { const I = this.input(), s = this.sig(I), C = this._c || (this._c = new Map()); let q = C.get(s); if (!q) { q = this.solve(I); if (C.size > 5) C.clear(); C.set(s, q); } return q; },
+  // the goods that move do not depend on the prices of today, only their money does: new prices are counted with the same goods
+  look() {
+    const I = this.input(), s = this.sig(I), p = this.priceSig(), C = this._c || (this._c = new Map()); let x = C.get(s); if (!x) { if (C.size > 5) C.clear(); C.set(s, x = { move: this.move(I), q: new Map() }); }
+    let q = x.q.get(p); if (!q) { if (x.q.size > 3) x.q.clear(); x.q.set(p, q = this.solve(I, x.move)); } return q;
+  },
   reset() { this._in = this._c = this._q = null; Ways.reset(); },
   // the same with other tariffs, embargoes or closed straits: change(dip) gets a copy of the lists. Nothing stays changed
   whatIf(change) { const d = G.dip, keep = { trade: d.trade, sanc: d.sanc, emb: d.emb, tar: d.tar, close: d.close, deals: d.deals }; for (const k of ['trade', 'sanc', 'emb', 'close', 'deals']) d[k] = [...(d[k] || [])]; d.tar = { ...(d.tar || {}) }; try { change(d); return this.now(); } finally { Object.assign(d, keep); } },
@@ -96,15 +101,15 @@ const Trade = {
     for (const i of live) { for (const j of live) { const k = j * m + i; if (j === i || no[k]) continue; const w = Ways.way(j, i); if (!w) continue; Q.ok[k] = 1; Q.land[k] = w.land; Q.sea[k] = w.sea * busy[i]; Q.toll[k] = w.toll; Q.tar[k] = deal[k] || uni[k] ? 0 : cu ? Tariff.of(i, j) : tar[i * 256 + j] ?? usual; Q.pref[k] = Math.max(0.2, 1 + Pol.rel(i, j) * K.relations) * (uni[k] ? K.union : deal[k] ? K.deal : 1); }
       const w = Ways.way(-1, i); if (w) for (const k of [n * m + i, i * m + n]) { Q.ok[k] = 1; Q.land[k] = w.land; Q.sea[k] = w.sea * busy[i]; Q.toll[k] = w.toll; Q.pref[k] = 1; } } return Q;
   },
-  // F[g][j * m + i]: what goes from j to i, m = n + 1, the last one is the world
-  solve(I) {
-    const { n, S: S0, N: N0, cap } = I, V = TRADEV, K = V.market, W = n, m = n + 1, S = {}, N = {}, F = {}, cov = {}, short = {}, lost = {}, A = () => new Float64Array(n), T = A(), tar = A(), tarCost = A(), shortCost = A(), toll = A(), pain = A(), out = {}, world = {}, val = {}, con = {}, E = new Float32Array(m * m), O = new Float32Array(m * m);
+  // F[g][j * m + i]: what goes from j to i, m = n + 1, the last one is the world. In goods, without money
+  move(I) {
+    const { n, S: S0, N: N0, cap } = I, V = TRADEV, K = V.market, W = n, m = n + 1, S = {}, N = {}, F = {}, cov = {}, short = {}, lost = {}, A = () => new Float64Array(n), out = {}, world = {}, con = {}, way = {}, E = new Float32Array(m * m), O = new Float32Array(m * m);
     for (const g of GK) { S[g] = Float64Array.from(S0[g]); N[g] = Float64Array.from(N0[g]); con[g] = new Map(); } const live = []; for (let c = 0; c < n; c++) if (G.ec[c]) live.push(c);
     const ships = Ships.count(), busy = []; for (const c of live) busy[c] = 1 + (ships[c] ? V.ways.busy * Math.min(1, ships[c] / Ships.cap(c)) : 0); const Q = this.pairs(I, live, busy), emb = (G.dip.emb || []).filter(x => x[2] !== 'all');
     // contracts first: what was promised is delivered, as long as a way is open
     for (const x of Deal.goods()) if (this.open(x.f, x.t, x.g)) { S[x.g][x.f] -= x.v; S[x.g][x.t] += x.v; const k = x.f * 256 + x.t; con[x.g].set(k, (con[x.g].get(k) || 0) + x.v); (GOODS[x.g].group === 'energy' ? E : O)[x.f * m + x.t] += x.v * GOODS[x.g].value; }
     for (const g of ['gas', 'oil', 'coal', 'food', 'iron', 'metals', 'rare', 'steel', 'chem', 'elec', 'mach', 'arms']) {
-      const X = GOODS[g], p = this.price(g) * X.value, S1 = S[g], N1 = N[g], f = F[g] = new Float32Array(m * m), sh = short[g] = A(), cv = cov[g] = A().fill(1), un = lost[g] = A(), vl = val[g] = A(), into = X.group === 'energy' ? E : O;
+      const X = GOODS[g], S1 = S[g], N1 = N[g], f = F[g] = new Float32Array(m * m), sh = short[g] = A(), cv = cov[g] = A().fill(1), un = lost[g] = A(), into = X.group === 'energy' ? E : O;
       // factories make less when what they need did not come
       if (X.from) { out[g] = A(); for (const c of live) { let a = 0, b = 0; for (const i in X.from) { a += X.from[i] * cov[i][c]; b += X.from[i]; } S1[c] += out[g][c] = cap[g][c] * (1 - V.inputs.stop * (1 - a / b)); } }
       // what is missing is bought, what is left is sold. Of many goods everybody buys some abroad anyway: another make, another quality
@@ -116,17 +121,30 @@ const Trade = {
         const ask = new Float64Array(m), sum = A(); let any = false; for (const i of buy) { if (rest[i] <= 1e-9) continue; let s = like[W * m + i]; for (const j of src) if (left[j] > 1e-9) s += like[j * m + i]; if (s <= 0) continue; sum[i] = s; any = true; for (const j of src) if (left[j] > 1e-9) ask[j] += rest[i] * like[j * m + i] / s; }
         if (!any) break; const get = A(); for (const j of [...src, W]) { const q = j === W ? 1 : left[j] > 1e-9 && ask[j] ? Math.min(1, left[j] / ask[j]) : 0; if (!q) continue; for (const i of buy) if (sum[i]) { const x = rest[i] * like[j * m + i] / sum[i] * q; if (x <= 1e-9) continue; f[j * m + i] += x; get[i] += x; if (j === W) wIn += x; } if (j !== W) left[j] = Math.max(0, left[j] - ask[j] * q); } for (const i of buy) rest[i] -= get[i];
       }
-      // the money: the buyer pays price, way and tariff. The seller gets the price
-      for (const i of buy) for (const j of [...src, W]) { const k = j * m + i, v = f[k]; if (!v) continue; const x = v * p, t = Q.tar[k]; into[k] += v * X.value; vl[i] -= x * (1 + cost[k] + t); if (j < W) { vl[j] += x; if (t > V.tariff.usual) tar[i] += x * (t - V.tariff.usual); tarCost[i] += x * Math.max(0, t - V.tariff.usual); } if (Q.toll[k]) Ways.tolls(j === W ? -1 : j, i, x, toll); }
+      const go = []; for (const i of buy) for (const j of [...src, W]) { const k = j * m + i, v = f[k]; if (v) { go.push(k); into[k] += v * X.value; } }
       // the rest goes to the world, if a way is open
-      for (const j of src) if (left[j] > 1e-9) { const k = j * m + W; if (!Q.ok[k]) { un[j] = left[j]; continue; } wOut += left[j]; f[k] = left[j]; into[k] += left[j] * X.value; vl[j] += left[j] * p * (1 - K.sell * Math.min(1, price(k))); if (Q.toll[k]) Ways.tolls(-1, j, left[j] * p, toll); }
-      let s = 0; for (const i of buy) { sh[i] = rest[i] < N1[i] * 1e-4 ? 0 : rest[i]; cv[i] = N1[i] > 0 ? Math.max(0, 1 - sh[i] / N1[i]) : 1; s += sh[i]; if (!sh[i]) continue; const x = sh[i] * p * X.short; vl[i] -= x; shortCost[i] += x; if (g === V.switch.from) for (const k of FUELS) if (V.switch[k]) N[k][i] += sh[i] * V.switch[k]; }
-      for (const c of live) T[c] += vl[c]; world[g] = { net: (wIn - wOut + s) / Math.max(1e-6, tot), tot, lost: un.reduce((a, b) => a + b, 0), short: s };
+      for (const j of src) if (left[j] > 1e-9) { const k = j * m + W; if (!Q.ok[k]) { un[j] = left[j]; continue; } wOut += left[j]; f[k] = left[j]; into[k] += left[j] * X.value; cost[k] = price(k); go.push(k); }
+      let s = 0; for (const i of buy) { sh[i] = rest[i] < N1[i] * 1e-4 ? 0 : rest[i]; cv[i] = N1[i] > 0 ? Math.max(0, 1 - sh[i] / N1[i]) : 1; s += sh[i]; if (sh[i] && g === V.switch.from) for (const k of FUELS) if (V.switch[k]) N[k][i] += sh[i] * V.switch[k]; }
+      way[g] = { go, cost }; world[g] = { net: (wIn - wOut + s) / Math.max(1e-6, tot), tot, lost: un.reduce((a, b) => a + b, 0), short: s };
+    }
+    return { n, m, S, N, S0, F, Q, E, O, cov, short, lost, out, world, con, live, way };
+  },
+  // the money of it at the prices of today
+  solve(I, z = this.move(I)) {
+    const { n, m, F, Q, E, O, short, live } = z, V = TRADEV, K = V.market, W = n, A = () => new Float64Array(n), T = A(), tar = A(), tarCost = A(), shortCost = A(), toll = A(), pain = A(), val = {};
+    for (const g of GK) {
+      const X = GOODS[g], p = this.price(g) * X.value, f = F[g], vl = val[g] = A(), sh = short[g], { go, cost } = z.way[g];
+      // the buyer pays price, way and tariff. The seller gets the price, and on the world market a little less
+      for (const k of go) {
+        const j = (k / m) | 0, i = k % m, x = f[k] * p; if (i === W) { vl[j] += x * (1 - K.sell * Math.min(1, cost[k])); if (Q.toll[k]) Ways.tolls(-1, j, x, toll); continue; }
+        const t = Q.tar[k]; vl[i] -= x * (1 + cost[k] + t); if (j < W) { vl[j] += x; if (t > V.tariff.usual) tar[i] += x * (t - V.tariff.usual); tarCost[i] += x * Math.max(0, t - V.tariff.usual); } if (Q.toll[k]) Ways.tolls(j === W ? -1 : j, i, x, toll);
+      }
+      for (const c of live) { if (sh[c]) { const x = sh[c] * p * X.short; vl[c] -= x; shortCost[c] += x; } T[c] += vl[c]; }
     }
     // nobody finds a new seller or a new customer in a day. What came from one country until now and does not come any more hurts until everybody is used to it
     const H = G.hab; if (H) for (let e = 0; e < 2; e++) { const R = e ? V.habit.energy : V.habit.other, M1 = e ? E : O, p = e ? G.world.ePrice : 1; for (const k in H[e]) { const j = Math.min(n, k >> 8), i = Math.min(n, k & 255), x = H[e][k] * V.habit.free - M1[j * m + i]; if (x <= 0) continue; if (i < n && G.ec[i]) { pain[i] += x * p * R.buyer; } if (j < n && G.ec[j]) pain[j] += x * p * R.seller; } }
     // ships that must take another way, or wait, cost money too, until new ways are found
-    const q = { n, m, S, N, S0, F, Q, E, O, cov, short, lost, T, tar, tarCost, shortCost, pain, toll, out, world, val, con, e: I.e, f: I.f, need: I.need }; if (H && H[2]) for (const k in H[2]) { const s = Strait.keys()[k >> 8], c = k & 255; if (c < n && G.ec[c] && Strait.state(s, c) === 2) pain[c] += H[2][k] * V.habit.strait; }
+    const q = { n, m, S: z.S, N: z.N, S0: z.S0, F, Q, E, O, cov: z.cov, short, lost: z.lost, T, tar, tarCost, shortCost, pain, toll, out: z.out, world: z.world, val, con: z.con, e: I.e, f: I.f, need: I.need }; if (H && H[2]) for (const k in H[2]) { const s = Strait.keys()[k >> 8], c = k & 255; if (c < n && G.ec[c] && Strait.state(s, c) === 2) pain[c] += H[2][k] * V.habit.strait; }
     for (const c of live) { T[c] += toll[c] - pain[c]; shortCost[c] += pain[c]; } return q;
   },
   // what is usual: every month a part of the way to what really came. [others, energy]: { seller * 256 + buyer: $bn }, 255 = the world, and [2]: what goes through a strait, { strait * 256 + country: $bn }

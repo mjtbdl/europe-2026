@@ -87,8 +87,8 @@ const region = (c, n) => M.region[M.playable.find(h => G.owner[h] === c && M.reg
   line(fs.existsSync(path.join(dir, 'ui5.js')) ? 'ui5.js' : 'ui3.js', /setLine\((G\.player|P)/, 'the screen uses the new slider rule');
 
   console.log('-- welfare, decision 3 of the CEO');
-  for (const [d, want] of [[-3, -1.5], [-5, -3.5], [-8, -6.5], [-10, -9.5], [-19, -23], [5, 2], [10, 4]]) is(`${d > 0 ? '+' : ''}${d} points of GDP: stability target`, want, Soc.welStab({ wel0: 22, wel: 22 + d }));
-  { start('TUR', 7); E().wel = E().wel0 - 5; days(365 * 2); const m = base.l[23]; ok(S().stab < m.stab - 2 && S().stab > m.stab - 12, `welfare −5 points for two years: stability ${f1(S().stab)}, without ${f1(m.stab)}`); }
+  for (const [d, want] of [[-3, -2.4], [-5, -5], [-8, -8.9], [-10, -12.5], [-19, -28.7], [5, 2], [10, 4]]) is(`${d > 0 ? '+' : ''}${d} points of GDP: stability target`, want, Welfare.stab({ wel0: 22, wel: 22 + d }));
+  { start('TUR', 7); E().wel = E().wel0 - 5; days(365 * 2); const m = base.l[23]; ok(S().stab < m.stab - 2 && S().stab > m.stab - 17, `welfare −5 points for two years: stability ${f1(S().stab)}, without ${f1(m.stab)}`); }
 
   console.log('-- BUG-21 reserve, BUG-2 food price');
   { start('TUR', 7); E().debt = 0; E().tax = E().tax0 + 10; E().wel = E().wel0 - 4; toFirst(); ok(E().debt < -5, `debt 0 and a surplus of $${Math.round(E().last.balance)} bn a year: a month later ${Econ.debtText(T)}`); is('and no interest on it', 0, (toFirst(), E().last.interest)); const d = E().debt; earn(T, 0.01); ok(E().debt < d, 'money from a card goes into it too');

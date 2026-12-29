@@ -56,9 +56,11 @@ const Dmg = {
 };
 
 // what each hex keeps of its output after both kinds of loss (1 = everything), or null when nothing is lost anywhere
-function lossMap() {
+// few: only these hexes are asked for
+function lossMap(few) {
   const local = G.timed.filter(x => (x.r != null || x.d != null) && Timed.live(x)), dmg = Object.keys(G.dmg);
   if (!local.length && !dmg.length) return null;
+  if (few && few.length < 40) { const m = {}; for (const h of few) { let v = G.dmg[h] ? 1 - G.dmg[h][0] / 100 : 1; for (const x of local) if (G.ctrl[h] === x.c && (x.r != null ? M.region[h] === x.r : M.district[h] === x.d)) v *= 1 + x.v; m[h] = v; } return m; }
   const m = new Float32Array(M.N).fill(1);
   for (const x of local) for (const h of landLists('ctrl').l[x.c] || []) if (x.r != null ? M.region[h] === x.r : M.district[h] === x.d) m[h] *= 1 + x.v;
   for (const h of dmg) m[h] *= 1 - G.dmg[h][0] / 100;

@@ -496,11 +496,11 @@ const Will = {
   worn(w, c) { return Math.min(Math.max(this.held(w.a, w.b), this.held(w.b, w.a)) < WILL.still ? WILL.idle : WILL.worn, this.role(w, c).v - 10); },
   // would c sign this map (hex: new owner)? extra: what else it has to give, in points. { ok, s: points above or below yes }
   judge(w, c, land, extra = 0) {
-    const o = this.foe(w, c), Vc = this.value(c), r = this.role(w, c), will = this.inWar(w, c); let got = 0, gave = 0, has = 0, third = 0, asks = false;
+    const o = this.foe(w, c), V = this.look().V, val = k => { let v = V.get(k); if (v === undefined) V.set(k, v = valueOf(k)); return v; }, Vc = val(c), r = this.role(w, c), will = this.inWar(w, c); let got = 0, gave = 0, has = 0, third = 0, asks = false;
     // several countries can sit on the other side of the table: land is weighed against the country it belongs to. third: how the front with those others stands
     for (const [h, k] of land) {
       const was = G.owner[h], v = M.value[h], now = G.ctrl[h];
-      if (was !== c) { const s = 100 * v / this.value(was); if (now === c) { has += s; if (was !== o) third += s; } if (k === c) got += s; } else { if (k !== c) { gave += v * (now !== c ? WILL.held : WILL.more); if (now === c) asks = true; } if (now !== c && now !== o) third -= 100 * v / Vc; }
+      if (was !== c) { const s = 100 * v / val(was); if (now === c) { has += s; if (was !== o) third += s; } if (k === c) got += s; } else { if (k !== c) { gave += v * (now !== c ? WILL.held : WILL.more); if (now === c) asks = true; } if (now !== c && now !== o) third -= 100 * v / Vc; }
     }
     gave *= 100 / Vc;
     const ws = wsFor(w, c) || 0, whole = gave < 0.5, or = this.role(w, o).k;

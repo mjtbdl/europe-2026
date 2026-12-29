@@ -229,9 +229,9 @@ const UI = {
   PAGES: {
     military: [['Armies', /^(Forces|Armies)/], ['Training', /^Training/], ['Places', /^(Where your|Passage)/]],
     diplomacy: [['Countries', /^Countries/], ['Wars', /^(Your wars|Other wars|Treaties)/], ['Claims', /^Your claims/], ['Deals', /^(Crises|Deals|Favours|Secret|Loans)/], ['Blocs', /^Blocs/], ['Spies', /^Espionage/]],
-    economy: [['Budget', /^(Overview|Budget)/], ['Industry', /^Industry/], ['Trade', /^(Trade|Prices|Contracts|Factories|Straits|Shipping)/], ['Plan', /^National plan/], ['Build', /^(Investment|Projects|Under construction)/], ['Research', /^Research/]],
-    society: [['Government', /^(Government|Regime)/], ['Parties', /^Parties/], ['People', /^(Stability|Interest|Most restless)/], ['Draft', /^Conscription/]],
-    events: [['News', /^News/], ['Results', /^Results/], ['Under way', /^Under way/], ['Goals', /^(Goals|Our place)/]],
+    economy: [['Budget', /^(Our biggest|Overview|Budget)/], ['Industry', /^Industry/], ['Trade', /^(Trade|Prices|Contracts|Factories|Straits|Shipping)/], ['Plan', /^National plan/], ['Build', /^(Investment|Railways|Projects|Under construction)/], ['Research', /^Research/]],
+    society: [['Government', /^(Government|Regime)/], ['Parties', /^Parties/], ['People', /^(Stability|Interest|Our people|Most restless)/], ['Draft', /^Conscription/]],
+    events: [['News', /^News/], ['Results', /^Results/], ['Under way', /^Under way/], ['Places', /^Places/], ['Goals', /^(Goals|Our place)/]],
     menu: [['Game', /^(Saving|Save|Difficulty|Game)/], ['Settings', /^(Sound|Map)/], ['Help', /^(Controls|Data)/]],
   },
   page: 0,
@@ -596,7 +596,7 @@ function showHex(h) {
   const P = G.player;
   let h2 = `<h4>${flag(ctl)}<span class="t">${esc(name)}</span><button class="x" data-c="close" aria-label="Close">${sign('x')}</button></h4><div class="sub">${esc([M.placeAt.has(h) && M.placeAt.get(h).n0 && `before: ${M.placeAt.get(h).n0}`, dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div><div class="kv">
     <span>Terrain</span><span>${TERRAIN[M.terrain[h]].n}${(M.flags[h] & 2) ? ' · port' : (M.flags[h] & 1) ? ' · coast' : ''}${(M.flags[h] & 4) ? ' · capital' : ''}</span>
-    <span>Population</span><span>${fmt(G.pop ? G.pop[h] : M.pop[h])}</span>
+    <span>Population</span><span>${fmt(G.pop ? G.pop[h] : M.pop[h])}${PlaceUI.since(h)}</span>
     <span>Owner</span><span>${esc(cname(own))}</span>
     <span>Held by</span><span>${esc(cname(ctl))}${ctl !== own ? ' (occupied)' : ''}</span>
     ${ctl !== P && friendly(P, ctl) ? `<span>Our brigades</span><span>May cross here (${esc(Pass.term(P, ctl))})</span>` : ''}
@@ -631,12 +631,13 @@ function showHex(h) {
     h2 += `<div class="sub">${Object.entries(by).map(([c, l]) => { const sc = {}; for (const u of l) { const k = unitState(u); sc[k] = (sc[k] || 0) + 1; } return `${flag(+c)} ${esc(cname(+c))}: ${l.length} brigade${l.length > 1 ? 's' : ''} · ${Object.entries(sc).map(([k, n]) => `${n > 1 || l.length > 1 ? n + ' ' : ''}${USTATE[k][0].toLowerCase()}`).join(', ')}${+c === P ? '' : Fight.brigades(l)}`; }).join('<br>')}</div>`;
   }
   h2 += Fight.buttons(h);
-  if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button>${canTrainAt(P, h) ? '' : `<button data-c="train" class="${G.rally === h ? 'pri' : ''}">${G.rally === h ? 'Training here' : 'Train here'}</button>`}${Cities.can(h) ? '<button data-c="name">New name</button>' : ''}</div>`;
+  if (own === P && ctl === P) h2 += `<div class="btns" style="margin-top:8px"><button data-c="local">Local measures</button>${canTrainAt(P, h) ? '' : `<button data-c="train" class="${G.rally === h ? 'pri' : ''}">${G.rally === h ? 'Training here' : 'Train here'}</button>`}${Cities.can(h) ? '<button data-c="name">New name</button>' : ''}${PlaceUI.key(h)}</div>`; else h2 += `<div class="btns" style="margin-top:8px">${PlaceUI.key(h)}</div>`;
   if (typeof PeaceUI !== 'undefined') h2 += PeaceUI.hexNote(h);
   card.innerHTML = h2; card.classList.add('show');
   const fb = card.querySelector('[data-c=fight]'); if (fb) fb.onclick = () => Fight.now(h);
   const ab = card.querySelector('[data-c=allies]'); if (ab) ab.onclick = () => PlanUI.ask(h);
   const tb = card.querySelector('[data-c=train]'); if (tb) tb.onclick = () => setTrain(G.rally === h ? null : h);
+  const wb = card.querySelector('[data-c=follow]'); if (wb) wb.onclick = () => PlaceUI.tap(h);
   const nb = card.querySelector('[data-c=name]'); if (nb) nb.onclick = () => cityDialog(h);
   const lb = card.querySelector('[data-c=local]'); if (lb) lb.onclick = () => localDialog(h);
   card.querySelector('[data-c=close]').onclick = () => { R.selHex = -1; dirtyMap = true; hideCard(); };
@@ -863,7 +864,7 @@ function setupInput() {
     const g = gesture; gesture = null; if (g.kind === 'pan' && g.moved >= 9 && g.t0) Glide.flick(); else Glide.trail = [];
     if (g.early && g.moved < 9) { R.box = R.fline = R.arrow = null; R.ovDirty = true; return; }   // a quick second tap after a button
     if (g.kind === 'box') { const b = R.box; R.box = null; R.ovDirty = true; if (g.moved >= 9 && b) { boxSelect(b); return; } }
-    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); UI.frontArmy = 0; if (a) { a.last = 0; $('toasts').innerHTML = ''; Act.run(armySpec(a), () => drawnFront(a, pts)); unselect(); } return; }
+    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); const kind = UI.frontArmy; UI.frontArmy = 0; if (kind === LineUI.DRAW) return LineUI.drawn(pts); if (a) { a.last = 0; $('toasts').innerHTML = ''; Act.run(armySpec(a), () => drawnFront(a, pts)); unselect(); } return; }
     if (g.kind === 'arrow') {
       const h = hexAtScreen(e.clientX, e.clientY); R.arrow = null; R.ovDirty = true;
       const a = G.armies.find(x => x.id === UI.arrowArmy); UI.arrowArmy = 0;

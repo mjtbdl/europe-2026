@@ -129,27 +129,27 @@
   "economy": {
     "warAid": { "most": 0.15, "scale": 0.8 },
     "plans": {
-      "industry": { "n": "Industrialisation", "d": "Growth +0.6 points, industry programmes 20% cheaper", "down": "farmers −8, food −5%", "g": [0, 10, 0, -8, 0, 0, 0, 0] },
+      "industry": { "n": "Industrialisation", "cost": 0.4, "d": "Growth +0.6 points, industry programmes 20% cheaper", "down": "farmers −8, food −5%", "g": [0, 10, 0, -8, 0, 0, 0, 0] },
       "military": {
-        "n": "Military build-up",
+        "n": "Military build-up", "cost": 0.4,
         "d": "Training a third faster, upkeep −15%, armed forces +12",
         "down": "workers −6, relations with neighbours −5",
         "g": [12, 0, -6, 0, 0, 5, 0, 0]
       },
-      "infra": { "n": "Infrastructure", "d": "Output +3%, supply reach +10%", "down": "costs 0.5% of GDP a year", "g": [0, 4, 2, 2, 0, 0, 0, 0] },
-      "education": { "n": "Education and science", "d": "Research +25%, growth +0.4 points from year 4", "down": "armed forces −5, business −3", "g": [-5, -3, 0, 0, 0, 0, 10, 0] },
+      "infra": { "n": "Infrastructure", "cost": 0.5, "d": "Output +3%, supply reach +10%", "down": "nothing but its price", "g": [0, 4, 2, 2, 0, 0, 0, 0] },
+      "education": { "n": "Education and science", "cost": 0.4, "d": "Research +25%, growth +0.4 points from year 4", "down": "armed forces −5, business −3", "g": [-5, -3, 0, 0, 0, 0, 10, 0] },
       "energy": {
-        "n": "Energy independence",
+        "n": "Energy independence", "cost": 0.4,
         "d": "Own energy +12% of our demand",
-        "down": "costs 0.4% of GDP a year; relations with the three largest energy sellers −5",
+        "down": "relations with the three largest energy sellers −5",
         "g": [0, 3, 0, 0, 0, 3, 0, 0]
       },
-      "rural": { "n": "Rural development", "d": "Food +15%, farmers +12", "down": "business −6", "g": [0, -6, 0, 12, 3, 0, 0, 0] },
-      "tourism": { "n": "Tourism and services", "d": "Tourism income +20%", "down": "tourism halves in war or emergency", "g": [0, 4, 2, 0, -3, 0, 3, 0] },
-      "welfare": { "n": "Welfare", "d": "Stability +6, workers +12", "down": "costs 1% of GDP a year, business −8", "g": [0, -8, 12, 3, 0, 0, 2, 3] },
-      "unity": { "n": "National unity", "d": "Integration twice as fast, unrest target −8, minorities +12", "down": "nationalists −10", "g": [0, 0, 0, 0, 0, -10, 2, 12] },
-      "kin": { "n": "Kin outreach", "d": "Claims take 40% less time", "down": "relations with neighbours −10", "g": [3, 0, 0, 0, 3, 10, -3, -5] },
-      "fiscal": { "n": "Fiscal discipline", "d": "Interest −1 point, spending −1% of GDP", "down": "growth −0.5 points, workers −10", "g": [0, 6, -10, -3, 0, 0, 2, 0] }
+      "rural": { "n": "Rural development", "cost": 0.3, "d": "Food +15%, farmers +12", "down": "business −6", "g": [0, -6, 0, 12, 3, 0, 0, 0] },
+      "tourism": { "n": "Tourism and services", "cost": 0.25, "d": "Tourism income +20%", "down": "tourism halves in war or emergency", "g": [0, 4, 2, 0, -3, 0, 3, 0] },
+      "welfare": { "n": "Welfare", "cost": 1, "d": "Stability +6, workers +12", "down": "business −8", "g": [0, -8, 12, 3, 0, 0, 2, 3] },
+      "unity": { "n": "National unity", "cost": 0.3, "d": "Integration twice as fast, unrest target −8, minorities +12", "down": "nationalists −10", "g": [0, 0, 0, 0, 0, -10, 2, 12] },
+      "kin": { "n": "Kin outreach", "cost": 0.15, "d": "Claims take 40% less time", "down": "relations with neighbours −10", "g": [3, 0, 0, 0, 3, 10, -3, -5] },
+      "fiscal": { "n": "Fiscal discipline", "cost": 0, "d": "Interest −1 point, spending −1% of GDP", "down": "growth −0.5 points, workers −10", "g": [0, 6, -10, -3, 0, 0, 2, 0] }
     },
     "projects": {
       "fort": { "n": "Fortified line", "d": "Defenders in this hex get +40%", "cost": 0.0004, "def": 1.4 },

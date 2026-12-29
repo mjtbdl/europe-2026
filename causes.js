@@ -345,7 +345,11 @@ const Seek = {
 /* ---------------------------------------------------------------- claims on any land. kind: kin, history, border or any */
 const ClaimAI = {
   // land that once belonged to c, by the data, and that somebody else owns today: [region, owner]
-  past(c) { return (defOf(c).history || []).map(([a3, n]) => { const r = M.regions.findIndex(x => x.n === n && M.countries[x.c] && M.countries[x.c].a3 === a3), h = r < 0 ? undefined : M.playable.find(x => M.region[x] === r && G.owner[x] !== c && isState(G.owner[x])); return h === undefined ? null : [r, G.owner[h]]; }).filter(Boolean); },
+  // the regions with their hexes are looked up once, who owns them every time
+  past(c) {
+    const K = this._past && this._past.m === M.countries ? this._past.v : (this._past = { m: M.countries, v: {} }).v, L = K[c] || (K[c] = (defOf(c).history || []).map(([a3, n]) => M.regions.findIndex(x => x.n === n && M.countries[x.c] && M.countries[x.c].a3 === a3)).filter(r => r >= 0).map(r => [r, M.playable.filter(h => M.region[h] === r)]));
+    const out = []; for (const [r, hs] of L) for (const h of hs) if (G.owner[h] !== c && isState(G.owner[h])) { out.push([r, G.owner[h]]); break; } return out;
+  },
   // of what kind a claim of c on region r of t is
   kind(c, t, r) { return (Pol.kinRegions(c, t).find(k => k.r === r) || { share: 0 }).share >= 20 ? 'kin' : this.past(c).some(x => x[0] === r) || (G.amb[c] && G.amb[c].rr.includes(r)) ? 'history' : this.edge(c, t).has(r) ? 'border' : 'any'; },
   // regions of t next to our land

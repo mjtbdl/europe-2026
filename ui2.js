@@ -11,28 +11,23 @@ function selArea() { const h = R.selHex >= 0 ? R.selHex : M.countries[G.player].
 Object.assign(UI, {
   p_economy() {
     const P = G.player, e = G.ec[P], L = Res.budget(P);
-    let h = `<h3>Overview</h3><div class="row"><div class="grow"><b>GDP ${money(e.gdp)}</b><small>Output ${Math.abs(e.growth || 0).toFixed(1)}% ${(e.growth || 0) < 0 ? 'lower' : 'higher'} than a year ago · trend ${(e.trend ?? e.growth ?? 0).toFixed(1)}% a year · inflation ${e.infl.toFixed(1)}% · ${Econ.debtText(P)} · rating ${e.rating}</small></div></div>
+    let h = HomeUI.worries() + `<h3>Overview</h3><div class="row"><div class="grow"><b>GDP ${money(e.gdp)}</b><small>Output ${Math.abs(e.growth || 0).toFixed(1)}% ${(e.growth || 0) < 0 ? 'lower' : 'higher'} than a year ago · trend ${(e.trend ?? e.growth ?? 0).toFixed(1)}% a year · inflation ${e.infl.toFixed(1)}% · ${Econ.debtText(P)} · rating ${e.rating}</small><small>${Rating.text(e)}</small></div></div>
       <div class="row"><div class="grow">Budget ${(L.balance || 0) >= 0 ? 'surplus' : 'deficit'} ${money(Math.abs(L.balance || 0))} a year (${Math.abs((L.balance || 0) / e.gdp * 100).toFixed(1)}% of GDP)<small>Revenue ${money(L.revenue || 0)} · spending ${money(L.spend || 0)} · interest ${money(L.interest || 0)} at ${(L.rate || e.rate).toFixed(1)}%${L.aid ? ' · aid received ' + money(L.aid) : ''}${L.aidOut ? ' · aid paid ' + money(L.aidOut) : ''}. With your sliders as they are now; paid from ${dateStr(nextMonth())} on.</small></div></div>
       <div class="row"><div class="grow">Army upkeep ${money(L.upkeepNeed || 0)} a year, military budget ${money(L.milSpend || 0)}<small>Equipment level ${Math.round(e.equip * 100)}%. Below 100% your brigades fight worse.</small>${WhyUI.gear(P)}</div></div>`;
     h += `<h3>Budget</h3>` +
-      sliderRow('b_tax', 'Taxes', Slide.draft ?? e.tax, Math.max(10, e.tax0 - 10), e.tax0 + 10, 0.5, 'Higher taxes slow growth and anger business') + Slide.taxKeys() +
+      sliderRow('b_tax', 'Taxes together', Slide.at('b_tax'), Math.max(10, e.tax0 - 10), e.tax0 + 10, 0.5, 'Everybody pays more, or less. Below: who pays') + Slide.taxKeys('b_tax') + HomeUI.payers(P, e) +
       sliderRow('b_mil', 'Military', e.mil, 0.3, Math.max(10, e.mil0 * 2), 0.1, 'Pays brigade upkeep and equipment') +
-      sliderRow('b_wel', 'Welfare', e.wel, 3, e.wel0 + 10, 0.5, `Each point: workers 4. Below ${e.wel0.toFixed(1)}% the first 3 points cost 0.5 stability each, the next 5 cost 1, every further point 1.5. Above it +0.4 each`) +
+      sliderRow('b_wel', 'Welfare', e.wel, 3, e.wel0 + 10, 0.5, `People are used to ${e.wel0.toFixed(1)}%. A cut angers workers, and also farmers, professionals and minorities. Poverty follows within two years: less stability, more unrest, people leave${e.poor > 0.3 ? `. Poverty now costs ${(e.poor * HOMEV.welfare.poor.stab).toFixed(1)} stability` : ''}`) +
       sliderRow('b_edu', 'Education', e.edu, 2, 8, 0.1, 'Research speed and urban professionals') +
       sliderRow('b_infra', 'Infrastructure', e.infra, 0.5, 6, 0.1, 'Growth') +
       sliderRow('b_intel', 'Intelligence', e.intel, 0, 1, 0.05, `Spies: ${Pol.agents(P)} agents`);
     const mop = Ops.mine(o => o.k === 'merc'), mfull = yearNow() === e.mercYear && (e.mercN || 0) >= 3 ? `Three mercenary brigades were hired this year. The next in ${yearNow() + 1}` : '';
     h += `<div class="btns"><button data-act="print" class="${e.print ? 'pri' : ''}" ${no((Union.of(P) || {}).lv >= 4 ? 'Our union has common money' : '')}>${e.print ? 'Printing money: stop' : 'Print money'}</button><button data-act="merc" ${no(mfull)}>Hire mercenaries (${money(e.upk * 1.5)}, 3 weeks)</button></div>${mfull ? `<div class="muted">${mfull}.</div>` : ''}${mop.map(o => `<div class="row"><div class="grow">Mercenary brigade on its way<small>Arrives in ${daysTxt(Ops.left(o))}</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`).join('')}
-      <div class="muted">Printing money pays bills now but drives inflation. Mercenaries cost money instead of manpower and anger democracies.</div>`;
+      <div class="muted">Printing money pays bills now but drives inflation. Mercenaries cost money instead of manpower and anger democracies.${e.merc ? ` ${e.merc} serve us and get ${pct(Mercs.pay(P))} of their pay.${Mercs.chance(P) ? ' <span class="bad">Some will leave.</span>' : ''}` : ' Those who are not paid leave.'}</div>`;
     // trade
     h += TradeUI.page();
     // national plans
-    h += `<h3>National plan · ${e.plans.length} of 5 priorities</h3><div class="muted">Bonuses grow over two years. Dropping a priority early costs stability and angers the groups it helped.</div>`;
-    const full = e.plans.length >= 5 ? 'All five places are taken: drop one first' : '';
-    for (const k in PLANS) {
-      const on = e.plans.some(p => p.t === k); const ramp = on ? Math.round(planRamp(P, k) * 100) : 0;
-      h += `<div class="row"><div class="grow"><b>${PLANS[k].n}</b>${on ? ` <span class="tag">${ramp}%</span>` : ''}<small>${PLANS[k].d}. Downside: ${PLANS[k].down}.</small>${!on && full ? `<small class="bad">${full}</small>` : ''}</div><button data-act="plan" data-k="${k}" class="${on ? 'pri' : ''}" ${on ? '' : no(full)}>${on ? 'Drop' : 'Add'}</button></div>`;
-    }
+    h += HomeUI.plans(P, e);
     // programmes
     const sh = selArea(); const reg = M.region[sh], dis = M.district[sh];
     const ownSel = G.owner[sh] === P;
@@ -43,7 +38,8 @@ Object.assign(UI, {
       h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${PROG[t].n}</b>${why ? `<small>${esc(why)}</small>` : ''}${can.filter(x => x.r.ok).map(x => Forecast.progLine(t, x.s, x.a, x.n)).join('')}</div><div class="btns" style="margin:4px 0 0;width:100%">${can.map(x => `<button data-act="prog" data-t="${t}" data-s="${x.s}" ${x.a !== undefined ? `data-a="${x.a}"` : ''} ${x.r.ok ? '' : no(x.r.why)}>${x.n}</button>`).join('')}</div></div>`;
     }
     const act = e.progs.filter(p => p.left > 0);
-    for (const p of act) h += `<div class="row"><div class="grow">${PROG[p.type].n} · ${p.scope === 'national' ? 'national' : esc(p.scope === 'region' ? M.regions[p.area].n : M.districts[p.area].n)}<small>${monthsTxt(p.left)} left · ${money(p.cost)} a year</small><div class="meter"><i style="width:${pct(1 - p.left / p.total)}"></i></div></div></div>`;
+    for (const p of act) h += `<div class="row"><div class="grow">${PROG[p.type].n} · ${p.scope === 'national' ? 'national' : esc(p.scope === 'region' ? M.regions[p.area].n : M.districts[p.area].n)}<small>${monthsTxt(p.left)} left · ${money(p.cost)} a year</small><div class="meter"><i style="width:${pct(1 - p.left / p.total)}"></i></div></div><button data-act="progStop" data-id="${p.id}">Stop</button></div>`;
+    h += LineUI.page(P);
     const pops = Ops.mine(o => o.k === 'proj');
     if (ownSel && R.selHex >= 0) {
       h += `<h3>Projects ${esc(atPlace(sh))}</h3>` + Object.entries(PROJECTS).map(([k, p]) => { const busy = pops.find(o => o.h === sh && o.p === k), can = Econ.canProject(P, k, sh);
@@ -238,6 +234,7 @@ function countryDialog(c, flash) {
       const have = k === 'trade' ? trade : k === 'nap' ? nap : ally;
       const a = Pol.wouldAccept(P, c, k);
       const name = { trade: 'Propose a trade agreement', nap: 'Propose a non-aggression pact', alliance: 'Propose an alliance' }[k];
+      if (k === 'trade' && have) h += HomeUI.tradeEnd(P, c, opt);
       if (have || (k === 'nap' && ally)) continue;   // allies need no promise not to attack
       const what = k === 'alliance' ? 'Only between us two: we defend each other and open our land to each other. ' : '';
       h += envoy ? opt(k, name, busy, { off: true }) : opt(k, name, `${what}${k === 'alliance' && Pol.pactWar(c) ? esc(Pol.pactWar(c)) + ' ' : ''}An envoy takes about ${DEAL[k][1]} days. ${a.ok ? 'They would likely accept.' : 'They would refuse now: ' + esc(a.why) + '.'}`);
@@ -295,7 +292,7 @@ function countryDialog(c, flash) {
     if (Pol.secretText(P, c)) h += `<div class="muted">${esc(Pol.secretText(P, c))}.</div>`;
     const vno = spyOp ? `Our agents are busy with another operation for ${daysTxt(Ops.left(spyOp))}` : Pol.spyPlan(P, c, 'vote').why || '';
     for (let i = 0; i < p.parties.length; i++) { const x = p.parties[i]; if (x.n === 'Others' || x.s < 2) continue;
-      h += `<div class="row"><div class="grow"><b>${esc(x.n)}</b> <span class="muted">${FAM[x.f]}${x.rad ? ' · far ' + x.rad : ''}</span>${x.g ? ' <span class="tag">governs</span>' : ''}<small>${x.s.toFixed(1)}%${x.ln ? ' · ' + esc(x.ln) : ''}${bk && bk.p === x.n ? ` · we fund them until ${dateStr(bk.until)}` : ''}${p.lead === i ? ' · They already govern. Relations +5 if they win again.' : ''}</small></div>${bk ? '' : `<button data-a="backp" data-i="${i}">Fund</button>`}<button data-a="actv" data-i="${i}" ${no(vno)}>Secretly</button></div>`; }
+      h += `<div class="row"><div class="grow"><b>${esc(x.n)}</b> <span class="muted">${FAM[x.f]}${x.rad ? ' · far ' + x.rad : ''}</span>${x.g ? ' <span class="tag">governs</span>' : ''}<small>${x.s.toFixed(1)}%${x.ln ? ' · ' + esc(x.ln) : ''}${bk && bk.p === x.n ? ` · we fund them until ${dateStr(bk.until)}. To stop now costs ${money(Stop.fundPrice(P))} and ${HOMEV.stop.votes} point of their votes` : ''}${p.lead === i ? ' · They already govern. Relations +5 if they win again.' : ''}</small></div>${bk ? (bk.p === x.n ? `<button data-a="fundstop">Stop</button>` : '') : `<button data-a="backp" data-i="${i}">Fund</button>`}<button data-a="actv" data-i="${i}" ${no(vno)}>Secretly</button></div>`; }
     if (vno) h += `<div style="font-size:12px;margin-bottom:4px"><span class="bad">Secret help is not possible now: ${esc(vno)}.</span></div>`;
     h += `<div class="muted">Funding is open: about ${Parties.help(P, c).toFixed(1)} points a month for six months, costs a little, and annoys their government if you back the opposition. Secret help is a spy operation (+5 points once, network of 30). It counts like open funding at the next vote, unless our agents are caught. If our help brings a party to power that did not lead before, its government is friendly to us.</div>`;
   }
@@ -393,7 +390,7 @@ Object.assign(ACT, {
     const days = 18 + rnd() * 8; Ops.start({ k: 'merc', c: P, days });
     UI.render();
   },
-  plan(d) { const e = G.ec[G.player]; const cur = e.plans.map(p => p.t); const k = d.k; const on = cur.includes(k); Econ.setPlans(G.player, on ? cur.filter(x => x !== k) : cur.concat([k]).slice(0, 5)); UI.render(); },
+  plan(d) { const e = G.ec[G.player]; const cur = e.plans.map(p => p.t); const k = d.k; const on = cur.includes(k); Econ.setPlans(G.player, on ? cur.filter(x => x !== k) : cur.concat([k]).slice(0, PlanCost.most())); UI.render(); },
   prog(d) { const p = Econ.startProg(G.player, d.t, d.s, d.a !== undefined ? +d.a : undefined); if (!p) UI.notify(Econ.canProg(G.player, d.t, d.s, d.a !== undefined ? +d.a : undefined).why || 'Nothing to invest in there', 'info'); UI.render(); },
   proj(d) {
     const P = G.player, k = d.k, h = +d.h;

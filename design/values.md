@@ -206,6 +206,29 @@ What a cut costs on the first day, in percent of output. It fades in about a yea
 | `ships.economy` | how many brigades the ships of a country can carry | small countries land anywhere |
 | `coalition.start` | what speaks against a coalition striking first | coalitions never fight |
 
+## The economy at home (5.1)
+
+Values: `home.json`, and `cost` of each plan in `rules.json` (percent of output a year). Rules: `home.js`.
+Measured 29 December 2026 with `balance.js`, 22 games of three years: 3.3 wars by computer countries on average (4.2 in 5.0), average stability of all countries 57.4 (58.7 in the game before release 1).
+18 games are within all limits, as in 5.0. The other four are outside one to three (BUG-88): 9 wars (limit 6), 909 hexes in protest (limit 800) and average stability 3.6 under the old game (limit 3) in one, average stability 3.7, 3.2 and 5.3 under it in the others, and stability of Türkiye 9.3 under it (limit 8) in one.
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `payers.*.groups` | mood of a group for each point more that a payer gives | nobody dares to raise a tax |
+| `payers.*.growth`, `payers.*.leak` | growth and money lost for each point more | only workers can be taxed |
+| `less` | how much a lower tax gives back, against what the same rise takes | low taxes pay for themselves |
+| `tax.start`, `tax.deficit` | when a computer country asks for more | taxes only ever rise |
+| `welfare.steps` | stability for each point of a cut: the first 3, the next 5, the rest | nobody can save money |
+| `welfare.months`, `welfare.poor` | how fast poverty comes, and what it costs in stability and unrest | a small cut ends in a revolt |
+| `rating.interest`, `rating.growth` | what a worse rating costs, against the first day | debt is a trap without a way out |
+| `plans.stop`, `stop.programme` | price of stopping early, as a part of a year of the plan or of the rest of the programme | nobody corrects a mistake |
+| `mercs.pay`, `mercs.leave` | from what pay on they leave, and how many | a small gap in the budget ends an army |
+| `lines.*.gain`, `lines.*.cost` | what the towns gain for each dollar, and the price of 30 km on flat land | every country is full of railways |
+| `lines.pipe.energy` | part of the need of the towns that a pipeline brings | pipelines end every energy problem |
+| `move.rate` | how many people move for a better life elsewhere | half of Europe moves in ten years |
+| `move.fade` | how fast people get used to how life is | a crisis is forgotten in months |
+| `move.door`, `move.doors` | what closed or open borders do, and what the groups think | everybody closes the border |
+
 ## Not here yet
 
-The economy at home (jobs, groups, state companies) comes with 5.1, research with 5.2.
+Research comes with 5.2.

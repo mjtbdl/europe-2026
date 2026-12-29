@@ -46,6 +46,7 @@ part r33_fighting node "$T/r33_fighting.js" "$GAME"
 part r34_goals node "$T/r34_goals.js" "$GAME"
 part r40_influence node "$T/r40_influence.js" "$GAME"
 part r50_trade node "$T/r50_trade.js" "$GAME"
+part r51_home node "$T/r51_home.js" "$GAME"
 part open   python3 "$T/open_t.py"
 all
 if [ $MODE = full ]; then

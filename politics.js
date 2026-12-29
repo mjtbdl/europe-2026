@@ -360,8 +360,12 @@ const Pol = {
   fundBlocked(c, t) { const b = (G.backing || []).find(y => y.c === c && y.t === t); return b ? `We fund ${b.p} there until ${dateStr(b.until)}` : G.pol[t] && G.pol[t].gov === 'aut' ? 'There are no free elections' : ''; },
   /* ------------------------------------------------ claims ladder */
   kinRegions(c, t) {
+    const L = landLists('owner'), K = this._kin && this._kin.d === G.day && this._kin.g === G ? this._kin.m : (this._kin = { g: G, d: G.day, m: new Map() }).m, key = c * 256 + t, had = K.get(key); if (had && had.l === L.l[t]) return had.r;   // asked many times a day. Read only
+    const r = this.kinLook(c, L.l[t] || []); K.set(key, { l: L.l[t], r }); return r;
+  },
+  kinLook(c, land) {
     const nat = natCul(c); const out = new Map();
-    for (const h of landLists('owner').l[t] || []) {
+    for (const h of land) {
       const s = M.cul1[h] === nat ? M.csh[h] : (M.cul2[h] === nat ? 100 - M.csh[h] : 0);
       if (s <= 0) continue;
       const r = M.region[h]; const o = out.get(r) || { r, n: 0, s: 0 }; o.n++; o.s += s; out.set(r, o);

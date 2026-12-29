@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.1 | 29 December 2026 | the economy at home: a list of your biggest problems; workers, companies, farmers and the rich each pay their own taxes and react; three national plans, each with a price; stop a programme, a plan, party money or a trade deal early at a price you see first; railways and pipelines drawn with a finger; people are born, die and move between countries; follow a place over the years; unpaid mercenaries leave; the credit rating and a cut in welfare count |
 | 5.0 | 29 December 2026 | trade: twelve goods and factories in towns that depend on each other; prices that move with supply and demand; trade routes over land and sea that can be cut; tariffs, embargoes and energy as a weapon; contracts for any good; straits that their holders open, limit or close; shipping capacity |
 | 4.0 | 29 December 2026 | parties, influence and spies: influence as a ladder of wishes up to a friendly government; a party of your own abroad; answers to foreign money at home; loans against a pledge, which others can buy; secret deals and land promised twice; unions in five steps; spies strike where you choose; clearer investment cards |
 | 3.4 | 28 December 2026 | goals and history: the ambition as a path of steps, goals you choose, refuse or set yourself on any land; unite lands and found a bigger country; help or block the goals of others; linked stories after the EU and NATO; the Gazette, news you can answer; the film of your history; land moved to your own districts |
