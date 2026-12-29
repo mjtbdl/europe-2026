@@ -223,7 +223,7 @@ const REPORTS = {
     if (o.k !== 'proj' || o.c !== G.player || !G.res) return rs.call(this, o);
     // a factory: its goods count from the next 1st on
     if (o.p === 'fac') { const n = o.g ? Works.name(o.g) : PNAME.fac, mine = G.owner[o.h] === o.c, r = rs.call(this, o); Res.done(`${n} ${atPlace(o.h)} ${mine ? 'is ready' : 'stopped'}`, null, null, 't:fac', { h: o.h, bad: !mine, go: ['economy', 'Factories'], l: mine ? [T('It brings about', '', `+${money(Math.max(0, Works.gain(o.c, o.g || Works.best(o.c, o.h)[0].g)))} a year`, 1)] : [], note: mine ? '' : 'We lost the land, and the money is gone.' }); return r; }
-    const key = `proj:${o.p}:${o.h}`, now = () => { const e = G.ec[o.c]; return { out: Res.out([o.h]), research: Econ.researchRate(o.c), def: G.fort[o.h] ? PROJECTS.fort.def : 1, rel: 0 }; }, a = now(); if (!Res.find(key)) opOpen(o);   // an old save: work that began before there were results
+    const key = `proj:${o.p}:${o.h}`, now = () => { const e = G.ec[o.c]; return { out: Res.out([o.h]), research: Learn.rate(o.c), def: G.fort[o.h] ? PROJECTS.fort.def : 1, rel: 0 }; }, a = now(); if (!Res.find(key)) opOpen(o);   // an old save: work that began before there were results
     const r = rs.call(this, o), b = now(), x = Res.find(key);
     if (G.owner[o.h] !== o.c) { Slow.done(key, { t: (x ? x.t : PNAME[o.p]) + ' stopped', note: `We lost the land.${x && x.cost ? ` The ${money(x.cost)} are gone.` : ''}`, bad: true }); return r; }
     if (x && x.main) x.part = b[x.main] - a[x.main];   // in one moment: all of it is ours. What else moved the number since the start is named
@@ -277,8 +277,7 @@ const DO = {
   plan: d => { const on = G.ec[G.player].plans.some(p => p.t === d.k); return { undo: takeBack(), t: `${PLANS[d.k].n}: ${on ? 'dropped' : 'added'}`, key: 'plan' + d.k, go: ['economy', 'National plan'], w: () => (on ? null : [by(`in full on ${dateStr(G.day + 720)}`)]), note: on ? 'Its bonus ends today.' : `${PLANS[d.k].d}. It costs ${money(PlanCost.year(G.player, d.k))} a year.` }; },
   prog: d => ({ undo: takeBack(), t: `${PROG[d.t].n} programme${d.s === 'national' ? '' : ', ' + (d.s === 'region' ? M.regions[+d.a].n : M.districts[+d.a].n)}`, main: 'budget', go: ['economy', 'Investment programmes'], w: () => { const f = Forecast.prog(d.t, d.s, d.a); return f ? [by(`by ${dateStr(f.day)}, about`, f.rows)] : null; }, note: () => { const f = Forecast.prog(d.t, d.s, d.a); return f && f.few ? 'Few places there suit it.' : null; } }),
   proj: d => ({ t: `${d.g ? Works.name(d.g) : PNAME[d.k]} ${atPlace(+d.h)}`, main: 'cost', h: +d.h, ic: d.k }),
-  tech: d => { const e = G.ec[G.player], t = TECHI[d.id], was = e.research, had = Math.round(e.rp); return { t: `Research: ${t.n}`, key: 'tech', go: ['economy', 'Research'], note: was && was !== d.id && had >= 5 ? 'A change halves the points of the work so far.' : null, w: () => [by(`about ${dateStr(Econ.techDay(G.player, t))}`, techRows(t))] }; },
-  autores: () => ({ t: 'Auto-research', key: 'autores', go: ['economy', 'Research'], l: () => [T('Chosen by', G.autoResearch ? 'you' : 'the game', G.autoResearch ? 'the game' : 'you')] }),
+  autores: () => ({ t: 'Research', key: 'autores', go: ['economy', 'Research'], l: () => [T('Chosen by', G.autoResearch ? 'you' : 'the game', G.autoResearch ? 'the game' : 'you')] }),
   campaign: d => { const x = G.pol[G.player].parties[+d.i]; return { t: `Campaign for ${x.n}`, main: 'cost', go: ['society', 'Parties'], w: () => { const k = G.pol[G.player].campaign; return k ? [by('in six months, about', { k: 'party', n: x.n, from: x.s, to: Math.min(95, x.s + Parties.CAMP * k.left), g: x.g ? 1 : 0 })] : null; } }; },
   media: () => ({ t: 'Pressure on the media', main: 'govs', go: ['society', 'Parties'], note: 'Possible again in 120 days.' }),
   rig: () => ({ t: 'Vote will be rigged', go: ['society', 'Parties'], l: () => [T('Next election', 'fair', 'rigged', -1)], w: () => [G.pol[G.player].next > 0 ? by(`vote on ${dateStr(G.pol[G.player].next)}`) : null], note: 'It can come out. Then protests follow.' }),
@@ -304,10 +303,6 @@ const DO = {
 };
 // calm that an action brings at once goes away by at least a point in five days: how long that takes where it is largest
 const fadeNote = () => { const was = G.unrest.slice(); return () => { let m = 0; for (const h of ownHexes(G.player)) m = Math.max(m, was[h] - G.unrest[h]); return m >= 1 ? `The calm fades within ${['', 'a month', 'two months', 'three months', 'four months', 'five months'][Math.min(5, Math.ceil(m * 5 / 30))]}.` : null; }; };
-function techRows(t) {
-  const P = G.player, p = x => (x > 0 ? '+' : x < 0 ? '−' : '') + Math.round(Math.abs(x) * 100) + '%', n = x => String(x).replace('-', '−');
-  return Object.entries(t.fx).filter(x => TECHFX[x[0]]).slice(0, 2).map(([k, v]) => { const now = techFx(P, k), f = k === 'rate' ? n : p; return T(TECHFX[k], f(now), f(now + v), 1); });
-}
 function trainSpec(h) { const was = G.rally != null && !canTrainAt(G.player, G.rally) ? G.rally : M.countries[G.player].cap, nm = q => nearPlaceName(q); return { t: 'Training place', key: 'rally', go: ['military', 'Training'], h, l: () => [T('New brigades', nm(was), nm(h), 0)], note: 'Counts for brigades you order from now on.' }; }
 
 /* the country page: a: the button, c: the country, b: the button element */
@@ -386,7 +381,7 @@ const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'ar
 
 /* ---------------------------------------------------------------- sliders: the forecast follows the finger */
 const Slide = {
-  KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'], b_tx0: ['tx', 'Taxes on workers'], b_tx1: ['tx', 'Taxes on companies'], b_tx2: ['tx', 'Taxes on farmers'], b_tx3: ['tx', 'Taxes on the rich'] },
+  KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_rnd: ['rnd', 'Research'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'], b_tx0: ['tx', 'Taxes on workers'], b_tx1: ['tx', 'Taxes on companies'], b_tx2: ['tx', 'Taxes on farmers'], b_tx3: ['tx', 'Taxes on the rich'] },
   was: {}, cur: null, hand: null, draft: null,   // draft: { id, v } taxes that are chosen but not set yet
   isTax: id => id === 'b_tax' || id.startsWith('b_tx'), at(id) { return this.draft && this.draft.id === id ? this.draft.v : this.val(id); },
   KNOB: 26, NEAR: 22, SIDE: 8,
@@ -395,7 +390,7 @@ const Slide = {
     const q = x => ((x - min) / (max - min)).toFixed(4), w = this.was[id];
     return `<div class="sld" style="--p:${q(v)}"><i class="tr"></i><i class="fi"></i>${w != null && w !== v ? `<i class="ol" style="--p:${q(w)}"></i>` : ''}<i class="kn"></i><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}" ${attr}></div>`;
   },
-  pct: (id, v) => +v.toFixed(id === 'b_intel' ? 2 : id.startsWith('ln_') ? 0 : 1) + '%',
+  pct: (id, v) => +v.toFixed(id === 'b_intel' || id === 'b_rnd' ? 2 : id.startsWith('ln_') ? 0 : 1) + '%',
   txt(id, v) { const w = this.was[id]; return w != null && Math.abs(w - v) > 1e-6 ? `${this.pct(id, w)} <u>to</u> <b>${this.pct(id, v)}</b>` : this.pct(id, v); },
   val(id) { const e = G.ec[G.player]; return id.startsWith('ln_') ? e.lines[id.slice(3)] * 100 : id.startsWith('b_tx') ? Tax.parts(G.player, e)[+id[4]] : e[this.KEY[id][0]]; },
   forget() { this.was = {}; this.lines = null; this.cur = this.draft = null; },
@@ -421,14 +416,14 @@ const Slide = {
   result(c) {
     const P = G.player, e = Econ2.ensure(P), w = this.was[c.id];
     // the same parts as in Econ.whatIf, but the way with the old value is worked out only once for each finger
-    const way = x => { const q = { ...e, ...x }; return { bal: Res.budget(P, q).balance, research: Econ.researchRate(P, q), year: Econ.inYear(P, x, c.base.army, c.base.t0) }; };
+    const way = x => { const q = { ...e, ...x }; return { bal: Res.budget(P, q).balance, research: Learn.rate(P, q), year: Econ.inYear(P, x, c.base.army, c.base.t0) }; };
     if (!c.base) { c.base = { army: Econ.armyCost(P), t0: Econ.trend(P, e) }; Object.assign(c.base, way(c.line ? { lines: this.lines } : this.change(c, w))); }
     const a = c.base, b = way(this.change(c, c.v)), first = [{ k: 'budget', from: a.bal, to: b.bal }], A = a.year, B = b.year, l = B.grp.map((v, k) => ({ k: 'g' + k, from: A.grp[k], to: v }));
     if (c.id === 'b_intel') { const was = e.intel, n = v => { e.intel = v; const x = Pol.agents(P); e.intel = was; return x; }, x = n(w), y = n(c.v); if (x !== y) first.push(T('Agents', x, y, Math.sign(y - x))); }
-    if (c.id === 'b_edu') first.push({ k: 'research', from: a.research, to: b.research });
+    if (c.id === 'b_rnd') first.push({ k: 'research', from: a.research, to: b.research }); if (c.id === 'b_edu') l.push({ k: 'research', from: A.research, to: B.research });
     // the old value and the new one, both a year from now, and shown from today's number: only what the slider brings
     for (const [k, q] of [['growth', 'trend'], ['stab'], ['equip'], ['infl'], ['unemp']]) l.push({ k, from: A[q || k], to: B[q || k] });
-    const so = G.so[P], day = k => (k === 'growth' ? a.t0 : k === 'stab' ? so.stab : k[0] === 'g' ? so.grp[+k[1]] : e[k]); for (const x of l) { const d = x.to - x.from; x.from = day(x.k); x.to = x.from + d; }
+    const so = G.so[P], day = k => (k === 'growth' ? a.t0 : k === 'stab' ? so.stab : k[0] === 'g' ? so.grp[+k[1]] : e[k]); for (const x of l) { const d = x.to - x.from; x.from = x.k === 'research' ? a.research : day(x.k); x.to = x.from + d; }
     const nm = c.line ? LINES[c.line].n : this.KEY[c.id][1], rows = Res.sort(l).slice(0, 3); let note = null;
     if (c.id === 'b_mil') { const y = Res.budget(P), pays = y.milSpend * c.v / e.mil; if (pays < y.upkeepNeed) note = `Upkeep needs ${money(y.upkeepNeed)}, this pays ${money(pays)}.`; }
     if (c.line) { const L = Econ2.moved(e.lines, c.line, c.v / 100); note = Object.keys(LINES).filter(k => k !== c.line).map(k => `${LINES[k].n} ${Math.round(L[k] * 100)}%`).join(', ') + '.'; }

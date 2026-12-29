@@ -156,7 +156,7 @@ const Ops = {
    things stood at the start (st), so that the report can name what else pulled. Numbers come from the rules, none is written here. */
 const Slow = {
   DAYS: 7,   // work without a promised day: at most one window with reports in a week. What is finished meanwhile waits and comes together; the Journal has each at once
-  SL: ['tax', 'mil', 'wel', 'edu', 'infra'], NAME: { tax: 'Taxes', mil: 'Military', wel: 'Welfare', edu: 'Education', infra: 'Infrastructure' },
+  SL: ['tax', 'mil', 'wel', 'edu', 'rnd', 'infra'], NAME: { tax: 'Taxes', mil: 'Military', wel: 'Welfare', edu: 'Education', rnd: 'Research', infra: 'Infrastructure' },
   open(key, title, o) { return G.res ? Res.open(key, title, { ...o, part: 0, st: o.st && this.round(o.st) }) : null; },
   drop(key) { if (G.res) G.res.run = G.res.run.filter(y => y.key !== key); },
   round(x) { return typeof x === 'number' ? +x.toPrecision(5) : Array.isArray(x) ? x.map(v => this.round(v)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, this.round(v)])) : x; },
@@ -204,7 +204,7 @@ const Slow = {
       for (const k of this.SL) if (Math.abs(S[k] - e[k]) > 1e-6) this.moved(k, S[k], e[k]);
       if (Object.keys(LINES).some(k => Math.abs(S.lines[k] - L[k]) > 1e-6)) this.moved('lines', S.lines, L);
     }
-    this.see(); Econ.plansDone(P); Econ.watchTech(P); Parties.watchCampaign(P); if (!S && G.day > 1) for (const x of G.res.run) x.pre = 1;   // pre: begun before this version, nobody knows when
+    this.see(); Econ.plansDone(P); Learn.watch(P); Parties.watchCampaign(P); if (!S && G.day > 1) for (const x of G.res.run) x.pre = 1;   // pre: begun before this version, nobody knows when
   },
   // our work on land that we lost ends today, and its payments with it. One line each says what is lost
   lost() {
@@ -234,15 +234,15 @@ const Slow = {
   },
   look(c) { const e = G.ec[c], so = G.so[c], v = { growth: Econ.trend(c, e), stab: so.stab, equip: e.equip, infl: e.infl, unemp: e.unemp, gdp: e.gdp }; so.grp.forEach((g, k) => { v['g' + k] = g; }); return v; },
   // how the country stands: all that stability is made of, and what the other numbers follow
-  state(c) { const e = G.ec[c]; return { s: Soc.stabParts(c).map(x => x[1]), e: { tax: e.tax, wel: e.wel, mil: e.mil, edu: e.edu, infra: e.infra, infl: e.infl, sanctioned: e.sanctioned || 0, growth: e.growth || 0, trend: e.trend || 0, upk: e.upk, gdp: e.gdp }, adj: Econ2.growthAdj(c, e), g: this.moods(c), fam: Pol.fam(c), army: Econ.armyCost(c), war: enemiesOf(c).length ? 1 : 0, plans: e.plans.map(p => p.t) }; },
+  state(c) { const e = G.ec[c]; return { s: Soc.stabParts(c).map(x => x[1]), e: { tax: e.tax, wel: e.wel, mil: e.mil, edu: e.edu, rnd: e.rnd, infra: e.infra, infl: e.infl, sanctioned: e.sanctioned || 0, growth: e.growth || 0, trend: e.trend || 0, upk: e.upk, gdp: e.gdp }, adj: Econ2.growthAdj(c, e), g: this.moods(c), fam: Pol.fam(c), army: Econ.armyCost(c), war: enemiesOf(c).length ? 1 : 0, plans: e.plans.map(p => p.t) }; },
   // what the groups get from the plans, from recent decisions and cards, and from the state of emergency
   moods(c) { const so = G.so[c], e = G.ec[c], all = Soc.groupTarget(c, e), no = Soc.groupTarget(c, { ...e, plans: [] }), was = so.ohal; so.ohal = 0; let q; try { q = Soc.groupTarget(c, e); } finally { so.ohal = was; } return { plans: all.map((v, k) => v - no[k]), mod: all.map((_, k) => (so.grpMod || [])[k] || 0), ohal: all.map((v, k) => v - q[k]) }; },
   // what else pulled at one of our numbers since then. k: the number, but: the slider that is reported
-  WHY: { tax: ['higher taxes', 'lower taxes'], wel: ['more welfare', 'less welfare'], mil: ['more military spending', 'less military spending'], edu: ['more education', 'less education'], infra: ['more infrastructure', 'less infrastructure'], infl: ['more inflation', 'less inflation'], sanctioned: ['sanctions on us', 'fewer sanctions on us'], growth: ['more growth', 'less growth'], gdp: ['a larger economy', 'a smaller economy'] },
+  WHY: { tax: ['higher taxes', 'lower taxes'], wel: ['more welfare', 'less welfare'], mil: ['more military spending', 'less military spending'], edu: ['more education', 'less education'], rnd: ['more research money', 'less research money'], infra: ['more infrastructure', 'less infrastructure'], infl: ['more inflation', 'less inflation'], sanctioned: ['sanctions on us', 'fewer sanctions on us'], growth: ['more growth', 'less growth'], gdp: ['a larger economy', 'a smaller economy'] },
   whyOf(c, k, at, but) {
     const e = G.ec[c], war = enemiesOf(c).length ? 1 : 0;
     if (k === 'stab') return rest => this.most(Soc.stabWhy(c, at.s), rest);
-    const f = k === 'growth' ? q => Econ.trend(c, q) : k[0] === 'g' && k !== 'gdp' ? (m => q => Soc.groupTarget(c, q, m)[+k[1]])(Soc.minorityMood(c)) : k === 'research' ? q => Econ.researchRate(c, q) : k === 'unemp' ? q => Econ2.jobsTarget(c, q) : k === 'equip' ? q => { const L = Econ.budget(c, q, q.army); return Econ.equipTarget(L.milSpend, L.upkeepNeed); } : null; if (!f) return () => war > at.war ? 'war' : '';
+    const f = k === 'growth' ? q => Econ.trend(c, q) : k[0] === 'g' && k !== 'gdp' ? (m => q => Soc.groupTarget(c, q, m)[+k[1]])(Soc.minorityMood(c)) : k === 'research' ? q => Learn.rate(c, q) : k === 'unemp' ? q => Econ2.jobsTarget(c, q) : k === 'equip' ? q => { const L = Econ.budget(c, q, q.army); return Econ.equipTarget(L.milSpend, L.upkeepNeed); } : null; if (!f) return () => war > at.war ? 'war' : '';
     const now = f(e), l = Object.keys(this.WHY).filter(q => q !== but).map(q => [this.WHY[q][e[q] > at.e[q] ? 0 : 1], now - f({ ...e, [q]: at.e[q], ...(q === 'growth' ? { trend: at.e.trend } : {}) })]); if (k === 'equip') l.push([Econ.armyCost(c).brigs > at.army.brigs ? 'more brigades to pay' : 'fewer brigades to pay', now - f({ ...e, army: at.army })]);
     if (k === 'growth') l.push(['trade, raw materials and production', Econ2.growthAdj(c, e) - at.adj]);
     if (k[0] === 'g' && k !== 'growth') { const m = this.moods(c), i = +k[1]; l.push(['the national plans', m.plans[i] - at.g.plans[i]], ['decisions, goals and events', m.mod[i] - at.g.mod[i]], [m.ohal[i] ? 'the state of emergency' : 'the end of the emergency', m.ohal[i] - at.g.ohal[i]]); }
@@ -300,7 +300,7 @@ const GOALS = {
     reward: 'All brigades gain experience; armed forces +6', win(c) { for (const u of G.units) if (u.c === c) u.exp = Math.min(1, u.exp + 0.06); grp(c, 0, 6); } },
   science: { n: 'Lead in technology', days: 420,
     setup(c) { return { from: G.ec[c].tech.length }; },
-    text: d => `Finish 2 technologies (${G.ec[G.player].tech.length - d.from} of 2)`, hint: 'Education spending speeds research',
+    text: d => `Finish 2 technologies (${G.ec[G.player].tech.length - d.from} of 2)`, hint: 'Research money and good schools speed it up',
     prog: (c, d) => (G.ec[c].tech.length - d.from) / 2,
     reward: '300 research points; urban professionals +5', win(c) { Tell.points(c, 300); grp(c, 6, 5); } },
   eyes: { n: 'Eyes abroad', days: 240,

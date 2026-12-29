@@ -11,6 +11,7 @@ Countries, peoples, rules and the first day stand in four files in `data/`, not 
 | `data/influence.json` | Influence (4.0): the steps and the wishes, parties abroad, answers to foreign money, loans, secret deals, the steps of a union |
 | `data/trade.json` | Trade (5.0): the goods and what they are made from, prices, the market, ways and straits, tariffs, embargoes, threats, ships, factories and what each country is known for |
 | `data/home.json` | The economy at home (5.1): who pays the taxes, welfare and poverty, the credit rating, the price of plans and of stopping, mercenaries, railways and pipelines, migration, places we follow, and births, deaths and moves of every country until 2056 (United Nations, World Population Prospects 2024, medium variant, by way of datahub.io/core/world-population-prospects) |
+| `data/research.json` | Research (5.2): money and scientists, spending on the first day (World Bank), what each country knows at the start, how knowledge spreads, what computer countries look for, prices of teaching, licences and joint projects |
 | `data/stories.json` | Linked stories after the EU and NATO (3.4): cards with their needs, their causes and what each choice does |
 | `data/rules.json` | Numbers and texts of the rules: brigades, terrain, supply, plans, technologies, parties, regimes, spies |
 | `data/start.json` | The first day: date, wars, aid, sanctions, alliances, relations, disputes, the sabotage of 2025 |

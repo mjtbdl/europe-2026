@@ -47,6 +47,7 @@ const NOTOURS = '#a39f96', KIND = {
   5: { t: 'Relations', key: () => [['#e0d8c6', 'We'], ['#557b99', 'Friendly'], ['#aaa79e', 'Neutral'], ['#b98448', 'Hostile'], ['#8a2f22', 'At war with us']] },
   6: { t: 'Resources', key: () => [...RES, ['#a39f96', 'None of these']] },
   7: { t: 'Spies', key: () => [['#e0d8c6', 'We'], ['#a39f96', 'No spies'], ['#8b7f9a', 'A few'], ['#5b4a78', 'A strong net']] },
+  8: { t: 'Research', title: () => (ResearchUI.map ? TECHI[ResearchUI.map].n : 'Research'), key: () => ResearchUI.key() },
 };
 // the strongest resource of a hex, then farmland, then tourism
 const RES = [['#3f4045', 'Coal'], ['#9a5a45', 'Iron'], ['#c48c4a', 'Metals'], ['#2f5660', 'Oil'], ['#6f9bc4', 'Gas'], ['#d6bb4a', 'Nuclear'], ['#7d6496', 'Rare earths'], ['#a3ab78', 'Farmland'], ['#72a3a0', 'Tourism']];
@@ -65,7 +66,7 @@ function hexKind(m) {
 function countryKind(m) {
   const k = KIND[m].key().map(x => hexOf(x[0])), P = G.player, sp = G.dip && G.dip.spy[P];
   return M.countries.map((_, c) => {
-    if (c === P) return k[0];
+    if (m === 8) return ResearchUI.colour(c, k); if (c === P) return k[0];
     if (m === 7) { const n = sp ? Math.min(100, sp.net[c] || 0) / 100 : 0, a = sp && sp.as && sp.as[c] > 0; return n <= 0 && !a ? k[1] : blend(k[2], k[3], n); }
     if (atWar(P, c)) return k[4]; const v = Math.max(-1, Math.min(1, Pol.rel(P, c) / 60)); return v >= 0 ? blend(k[2], k[1], v) : blend(k[2], k[3], -v);
   });
@@ -80,7 +81,7 @@ function peopleColours() {
 }
 function drawKey() {
   const e = document.getElementById('mkey'), k = KIND[View.mode]; e.classList.toggle('on', !!k); if (!k) { R._key = ''; return; }
-  const h = `<h4>${k.t}</h4>` + k.key().map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join(''); if (h !== R._key) { R._key = h; e.innerHTML = h; }
+  const h = `<h4>${k.title ? k.title() : k.t}</h4>` + k.key().map(([c, t]) => `<span><i style="background:${c}"></i>${esc(t)}</span>`).join(''); if (h !== R._key) { R._key = h; e.innerHTML = h; }
 }
 
 /* ---------------------------------------------------------------- friends and enemies */
@@ -111,7 +112,7 @@ const Friends = {
     return `<div class="ties">${l.join('') || '<div><span>No allies and no wars</span></div>'}</div>`;
   },
 };
-const landColours = () => (View.mode === 5 || View.mode === 7 ? countryKind(View.mode) : R.col);
+const landColours = () => (View.mode === 5 || View.mode === 7 || View.mode === 8 ? countryKind(View.mode) : R.col);
 
 /* ---------------------------------------------------------------- start, size, state */
 function initRender(canvas, ov) {
@@ -133,7 +134,7 @@ function resize() {
 function syncMap() {
   if (Start.on) { Start.sync(); R.groups = R.farGroups = []; return; }
   R._seen = null; const owner = G.owner.slice(), ctrl = R.preview ? G.owner.slice() : G.ctrl.slice(); if (R.preview) for (const [h, o] of R.preview) ctrl[h] = o;
-  const m = View.mode, kind = m + '|' + (m >= 2 ? G.day : 0) + '|' + G.player + '|' + M.countries.length + '|' + (m === 2 || m === 5 ? R.kindN || 0 : 0);
+  const m = View.mode, kind = m + '|' + (m >= 2 ? G.day : 0) + '|' + G.player + '|' + M.countries.length + '|' + (m === 2 || m === 5 ? R.kindN || 0 : 0) + (m === 8 ? ResearchUI.map || '' : '');
   if (kind !== R.kind) { R.kind = kind; const byHex = m === 1 || m === 2 || m === 3 || m === 4 || m === 6; Look2.palette(landColours()); Look2.setTint(byHex ? hexKind(m) : null); drawKey(); }
   Look2.setState({ owner, ctrl, wars: R.preview ? [] : G.wars.map(w => ({ a: w.a, b: w.b, att: w.a })), player: G.player, day: G.day, tk: R.preview ? null : G.tk });
   R.groups = brigades();
@@ -181,7 +182,7 @@ function borderHex(a, b) {
 /* ---------------------------------------------------------------- what we can see */
 // Our land and the hexes next to it, cities and big towns, and 40 km around our brigades. With reconnaissance: everything
 function seesHex(h) {
-  const P = G.player; if (G.ec && G.ec[P] && G.ec[P].tech.includes('rec1')) return true;
+  const P = G.player; if (G.ec && G.ec[P] && techFx(P, 'fog') >= 0.5) return true;
   if (R._seenDay !== G.day || R._seenG !== G || !R._seen) { R._seen = new Map(); R._seenDay = G.day; R._seenG = G; R._seenBy = G.units.filter(u => u.c === P && !u.sail).map(u => u.h); }
   let v = R._seen.get(h); if (v !== undefined) return v;
   v = M.terrain[h] === 5 || (G.pop ? G.pop[h] : M.pop[h]) > 25000 * STEP * STEP || G.ctrl[h] === P;

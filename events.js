@@ -25,7 +25,7 @@ const Tell = {
   // a loss of the whole country with an end. Its size, from the next 1st on, the screen finds itself (Act.sum); here only the day on which it is over
   loss(c, k, v, days) { Timed.add(k, c, v, days); this.say(c, [], [this.at(`over on ${dateStr(G.day + days)}`)]); },
   bud(c, k, v) { const e = G.ec[c], was = e[k], f = x => `${+x.toFixed(2)}%`; e[k] += v; if (c === G.player) Slow.card(k, v); this.say(c, [this.row(this.BUD[k], f(was), f(e[k]))]); },
-  points(c, n) { G.ec[c].rpBank = (G.ec[c].rpBank || 0) + n; },   // the screen sees it: "Research points"
+  points(c, n) { G.ec[c].rpBank = (G.ec[c].rpBank || 0) + n; },   // they go to the projects under way. The screen sees it: "Research points"
   rate(c, v) { const e = G.ec[c], was = e.rate, f = x => `${x.toFixed(1)}%`; e.rate = v; if (was !== v) this.say(c, [this.row('Interest rate', f(was), f(v), v < was ? 1 : -1)]); },
   jobless(c, v) { const e = G.ec[c], was = e.unemp; e.unemp = Math.max(2, was + v); this.say(c, [{ k: 'unemp', from: was, to: e.unemp }]); },
   treaty(c, k, n) { this.say(c, [this.row(`${n} with ${cname(k)}`, 'no', 'yes', 1)]); },
