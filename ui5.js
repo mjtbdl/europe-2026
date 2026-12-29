@@ -341,11 +341,16 @@ const Forecast = {
   kept: new Map(), last: new Map(), queue: [],
   progLine(t, s, a, name) {
     const e = G.ec[G.player], k = [G.seed0, dateStr(G.day).slice(-8), t, s, a, e.progs.filter(p => p.left > 0).map(p => p.id), e.plans.length].join('|'), got = this.kept.get(k); if (this.kept.size > 90) this.kept.clear();
-    if (got === undefined) { this.queue.push([k, t, s, a, name]); if (this.queue.length === 1) setTimeout(() => this.work(), 60); } return `<small class="fl" data-fc="${k}">${got ?? this.last.get(`${t}|${s}|${a}`) ?? '…'}</small>`;   // one line of a fixed height: nothing moves when the text comes
+    if (got === undefined) { this.queue.push([k, t, s, a, name]); if (this.queue.length === 1) setTimeout(() => this.work(), 60); } return `<small class="fl" data-fc="${k}">${got ?? this.last.get(`${t}|${s}|${a}`) ?? '…'}</small>`;   // two lines of a fixed height: nothing moves when the text comes
+  },
+  // what a programme brings a year once it is ready, and its whole price
+  progText(f, name) {
+    if (!f) return ''; const x = f.rows[0], m = v => money(v).replace('.0 ', ' '); const gain = x.k === 'energy' ? `+${Math.max(1, Math.round(x.to - x.from))} units of energy a year (${m(f.saves)})` : `+${m(Math.max(0, x.to - x.from))} output a year`;
+    return `<b>${name}: ${gain}</b><br>Costs ${m(f.total)} in total, ready ${dateStr(f.day).slice(-8)}${f.few ? '. Few places suit it' : ''}`;
   },
   work() {
     const q = this.queue[0]; if (!q || UI.tab !== 'economy') { this.queue = []; return; } const [k, t, s, a, name] = q; this.queue.shift();
-    if (!Slide.hand && !this.kept.has(k)) { const f = this.prog(t, s, a), x = f && f.rows[0]; const txt = !f ? '' : `${name}: ${esc(Res.name(x).split(/[ ,]/)[0].toLowerCase())} ${Res.words(x).join(' to ')}, ${dateStr(f.day).slice(-8)}, ${f.few ? 'few places suit it' : money(f.price).replace('.0 ', ' ') + '/year'}`; this.kept.set(k, txt); this.last.set(`${t}|${s}|${a}`, txt); document.querySelectorAll(`[data-fc="${k}"]`).forEach(el => { el.innerHTML = txt; }); }
+    if (!Slide.hand && !this.kept.has(k)) { const f = this.prog(t, s, a), x = f && f.rows[0]; const txt = this.progText(f, name); this.kept.set(k, txt); this.last.set(`${t}|${s}|${a}`, txt); document.querySelectorAll(`[data-fc="${k}"]`).forEach(el => { el.innerHTML = txt; }); }
     else if (Slide.hand) this.queue.push(q);
     if (this.queue.length) setTimeout(() => this.work(), 30);
   },

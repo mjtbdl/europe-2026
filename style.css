@@ -149,7 +149,7 @@ h3 .link{float:right}
 .sld{position:relative;width:100%;height:44px;margin:-4px 0 -6px;touch-action:pan-y;cursor:pointer}html.portrait .sld{touch-action:none}.sld i{position:absolute;pointer-events:none;top:50%}.sld input{position:absolute;inset:0;width:100%;height:100%;opacity:0;margin:0;pointer-events:none}
 .sld .tr{left:1px;right:1px;height:8px;margin-top:-4px;border-radius:2px;background:var(--pit);box-shadow:0 0 0 1px #ffffff66}.sld .fi{left:1px;width:calc(12px + (100% - 26px) * var(--p));height:8px;margin-top:-4px;border-radius:2px;background:var(--light)}
 .sld .kn{left:calc((100% - 26px) * var(--p));width:26px;height:26px;margin-top:-13px;border-radius:var(--r);background:var(--light);box-shadow:0 0 0 3px var(--slate)}.sld.on .kn{box-shadow:0 0 0 3px var(--slate),0 0 0 6px #ffffff8c}.sld .ol{left:calc(12px + (100% - 26px) * var(--p));width:2px;height:20px;margin-top:-10px;background:#fff}
-.row small.fl[data-fc]{min-height:17px}
+.row small.fl[data-fc]{min-height:34px;margin-top:3px}.row small.fl[data-fc] b{font-weight:600;color:var(--ink)}
 /* a field to write in: 16 points, a smaller one makes the phone zoom */
 .nm-in{display:flex;gap:8px;margin:8px 0 0}.nm-in input{flex:1;min-width:0;height:48px;padding:0 12px;border:0;border-radius:var(--r);background:var(--pit);box-shadow:inset 0 0 0 1px #ffffff66;color:var(--ink);font:500 16px/20px var(--font);-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none}.nm-in input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--light)}.nm-in input::placeholder{color:var(--mute);font-weight:400}
 .nm-in button{flex:none;height:48px;padding:0 14px;border-radius:var(--r)}.nm-in button:disabled{background:var(--key)!important;color:var(--mute)!important}
@@ -238,6 +238,7 @@ p.muted,div.muted{font-size:13px;line-height:17px}
 .opt b{display:block;font-weight:500}
 .opt b .flag{margin-right:4px}
 .opt span:not(.flag){display:block;font-size:13px;line-height:17px;color:var(--mute);font-weight:400}
+.opt span:not(.flag)>span:not(.flag){display:inline}
 .opt.pri span{color:#4b4d4f}.opt.warn span{color:#ffffffd9}
 .opt:disabled{opacity:1;background:none;box-shadow:inset 0 0 0 1px var(--line)}.opt:disabled b{color:var(--mute)}
 .evart{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 0 6px}

@@ -67,6 +67,14 @@ const DEED = {
   provokeBack: a => { const P = G.player; Pol.addRel(P, a, -15, 0, 'Provocations'); grp(P, 5, 4); Provoke.add(P, a); Dispute.stir(P, a, 8, true); },
   truth: (how, by) => Truth.choose(how, by),
   forge: (t, r) => { const P = G.player; if (rnd() < ARCHV.forged) { Trust.lose(P, TRUSTV.forgery); G.pol[P].legit = Math.max(0, G.pol[P].legit - 8); Pol.allAddRel(P, -6, null, 'A forged map'); (G.dip.proof = G.dip.proof || {})[Archive.key(P, r)] = 0; UI.notify('The map is found out as a forgery. Europe laughs, and believes us less', 'bad'); } else { Archive.give(P, r, 2); Archive.report(P, t, r, 'The map looks old, and nobody asks who drew it.'); } },
+  // influence, parties, loans, secrets and unions (version 4.0)
+  swayYes: (c, w, x) => { const P = G.player; if (Sway.no(c, P, w, x ?? undefined)) return; Sway.give(c, P, w, x ?? undefined); Pol.addRel(P, c, 6, 0, 'We did what it wished'); },
+  guard: (how, c, n) => Guard.act(how, c, n),
+  loan: (id, how) => { const x = Loan.get(id); if (!x) return; if (how === 'wait') Loan.wait(x); else if (how === 'take') Loan.take(x); else { const r = Loan.ally(x); if (!r.ok) { Pol.addRel(G.player, x.t, -4, 0, 'Our demand'); UI.notify(`${cname(x.t)} refuses an alliance: ${lowFirst(worst(r.L))}. The loan stands under Diplomacy, Deals`, 'bad'); } } },
+  loanTake: D => { if (Loan.no(D)) UI.notify('The offer is not possible any more', 'bad'); else Loan.give(D); },
+  loanSell: (id, b) => { const x = Loan.get(id); if (x && x.c === G.player) Loan.sell(b, x); },
+  secretOut: id => { const x = Secret.get(id); if (x) Secret.tell(x); },
+  unionVote: (id, by, yes) => { const B = Union.get(id); if (!B) return; if (!yes) Pol.addRel(G.player, by, -4, 0, `Our no in ${B.name}`); Union.vote({ b: id, c: by }, yes); },
   // spies
   tradeSpies: t => { const P = G.player; Pol.addRel(P, t, 8); G.pol[P].legit -= 4; grp(P, 5, -6); },
   expel: c => { Pol.addRel(G.player, c, -10); grp(G.player, 5, 4); },

@@ -228,7 +228,7 @@ const UI = {
   // the pages of a panel, all to be seen at once. Each has the parts whose heading fits
   PAGES: {
     military: [['Armies', /^(Forces|Armies)/], ['Training', /^Training/], ['Places', /^(Where your|Passage)/]],
-    diplomacy: [['Countries', /^Countries/], ['Wars', /^(Your wars|Other wars|Treaties)/], ['Claims', /^Your claims/], ['Deals', /^(Crises|Deals|Favours)/], ['Blocs', /^Blocs/], ['Spies', /^Espionage/]],
+    diplomacy: [['Countries', /^Countries/], ['Wars', /^(Your wars|Other wars|Treaties)/], ['Claims', /^Your claims/], ['Deals', /^(Crises|Deals|Favours|Secret|Loans)/], ['Blocs', /^Blocs/], ['Spies', /^Espionage/]],
     economy: [['Budget', /^(Overview|Budget)/], ['Industry', /^(Industry|Trade)/], ['Plan', /^National plan/], ['Build', /^(Investment|Projects|Under construction)/], ['Research', /^Research/]],
     society: [['Government', /^(Government|Regime)/], ['Parties', /^Parties/], ['People', /^(Stability|Interest|Most restless)/], ['Draft', /^Conscription/]],
     events: [['News', /^News/], ['Results', /^Results/], ['Under way', /^Under way/], ['Goals', /^(Goals|Our place)/]],

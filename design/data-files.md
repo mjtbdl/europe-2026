@@ -8,6 +8,7 @@ Countries, peoples, rules and the first day stand in four files in `data/`, not 
 | `data/countries.json` | One entry for each country, by its three letters |
 | `data/cultures.json` | Peoples: name, family, religion, their country, and the names of their people |
 | `data/goals.json` | Goals (3.4): the steps of an ambition, what parties think of it, bigger countries and what they need, the Gazette and the answers to news |
+| `data/influence.json` | Influence (4.0): the steps and the wishes, parties abroad, answers to foreign money, loans, secret deals, the steps of a union |
 | `data/stories.json` | Linked stories after the EU and NATO (3.4): cards with their needs, their causes and what each choice does |
 | `data/rules.json` | Numbers and texts of the rules: brigades, terrain, supply, plans, technologies, parties, regimes, spies |
 | `data/start.json` | The first day: date, wars, aid, sanctions, alliances, relations, disputes, the sabotage of 2025 |
@@ -62,6 +63,8 @@ bring it sooner. A need or a cause can ask for an earlier choice: `["did", "euro
 the words it knows are in `paths.js` (Gift) and `stories.js` (Does). `partner` picks the friendliest country with that word, written as `{who}` in the text.
 
 `goals.json`: `unions` are the bigger countries of history: `needs` is a list of groups, and one country of each group has to be ours. `then` gives the next, bigger ambition.
+
+`influence.json`: `steps` is the ladder (`from`: the influence it needs), `asks` the wishes (`step`, `cost`), `loans.pledges` what a pledge is worth (`share` of the output of its hex), `unions.steps` the five steps with the output of each. The code is `influence.js`, `loans.js` and `unions.js`.
 
 ## Add a country
 

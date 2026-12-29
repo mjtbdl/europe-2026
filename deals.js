@@ -10,11 +10,12 @@ fromData(({ rules: { diplomacy: R } }) => { ({ deal: DEALV, favours: FAVV } = R)
 
 /* A thing in a deal, always plain data:
    { k: 'land', d: [districts] }    { k: 'money', v: $bn, y: years, 0 = at once }    { k: 'gas', v: units of energy a year, y: years }    { k: 'pass', y: years }
+   { k: 'promise', d: [districts], x: whose land it is today } to be given when the land is won. The same land can be promised to two countries
    { k: 'recog', x: country }    { k: 'drop' } gives up its claims on the land of the other    { k: 'leave', x: country } does not touch x    { k: 'unsanc' } ends its sanctions */
 // a reason inside a sentence: small first letter, but the name of a country keeps its own
 const lowFirst = t => (M.countries.some((c, k) => c && t.startsWith(cname(k))) ? t : t[0].toLowerCase() + t.slice(1));
 const Deal = {
-  KINDS: ['land', 'money', 'gas', 'pass', 'recog', 'drop', 'unsanc', 'leave'],
+  KINDS: ['land', 'promise', 'money', 'gas', 'pass', 'recog', 'drop', 'unsanc', 'leave'],
   list() { return G.dip.deals || (G.dip.deals = []); },
   points: L => Causes.sum(L),
 
@@ -40,6 +41,7 @@ const Deal = {
       case 'money': return it.y ? `${money(it.v)} a year for ${yr(it.y)}` : `${money(it.v)} at once`;
       case 'gas': return `Gas: ${Math.round(it.v)} unit${Math.round(it.v) === 1 ? '' : 's'} a year for ${yr(it.y)}`;
       case 'pass': return `Passage through ${F} land for ${yr(it.y || 1)}`;
+      case 'promise': return `Land of ${cname(it.x)}, once ${from === G.player ? 'we have' : 'they have'} it: ${listTxt((it.d || []).map(d => (M.districts[d] || { n: '?' }).n), 3)}`;
       case 'recog': return `Recognition of ${it.x === to && to === G.player ? 'our independence' : cname(it.x)}`;
       case 'drop': { const l = G.dip.claims.filter(x => x.c === from && x.t === to); return `End of ${F} claim${l.length > 1 ? 's' : ''}${l.length ? ` on ${listTxt(l.map(claimName), 2)}` : ''}`; }
       case 'unsanc': return `End of ${F} sanctions`;
@@ -52,6 +54,7 @@ const Deal = {
     const d = G.dip, W = from === G.player ? 'We' : 'They', E = G.ec[from]; if (!E || !G.ec[to]) return 'That country is gone';
     switch (it.k) {
       case 'land': { const hs = this.hexes(it, from); if (!hs.length) return `${W} do not hold this land`; if (hs.includes(M.countries[from].cap)) return `${W} never give away the capital`; return hs.length >= ctrlHexes(from).length ? 'Nothing would be left of the country' : ''; }
+      case 'promise': return !G.ec[it.x] || it.x === from || it.x === to ? 'Not possible' : !(it.d || []).some(x => Peace.distHexes(x).some(h => G.owner[h] === it.x)) ? `This land is not in the hands of ${cname(it.x)}` : this.list().some(D => D.l.some(i => i.k === 'promise' && i.f === from && i.t === to && i.d.some(x => it.d.includes(x)))) ? `${W} promised that already` : '';
       case 'money': return !(it.v > 0) ? 'No money' : it.v > this.most(from, it.y) * 1.0001 ? (it.y ? `Nobody believes that ${from === G.player ? 'we' : 'they'} can pay more than ${money(this.most(from, it.y))} a year` : `The banks lend at most ${money(this.most(from, 0))} at once`) : '';
       case 'gas': return !(it.v > 0) || it.v > this.spare(from) + 0.5 ? `${W} have ${this.spare(from) ? `only ${this.spare(from)} units` : 'no gas'} to spare` : '';
       case 'pass': return Pass.ok(to, from) ? 'The way is open already' : '';
@@ -65,7 +68,7 @@ const Deal = {
 
   /* ------------------------------------------------ what a thing is worth to c, who gives it or gets it from (to) o: adds to the list L */
   worth(L, it, c, o, gives) {
-    const V = DEALV, add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, e = G.ec[c], d = G.dip, O = cname(o), believed = gives ? 1 : Math.min(1.2, Trust.of(o) / TRUSTV.usual), debts = 1 + AI.interest(c) * 3;
+    const V = DEALV, add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, e = G.ec[c], d = G.dip, O = cname(o), believed = gives ? 1 : Math.min(1.2, Trust.of(o) / TRUSTV.usual), debts = 1 + AI.interest(c) * 3, hush = this.quiet ? INFV.secret.hush : 1;   // in secret, nobody can answer
     switch (it.k) {
       case 'money': { const p = 100 * it.v * this.years(it.y) / e.gdp; add(it.y ? 'The payments' : 'The money', gives ? -p * V.pays * debts : p * V.gets * debts * (it.y ? believed : 1)); break; }
       case 'gas': {
@@ -74,11 +77,15 @@ const Deal = {
         add('The gas', p * V.gets * believed); if (e.eBal < 0) add('It is short of energy', V.gasNeed * Math.min(1, 3 * Math.min(it.v, -e.eBal) / Math.max(1, need))); if (Pol.rel(c, o) < -10) add(`It would depend on ${O}`, -V.gasDepend); break;
       }
       case 'land': this.landWorth(add, it, c, o, gives); break;
+      case 'promise': {   // worth what the land is worth, times the chance that the other one wins it, times how much its word counts
+        const l = [], f = gives ? c : o, X = cname(it.x), g = { k: 'land', d: it.d }; this.landWorth((n, v) => l.push([n, v]), g, c, it.x, false); const v = Math.max(0, Causes.sum(l)), p = within(Causes.power(f) / Math.max(1, Causes.seen(f, it.x)) * 0.5, 0.1, 0.9);
+        if (gives) { add('It promises land that it does not have yet', -INFV.secret.promise); if (Ambition.targets(c).includes(it.x)) add('It wants this land itself', -v * 0.4); } else { add(`Land of ${X}, if ${O} wins it`, v * INFV.secret.promised * 2 * p * believed); if (Pol.allied(c, it.x)) add(`${X} is its ally`, -45); else if (Pol.rel(c, it.x) > 0) add(`It likes ${X}`, -Pol.rel(c, it.x) * 0.4); } break;
+      }
       case 'pass': {
         const foes = enemiesOf(gives ? o : c);
         if (!gives) { add('The way for its brigades', V.passage); if (foes.some(k => Pol.neighbours(o).includes(k))) add('The way to its enemy', V.passageFront); break; }
         add(`Brigades of ${O} on its land`, -V.passage - Math.max(0, -Pol.rel(c, o)) * 0.3); if (d.claims.some(x => x.c === o && x.t === c)) add(`${O} claims its land`, -60);
-        for (const k of foes) { if (Pol.allied(c, k)) add(`${cname(k)} is its ally`, -70); else if (Pol.rel(c, k) > 0) add(`It likes ${cname(k)}`, -Pol.rel(c, k) * 0.5); else add(`It dislikes ${cname(k)}`, -Pol.rel(c, k) * 0.15); if (Pol.neighbours(c).includes(k) && Causes.seen(c, k) > 2 * Causes.power(c)) add(`It fears how ${cname(k)} would answer`, -30); } break;
+        for (const k of foes) { if (Pol.allied(c, k)) add(`${cname(k)} is its ally`, -70 * (hush < 1 ? 0.8 : 1)); else if (Pol.rel(c, k) > 0) add(`It likes ${cname(k)}`, -Pol.rel(c, k) * 0.5); else add(`It dislikes ${cname(k)}`, -Pol.rel(c, k) * 0.15); if (Pol.neighbours(c).includes(k) && Causes.seen(c, k) > 2 * Causes.power(c)) add(`It fears how ${cname(k)} would answer`, -30 * hush); } break;
       }
       case 'recog': {
         const par = this.parent(it.x), X = cname(it.x), backs = Pol.allied(c, it.x) || (d.frozen || []).some(f => f.b === it.x && f.s === c);
@@ -112,13 +119,16 @@ const Deal = {
   /* ------------------------------------------------ a deal: { a, b, A: what a gives, B: what b gives } */
   // what speaks for and against it for c, one of the two
   why(c, D) {
+    this.quiet = !!D.secret; try { return this.sumUp(c, D); } finally { this.quiet = false; }
+  },
+  sumUp(c, D) {
     const a = c === D.a, o = a ? D.b : D.a, mine = a ? D.A : D.B, theirs = a ? D.B : D.A, L = [], V = DEALV, rel = Pol.rel(c, o), P = G.player; for (const it of theirs) this.worth(L, it, c, o, false); for (const it of mine) this.worth(L, it, c, o, true);
     const add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }; add(rel < 0 ? `It dislikes ${cname(o)}` : `It likes ${cname(o)}`, rel * V.relations); add('Every deal takes work', -V.trouble); add(`${cname(o)} broke its word before`, -Trust.less(o) * V.trust);
-    const f = Fav.of(o, c); add(f > 0 ? `It owes ${cname(o)} favours` : `${cname(o)} owes it favours`, f * FAVV.counts * 0.5); if (!theirs.some(x => x.k === 'drop') && !theirs.some(x => x.k === 'land') && G.dip.claims.some(x => x.c === o && x.t === c)) add(`${cname(o)} claims its land`, -20); return L;
+    const f = Fav.of(o, c); add(f > 0 ? `It owes ${cname(o)} favours` : `${cname(o)} owes it favours`, f * FAVV.counts * 0.5); if (!theirs.some(x => x.k === 'drop') && !theirs.some(x => x.k === 'land') && G.dip.claims.some(x => x.c === o && x.t === c)) add(`${cname(o)} claims its land`, -20); if (D.secret) add('A secret can come out', -(G.pol[c].gov === 'dem' ? INFV.secret.democracy : 1)); return L;
   },
   // why the two cannot sign this at all, or ''
   stop(D) {
-    if (atWar(D.a, D.b)) return 'We are at war with them'; if (!D.A.length && !D.B.length) return 'Nothing is in the deal'; const both = D.A.some(x => x.k === 'money' && !x.y) && D.B.some(x => x.k === 'money' && !x.y); if (both) return 'Both sides give money';
+    if (atWar(D.a, D.b)) return 'We are at war with them'; if (!D.A.length && !D.B.length) return 'Nothing is in the deal'; const both = D.A.some(x => x.k === 'money' && !x.y) && D.B.some(x => x.k === 'money' && !x.y); if (both) return 'Both sides give money'; if (D.secret) { const x = [...D.A, ...D.B].find(i => !INFV.secret.kinds.includes(i.k)); if (x) return { land: 'Land', gas: 'A gas pipe', recog: 'Recognition', unsanc: 'The end of sanctions' }[x.k] + ' cannot stay secret'; }
     for (const [l, f, t] of [[D.A, D.a, D.b], [D.B, D.b, D.a]]) for (const it of l) { const n = this.no(it, f, t); if (n) return n; } return '';
   },
   // would c sign? { ok, s: the sum, L, why }
@@ -132,16 +142,17 @@ const Deal = {
 
   /* ------------------------------------------------ signing it */
   sign(D, o = {}) {
-    if (this.stop(D)) return false; const P = G.player, { a, b } = D, us = a === P ? b : b === P ? a : -1, was = us >= 0 ? Res.snap({ c: us }) : null, later = [], id = this.list().reduce((m, x) => Math.max(m, x.id), 0) + 1; let end = 0;
+    if (this.stop(D)) return false; const P = G.player, { a, b } = D, us = a === P ? b : b === P ? a : -1, was = us >= 0 ? Res.snap({ c: us }) : null, later = [], id = Math.max(0, ...this.list().map(x => x.id), ...Secret.list().map(x => x.deal)) + 1; let end = 0;
     const text = us >= 0 ? this.words(D) : '', gift = !o.force && (!D.A.length || !D.B.length), land = [], paid = {};
     // what each side gets at once: it keeps to its own part later because it was paid for it
     for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) { const L = []; for (const it of l) if (!it.y && it.k !== 'drop' && it.k !== 'leave') this.worth(L, it, t, f, false); const v = this.points(L); if (v > 0) paid[t] = Math.round(v); }
     for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) for (const it of l) { if (it.k === 'land') land.push([it, f, t]); const u = this.give(it, f, t, id); if (u > G.day) { later.push({ ...it, f, t, until: u }); end = Math.max(end, u); } }
-    if (later.length) this.list().push({ id, a, b, l: later, s: G.day, until: end, paid, forced: o.force ? 1 : undefined });
+    if (later.length) this.list().push({ id, a, b, l: later, s: G.day, until: end, paid, forced: o.force ? 1 : undefined, secret: D.secret ? 1 : undefined });
+    if (D.secret) Secret.add(D, later.length ? id : 0, end);
     if (!o.force) { Pol.addRel(a, b, 6, land.length ? 2 : 0, 'A deal'); for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) if (gift && l.length) { const L = []; for (const it of l) this.worth(L, it, t, f, false); const v = Math.max(0, this.points(L)); Fav.add(f, t, v * FAVV.gift); Pol.addRel(f, t, Math.min(15, Math.round(v * 0.4)), 0, 'A gift'); } }
     Pol.recompute(); Pass.dirty(); dirtyMap = true;
-    if (us >= 0) Res.done(o.title || `Deal with ${cname(us)}`, was, Res.snap({ c: us }), land.length ? 'hexes' : 'rel:' + us, { c: us, h: M.countries[us].cap, bad: o.bad, go: ['diplomacy', 'Deals'], note: text });
-    const t = `${cname(a)} and ${cname(b)} make a deal${o.force ? ' after an ultimatum' : ''}. ${this.words(D, true)}`; News.tell(land.length ? 'vote' : 'treaty', [a, b], t, land.length ? this._last ?? -1 : M.countries[b].cap, { quiet: true, k: 'info' }); return true;
+    if (us >= 0) Res.done(o.title || `Deal with ${cname(us)}`, was, Res.snap({ c: us }), land.length ? 'hexes' : 'rel:' + us, { c: us, h: M.countries[us].cap, bad: o.bad, go: ['diplomacy', 'Deals'], note: (D.secret ? 'In secret. ' : '') + text });
+    if (D.secret) return true; const t = `${cname(a)} and ${cname(b)} make a deal${o.force ? ' after an ultimatum' : ''}. ${this.words(D, true)}`; News.tell(land.length ? 'vote' : 'treaty', [a, b], t, land.length ? this._last ?? -1 : M.countries[b].cap, { quiet: true, k: 'info' }); return true;
   },
   // both lists in one text. names: with the names of the countries, otherwise "we" and "they"
   words(D, names = false) { const P = G.player, one = (l, f, t) => (l.length ? `${names ? cname(f) : f === P ? 'We' : 'They'} give${names ? 's' : ''}: ${l.map(x => { const s = this.text(x, f, t); return names ? s.replace(/\b[Tt]heir\b/, 'its').replace(/^They leave/, 'it leaves').replace(/^[A-Z](?=[a-z])/, m => m.toLowerCase()) : lowFirst(s); }).join(', ')}.` : ''), first = D.b === P && !names; return [first ? one(D.B, D.b, D.a) : one(D.A, D.a, D.b), first ? one(D.A, D.a, D.b) : one(D.B, D.b, D.a)].filter(Boolean).join(' '); },
@@ -152,6 +163,7 @@ const Deal = {
       case 'land': this.move(f, t, this.hexes(it, f)); return 0;
       case 'money': { if (!it.y) { F.debt += it.v; T.debt -= it.v; return 0; } const until = G.day + Math.round(365.25 * it.y); Peace.ensure(); d.rep.push({ f, t, amt: it.v, until, deal: id }); return until; }
       case 'gas': return G.day + Math.round(365.25 * it.y);
+      case 'promise': return G.day + Math.round(365.25 * INFV.secret.years);
       case 'pass': Pass.grant(f, t, Math.round(365 * (it.y || 1))); return 0;
       case 'recog': { const par = this.parent(it.x); d.recog.push([f, it.x]); Pol.addRel(f, it.x, 30, 15, 'Recognition'); if (par >= 0 && par !== f) Pol.addRel(f, par, -30, -15, `Recognition of ${cname(it.x)}`); return 0; }
       case 'drop': d.claims = d.claims.filter(x => !(x.c === f && x.t === t)); d.cb = d.cb.filter(x => !(x.c === f && x.t === t && (x.region >= 0 || x.scope))); return G.day + Math.round(365.25 * DEALV.wordYears);
@@ -179,7 +191,7 @@ const Deal = {
   break(c, D, why = '') {
     if (!this.list().includes(D)) return; const o = D.a === c ? D.b : D.a, P = G.player; this.drop(D); if (!G.ec[o] || !G.ec[c]) return; Trust.broke(c, 'deal', o); Pol.addRel(c, o, -20, -5, 'A broken deal'); World2.addGrudge(o, c, 15);
     const L = Incident.list(); L.push({ id: L.reduce((m, y) => Math.max(m, y.id), 0) + 1, a: c, v: o, k: 'word', s: INCK.word.size, d: G.day, w: why || 'its own advantage', t: INCK.word.t.replace('{a}', cname(c)).replace('{b}', cname(o)) });
-    News.tell('treaty', [c, o], `${cname(c)} breaks its deal with ${o === P ? 'us' : cname(o)}${why ? `. Reason: ${why}` : ''}`, M.countries[c].cap, { k: o === P ? 'bad' : 'info' });
+    if (!D.secret || D.open || c === P || o === P) News.tell('treaty', [c, o], `${cname(c)} breaks its deal with ${o === P ? 'us' : cname(o)}${why ? `. Reason: ${why}` : ''}`, M.countries[c].cap, { k: o === P ? 'bad' : 'info' });
   },
   drop(D) { G.dip.deals = this.list().filter(x => x !== D); G.dip.rep = (G.dip.rep || []).filter(r => r.deal !== D.id); },
   // what keeps c in a running deal
@@ -203,6 +215,8 @@ const Deal = {
     for (const x of d.claims) if (x.c === c && ok(x.t) && Pol.rel(c, x.t) > -30) { const own = this.districts(x.t), l = [...own].filter(k => claimScope(x) === 'district' ? k === x.dist : claimScope(x) === 'region' ? M.region[Peace.distHexes(k)[0]] === x.region : false).map(k => { const hs = Peace.distHexes(k); return [k, hs.reduce((s, h) => s + kinShare(c, h), 0) / hs.length]; }).sort((p, q) => q[1] - p[1]); if (l.length) out.push({ D: { a: c, b: x.t, A: [], B: [{ k: 'land', d: [l[0][0]] }] }, y: 0 }); }
     for (const x of d.claims) if (x.t === c && ok(x.c) && x.step >= 1) out.push({ D: { a: c, b: x.c, A: [], B: [{ k: 'drop' }] }, y: 0 });
     for (const f of enemiesOf(c)) if (isState(f)) for (const t of Pol.neighbours(f)) if (ok(t) && !Pass.ok(c, t) && Pol.neighbours(c).includes(t) && !this.no({ k: 'pass', y: 1 }, t, c)) out.push({ D: { a: c, b: t, A: [], B: [{ k: 'pass', y: 1 }] }, y: 0 });
+    // before a war: a neighbour of the victim opens the way in secret, and gets a part of the land for it
+    { const pl = G.aiPlan && G.aiPlan[c], x = pl ? pl.t : -1; if (x >= 0 && isState(x)) for (const t of Pol.neighbours(x)) if (ok(t) && !Pol.allied(t, x) && !busy(t) && Pol.neighbours(c).includes(t) && !this.no({ k: 'pass', y: 1 }, t, c)) { const d = [...this.districts(x)].filter(q => Peace.distHexes(q).some(h => { for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && G.owner[j] === t) return true; } return false; })).slice(0, 2); if (d.length) out.push({ D: { a: c, b: t, A: [{ k: 'promise', d, x }], B: [{ k: 'pass', y: 1 }], secret: 1 }, y: 0 }); } }
     if (this.parent(c) >= 0) for (const t of Pol.neighbours(this.parent(c)).concat(d.allies.filter(x => x.includes(c)).flat())) if (ok(t) && t !== this.parent(c) && Pol.rel(c, t) > 15 && !this.no({ k: 'recog', x: c }, t, c)) out.push({ D: { a: c, b: t, A: [], B: [{ k: 'recog', x: c }] }, y: 0 });
     return out;
   },
@@ -214,12 +228,12 @@ const Deal = {
   },
   // they offer us a deal: D.a is the other country
   card(D) {
-    const c = D.a, C = cname(c); UI.eventCard({ kind: 'diplomacy', title: `${C} offers a deal`, hex: M.countries[c].cap, text: `An envoy of ${C} brings an offer. ${this.words(D)}`,
+    const c = D.a, C = cname(c); UI.eventCard({ kind: 'diplomacy', title: `${C} offers a deal`, hex: M.countries[c].cap, text: `An envoy of ${C} brings an offer${D.secret ? ' that nobody else may hear of' : ''}. ${this.words(D)}`,
       options: [{ label: 'Sign it', effect: `Relations with ${C} +6. ${this.effect(D)}`, fn: deed('dealSign', D) }, { label: 'Change the terms', effect: 'Opens the deal, so that we can ask for something else.', fn: deed('dealOpen', D) }, { label: 'Refuse', effect: `Relations with ${C} −2.`, fn: deed('rel', c, -2) }] });
   },
   // what signing it means at home for the player
   effect(D) {
-    const P = G.player, mine = D.a === P ? D.A : D.B, l = []; for (const it of mine) { if (it.k === 'land') { const s = this.hexes(it, P).length / Math.max(1, ownHexes(P).length); l.push(`Giving away land: legitimacy −${Math.round(Math.min(20, 3 + s * 100))}, nationalists −${Math.round(Math.min(30, 8 + s * 150))}.`); } if (it.k === 'gas') l.push('We lose that income.'); if (it.k === 'recog' && this.parent(it.x) >= 0) l.push(`Relations with ${cname(this.parent(it.x))} −30.`); if (['gas', 'drop', 'leave'].includes(it.k) || it.y) l.push('Breaking it later costs trust.'); } return [...new Set(l)].join(' ');
+    const P = G.player, mine = D.a === P ? D.A : D.B, l = []; for (const it of mine) { if (it.k === 'land') { const s = this.hexes(it, P).length / Math.max(1, ownHexes(P).length); l.push(`Giving away land: legitimacy −${Math.round(Math.min(20, 3 + s * 100))}, nationalists −${Math.round(Math.min(30, 8 + s * 150))}.`); } if (it.k === 'gas') l.push('We lose that income.'); if (it.k === 'promise') l.push('When we have the land, they want it. A broken promise costs trust.'); if (it.k === 'recog' && this.parent(it.x) >= 0) l.push(`Relations with ${cname(this.parent(it.x))} −30.`); if (['gas', 'drop', 'leave'].includes(it.k) || it.y) l.push('Breaking it later costs trust.'); } if (D.secret) l.push(`It can come out: ${Secret.hurt({ ...D }).length ? 'then others are furious' : 'then our legitimacy falls'}.`); return [...new Set(l)].join(' ');
   },
 };
 
@@ -263,6 +277,7 @@ const Call = {
     }
   },
   settle(f, t, A, keep) {
+    if (keep && A.some(it => Deal.no(it, f, t))) keep = false;   // somebody else has the land by now
     if (keep) { Deal.sign({ a: f, b: t, A, B: [] }, { force: 1, title: `The promise to ${cname(t)}` }); Pol.addRel(f, t, 10, 5, 'A promise kept'); return; } const P = G.player; Trust.broke(f, 'promise', t); Pol.addRel(f, t, -40, -15, 'A broken promise'); World2.addGrudge(t, f, 30); News.tell('treaty', [f, t], `${cname(f)} does not give ${t === P ? 'us' : cname(t)} the land that it promised for our help`.replace('our help', t === P ? 'our help' : 'its help'), M.countries[t].cap, { k: t === P ? 'bad' : 'info' });
   },
   dueCard(p, A) { const T = cname(p.t); UI.eventCard({ kind: 'diplomacy', title: `${T} waits for its reward`, hex: Deal.hexes(A[0], p.f)[0] ?? M.countries[p.t].cap, text: `The war with ${cname(p.foe)} is over. For its help we promised ${T}: ${A.map(x => { const s = Deal.text(x, p.f, p.t); return lowFirst(s); }).join(', ')}.`, options: [{ label: 'Keep our word', effect: `Relations with ${T} +10. ${Deal.effect({ a: p.f, b: p.t, A, B: [] })}`, fn: deed('promise', p.t, A, true) }, { label: 'Keep the land', effect: `Relations with ${T} −40, trust in our word −${TRUSTV.promise}. Nobody believes our next promise.`, fn: deed('promise', p.t, A, false) }] }); },

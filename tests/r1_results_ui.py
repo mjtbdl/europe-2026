@@ -98,9 +98,11 @@ async def play(p):
         await new('TUR',40); await E("G.ec[G.player].intel=1; Pol.recompute&&Pol.recompute(); UI.closeDialog()")
         async def cd(c,tab,a,extra='',shotname=None,label=None,keep=False):
             await E("([c,t])=>{UI.cdTab=t; countryDialog(cidx(c))}",[c,tab]); await W(480); await E("Slip.clear()")
-            if await press(f'#mbox [data-a="{a}"]{extra}',600): return await result(label or f'{a}{extra} ({c})',shotname=shotname)
+            if await press(f'#mbox [data-a="{a}"]{extra}',600):
+                if any(k in extra for k in ('sabotage','rebels','stir')): await press('#mbox [data-act=spyGo]',600)   # first the place, since 4.0
+                return await result(label or f'{a}{extra} ({c})',shotname=shotname)
         await E("Pol.setBase(G.player,cidx('BGR'),40)")
-        for a in ['improve','trade','guarantee','aid','finvest']: await cd('BGR','Diplomacy',a,shotname='c_'+a)
+        for a in ['improve','trade','guarantee','aid','finvest']: await cd('BGR','Politics' if a=='finvest' else 'Diplomacy',a,shotname='c_'+a)
         await cd('BGR','Diplomacy','guarantee',label='guarantee withdrawn'); await cd('BGR','Diplomacy','aid',label='aid stopped'); await cd('ROU','Diplomacy','nap'); await cd('UKR','Diplomacy','alliance'); await cd('GEO','Diplomacy','pass'); await cd('BGR','Diplomacy','straits',shotname='c_straits'); await cd('BGR','Diplomacy','straits',label='straits open'); await cd('KOS','Diplomacy','recog',shotname='c_recog')
         await cd('GRC','Pressure','sanction',shotname='c_sanction'); await E("(()=>{G.ops=G.ops.filter(o=>o.k!=='sanc'); Pol.sanction(G.player,cidx('GRC'))})()"); await cd('GRC','Pressure','sanction',label='sanctions lifted'); await cd('GRC','Pressure','provoke',shotname='c_provoke')
         await E("(()=>{const P=G.player; for(let c=0;c<NC();c++) if(G.dip.spy[P]) G.dip.spy[P].net[c]=70})()")
