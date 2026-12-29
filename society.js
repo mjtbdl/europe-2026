@@ -37,7 +37,7 @@ const Soc = {
     return calm;
   },
   // the parts that are the same in a whole country
-  unrestParts(c, so = G.so[c], e = G.ec && G.ec[c]) { return so ? { nat: natCul(c), stab: (60 - so.stab) * 0.35, infl: e ? Math.max(0, e.infl - 8) * 0.4 : 0, ohal: so.ohal > 0, unity: hasPlan(c, 'unity') ? 8 * planRamp(c, 'unity') : 0, min: so.grp[7] < 0 ? -so.grp[7] / 5 : 0, home: G.home && G.home[c] || null } : null; },
+  unrestParts(c, so = G.so[c], e = G.ec && G.ec[c]) { return so ? { nat: natCul(c), stab: (60 - so.stab) * 0.35, infl: e ? Math.max(0, e.infl - 8) * 0.4 + (e.poor || 0) * HOMEV.welfare.poor.unrest : 0, ohal: so.ohal > 0, unity: hasPlan(c, 'unity') ? 8 * planRamp(c, 'unity') : 0, min: so.grp[7] < 0 ? -so.grp[7] / 5 : 0, home: G.home && G.home[c] || null } : null; },
   // the targets of these hexes, in the same order. K: unrestParts of each country, calm: from programmes, mod: from local measures and brigades,
   // more: a change that a measure would bring. 255: nobody holds the hex
   unrestTargets(hexes, K, calm, mod, more = 0) {
@@ -76,7 +76,7 @@ const Soc = {
     const u = { stab: all - av({ stab: 0 }), infl: all - av({ infl: 0 }), ohal: all - av({ ohal: false }), unity: all - av({ unity: 0 }), min: all - av({ min: 0 }), progs: all - av({}, mods, new Int8Array(M.N)), mods: all - av({}, null) };
     u.rest = all - Object.values(u).reduce((a, b) => a + b, 0); return { u, s: this.stabParts(c).map(x => x[1]) };
   },
-  UWHY: { infl: ['inflation', 'less inflation'], ohal: ['the end of the emergency', 'the state of emergency'], unity: ['the end of the National unity plan', 'the National unity plan'], min: ['angry minorities', 'happier minorities'], progs: ['the end of investment programmes', 'investment programmes'], mods: ['fewer brigades or measures there', 'brigades and other measures'], rest: ['fighting or land that is not integrated', 'integration'] },
+  UWHY: { infl: ['inflation or poverty', 'less inflation or poverty'], ohal: ['the end of the emergency', 'the state of emergency'], unity: ['the end of the National unity plan', 'the National unity plan'], min: ['angry minorities', 'happier minorities'], progs: ['the end of investment programmes', 'investment programmes'], mods: ['fewer brigades or measures there', 'brigades and other measures'], rest: ['fighting or land that is not integrated', 'integration'] },
   // what else pulled at unrest there since then. Stability says what is behind it: "less stability (tired of the war)"
   unrestWhyOf(c, hexes, at) {
     const now = this.unrestWhy(c, hexes), ds = now.u.stab - at.u.stab, behind = Slow.most(this.stabWhy(c, at.s), -ds);
@@ -117,20 +117,18 @@ const Soc = {
       const h = l[i], goal = go[i]; if (goal !== 255 && goal !== u[h]) u[h] = init ? goal : unrestStep(u[h], goal);
     }
   },
-  // stability from welfare: small cuts below the starting point are cheap, deep cuts are not
-  welStab(e) { const d = e.wel0 - e.wel; return d <= 0 ? -d * 0.4 : -(Math.min(d, 3) * 0.5 + Math.max(0, Math.min(d, 8) - 3) + Math.max(0, d - 8) * 1.5); },
   unrestNow(c) { const l = ctrlHexes(c); let s = 0; for (const h of l) s += G.unrest[h]; return l.length ? s / l.length : 0; },
   // what stability moves toward, part by part: [reason, points]. unrest: the average of the land we hold
   stabParts(c, unrest, e = G.ec[c], grp = G.so[c].grp) {
     const so = G.so[c], p = G.pol[c];
     if (unrest === undefined) unrest = this.unrestNow(c);
     return [['Base', 55], ['Interest groups', grp.reduce((a, b) => a + b, 0) / 8 * 0.35], ['Inflation', -Math.max(0, e.infl - 5) * 0.6], ['Growth', felt(c, e) * 1.5],
-      ['Welfare', this.welStab(e)], ['Too few consumer goods', -Math.max(0, 0.35 - (e.lines ? e.lines.cons : 0.55)) * 15], ['Tired of the war', -G.cs[c].exh * 0.25 + Will.unrest(c)],
+      ['Welfare', Welfare.stab(e)], ['Poverty', -(e.poor || 0) * HOMEV.welfare.poor.stab], ['Too few consumer goods', -Math.max(0, 0.35 - (e.lines ? e.lines.cons : 0.55)) * 15], ['Tired of the war', -G.cs[c].exh * 0.25 + Will.unrest(c)],
       ['Unrest', -unrest * 0.3], ['Legitimacy', (p.legit - 60) * 0.15], ['Great power', G.rank && G.rank[c] <= 4 ? 5 : 0], ['State of emergency', so.ohal > 0 ? 4 : 0],
       ['National plan: Welfare', 6 * planRamp(c, 'welfare')], ['Bankruptcy', e.bankrupt ? -15 : 0], ['Civil war', so.civil ? -20 : 0], ['Families of soldiers', -this.families(c).anger * SOLDV.stability]];
   },
   // what changed in these parts since then, in words: [reason, points]. at: the points of that day
-  STABWHY: { 'Interest groups': ['happier groups', 'unhappy groups'], Inflation: ['less inflation', 'inflation'], Growth: ['more growth', 'less growth'], Welfare: ['more welfare', 'less welfare'], 'Too few consumer goods': ['more consumer goods', 'too few consumer goods'], 'Tired of the war': ['less war weariness', 'war weariness'], Unrest: ['less unrest', 'unrest'], Legitimacy: ['more legitimacy', 'less legitimacy'], 'Great power': ['we are a great power', 'we are no great power any more'], 'State of emergency': ['the state of emergency', 'the end of the emergency'], 'National plan: Welfare': ['the Welfare plan', 'the end of the Welfare plan'], Bankruptcy: ['the end of the bankruptcy', 'bankruptcy'], 'Civil war': ['the end of the civil war', 'civil war'], 'Families of soldiers': ['fewer soldiers away from home', 'soldiers away from home'] },
+  STABWHY: { 'Interest groups': ['happier groups', 'unhappy groups'], Inflation: ['less inflation', 'inflation'], Growth: ['more growth', 'less growth'], Welfare: ['more welfare', 'less welfare'], Poverty: ['less poverty', 'growing poverty'], 'Too few consumer goods': ['more consumer goods', 'too few consumer goods'], 'Tired of the war': ['less war weariness', 'war weariness'], Unrest: ['less unrest', 'unrest'], Legitimacy: ['more legitimacy', 'less legitimacy'], 'Great power': ['we are a great power', 'we are no great power any more'], 'State of emergency': ['the state of emergency', 'the end of the emergency'], 'National plan: Welfare': ['the Welfare plan', 'the end of the Welfare plan'], Bankruptcy: ['the end of the bankruptcy', 'bankruptcy'], 'Civil war': ['the end of the civil war', 'civil war'], 'Families of soldiers': ['fewer soldiers away from home', 'soldiers away from home'] },
   stabWhy(c, at) { return this.stabParts(c).map((x, i) => { const d = x[1] - at[i], w = this.STABWHY[x[0]]; return [w ? w[d > 0 ? 0 : 1] : '', d]; }); },
   // the sum of these parts, and what the eight groups move toward. Both only read and answer: a forecast asks them with a changed copy of e
   stabTarget(c, e = G.ec[c], grp = G.so[c].grp, unrest) { return this.stabParts(c, unrest, e, grp).reduce((s, x) => s + x[1], 0); },
@@ -147,13 +145,13 @@ const Soc = {
     const so = G.so[c], p = G.pol[c], I = IDEO[Pol.fam(c)] || IDEO.cr, { won, lost } = this.warMood(c), gr = felt(c, e), fam = this.families(c);
     const tg = new Array(8).fill(0);
     tg[0] = (e.mil - e.mil0) * 8 + (won ? 10 : 0) - (lost ? 15 : 0) - (e.equip < 0.85 ? 20 : 0) + (so.law >= 2 ? 3 : 0);
-    tg[1] = -(e.tax - e.tax0) * 3 + gr * 3 - Math.max(0, e.infl - 5) * 0.5 - e.sanctioned * 40 + (e.bankrupt ? -25 : 0) - (so.ohal ? 10 : 0);
-    tg[2] = (e.wel - e.wel0) * 4 - Math.max(0, -gr) * 4.5 - Math.max(0, e.infl - 4) * 0.7 - fam.anger;
+    tg[1] = gr * 3 - Math.max(0, e.infl - 5) * 0.5 - e.sanctioned * 40 + (e.bankrupt ? -25 : 0) - (so.ohal ? 10 : 0);
+    tg[2] = -Math.max(0, -gr) * 4.5 - Math.max(0, e.infl - 4) * 0.7 - fam.anger;
     tg[3] = Math.max(-20, Math.min(20, e.fBal * 2)) * 0.5 - fam.anger * 0.7;
     tg[4] = 0;
     tg[5] = (G.dip.claims.some(x => x.c === c) ? 8 : 0) + (won ? 12 : 0) - (lost ? 10 : 0) + (so.peaceShame > G.day ? -20 : 0);
     tg[6] = (e.edu - e.edu0) * 5 + gr * 1.5 - (so.ohal ? 20 : 0) - (100 - p.legit) * 0.2;
-    tg[7] = minor;
+    tg[7] = minor; Tax.mood(c, e, tg); Welfare.mood(e, tg); People.mood(c, tg);
     for (let k = 0; k < 8; k++) {
       tg[k] += I.groups[k];
       for (const pl of e.plans) tg[k] += PLANS[pl.t].g[k] * Math.min(1, 0.3 + planRamp(c, pl.t));

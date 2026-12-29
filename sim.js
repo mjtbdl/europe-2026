@@ -223,7 +223,7 @@ function* dayParts() {
   M.countries.forEach((c, ci) => {
     const cs = G.cs[ci];
     const law = G.so && G.so[ci] ? LAWS[G.so[ci].law].mp : 0.02;
-    cs.mp += c.pop * law * (1 + (G.ec ? techFx(ci, 'mp') : 0)) / (20 * 365);
+    cs.mp += c.pop * People.f(ci) * law * (1 + (G.ec ? techFx(ci, 'mp') : 0)) / (20 * 365);
     if (cs.queue.length) {
       const slots = trainingSlots(ci);
       const speed = trainSpeed(ci);

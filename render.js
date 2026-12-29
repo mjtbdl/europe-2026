@@ -231,7 +231,7 @@ function under(c, d) {
 function line(c, pts, col, wid, dash) { for (const [q, w] of [[DARK, wid + 2.4], [col, wid]]) { c.beginPath(); pts.forEach(([x, y], i) => { const [a, b] = w2s(x, y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.setLineDash(dash ? [6 * View.dpr, 5 * View.dpr] : []); c.lineCap = dash ? 'butt' : 'round'; c.lineJoin = 'round'; c.strokeStyle = q; c.lineWidth = w * View.dpr; c.stroke(); } c.setLineDash([]); }
 function mid(c, d) {
   for (const a of G.armies || []) if (a.fl && a.mode === 'front' && a.zone) line(c, a.fl, INK, 2, true);
-  drawRoutes(c);
+  LineUI.draw(c, d); drawRoutes(c);
   // the way an army goes in its offensive: already ordered, so dark. Red is only the one you draw now
   for (const a of G.armies || []) { if (a.mode !== 'offensive') continue; const us = G.units.filter(u => u.army === a.id && !u.sail); if (!us.length) continue; let x = 0, y = 0; for (const u of us) { x += hx(u.h) / us.length; y += hy(u.h) / us.length; } drawArrow(c, w2s(x, y), w2s(hx(a.target), hy(a.target)), DARK); }
   // where an ally attacks, as we agreed: a dashed line, so that it does not look like our own arrow

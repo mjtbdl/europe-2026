@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '5.0';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '5.1';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -206,7 +206,8 @@ function landLists(key) {
     return L;
   }
   const w = L.w, cw = L.cw, c = L.copy; let hit = null;
-  for (let q = 0; q < w.length; q++) if (w[q] !== cw[q]) { hit = hit || new Uint8Array(256); for (let i = q * 4; i < q * 4 + 4; i++) if (a[i] !== c[i]) { hit[a[i]] = hit[c[i]] = 1; c[i] = a[i]; } }
+  if (!_land.runs || _land.of !== M) { _land.of = M; const r = _land.runs = [], s = new Uint8Array(w.length + 1); for (const h of M.playable) s[h >> 2] = 1; for (let q = 0; q < s.length; q++) if (s[q] && !s[q - 1]) { let e = q; while (s[e]) e++; r.push(q, Math.min(e, w.length)); } }   // the sea never changes hands
+  const r = _land.runs; for (let i = 0; i < r.length; i += 2) for (let q = r[i], e = r[i + 1]; q < e; q++) if (w[q] !== cw[q]) { hit = hit || new Uint8Array(256); for (let i = q * 4; i < q * 4 + 4; i++) if (a[i] !== c[i]) { hit[a[i]] = hit[c[i]] = 1; c[i] = a[i]; } }
   for (let i = w.length * 4; i < a.length; i++) if (a[i] !== c[i]) { hit = hit || new Uint8Array(256); hit[a[i]] = hit[c[i]] = 1; c[i] = a[i]; }
   if (hit) {
     L.v++;
@@ -498,7 +499,7 @@ function afterLoad() {
   if (!G.dip) Pol.init();
   if (!G.so) Soc.init();
   if (!G.ev) Events.init();
-  if (!G.pop) G.pop = Float32Array.from(M.pop);
+  if (!G.pop) G.pop = Float32Array.from(M.pop); Line.build();
   // ports built and reserves called up in this game
   for (const p of G.projects || []) if (p.kind === 'port') M.flags[p.h] |= 2;
   for (const c in G.resUsed || {}) if (M.countries[+c]) M.countries[+c].res = Math.max(0, M.countries[+c].res0 - G.resUsed[c]);
