@@ -1,4 +1,4 @@
-/* Europe 2026 — economy: output, budget, debt, trade, programmes, national plans, research, mercenaries */
+/* Europe 2026 — economy: output, budget, debt, trade, programmes, national plans, mercenaries */
 'use strict';
 
 let PLANS;   // national plans. g: what the eight groups think of it
@@ -15,17 +15,8 @@ function progFit(type, h) { return Math.min(1, PROG[type].fit(h)); }
 let WARAID;        // aid to a country at war
 let EQUIP;         // the most equipment that money alone buys, see equipMax()
 let PROGS, UNIS;   // programmes at the same time; universities in a country
-let TECH, TECHFX, TECHI;   // TECHFX: what a technology changes, in words. fog has no number
-fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, warAid: WARAID, programmes: PROGS, universities: UNIS } = R.economy); TECH = R.technologies; TECHFX = R.techEffects; TECHI = Object.fromEntries(TECH.map(t => [t.id, t])); });
+fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, warAid: WARAID, programmes: PROGS, universities: UNIS } = R.economy); });
 function resAt(h, k) { return M.res[h * M.resNames.length + k] / 10 / STEP ** 2; }
-const _fx = [];
-function techFx(c, key) {
-  const e = G.ec && G.ec[c]; if (!e) return 0;
-  // added up once, and again when the country has a new technology
-  let x = _fx[c]; if (!x || x.a !== e.tech || x.n !== e.tech.length) x = _fx[c] = { a: e.tech, n: e.tech.length, v: {} };
-  let v = x.v[key]; if (v !== undefined) return v;
-  v = 0; for (const id of e.tech) { const t = TECHI[id]; if (t && t.fx[key]) v += t.fx[key]; } return (x.v[key] = v);
-}
 function hasPlan(c, k) { const e = G.ec[c]; return e && e.plans.some(p => p.t === k); }
 function planRamp(c, k) { const e = G.ec[c]; const p = e && e.plans.find(p => p.t === k); if (!p) return 0; return Math.min(1, (G.day - p.start) / 720); }
 // twelve monthly outputs that end at y after a year of growth g. back: how many months ago the first one was
@@ -59,16 +50,16 @@ const Econ = {
     const deficit0 = w.deficit, before = mil + edu + infra + intel - deficit0;
     G.ec[c] = {
       gdp, gdp0: gdp, prod: 1, debt: gdp * w.debt / 100, tax: w.rev, tax0: w.rev, mil, mil0: mil, wel: 0, wel0: 0, edu, edu0: edu, infra, intel,
-      infl: w.inf, gro: w.gro, rate, rating: 'BBB', print: false, bankrupt: 0, progs: [], plans: [], tech: [], research: null, rp: 0, doc: null,
+      infl: w.inf, gro: w.gro, rate, rating: 'BBB', print: false, bankrupt: 0, progs: [], plans: [], tech: [], doc: null,
       merc: 0, mercYear: 0, equip: 1, upk: Math.max(0.01, gdp * mil / 100 * 0.55 / Math.max(1, brig)), trade0: null, eBal: 0, fBal: 0, trade: 0,
       last: {}, aidIn: 0, sanctioned: 0,
     };
     // welfare gets what is left over, after the same interest as in every monthly round
-    { const e = G.ec[c]; e.wel = e.wel0 = Math.max(6, w.rev - before - w.debt / 100 * this.rate(c, e)); }
+    { const e = G.ec[c]; Learn.begin(c, e); e.wel = e.wel0 = Math.max(6, w.rev - before - w.debt / 100 * this.rate(c, e)) - e.rnd; }
     { const gap = defOf(c).natoGear; if (gap && !M.countries[c].dyn && G.day < 1) { G.ec[c].gap = gap; G.ec[c].equip = 1 - gap; } }   // the end of NATO: its gear, stores and repair are gone
     // a state born in play works with the land, prices and brigade costs of the one it left
     const par = M.countries[c].dyn ? G.ec[M.countries[c].parent] : null;
-    if (par) { const e = G.ec[c]; e.cal = par.cal; e.prod = par.prod; e.upk = par.upk; e.equip = Math.min(1, par.equip || 1); e.infl = par.infl; e.fresh = 1; }
+    if (par) { const e = G.ec[c]; e.cal = par.cal; e.prod = par.prod; e.upk = par.upk; e.equip = Math.min(1, par.equip || 1); e.infl = par.infl; e.fresh = 1; const r = e.rnd; Object.assign(e, Learn.inherit(par)); e.wel += r - e.rnd; e.wel0 += r - e.rnd; }
   },
   // monthly economy for every country
   monthly(first) {
@@ -95,7 +86,7 @@ const Econ = {
     const r = (made - Trade.foodLost()) / Math.max(0.01, need);   // food that nobody can fetch is missing, too
     if (first || !G.world.f0) G.world.f0 = r;
     else G.world.fPrice += (Math.max(0.6, Math.min(2.5, 1 - 3 * (r / G.world.f0 - 1))) - G.world.fPrice) * 0.15;
-    if (!first) Trade.prices();
+    if (!first) { Trade.prices(); Learn.monthly(); }
   },
   // interest in percent a year: dearer with a worse credit rating, a high debt, in war and after a bankruptcy. The part for the debt ends at 10 points,
   // or a state that has lost its land would owe without end
@@ -129,7 +120,7 @@ const Econ = {
     const planCost = PlanCost.all(c, e) - Y * 0.01 * planRamp(c, 'fiscal');
     const rate = this.rate(c, e), interest = Math.max(0, e.debt) * rate / 100;   // debt below zero is the state reserve: no interest
     const extra = e.base > 0 ? Y * 0.001 : 0, aidOut = e.aidOut || 0;   // extra: the old alliance base
-    const spend = milSpend + Y * (e.wel + e.edu + e.infra + e.intel) / 100 + progCost + planCost + interest + extra + aidOut;
+    const spend = milSpend + Y * (e.wel + e.edu + e.infra + e.intel + (e.rnd || 0)) / 100 + progCost + planCost + interest + extra + aidOut;
     const printed = e.print ? Y * 0.04 : 0, aid = e.aidIn || 0, balance = revenue + aid + printed - spend;
     return { customs, revenue, spend, interest, milSpend, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, rate };
   },
@@ -175,11 +166,6 @@ const Econ = {
     { const q = Trade.now(); if (q && c < q.n) dInf += Math.min(0.3, q.tarCost[c] / e.gdp * 15) + Math.min(0.5, q.shortCost[c] / e.gdp * 8); }   // tariffs make goods dearer, and so does what cannot be bought
     return dInf;
   },
-  // research points a month
-  researchRate(c, e = G.ec[c]) {
-    const root = Math.sqrt(Math.max(0.1, e.gdp));   // small countries get a helping hand, from Türkiye's size on it makes no difference
-    return Math.max(root, 15 + 0.625 * root) * (e.edu / 4) * (typeof Parties !== 'undefined' && Parties.has(c, 'Technocrat') ? 1.05 : 1) * (1 + techFx(c, 'res') + 0.25 * planRamp(c, 'education') + 0.02 * (e.univ || 0) + (G.boost && G.boost[c] && G.boost[c].res > G.day ? 0.2 : 0));
-  },
   /* ---- Forecasts. They ask the parts of the monthly round and change nothing. Always: now, then (after), day (when it is reached).
      whatIf(c, { tax: 25 })  a slider (tax, mil, wel, edu, infra, intel) or { lines: Econ2.moved(lines, 'exp', 0.5) }
      whatIf(c, { prog: 'industry', scope: 'region', area: 12 })   a programme, before it starts or while it runs
@@ -194,11 +180,11 @@ const Econ = {
   slideWay(c, change) {
     const e0 = Econ2.ensure(c), army = this.armyCost(c), t0 = this.trend(c, e0), minor = Soc.minorityMood(c), unrest = Soc.unrestNow(c);   // the land stays as it is: counted once
     const look = more => {
-      const e = { ...e0, ...more }; e.trend = this.trend(c, e); e.growth = (e.growth ?? t0) + e.trend - t0; if (more.lines) Object.assign(e, Econ2.goods(e));
+      const e = { ...e0, ...more }; e.trend = this.trend(c, e); e.growth = (e.growth ?? t0) + e.trend - t0; if (more.lines) Object.assign(e, Econ2.goods(e)); e.sci = Learn.sciAim(c, e);
       const b = this.budget(c, e, army), grp = Soc.groupTarget(c, e, minor), eq = this.equipMore(e);
-      return { revenue: b.revenue, spend: b.spend, balance: b.balance, trend: e.trend, equip: Math.max(0.3, Math.min(this.equipMax(e), this.equipTarget(b.milSpend, b.upkeepNeed) + eq)), infl: this.inflStep(c, e), research: this.researchRate(c, e), jobless: Econ2.jobsTarget(c, e), grp, stab: Soc.stabTarget(c, e, grp, unrest) };
+      return { revenue: b.revenue, spend: b.spend, balance: b.balance, trend: e.trend, equip: Math.max(0.3, Math.min(this.equipMax(e), this.equipTarget(b.milSpend, b.upkeepNeed) + eq)), infl: this.inflStep(c, e), research: Learn.rate(c, e), jobless: Econ2.jobsTarget(c, e), grp, stab: Soc.stabTarget(c, e, grp, unrest) };
     };
-    const now = { stab: G.so[c].stab, grp: [...G.so[c].grp], trend: t0, equip: e0.equip, infl: e0.infl, unemp: e0.unemp, research: this.researchRate(c) };
+    const now = { stab: G.so[c].stab, grp: [...G.so[c].grp], trend: t0, equip: e0.equip, infl: e0.infl, unemp: e0.unemp, research: Learn.rate(c) };
     const a = this.inYear(c, {}, army, t0, minor, unrest), b = this.inYear(c, change, army, t0, minor, unrest), lim = { stab: [0, 100], equip: [0.3, 9], infl: [-1, 200], unemp: [1.5, 35] }, then = { grp: now.grp.map((v, k) => Math.max(-100, Math.min(100, v + b.grp[k] - a.grp[k]))) };
     for (const k in now) if (k !== 'grp') { const [lo, hi] = lim[k] || [-1e9, 1e9]; then[k] = Math.max(lo, Math.min(hi, now[k] + b[k] - a[k])); }
     return { now: look({}), then: look(change), from: this.first(), day: this.first(12), year: { now, then } };
@@ -208,12 +194,12 @@ const Econ = {
     const so = G.so[c], d = k => less[k] || 0, e = { ...G.ec[c], ...change }, gr = (e.growth ?? t0) - d('gr'); let grp = so.grp.map((v, k) => v - d('g' + k)), st = so.stab - d('stab'), out = 1 - d('gdp'); const poor0 = e.poor || 0, calm0 = unrest ?? Soc.unrestNow(c), mod = grp.map((_, k) => -d('m' + k)); for (const k of ['equip', 'infl', 'unemp']) e[k] -= d(k); e.trend = this.trend(c, e); Object.assign(e, Econ2.goods(e));
     for (let m = 1; m <= n; m++) {
       e.growth = gr + (e.trend - t0) * m / 12; out *= 1 + e.trend / 1200;
-      const L = this.budget(c, e, army); e.equip = this.equipNext(e, L); e.poor = Welfare.next(e); e.infl += this.inflStep(c, e); e.debt -= L.balance / 12;
+      const L = this.budget(c, e, army); e.equip = this.equipNext(e, L); e.poor = Welfare.next(e); e.infl += this.inflStep(c, e); e.debt -= L.balance / 12; e.sci = Learn.sciNext(c, e);
       const tg = Soc.groupTarget(c, e, minor); grp = grp.map((v, k) => v + (Math.max(-100, Math.min(100, tg[k] + mod[k])) - v) * GRPSTEP); mod.forEach((v, k) => { mod[k] = v * MODSTEP; }); st += (Soc.stabTarget(c, e, grp, calm0 + ((e.poor || 0) - poor0) * HOMEV.welfare.poor.unrest) - st) * STABSTEP;
       const [w, u] = Econ2.goodsMood(e.consX, grp), say = (k, v) => { grp[k] += v; mod[k] += v; }; say(2, w); say(6, u); e.infl -= Econ2.goodsPrice(e.consX);
       e.unemp += (Econ2.jobsTarget(c, e) - e.unemp) * JOBSTEP; const [a, s] = Econ2.jobsMood(e.unemp); say(2, a); st += s;
     }
-    return { stab: st, grp, trend: e.trend, equip: e.equip, infl: e.infl, unemp: e.unemp, research: this.researchRate(c, e), gr: e.growth, out, mod };
+    return { stab: st, grp, trend: e.trend, equip: e.equip, infl: e.infl, unemp: e.unemp, research: Learn.rate(c, e), gr: e.growth, out, mod };
   },
   // The gap that a moved slider opens: what we have, less what we would have with the old value (old), after n monthly rounds. less: the gap so far.
   // Twelve rounds from today are the promise. One round every month, from the country as it really is, adds up to what came of it. gdp: a share of output
@@ -259,7 +245,7 @@ const Econ = {
     if (kind === 'fort') { r.now.def = G.fort[h] ? PROJECTS.fort.def : 1; r.then.def = PROJECTS.fort.def; r.rows.push({ k: 'def', from: r.now.def, to: r.then.def }); }
     if (kind === 'port') { r.now.sail = !!(M.flags[h] & 2); r.then.sail = true; r.rows.push({ k: 't', n: 'Brigades can sail', from: r.now.sail ? 'yes' : 'no', to: 'yes', g: 1 }); }
     if (kind === 'mine') { grow(this.mineGain(c, h)); if (M.energy[h] > 0) { const f = v => M.energy[h] * hexEff(h, c) * Math.max(1, v); r.now.energy = e.eBal; r.then.energy = e.eBal + f(Math.min(2, G.hm[h] * this.mineGain(c, h))) - f(G.hm[h]); r.rows.push({ k: 'energy', from: r.now.energy, to: r.then.energy }); } }
-    if (kind === 'univ') { r.now.research = this.researchRate(c); r.then.research = this.researchRate(c, { ...e, univ: (e.univ || 0) + 1 }); r.rows.push({ k: 'research', from: r.now.research, to: r.then.research }); grow(1.05); if (!Res.shows(r.rows[0])) r.rows.reverse(); }   // the first row is what the report is about: +2% is less than a point in a small country
+    if (kind === 'univ') { r.now.research = Learn.rate(c); r.then.research = Learn.rate(c, { ...e, univ: (e.univ || 0) + 1 }); r.rows.push({ k: 'research', from: r.now.research, to: r.then.research }); grow(1.05); if (!Res.shows(r.rows[0])) r.rows.reverse(); }   // the first row is what the report is about: +2% is less than a point in a small country
     return r;
   },
   // what stands between the output of the hexes and the output of the country: tourism alone, everything, and sanctions, which cost output at once
@@ -333,9 +319,7 @@ const Econ = {
     const dr = e.debt / Y, ir = L.interest / Math.max(0.001, L.revenue);
     Rating.put(c, e, dr, ir);
     if (e.bankrupt > 0) e.bankrupt--;
-    else if ((ir > 0.38 || dr > 2.6) && G.day > 60) this.default(c);
-    // research
-    this.research(c);
+    else if ((ir > 0.38 || dr > 2.6) && G.day > 60 && !Rating.waits(c)) this.default(c);
   },
   default(c) {
     const e = G.ec[c];
@@ -445,51 +429,6 @@ const Econ = {
     if (kind === 'univ') { e.univ = (e.univ || 0) + 1; G.hm[h] = Math.max(G.hm[h], Math.min(2, G.hm[h] * 1.05)); }
     (G.projects = G.projects || []).push({ c, kind, h, d: G.day });
   },
-  research(c) {
-    const e = G.ec[c];
-    const pts = this.researchRate(c, e);
-    e.rpRate = pts;
-    if (!e.research) {
-      if (c !== G.player || G.autoResearch) { const t = this.pickTech(c); if (t) e.research = t.id; }
-      if (!e.research) { e.rpBank = Math.min(2000, (e.rpBank || 0) + pts); return; }
-    }
-    const t = TECHI[e.research];
-    if (!this.available(c, t)) { e.research = null; return; }
-    e.rp += pts + (e.rpBank || 0); e.rpBank = 0; if (c === G.player && G.res) Res.give('tech', pts);   // part: the points of our own research, the rest came from cards, goals and agents
-    if (e.rp >= t.cost) {
-      const was = c === G.player && Object.keys(t.fx).map(k => techFx(c, k));
-      e.rp -= t.cost; e.tech.push(t.id); if (t.doc) e.doc = t.id; e.research = null;
-      if (was) { if (!G.autoResearch) UI.notify(`Research done: ${t.n}. Choose the next one`, 'good'); logMsg(`Research completed: ${t.n}`, 'good'); this.techEnd(c, t, was); }
-    }
-  },
-  // our research begins: the day on which it is ready with the points of today
-  watchTech(c) {
-    const e = G.ec[c], x = Res.find('tech'); if ((e.research || null) === (x ? x.id : null)) return; if (!e.research) return Slow.drop('tech');
-    const t = TECHI[e.research], r = this.researchRate(c); Slow.open('tech', 'Research: ' + t.n, { sh: t.n, id: t.id, r: Math.round(r), rp: Math.round(e.rp + (e.rpBank || 0)), until: this.techDay(c, t), go: ['economy', 'Research'] });
-  },
-  // the 1st on which research on t is ready with the points of today
-  techDay(c, t) { const e = G.ec[c]; return this.first(Math.max(1, Math.ceil((t.cost - e.rp - (e.rpBank || 0)) / Math.max(1, this.researchRate(c))))); },
-  techEnd(c, t, was) {
-    const x = Res.find('tech'); if (!x || x.id !== t.id) return; const p = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.round(Math.abs(v) * 100) + '%', r = Math.round(this.researchRate(c)), late = Math.round((G.day - x.until) / 30.4), m = Math.max(1, Math.round((G.day - x.s) / 30.4));
-    // why it came sooner or later: points from elsewhere, or another pace of our own
-    const e = G.ec[c], gift = x.rp != null && x.part ? Math.round(t.cost + e.rp - x.rp - x.part) : 0, pace = Math.round(x.part / m), own = (r - x.r) * late < 0 ? `research went from ${x.r} to ${r} points a month` : x.rp != null && x.part && (pace - x.r) * late < 0 ? `research brought ${pace} points a month, not ${x.r}` : '';
-    const why = late < 0 && gift >= x.r * 0.5 ? `${gift} points came on top, from cards, goals or agents` : late > 0 && gift <= -5 ? 'half of the points were lost with a change of the plan' : own;
-    const l = Object.keys(t.fx).map((k, i) => TECHFX[k] && { k: 't', n: TECHFX[k], from: k === 'rate' ? `${was[i]}` : p(was[i]), to: k === 'rate' ? `${techFx(c, k)}`.replace('-', '−') : p(techFx(c, k)), g: 1 }).filter(Boolean);
-    Slow.close('tech', { t: `${t.n} is ready`, l, note: x.pre ? '' : `After ${m} month${m > 1 ? 's' : ''}` + (late > 1 || late < -1 ? `, ${Math.abs(late)} months ${late > 0 ? 'later' : 'earlier'} than expected${why ? `: ${why}` : ''}.` : ', as expected.') });
-  },
-  available(c, t) {
-    const e = G.ec[c];
-    if (!t || e.tech.includes(t.id)) return false;
-    if (t.req && !e.tech.includes(t.req)) return false;
-    if (t.doc && e.doc) return false;
-    return yearNow() >= t.y;
-  },
-  pickTech(c) {
-    const av = TECH.filter(t => this.available(c, t));
-    if (!av.length) return null;
-    av.sort((a, b) => a.cost - b.cost + (a.tree === 'mil' && enemiesOf(c).length ? -200 : 0) - (b.tree === 'mil' && enemiesOf(c).length ? -200 : 0));
-    return av[Math.floor(rnd() * Math.min(3, av.length))];
-  },
   setPlans(c, list) {
     const e = G.ec[c]; const old = e.plans.map(p => p.t);
     const dropped = old.filter(t => !list.includes(t));
@@ -515,7 +454,7 @@ const Econ = {
       case 'military': return ['train', trainSpeed(c)];
       case 'infra': return ['gdp', this.placeOut(land, c), 'Output, our land'];
       case 'tourism': return ['gdp', this.placeOut(land, c, undefined, 0), 'Income from tourism'];
-      case 'education': return ['research', this.researchRate(c)];
+      case 'education': return ['research', Learn.rate(c)];
       case 'energy': return ['energy', this.made(c).energy + this.energyOwn(c) - this.energyNeed(c)];
       case 'rural': return ['food', this.made(c).food * this.foodMul(c)];
       case 'welfare': return ['stab', Soc.stabTarget(c)];

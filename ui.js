@@ -6,7 +6,7 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : String(Math.round(n));
 const pct = x => Math.round(x * 100) + '%';
 const flag = c => `<span class="flag">${Flag.svg(M.countries[c].a3, M.countries[c].tone)}</span>`;
-const MODES = ['Political', 'Terrain', 'Supply', 'Culture', 'Unrest', 'Relations', 'Resources', 'Spies'];
+const MODES = ['Political', 'Terrain', 'Supply', 'Culture', 'Unrest', 'Relations', 'Resources', 'Spies', 'Research'];
 const svgI = (d, w = 1.7) => `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
 const ICON = {
   brig: svgI('<path d="M10 2.5l6 2.5v4.5c0 4-2.7 6.6-6 8-3.3-1.4-6-4-6-8V5z"/>'),
@@ -229,7 +229,7 @@ const UI = {
   PAGES: {
     military: [['Armies', /^(Forces|Armies)/], ['Training', /^Training/], ['Places', /^(Where your|Passage)/]],
     diplomacy: [['Countries', /^Countries/], ['Wars', /^(Your wars|Other wars|Treaties)/], ['Claims', /^Your claims/], ['Deals', /^(Crises|Deals|Favours|Secret|Loans)/], ['Blocs', /^Blocs/], ['Spies', /^Espionage/]],
-    economy: [['Budget', /^(Our biggest|Overview|Budget)/], ['Industry', /^Industry/], ['Trade', /^(Trade|Prices|Contracts|Factories|Straits|Shipping)/], ['Plan', /^National plan/], ['Build', /^(Investment|Railways|Projects|Under construction)/], ['Research', /^Research/]],
+    economy: [['Budget', /^(Our biggest|Overview|Budget)/], ['Industry', /^Industry/], ['Trade', /^(Trade|Prices|Contracts|Factories|Straits|Shipping)/], ['Plan', /^National plan/], ['Build', /^(Investment|Railways|Projects|Under construction)/], ['Research', /^(Research|Under way|Good for us|Coming into use|All fields)/]],
     society: [['Government', /^(Government|Regime)/], ['Parties', /^Parties/], ['People', /^(Stability|Interest|Our people|Most restless)/], ['Draft', /^Conscription/]],
     events: [['News', /^News/], ['Results', /^Results/], ['Under way', /^Under way/], ['Places', /^Places/], ['Goals', /^(Goals|Our place)/]],
     menu: [['Game', /^(Saving|Save|Difficulty|Game)/], ['Settings', /^(Sound|Map)/], ['Help', /^(Controls|Data)/]],
@@ -1062,7 +1062,7 @@ function setupGame() {
     modes.innerHTML = MODES.map((m, i) => `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`).join('') + `<button id="home">${sign('home')}Capital</button><button data-sg="europe">Europe</button><button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button>${Aside.open() ? '' : '<button data-sg="key">Their meaning</button>'}`;
     const D = { show() { Signs.set(!Signs.show); drawModes(); }, key() { UI.pops(null); showKey(); }, europe() { UI.pops(null); View.s = View.minS; centerOn(M.countries[G.player].cap); } };
     modes.querySelectorAll('[data-sg]').forEach(b => b.onclick = D[b.dataset.sg]);
-    modes.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { setMode(+b.dataset.m); UI.pops(null); });
+    modes.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { ResearchUI.map = null; setMode(+b.dataset.m); UI.pops(null); });
     $('home').onclick = () => { UI.pops(null); centerOn(M.countries[G.player].cap, 0.55 * View.dpr); };
   };
   $('mback').onclick = () => Aside.back();

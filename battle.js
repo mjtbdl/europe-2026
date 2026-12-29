@@ -29,7 +29,7 @@ const Battle = {
   sides(att, t, defs) {
     att = att.length > 1 ? att.slice().sort((x, y) => attackPower(y, t) - attackPower(x, t)).slice(0, Math.round(BATTLE.width * STEP)) : att;
     defs = defs.length > 1 ? defs.slice().sort((x, y) => defendPower(y) - defendPower(x)).slice(0, STACK) : defs;
-    const R = battleOdds(att, t, defs), b = BATTLE.base, S = { att, defs, na: att.length, c: [], o: [], m: [], T: [], R: R.R, gunsA: R.gunsA, gunsD: R.gunsD, fa: R.fa, fd: R.fd };
+    const R = battleOdds(att, t, defs), b = BATTLE.base, S = { att, defs, na: att.length, c: [], o: [], m: [], T: [], R: R.R, gunsA: R.gunsA, gunsD: R.gunsD, fa: R.fa, fd: R.fd, da: R.da, dd: R.dd };
     const put = (u, p) => { const T = typeOf(u).org, m = Math.max(1, u.men), o = Math.max(0, u.org); S.T.push(T); S.o.push(o); S.m.push(m); S.c.push(p / (m * (b + (1 - b) * o / T))); };
     for (const u of att) put(u, attackPower(u, t)); for (const u of defs) put(u, defendPower(u)); return S;
   },
@@ -53,7 +53,7 @@ const Battle = {
     both(`${D} supply is cut off`, `${A} supply is cut off`, u => (u.out > 0 ? BATTLE.cutOff : 1)); both(`${D} will to fight is weak`, `${A} will to fight is weak`, u => Will.mul(u.c)); both(`${A} soldiers know this ground`, `${D} soldiers know this ground`, u => homeBonus(u.c, t) * (1 + BATTLE.ground * ((u.tx && u.tx[M.terrain[t]]) || 0)));
     one(`${us ? 'They are' : 'We are'} dug in`, defs, u => 1 + u.ent, pd, -1); one('A fortress', defs, u => (G.fort && G.fort[u.h] ? BATTLE.fort : 1), pd, -1); one('Tanks are slow here', att, u => (u.t === 'armour' ? ter.arm : u.t === 'mech' ? (1 + ter.arm) / 2 : 1), pa, 1); one('Landing from the sea', att, u => (u.land > 0 ? BATTLE.landing[0] : 1), pa, 1); one('They have only just landed', defs, u => (u.land > 0 ? BATTLE.landing[1] : 1), pd, -1);
     if (ter.def > 1) { const v = -Math.log(ter.def); rest -= v; add(`${ter.n} help${ter.n.endsWith('s') ? '' : 's'} the defender`, v); }
-    const side = Math.log(S.fa); if (side > 0) { rest -= side; add('The attack comes from several sides', side); }
+    const side = Math.log(S.fa / S.da), dr = Math.log(S.da / S.dd); rest -= dr; add(dr > 0 ? `${A} drones are stronger` : `${D} drones are stronger`, dr); if (side > 0) { rest -= side; add('The attack comes from several sides', side); }
     const sum = l => l.reduce((s, x) => s + x, 0), p1 = sum(att.map(pa)), d1 = sum(defs.map(pd)), ga = Math.log((p1 + S.gunsA) / p1), gd = -Math.log((d1 + S.gunsD) / d1); rest -= ga + gd; add(`${A} artillery nearby`, ga); add(`${D} artillery nearby`, gd);
     // what is left is the number of brigades and what they are made of, and that every attack costs more than a defence
     add('Attacking is harder than defending', -BATTLE.even); rest -= 0; add(rest >= 0 ? `More strength: ${att.length} brigade${att.length > 1 ? 's' : ''} against ${defs.length}` : `Less strength: ${att.length} brigade${att.length > 1 ? 's' : ''} against ${defs.length}`, rest);

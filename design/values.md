@@ -229,6 +229,26 @@ Measured 29 December 2026 with `balance.js`, 22 games of three years: 3.3 wars b
 | `move.fade` | how fast people get used to how life is | a crisis is forgotten in months |
 | `move.door`, `move.doors` | what closed or open borders do, and what the groups think | everybody closes the border |
 
-## Not here yet
+## Research (5.2)
 
-Research comes with 5.2.
+Values: `research.json`; the technologies themselves, with their field, level and cost, in `rules.json`. Rules: `research.js`.
+Measured 29 December 2026 with `balance.js`, 22 games of three years: 3.5 wars by computer countries on average (3.3 in 5.1), average stability of all countries 57.8 (58.0 when 5.1 is counted the same way), no game with more than 6 wars.
+A game day costs 3% more work than in 5.1 (`speed.js`); research itself takes about 1% of it.
+16 games are within all limits. Six are outside one or two (BUG-88): average stability of all countries 3.1 to 4.9 under the old game (limit 3) in five, and 860 and 1521 hexes in protest (limit 800) in two. In the game with 1521, Russia fights Lithuania, Poland, Georgia and Ukraine one after another and its own people protest; which wars begin decides more than the values here.
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `money.points`, `money.power` | research points for the money and scientists of a country; below 1, a big country gets less for each dollar | every country knows everything in ten years |
+| `money.mood`, `money.sanctions` | how the mood of business changes what firms spend on research, and what sanctions take from it | sanctions end research |
+| `spent.countries` | research spending on the first day, percent of output (World Bank) | the first day is wrong |
+| `scientists.*` | where scientists come from (schools, universities, cities, open borders), and how fast they leave | small countries pass big ones |
+| `months`, `price.*` | least time for each level, and how much cheaper it is when others know it or our army has used it | everybody has the same technologies |
+| `free.*`, `world.*`, `tie.*` | how knowledge spreads by itself: from anybody, and more from neighbours, partners and allies | nobody needs to pay for research |
+| `reach.*` | months until army and economy really use what we know | a new technology changes nothing for years |
+| `practice.*` | cheaper research from fighting, plans and factories | only wars bring knowledge |
+| `need.*` | what a computer country looks for: fear, war, energy, food, debts | everybody chooses the same |
+| `fund.*` | when a computer country gives more or less money to research | research eats the budget |
+| `deal.*`, `joint` | price and worth of teaching, licences and joint projects | knowledge is only ever bought |
+| `steal` | what spies bring home, as a part of the cost | nobody does research, everybody steals |
+
+`rating.wait` in `home.json` (BUG-88): how many days lenders wait after the war of a country that was attacked. Before 5.2 a small country went bankrupt in the middle of defending itself.

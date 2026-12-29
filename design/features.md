@@ -113,7 +113,7 @@ ECO-5 | Live | 0 | Foreign investment
 ECO-6 | Live | 0 | Tourism
 ECO-7 | Live | 0 | Energy and food balance with a world price
 ECO-8 | Live | 0 | Trade deals (only their number counts so far)
-ECO-9 | Live | 0 | Research: a military and an economic tree
+ECO-9 | Live | 0 | Research: six fields in three levels, for army and economy (5.2)
 ECO-10 | Agreed | later | A price for each resource that moves with supply and demand
 ECO-11 | Agreed | later | Tariffs and embargoes
 ECO-12 | Agreed | later | Trade routes over land and sea that can be cut

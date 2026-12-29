@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '5.1';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '5.2';                         // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -163,7 +163,7 @@ function newGame(playerA3, diff, seed) {
   Ops.ensure(); Goals.ensure(); G.story = {};
   // pages can be opened before the first month
   if (typeof World2 !== 'undefined') World2.ensure(); if (typeof Parties !== 'undefined') Parties.ensure(); if (typeof Regime !== 'undefined') Regime.ensure();
-  Econ.monthly(true);   // calibrate output again now that unrest and sanctions exist, so starting GDP is the real one
+  Learn.start(); Econ.monthly(true);   // calibrate output again now that unrest and sanctions exist, so starting GDP is the real one
   // the first budget is worked out now, so the Economy page is right before the first month ends
   { const keep = JSON.stringify(G.ec), seed = G.seed, world = JSON.stringify(G.world); Econ.monthly(); const L = G.ec.map(e => e && { last: e.last, growth: e.growth, rating: e.rating, rpRate: e.rpRate, merc: e.merc }); G.ec = JSON.parse(keep); G.seed = seed; G.world = JSON.parse(world); Trade.reset(); L.forEach((x, c) => { if (x) Object.assign(G.ec[c], x); }); }
   if (typeof World2 !== 'undefined') { if (!G.aim) G.aim = { k: null, topDays: 0 }; World2.ranking(); G.aim.topDays = 0; }

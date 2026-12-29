@@ -17,7 +17,7 @@ const Nation = {
           e.trade0 = null; if (!ok(e.trade)) e.trade = 0; if (!ok(e.equip)) e.equip = 0.9; if (!ok(e.upk)) e.upk = par ? par.upk : 0.01;
           if (par && !ok(e.cal)) e.cal = par.cal;
         }
-        for (const [k, v] of [['prod', 1], ['infl', 3], ['growth', 0], ['unemp', 6], ['eBal', 0], ['fBal', 0], ['sanctioned', 0], ['aidIn', 0], ['tax', w.rev], ['rp', 0], ['rpBank', 0], ['lineEq', 0]]) if (e[k] !== undefined && !ok(e[k])) { e[k] = v; n++; }
+        for (const [k, v] of [['prod', 1], ['infl', 3], ['growth', 0], ['unemp', 6], ['eBal', 0], ['fBal', 0], ['sanctioned', 0], ['aidIn', 0], ['tax', w.rev], ['rnd', 0.3], ['sci', 1], ['rpBank', 0], ['lineEq', 0]]) if (e[k] !== undefined && !ok(e[k])) { e[k] = v; n++; }
       }
       if (so) { for (const [k, v] of [['stab', 50], ['warSup', 40], ['nation', 50]]) if (!ok(so[k])) { so[k] = v; n++; } for (let k = 0; k < 8; k++) { if (!ok(so.grp[k])) { so.grp[k] = 0; n++; } if (so.grpMod && so.grpMod[k] != null && !ok(so.grpMod[k])) so.grpMod[k] = 0; } }
       if (p) { if (!ok(p.legit)) { p.legit = 50; n++; } for (const x of p.parties) if (!ok(x.s)) { x.s = 10; n++; } }

@@ -128,7 +128,7 @@ const Deal = {
   },
   // why the two cannot sign this at all, or ''
   stop(D) {
-    if (atWar(D.a, D.b)) return 'We are at war with them'; if (!D.A.length && !D.B.length) return 'Nothing is in the deal'; const both = D.A.some(x => x.k === 'money' && !x.y) && D.B.some(x => x.k === 'money' && !x.y); if (both) return 'Both sides give money'; if (D.secret) { const x = [...D.A, ...D.B].find(i => !INFV.secret.kinds.includes(i.k)); if (x) return { land: 'Land', gas: 'A gas pipe', recog: 'Recognition', unsanc: 'The end of sanctions' }[x.k] + ' cannot stay secret'; }
+    if (atWar(D.a, D.b)) return 'We are at war with them'; if (!D.A.length && !D.B.length) return 'Nothing is in the deal'; const both = D.A.some(x => x.k === 'money' && !x.y) && D.B.some(x => x.k === 'money' && !x.y); if (both) return 'Both sides give money'; if (D.secret) { const x = [...D.A, ...D.B].find(i => !INFV.secret.kinds.includes(i.k)); if (x) return `${{ land: 'Land', gas: 'A gas pipe', recog: 'Recognition', unsanc: 'The end of sanctions' }[x.k] || 'This'} cannot stay secret`; }
     for (const [l, f, t] of [[D.A, D.a, D.b], [D.B, D.b, D.a]]) for (const it of l) { const n = this.no(it, f, t); if (n) return n; } return '';
   },
   // would c sign? { ok, s: the sum, L, why }

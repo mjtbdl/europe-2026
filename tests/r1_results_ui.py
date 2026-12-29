@@ -77,7 +77,7 @@ async def play(p):
         await E("declareWar(G.player,cidx('GRC')); UI.render()"); await W(200); await order('armyOrders','Hold the front','front'); await order('armyOrders','No orders'); await order('armyMore','Disband the army')
         await act('print','','economy','print'); await act('print'); await act('merc',shotname='merc')
         await act('plan','[data-k=welfare]',shotname='plan'); await E("tickDay()"); await act('plan','[data-k=welfare]',label='plan drop')
-        await act('tech','[data-id=inf1]',shotname='tech'); await act('autores')
+        await act('techGo','',shotname='tech'); await act('autores')
         await E("(()=>{const P=G.player; R.selHex=M.playable.filter(h=>G.owner[h]===P&&M.terrain[h]===5).sort((a,b)=>M.out[b]*G.hm[b]-M.out[a]*G.hm[a])[0]; UI.render()})()"); await act('prog','[data-t=industry][data-s=district]',shotname='prog'); await act('prog','[data-t=energy][data-s=national]'); await act('prog','[data-t=infra][data-s=region]')
         for k,cond in (('fort','1'),('port','1'),('mine','1'),('univ','1')):
             await E("k=>{const P=G.player; const l=M.playable.filter(h=>G.owner[h]===P&&Econ.canProject(P,k,h).ok); R.selHex=l.sort((a,b)=>M.out[b]*G.hm[b]-M.out[a]*G.hm[a])[k==='mine'?0:3]; UI.render()}",k); await act('proj',f'[data-k={k}]',shotname='proj_'+k)
@@ -108,7 +108,7 @@ async def play(p):
         await E("(()=>{const P=G.player; for(let c=0;c<NC();c++) if(G.dip.spy[P]) G.dip.spy[P].net[c]=70})()")
         await cd('GRC','Claims','hclaim'); await cd('GRC','Claims','cclaim',shotname='c_claim'); await cd('BGR','Claims','claim'); await cd('BGR','Claims','dclaim') if await E("(UI.cdTab='Claims',countryDialog(cidx('BGR')),!!document.querySelector('#mbox [data-a=dclaim]:not(:disabled)'))") else None
         await cd('BGR','Politics','backp',shotname='c_fund'); await cd('BGR','Politics','actv',shotname='c_secret'); await cd('ROU','Spies','spy+',shotname='c_agents'); await cd('ROU','Spies','spy5'); await cd('ROU','Spies','spy-')
-        for k in await E("Object.keys(SPY_ACTS).filter(k=>!SPY_ACTS[k].self&&k!=='vote'&&k!=='kin')"): await E("(()=>{G.ops=G.ops.filter(o=>o.k!=='spy');const r=cidx('ROU');G.dip.spy[G.player].net[r]=80;G.so[r].grp[0]=-40;G.ec[r].tech=TECH.filter(t=>Econ.available(G.player,t)).map(t=>t.id)})()"); await cd('ROU','Spies','act',f'[data-k={k}]',shotname='c_spy' if k=='sabotage' else None)
+        for k in await E("Object.keys(SPY_ACTS).filter(k=>!SPY_ACTS[k].self&&k!=='vote'&&k!=='kin')"): await E("(()=>{G.ops=G.ops.filter(o=>o.k!=='spy');const r=cidx('ROU');G.dip.spy[G.player].net[r]=80;G.so[r].grp[0]=-40;G.ec[r].tech=TECH.filter(t=>Learn.open(G.player,t)).map(t=>t.id)})()"); await cd('ROU','Spies','act',f'[data-k={k}]',shotname='c_spy' if k=='sabotage' else None)
         await E("(()=>{const P=G.player,c=cidx('AZE'); G.dip.rel[P*128+c]=60;G.dip.rel[c*128+P]=60; declareWar(cidx('ARM'),c)})()"); await cd('AZE','War','vol',shotname='c_vol')
         # war itself, terms, and a peace
         await E("(()=>{UI.cdTab='War';countryDialog(cidx('GRC'))})()"); await W(480); await E("Slip.clear()"); await press('#mbox [data-a=war]'); await press('#mbox #yes',700); await result('war (GRC)',shotname='c_war')

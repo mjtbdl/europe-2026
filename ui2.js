@@ -18,7 +18,8 @@ Object.assign(UI, {
       sliderRow('b_tax', 'Taxes together', Slide.at('b_tax'), Math.max(10, e.tax0 - 10), e.tax0 + 10, 0.5, 'Everybody pays more, or less. Below: who pays') + Slide.taxKeys('b_tax') + HomeUI.payers(P, e) +
       sliderRow('b_mil', 'Military', e.mil, 0.3, Math.max(10, e.mil0 * 2), 0.1, 'Pays brigade upkeep and equipment') +
       sliderRow('b_wel', 'Welfare', e.wel, 3, e.wel0 + 10, 0.5, `People are used to ${e.wel0.toFixed(1)}%. A cut angers workers, and also farmers, professionals and minorities. Poverty follows within two years: less stability, more unrest, people leave${e.poor > 0.3 ? `. Poverty now costs ${(e.poor * HOMEV.welfare.poor.stab).toFixed(1)} stability` : ''}`) +
-      sliderRow('b_edu', 'Education', e.edu, 2, 8, 0.1, 'Research speed and urban professionals') +
+      sliderRow('b_edu', 'Education', e.edu, 2, 8, 0.1, 'Scientists, slowly, growth, and urban professionals') +
+      sliderRow('b_rnd', 'Research', e.rnd, 0, LEARNV.money.most, 0.05, `${ResearchUI.pts(Learn.rate(P))} points a month. Companies add ${Learn.firms(P, e).toFixed(2)}% of output`) +
       sliderRow('b_infra', 'Infrastructure', e.infra, 0.5, 6, 0.1, 'Growth') +
       sliderRow('b_intel', 'Intelligence', e.intel, 0, 1, 0.05, `Spies: ${Pol.agents(P)} agents`);
     const mop = Ops.mine(o => o.k === 'merc'), mfull = yearNow() === e.mercYear && (e.mercN || 0) >= 3 ? `Three mercenary brigades were hired this year. The next in ${yearNow() + 1}` : '';
@@ -46,18 +47,7 @@ Object.assign(UI, {
         return `<div class="row"><div class="grow"><b>${p.n}</b><small>${esc(Econ.projText(P, k, sh))} · ${money(Econ.projectCost(P, k))} · ${PROJ_DAYS[k]} days to build${busy || can.ok || can.why === 'Built' ? '' : ' · ' + esc(can.why)}</small>${can.ok ? Forecast.line(Econ.whatIf(P, { proj: k, h: sh })) : ''}</div><button data-act="${k === 'fac' ? 'facPick' : 'proj'}" data-k="${k}" data-h="${sh}" ${can.ok ? '' : no(busy ? 'Ready in ' + daysTxt(Ops.left(busy)) : can.why)}>${busy ? daysTxt(Ops.left(busy)) : can.why === 'Built' ? 'Built' : 'Build'}</button></div>`; }).join('');
     } else h += `<div class="muted" style="font-size:12px;margin:6px 0">Tap one of your hexes on the map to build a fort, port, mine, university or factory there.</div>`;
     if (pops.length) h += `<h3>Under construction</h3>` + pops.map(o => `<div class="row" data-act="goHex" data-h="${o.h}"><div class="grow">${o.g ? Works.name(o.g) : PROJECTS[o.p].n} ${esc(atPlace(o.h))}<small>${daysTxt(Ops.left(o))} left${Slow.held(o) ? `. It stands still: ${esc(cname(G.ctrl[o.h]))} holds the land` : ''}</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`).join('');
-    // research
-    const cur = e.research ? TECHI[e.research] : null;
-    h += `<h3>Research · ${Math.round(e.rpRate || 0)} points a month · ${e.tech.length} of ${TECH.length} done</h3>`;
-    if (cur) h += `<div class="row"><div class="grow"><b>${cur.n}</b><small>${Math.round(e.rp)} of ${cur.cost} points</small><div class="meter"><i style="width:${pct(e.rp / cur.cost)}"></i></div></div></div>`;
-    h += `<div class="btns"><button data-act="autores" class="${G.autoResearch ? 'pri' : ''}">${G.autoResearch ? 'Auto-research on' : 'Auto-research off'}</button></div>`;
-    for (const t of TECH) {
-      const done = e.tech.includes(t.id), av = Econ.available(P, t);
-      if (!done && !av) continue;
-      h += `<div class="row"><div class="grow">${t.n}<small>${t.d ? t.d + ' · ' : ''}${t.tree === 'mil' ? 'Military' : 'Economy'} · ${t.cost} points${t.doc ? ' · choose one doctrine' : ''}</small></div>${done ? '<span class="tag">Done</span>' : `<button data-act="tech" data-id="${t.id}" class="${e.research === t.id ? 'pri' : ''}">${e.research === t.id ? 'Researching' : 'Research'}</button>`}</div>`;
-    }
-    const later = TECH.filter(t => !e.tech.includes(t.id) && !Econ.available(P, t));
-    if (later.length) h += `<div class="muted">${later.length} more technologies open later (by year or prerequisite).</div>`;
+    h += ResearchUI.page(P);
     return h;
   },
   p_society() {
@@ -399,7 +389,6 @@ Object.assign(ACT, {
     Ops.start({ k: 'proj', c: P, p: k, h, days: PROJ_DAYS[k], ...(d.g ? { g: d.g } : {}) });
     dirtyMap = true; UI.render();
   },
-  tech(d) { const e = G.ec[G.player]; if (e.research !== d.id) { e.rpBank = (e.rpBank || 0) + e.rp * 0.5; e.rp = 0; } e.research = d.id; UI.render(); },
   autores() { G.autoResearch = !G.autoResearch; UI.render(); },
   campaign(d) { const P = G.player, e = G.ec[P], p = G.pol[P]; if (p.campaign && p.campaign.left > 0) return; e.debt += e.gdp * 0.0005; p.campaign = { p: +d.i, left: 6 }; UI.render(); },
   media() { if (Ops.cool('media')) return; const p = G.pol[G.player]; for (const x of p.parties) x.s += x.g ? 1.5 : -1; Pol.normalise(G.player); const cost = Regime.of(G.player) === 'hybrid' ? 3 : 6; p.legit -= cost; G.so[G.player].grp[6] -= 6; Ops.setCool('media', 120); UI.render(); },

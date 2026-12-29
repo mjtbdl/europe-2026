@@ -43,7 +43,10 @@ function defendPower(u) {
 }
 function unitPower(u) { return (typeOf(u).atk + typeOf(u).def) / 2 * eff(u); }
 
-/* The power of both sides in a battle for target, and R, the odds. gunsA, gunsD: artillery that supports from the hexes next to it; fa, fd: what multiplies a whole side */
+// drones (WAR-47): how much stronger a side is by its drones, after what the drone defence of the other side stops. Every brigade counts the same
+const sideFx = (l, k) => { let s = 0; for (const u of l) s += techFx(u.c, k); return l.length ? s / l.length : 0; };
+const drones = (us, them) => { const v = G.ec ? sideFx(us, 'dro') : 0; return v ? 1 + v * (1 - Math.min(0.9, sideFx(them, 'cdr'))) : 1; };
+/* The power of both sides in a battle for target, and R, the odds. gunsA, gunsD: artillery that supports from the hexes next to it; fa, fd: what multiplies a whole side; da, dd: the part of its drones in that */
 function battleOdds(att, target, defs) {
   let A = 0, gunsA = 0, D = 0, gunsD = 0; const dirs = new Set(), B = BATTLE;
   for (const u of att) { A += attackPower(u, target); dirs.add(u.h); }
@@ -59,7 +62,7 @@ function battleOdds(att, target, defs) {
   const sides = Math.max(0, dirs.size - 1), fa = 1 + B.sides * sides + B.thin * Math.max(0, dirs.size - Math.max(1, defs.length));
   // guerrillas: rebels fight best in forests, hills, mountains and marsh
   const fd = TERRAIN[M.terrain[target]].def * B.defence * (defs.length && M.countries[defs[0].c].kind === 'rebel' && M.terrain[target] >= 1 && M.terrain[target] <= 4 ? B.rebels : 1);
-  A = (A + gunsA) * fa; D = (D + gunsD) * fd; return { A, D, R: A / Math.max(0.25, D), gunsA, gunsD, fa, fd };
+  const da = drones(att, defs), dd = drones(defs, att), xa = fa * da, xd = fd * dd; A = (A + gunsA) * xa; D = (D + gunsD) * xd; return { A, D, R: A / Math.max(0.25, D), gunsA, gunsD, fa: xa, fd: xd, da, dd };
 }
 
 const supplyAge = new Map();

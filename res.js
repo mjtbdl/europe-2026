@@ -81,8 +81,8 @@ const Res = {
   snap(at = {}) {
     const P = G.player, e = G.ec[P], so = G.so[P], p = G.pol[P]; if (!e || !so || !p) return {};
     let brig = 0, org = 0, exp = 0, full = 0; const two = l => l.reduce((n, x) => n + (x[0] === P || x[1] === P ? 1 : 0), 0); for (const u of G.units) if (u.c === P) { brig++; full += u.men / fullMen(u); org += Math.max(0, u.org) / TYPES[u.t].org; exp += u.exp; }
-    const s = { gdp: e.gdp, money: -e.debt, budget: this.budget(P).balance, infl: e.infl, equip: e.equip, research: Econ.researchRate(P), train: trainSpeed(P),
-      men: G.cs[P].mp, brigades: brig, org: org / (brig || 1), full: full / (brig || 1), rp: e.rp + (e.rpBank || 0), allies: two(G.dip.allies), trades: two(G.dip.trade), claims: G.dip.claims.filter(x => x.c === P).length, exp: exp / (brig || 1), stab: so.stab, legit: p.legit, warSup: so.warSup, tension: G.dip.tension, armies: G.armies.length, wars: enemiesOf(P).length, probe: Math.min(100, G.dip.mystery.prog[P] || 0),
+    const s = { gdp: e.gdp, money: -e.debt, budget: this.budget(P).balance, infl: e.infl, equip: e.equip, research: Learn.rate(P), train: trainSpeed(P),
+      men: G.cs[P].mp, brigades: brig, org: org / (brig || 1), full: full / (brig || 1), rp: e.rpBank || 0, allies: two(G.dip.allies), trades: two(G.dip.trade), claims: G.dip.claims.filter(x => x.c === P).length, exp: exp / (brig || 1), stab: so.stab, legit: p.legit, warSup: so.warSup, tension: G.dip.tension, armies: G.armies.length, wars: enemiesOf(P).length, probe: Math.min(100, G.dip.mystery.prog[P] || 0),
       govs: p.parties.reduce((a, x) => a + (x.g ? x.s : 0), 0) };
     so.grp.forEach((v, k) => { s['g' + k] = v; });
     const own = ownHexes(P), R = {}, keep = lossMap(), tm = Econ.outMul(P).tourMul; let u = 0, pop = 0, sum = 0; for (const h of own) { const v = G.unrest[h], r = M.region[h]; u += v; pop += G.pop[h]; const o = R[r] || (R[r] = [0, 0, 0, 0, 0]); o[0] += v; o[1]++; o[2] += M.out[h] * Dmg.at(h); o[3] += M.out[h];

@@ -1,0 +1,33 @@
+{
+  "money": { "points": 11, "power": 0.38, "least": 0.05, "state": 0.33, "most": 3, "mood": 0.003, "sanctions": 0.6 },
+  "scientists": { "schools": 4.5, "power": 0.7, "month": 0.0088, "city": 0.0008, "university": 0.02, "plan": 0.25, "open": 0.2, "technocrat": 1.05 },
+  "spent": {
+    "usual": 0.2,
+    "countries": {
+      "AUT": 3.26, "BLR": 0.59, "BEL": 3.36, "BIH": 0.21, "BGR": 0.77, "HRV": 1.35, "CZE": 1.82, "DNK": 3.01, "EST": 1.84, "FIN": 3.22,
+      "FRA": 2.18, "DEU": 3.13, "GRC": 1.54, "HUN": 1.31, "ISL": 2.47, "IRL": 1.38, "ITA": 1.38, "LVA": 0.92, "LTU": 1.04, "LUX": 0.99,
+      "MLT": 0.51, "MDA": 0.22, "MNE": 0.36, "NLD": 2.29, "MKD": 0.37, "NOR": 1.85, "POL": 1.41, "PRT": 1.72, "ROU": 0.46, "RUS": 0.94,
+      "SRB": 0.94, "SVK": 0.98, "SVN": 2.13, "ESP": 1.49, "SWE": 3.57, "CHE": 3.22, "UKR": 0.37, "GBR": 2.68, "TUR": 1.42, "CYP": 0.65,
+      "ARM": 0.29, "AZE": 0.21, "GEO": 0.26, "ALB": 0.2, "AND": 0.16, "LIE": 6.01, "MCO": 0.04
+    }
+  },
+  "months": [8, 16, 30],
+  "bank": 600,
+  "price": { "known": 0.75, "early": 0.25, "practice": 0.4 },
+  "free": { "mil": 0.004, "eco": 0.008 },
+  "world": { "mil": 0.03, "eco": 0.08, "most": 0.6 },
+  "tie": { "start": 0.02, "relations": 0.002, "worst": -40, "border": 0.05, "trade": 1.5, "tradeMost": 0.06, "ally": 0.05, "union": 0.03, "most": 0.25, "army": 0.6, "size": [0.4, 1500] },
+  "reach": { "mil": [12, 18, 24], "eco": [24, 36, 48], "need": 0.9, "pace": [0.25, 1.2], "fade": 12 },
+  "practice": { "fight": 5, "most": 0.1, "work": 0.03, "plan": 0.02, "factory": 0.02, "fade": 0.96 },
+  "start": { "rich": 55000, "byWealth": 0.5, "points": 40, "byPoints": 0.4, "known": { "UKR": ["dr1", "cd1", "rec1", "art1"], "RUS": ["dr1", "cd1", "rec1", "art1"], "TUR": ["dr1"] } },
+  "need": {
+    "calm": 0.35, "fear": 0.8, "war": 1.2, "plan": 0.9, "home": 0.3,
+    "units": 14, "all": 14, "drones": 12, "defence": 9, "supply": 4, "supplyAway": 8, "replace": 0.6, "speed": 1.5, "dig": 4, "train": 3, "men": 2, "experience": 2, "sea": 2,
+    "output": 55, "business": 1.3, "energy": 0.6, "lack": 2, "food": 0.6, "tax": 0.35, "short": 0.25, "rate": 0.5, "research": 9, "next": 0.25, "proud": 1.25
+  },
+  "joint": 2,
+  "fund": { "step": 0.05, "least": 0.3, "most": 2, "behind": 0.5, "short": 0.06, "debt": 0.2, "fam": { "lib": 0.15, "soc": 0.05, "nat": -0.1 } },
+  "deal": { "teach": 3, "licence": 5, "joint": 5, "years": [1, 3, 5, 10], "gain": 5, "most": 30, "price": [3, 6, 10], "rival": 0.5, "weapons": 40, "enemy": 45, "arms": 6, "want": 0.35, "few": 2, "leave": 0.5 },
+  "steal": 0.5,
+  "fields": { "army": "Army", "drone": "Drones and electronics", "supply": "Supply and doctrine", "industry": "Industry", "energy": "Energy and food", "state": "State and schools" }
+}

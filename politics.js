@@ -406,7 +406,7 @@ const Pol = {
     else if (c === G.player) why = this.spyVain(c, t, kind);
     return { ok: !why, why, ch, risk, cost, days: SPY_DAYS[kind], net };
   },
-  loot(c, t) { const own = G.ec[c].tech; return G.ec[t].tech.filter(x => !own.includes(x) && Econ.available(c, TECHI[x])); },   // technologies of t that c could use now
+  loot(c, t) { return G.ec[t].tech.filter(x => Learn.open(c, TECHI[x])).sort((a, b) => Learn.worth(c, TECHI[b]).v - Learn.worth(c, TECHI[a]).v); },   // technologies of t that c could learn now, the most useful first
   plotters: t => !!G.so && G.so[t].grp[0] < -20,   // is the army of t unhappy enough for a coup?
   // why an operation of ours would bring nothing there today, or ''
   spyVain(c, t, kind) {
@@ -429,7 +429,7 @@ const Pol = {
     const P = G.player; let msg = '', hex = -1, vain = false;   // vain: it went well and still changed nothing
     if (success) {
       if (kind === 'intel') { if (c === P) (G.intel = G.intel || {})[t] = G.day + 120; else (G.dip.intel = G.dip.intel || {})[c * 128 + t] = G.day + 120; msg = `Intelligence on ${cname(t)}: ${this.intentOf(t)}. Their army is visible for four months.`; }
-      if (kind === 'tech') { const theirs = this.loot(c, t); if (theirs.length) { const id = theirs[0]; if (e.research === id) e.rp += TECHI[id].cost * 0.5; else e.rpBank = (e.rpBank || 0) + TECHI[id].cost * 0.5; msg = `Agents stole half the research for ${TECHI[id].n} from ${cname(t)}`; } else { vain = true; msg = `${cname(t)} had no technology worth stealing`; } }
+      if (kind === 'tech') { const theirs = this.loot(c, t); if (theirs.length) { const id = theirs.includes(arg) ? arg : theirs[0]; e.at = e.at || {}; e.at[id] = Math.min(1, (e.at[id] || 0) + LEARNV.steal); if (c === P) Learn.add(c, id); msg = `Agents stole half the research for ${TECHI[id].n} from ${cname(t)}`; } else { vain = true; msg = `${cname(t)} had no technology worth stealing`; } }
       if (kind === 'sabotage') { const r = arg ?? M.region[M.countries[t].cap]; hex = M.playable.find(h => M.region[h] === r) ?? -1; Timed.add('sabotage', t, -0.15, 182, { r }); msg = `Sabotage in ${M.regions[r].n} (${cname(t)}): factories and rail yards burned, output there −15% until ${dateStr(G.day + 182)}`; }
       // the same trick again within a year works half as well: people and police know it
       if (kind === 'opp') { const p = G.pol[t], so = G.so && G.so[t], k = so ? 0.5 ** ((so.opps = (so.opps || []).filter(d => G.day - d < 365)).length) : 1; for (const x of p.parties) x.s += (x.g ? -2.5 : 1.5) * k; this.normalise(t); if (so) { stab(t, -5 * k); so.opps.push(G.day); } msg = `${cname(t)}'s opposition gains ground and its stability falls`; }
@@ -464,7 +464,7 @@ const Pol = {
     if (o.a === 'vote') { const x = p.parties[o.arg ?? 0]; if (x) l.push({ k: 'party', n: x.n, v: x.s, g: 1 }); }
     if (o.a === 'frame') { let s = 0, n = 0; for (let k = 0; k < NC(); k++) if (k !== t && k !== P && G.ec[k]) { s += this.rel(t, k); n++; } l.push({ k: 'relN', n: 'Their relations with all', v: s / (n || 1), g: 1 }); T('Our reason for war', this.hasCB(P, t) ? 'yes' : 'no', 1); }
     if (o.a === 'intel') T('Army and plans', G.intel && G.intel[t] > G.day ? 'known' : 'hidden', 1);
-    if (o.a === 'tech') l.push({ k: 'research', n: 'Research points', v: G.ec[P].rp + (G.ec[P].rpBank || 0), g: 1 });
+    if (o.a === 'tech') { const id = o.arg || this.loot(P, t)[0]; if (id) T(TECHI[id].n, G.ec[P].tech.includes(id) ? 'ready' : `${Math.round(100 * Learn.at(P, id))}%`, 1); }
     if (o.a === 'coup') T('Their regime', REGIMES[Regime.of(t)].n);
     if (o.a === 'probe') l.push({ k: 'probe', v: Math.min(100, G.dip.mystery.prog[P] || 0) });
     if (o.a === 'stir' && o.arg != null) l.push({ k: 'relN', n: `${cname(t)} and ${cname(o.arg)}`, v: this.rel(t, o.arg), g: 1 });
