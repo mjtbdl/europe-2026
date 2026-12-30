@@ -75,7 +75,7 @@ const ArmyUI = {
     if (en.length) {
       b.push(['Take a place', 'Then tap the goal on the map. If no road leads there, the army goes by ship.', () => ACT.armyOff({ id })], ['Push to a line', 'Draw it in enemy land. The army goes forward over the whole width, then holds the line.', () => ACT.armyDraw({ id, push: 1 }), on(!!a.push)], [`Hold the front${en.length > 1 ? ' against all our enemies' : ` against ${esc(cname(en[0]))}`}`, 'It spreads over the border and drives out who comes over it.', () => this.give(a, { mode: 'front', enemy: -1 }), on(a.mode === 'front' && !a.zone)]);
       if (en.length > 1) for (const e of en.slice(0, 4)) b.push([`Only against ${esc(cname(e))}`, '', () => this.give(a, { mode: 'front', enemy: e })]);
-      b.push(['Hold a part of the front', 'Draw it along the front as it is now. The army stays on our side.', () => ACT.armyDraw({ id })], ['Wait in reserve', 'It stays behind the front. When a place there is empty or worn out, a brigade goes and fills it.', () => this.give(a, { mode: 'reserve' }), on(a.mode === 'reserve')]);
+      b.push(['Hold a part of the front', 'Draw it along the front as it is now. The army stays on our side.', () => ACT.armyDraw({ id })], ['Wait in reserve', 'It stays behind the front, fills gaps there, and drives out enemies who come near it.', () => this.give(a, { mode: 'reserve' }), on(a.mode === 'reserve')]);
     } else for (const k of Pol.neighbours(P).filter(k => isState(k) && facing(P, [k]).length).sort((x, y) => Pol.rel(P, x) - Pol.rel(P, y)).slice(0, 6)) b.push([`Stand at the border with ${esc(cname(k))}`, `Relations ${WhyUI.num(Pol.rel(P, k)) || 0}. It will see our brigades there.`, () => this.give(a, { mode: 'front', pz: k }), on(a.pz === k)]);
     if (a.mode !== 'none') b.push(['No orders', 'The brigades stay where they are.', () => Act.tap('armyStop', { id: String(id) })]); this.ask(`${esc(a.name)}: orders`, `<p class="muted">Now: ${esc(lowFirst(this.mode(a)))}.</p>`, [...b, ['Close', '']]);
   },
@@ -93,7 +93,7 @@ const ArmyUI = {
   moves(us, a) {
     const war = enemiesOf(G.player).length > 0, no = Army.homeNo(us), at = us.length > 0 && us.every(u => u.res); return [
       ...(war ? [['Retreat', 'They go back to safe land with supply, and wait there in reserve.', () => this.retreat(us, a), '', us.length ? '' : 'No brigades']] : []),
-      ...(war && !a ? [[at ? 'End the reserve' : 'Wait in reserve here', at ? 'They stay here and guard their place.' : 'They fill gaps in the front near them by themselves, and come back.', () => { const n = us.length, undo = undoOf(us); Army.reserve(us, !at); Act.tell({ t: at ? 'No longer in reserve' : 'In reserve', l: [T('Brigades', '', n)], note: at ? null : 'They fill gaps in the front near them.' }, 'order', undo); showSel(); }]] : []),
+      ...(war && !a ? [[at ? 'End the reserve' : 'Wait in reserve here', at ? 'They stay here and guard their place.' : 'They fill gaps in the front near them, guard their place, and come back.', () => { const n = us.length, undo = undoOf(us); Army.reserve(us, !at); Act.tell({ t: at ? 'No longer in reserve' : 'In reserve', l: [T('Brigades', '', n)], note: at ? null : 'They fill gaps in the front near them.' }, 'order', undo); showSel(); }]] : []),
       ...(a ? [] : this.joins(us)),
       ['Send home', 'The men go back to work, and the upkeep ends.', () => this.home(us), '', no]];
   },

@@ -206,13 +206,13 @@ const UI = {
       $('modal').classList.remove('show'); this.cardOpen = false;
       const o = ev.options[+b.dataset.i], many = ev.options.length > 1, fn = () => { try { o.fn(); } catch (e) { console.error(e); } };
       if (o.look) fn(); else Act.run({ t: many ? (o.label.length < 12 ? `${ev.title}: ${o.label}` : o.label) : ev.title, none: many ? (/=>\s*\{\s*\}$/.test(String(o.fn)) ? 'Nothing changed. ' + (o.effect || '').replace(/^(Nothing changes|No effect)\.?$/, '') : 'No number moves today. ' + (o.effect || '')) : null, h: ev.hex >= 0 ? ev.hex : null, ic: 'k_' + (ICON['k_' + ev.kind] ? ev.kind : 'info') }, fn);
-      Look.back();
+      Look.back(); Wanted.off();
       logMsg(`${ev.title}: ${ev.options[+b.dataset.i].label}`, 'info', ev.hex ?? -1);
       dirtyMap = true; UI.opsChanged = true; UI.render(); updateTop();
       setTimeout(() => this.cardSoon(), this.cards.length && Slip.open && Slip.open.own ? Slip.OWN : 180);   // first the result, then the next card
     });
     $('modal').classList.add('show'); box.scrollTop = 0; more(box); if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
-    Look.show(Look.place(ev), box);
+    Look.show(Look.place(ev), box); Wanted.card(ev);
   },
   dialog(html, bind) { Aside.off(); if (!(bind && bind.land)) Wanted.off(); if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; Look.back(); } $('mbox').classList.remove('big');   // a decision card that was open comes back after the dialog
     const box = $('mbox'); const same = $('modal').classList.contains('show'); if (!same) this.openedAt = performance.now(); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close">${sign('x')}</button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && ((bind && bind.keep) || Tap.stays(box))) Tap.scroll(box, st); else box.scrollTop = 0; more(box); bind && bind(box); },
