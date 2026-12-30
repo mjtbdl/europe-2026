@@ -104,7 +104,7 @@ const Army = {
 // attacked when we would likely win, without leaving the own hex. An empty hex that was lost is taken back by one brigade, which then comes home.
 // Nobody goes over the old border. What a brigade does by itself has ord.g, so it still counts as one without orders.
 // The brigades of an army that holds a front do the same, and so do those of an army on its way to a goal that have nothing else to do. There the army
-// says where they stand: they don't walk home by themselves
+// says where they stand: they don't walk home by themselves. Brigades in reserve do it too, and Army.reserves brings them back to where they wait
 const Ward = {
   foe(c, h) { return uAt(h).some(x => !x.sail && fights(c, x.c)); },
   ours(c, h) { return G.ctrl[h] === c || friendly(c, G.ctrl[h]); },
@@ -115,11 +115,11 @@ const Ward = {
     const c = u.c, old = u.gd; let m = old && old[0] === u.h ? old[1] : 0;
     for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j < 0 || M.ctype[j] !== 2) continue; if (this.ours(c, j) || (old && old[0] === j)) m |= 1 << k; else if (!fights(c, G.ctrl[j])) m &= ~(1 << k); } u.gd = [u.h, m];
   },
-  led(u) { const a = u.c === G.player && Army.get(u.army); return !!a && a.mode !== 'none'; },
+  led(u) { if (u.res) return true; const a = u.c === G.player && Army.get(u.army); return !!a && a.mode !== 'none'; },
   go(u, h) { u.path = [h]; u.goal = h; u.ord = { k: 'move', g: 1 }; u.prog = 0; },
   player(P, held) {
     const none = new Set([0]), l = []; for (const a of G.armies) if (a.mode === 'none' || a.mode === 'front') none.add(a.id);
-    for (const u of G.units) if (u.c === P) { if (u.sail || u.res || held.has(u.id) || (u.army && !none.has(u.army))) { if (!(u.army && !u.res && !u.sail && !held.has(u.id) && (Army.get(u.army) || {}).mode === 'offensive')) u.gd = 0; } else l.push(u); } this.run(P, l);
+    for (const u of G.units) if (u.c === P) { if (u.sail || held.has(u.id) || (u.army && !u.res && !none.has(u.army))) { if (!(u.army && !u.sail && !held.has(u.id) && (Army.get(u.army) || {}).mode === 'offensive')) u.gd = 0; } else l.push(u); } this.run(P, l);
   },
   run(c, us) {
     const V = ARMYV.guard, home = [], hit = new Map(), lost = new Map(), help = new Map(), put = (m, j, u) => { let l = m.get(j); if (!l) m.set(j, l = []); l.push(u); };
