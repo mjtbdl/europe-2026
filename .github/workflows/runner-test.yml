@@ -1,0 +1,15 @@
+name: runner test
+on:
+  push:
+    branches: [claude/project-thread-drogq1]
+permissions: {}
+jobs:
+  hello:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-22.04, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 2
+    steps:
+      - run: echo it runs
