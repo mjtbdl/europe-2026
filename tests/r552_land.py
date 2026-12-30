@@ -1,4 +1,4 @@
-# version 5.5.2: the land of a demand or a deal on the map, and more than one piece of it.
+# version 5.5.2 and 5.5.10: the land of a demand or a deal on the map, and more than one piece of it.
 #   python3 tests/r552_land.py [upright] [shots FOLDER]      GAME_DIR: another copy of the game
 import sys,os,asyncio,subprocess,time
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
@@ -16,7 +16,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch(executable_path=os.environ.get('CHROME','/usr/bin/google-chrome'),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']); ctx=await b.new_context(viewport={'width':390,'height':844} if UP else {'width':844,'height':390},device_scale_factor=2,has_touch=True,is_mobile=True,service_workers='block'); pg=await ctx.new_page(); errs=[]; pg.on('pageerror',lambda e: errs.append(str(e)))
             await pg.add_init_script(SEED); await pg.add_init_script("document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='"+SAFE+"';document.head.appendChild(s)});try{localStorage.setItem('eu2026.guide','done')}catch(e){}"); await pg.goto('http://localhost:'+PORT+'/index.html'); await pg.wait_for_function(READY,timeout=60000); E=pg.evaluate; W=pg.wait_for_timeout
-            async def new(c,n=8): await E("([c,n])=>{newGame(c,'normal',2026); enterGame(false); const old=UI.eventCard; UI.eventCard=ev=>{try{ev.options[0].fn()}catch(e){}}; const clr=()=>{clearTimeout(UI.cardT);$('modal').classList.remove('show');UI.cardOpen=false;UI.cards.length=0;UI.held.length=0;$('toasts').innerHTML='';Slip.clear();Go.clear()}; clr(); for(let i=0;i<n;i++)tickDay(); clr(); UI.close(); dirtyMap=true; wake()}",[c,n]); await W(600)
+            async def new(c,n=8): await E("([c,n])=>{newGame(c,'normal',2026); enterGame(false); window.__real=window.__real||UI.eventCard; UI.eventCard=ev=>{try{ev.options[0].fn()}catch(e){}}; const clr=()=>{clearTimeout(UI.cardT);$('modal').classList.remove('show');UI.cardOpen=false;UI.cards.length=0;UI.held.length=0;$('toasts').innerHTML='';Slip.clear();Go.clear()}; clr(); for(let i=0;i<n;i++)tickDay(); clr(); UI.close(); dirtyMap=true; wake()}",[c,n]); await W(600)
             async def press(sel,i=0,t=750):
                 r=await E("([s,i])=>{const e=[...document.querySelectorAll('#mbox '+s)].filter(x=>x.offsetParent)[i]; if(!e)return 0; UI.openedAt=0; e.scrollIntoView({block:'center'}); e.click(); return e.innerText||1}",[sel,i]); ok(r,'pressed '+sel+' '+str(r).replace('\n',' | ')); await W(t); return r
             async def shot(n):
@@ -40,6 +40,15 @@ async def main():
             await E("()=>{View.x+=50;R.dirty=true;wake()}"); await W(200); v=(await look())['v']; await E("()=>UI.closeDialog()"); await W(700); a=await look(); ok(all(abs(x-y)<1e-6 for x,y in zip(a['v'],v)),'moved by a finger: the view stays'); ok(a['n']==0,'closed: no stripes')
             # land of an enemy that is promised for help: no front line round it, and the front is back afterwards
             await E("()=>{Pol.declare(G.player,cidx('GRC'));clearTimeout(UI.cardT);$('modal').classList.remove('show');UI.cardOpen=false;UI.cards.length=0;Terms.open('call',cidx('BGR'),{foe:cidx('GRC')})}"); await W(500); f0=await E("()=>Look2.front.length"); await press('[data-t=add][data-k=land]'); await (press('[data-t=dist]:not([data-off])') if await E("()=>!!document.querySelector('#mbox [data-t=dist]:not([data-off])')") else press('[data-t=whole]')); a=await look(); ok(a['to']==['Bulgaria'],'promised land has the colour of the helper'); await shot('8_call'); await E("()=>UI.closeDialog()"); await W(700); ok(await E("()=>Look2.front.length")==f0,'the front line is as before')
+            # an ultimatum that others send to us: the card, put aside, after a save, the answer, and the question on the page Diplomacy
+            await new('ARM')
+            card="()=>{UI.eventCard=window.__real;UI.openedAt=0;const P=G.player,a=cidx('AZE'),k=M.district[M.countries[P].cap];Crisis.start(a,P,[{k:'land',d:[...Deal.districts(P)].filter(d=>d!==k).slice(-3)}])}"
+            v0=(await look())['v']; await E(card); await W(1500); a=await look(); ok('Ultimatum of Azerbaijan' in a['t'] and a['to']==['Azerbaijan'] and a['n']>0 and a['seen']==a['n'],f"their ultimatum: our land in their colour, in sight {a['seen']}/{a['n']}"); await shot('9_theirs')
+            await E("()=>{UI.openedAt=0;Aside.fold()}"); await W(300); ok((await look())['n']==a['n'],'put aside: the stripes stay'); await E("()=>Aside.back()")
+            ok(await E("()=>{const x=JSON.parse(JSON.stringify(Desk.pack(UI.cur)));$('modal').classList.remove('show');UI.cardOpen=false;Wanted.off();return !R.want&&Desk.unpack(x)}"),'the card goes into a save and comes out'); await W(1200); ok((await look())['n']==a['n'],'and shows the land again')
+            await press('.opt',0,900); a=await look(); ok(a['n']==0 and all(abs(x-y)<1e-6 for x,y in zip(a['v'],v0)),'answered: no stripes, the view is back')
+            await E("()=>{$('toasts').innerHTML='';Slip.clear();ACT.crisisYes({id:Crisis.list()[0].id})}"); await W(800); a=await look(); ok('Give in' in a['t'] and a['n']>0 and a['seen']==a['n'],'the question on the page shows it too'); await shot('10_give'); await press('#no'); ok((await look())['n']==0,'Not now: no stripes')
+            await E("()=>{const x=Crisis.start(cidx('GEO'),G.player,[{k:'money',v:.1,y:0}])}"); await W(1500); a=await look(); ok('Ultimatum of Georgia' in a['t'] and a['n']==0,'an ultimatum about money has no stripes')
             w=await E("()=>['mbox'].filter(i=>$(i).scrollWidth>$(i).clientWidth+1)"); ok(not w,'nothing too wide'); ok(not errs,'no errors '+str(errs[:3]))
     finally: srv.terminate()
     print('errors',bad); sys.exit(1 if bad else 0)

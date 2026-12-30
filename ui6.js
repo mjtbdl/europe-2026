@@ -14,7 +14,7 @@ const Verdict = {
 // a district by the name that the list shows: a region that is one district goes by the name of the region
 const landName = d => { const l = Peace.distHexes(d), r = l.length ? M.region[l[0]] : -1; if (!landName.m || landName.of !== M) { landName.of = M; const m = landName.m = new Map(); for (const h of M.playable) { let s = m.get(M.region[h]); if (!s) m.set(M.region[h], s = new Set()); s.add(M.district[h]); } } return r >= 0 && landName.m.get(r).size === 1 ? M.regions[r].n : (M.districts[d] || { n: '?' }).n; };
 
-/* ---------------------------------------------------------------- the land of a demand or a deal on the map, while the sheet is open: striped in the colour of
+/* ---------------------------------------------------------------- the land of a demand or a deal on the map, while the sheet or the card is open: striped in the colour of
    the country that would get it, as taken land in a war. The region that is open in the list, not chosen yet, has thin stripes, as land that was taken only now. The view goes there, and back when the sheet closes */
 const Wanted = {
   was: null, at: null,
@@ -23,6 +23,14 @@ const Wanted = {
   // S: the sheet. look: hexes of the open region, not chosen. to: who would get them. go: hexes to move to, or nothing
   show(S, look, to, go) {
     const land = new Map(); for (const side of ['A', 'B']) { const [, t, own] = Terms.ends(side); for (const it of S.D[side]) if (it.k === 'land' || it.k === 'promise') for (const h of this.hexes(it, it.k === 'promise' ? it.x : own, it.k === 'promise' || S.mode === 'call')) land.set(h, t); }
+    this.lay(land, look, to, go);
+  },
+  // the land that an ultimatum to us asks for, in the colour of the country that sent it
+  crisis(x) { const land = new Map(); for (const it of x.B) if (it.k === 'land') for (const h of Deal.hexes(it, x.b)) land.set(h, x.a); if (land.size) this.lay(land, [], -1, [...land.keys()]); },
+  // the same for a decision card. It is found through its answers, which a save keeps
+  card(ev) { const o = ev.options.find(o => o.fn.deed && o.fn.deed[0] === 'crisisAnswer'), x = o && Crisis.get(o.fn.deed[1]); if (x) this.crisis(x); },
+  // land: hex -> who would get it
+  lay(land, look, to, go) {
     R.want = land.size ? land : null; const byHex = [1, 2, 3, 4, 6].includes(View.mode), hi = byHex ? [...land.keys(), ...look] : []; R.hi = hi.length ? hi : null; R.lit = look.length ? new Map(look.map(h => [h, to])) : null;   // a map with a colour for each hex has no stripes
     dirtyMap = true; if (go && go.length) this.fit(go); wake();
   },
@@ -188,7 +196,7 @@ const TermsUI = {
 };
 Object.assign(ACT, {
   askStand: d => Asks.crisis(+d.id),
-  crisisYes(d) { const x = Crisis.get(+d.id); if (!x) return; UI.dialog(`<h2>Give in to ${esc(cname(x.a))}?</h2><p>We give: ${esc(Crisis.words(x))}.</p><p class="muted">Relations −10, legitimacy −5, nationalists −8. ${esc(Deal.effect({ a: x.a, b: x.b, A: [], B: x.B }))} Then a non-aggression pact of two years.</p><button class="opt" id="no"><b>Not now</b></button><button class="opt warn" id="yes"><b>Give in</b></button>`, box => { box.querySelector('#no').onclick = () => UI.closeDialog(); box.querySelector('#yes').onclick = () => { UI.closeDialog(); Crisis.answer(x, true); UI.render(); }; }); },
+  crisisYes(d) { const x = Crisis.get(+d.id); if (!x) return; UI.dialog(`<h2>Give in to ${esc(cname(x.a))}?</h2><p>We give: ${esc(Crisis.words(x))}.</p><p class="muted">Relations −10, legitimacy −5, nationalists −8. ${esc(Deal.effect({ a: x.a, b: x.b, A: [], B: x.B }))} Then a non-aggression pact of two years.</p><button class="opt" id="no"><b>Not now</b></button><button class="opt warn" id="yes"><b>Give in</b></button>`, box => { box.querySelector('#no').onclick = () => UI.closeDialog(); box.querySelector('#yes').onclick = () => { UI.closeDialog(); Crisis.answer(x, true); UI.render(); }; }); Wanted.crisis(x); },
   crisisNo(d) { const x = Crisis.get(+d.id); if (x) Crisis.answer(x, false); UI.render(); },
   backDown(d) { Act.run({ t: `We back down: ${cname(+d.c)}`, bad: true, main: 'legit' }, () => Crisis.backDown(G.player, +d.c)); UI.render(); },
   stopdeal: d => TermsUI.stop(+d.id),
