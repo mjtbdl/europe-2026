@@ -180,7 +180,7 @@ body:has(#panel.open) #card,body:has(#deal.on) #card{display:none}
 .urow.off{opacity:.5}
 .urow .nm{flex:1;line-height:18px}
 .urow .m2{width:50px}.urow .m2 small{display:block;line-height:14px}
-.aw{display:inline-block;width:14px;height:10px;border-radius:2px;background:#ffcf33;margin-right:7px}.urow.in{box-shadow:inset 3px 0 #ffcf33;padding-left:9px}.pm{width:28px;font-size:22px;text-align:center}
+.aw{display:inline-block;width:14px;height:10px;border-radius:2px;background:#ffcf33;margin-right:7px}.row.in{box-shadow:inset 3px 0 #ffcf33;padding-left:12px}.urow.in{box-shadow:inset 3px 0 #ffcf33;padding-left:9px}.pm{width:28px;font-size:22px;text-align:center}
 .hint{font-size:13px;line-height:17px;color:var(--mute);margin-top:4px}
 .ties{margin:6px 0;font-size:13px;line-height:17px}.ties div{display:flex;gap:8px;margin-top:4px}.ties i{flex:none;width:12px;height:12px;margin-top:2px;border-radius:2px;box-shadow:0 0 0 1px #ffffff59}.ties b{font-weight:500}.ties span{color:var(--mute)}.ties b{color:var(--ink)}
 .sgw{display:flex;align-items:center;gap:8px;font-size:13px;line-height:17px;margin-top:6px}.sgw svg{width:18px;height:18px;flex:none}

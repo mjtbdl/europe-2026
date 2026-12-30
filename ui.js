@@ -443,7 +443,7 @@ const ACT = {
     for (const u of G.units) if (R.sel.has(u.id)) u.army = id;
     UI.render(); ArmyUI.show(id);
   },
-  armySel(d) { const a = Army.get(+d.id); if (!a) return; if (!Army.units(a).length) return UI.notify(`${a.name} has no brigades. Edit adds some`, 'info'); UI.close(); ArmyUI.fit(ArmyUI.show(a.id)); },
+  armySel(d) { const a = Army.get(+d.id); if (!a) return; if (!Army.units(a).length) return UI.notify(`${a.name} has no brigades. Edit adds some`, 'info'); ArmyUI.fit(ArmyUI.show(a.id)); if (UI.tab) UI.render(); },
   armyFront(d) {
     const a = G.armies.find(x => x.id === +d.id); const en = enemiesOf(G.player);
     if (!en.length) { UI.notify('You are not at war. Tap here to choose a country', 'info', -1, () => Go.to('page|diplomacy|Countries')); return; }
@@ -456,10 +456,10 @@ const ACT = {
     const a = G.armies.find(x => x.id === +d.id);
     if (!enemiesOf(G.player).length) { UI.notify('You are not at war. Tap here to choose a country', 'info', -1, () => Go.to('page|diplomacy|Countries')); return; }
     UI.arrowArmy = a.id; UI.close(); UI.notify(`Tap the goal of ${a.name} in enemy land. Two fingers move the map`, 'info');
-    R.sel = new Set(G.units.filter(u => u.army === a.id).map(u => u.id)); dirtyMap = true; hideCard();
+    ArmyUI.show(a.id); hideCard();
   },
   armyStop(d) { const a = G.armies.find(x => x.id === +d.id); Army.order(a, { mode: 'none' }); for (const u of G.units) if (u.army === a.id) { if (!(u.ord && u.ord.k === 'attack')) { u.path = null; u.ord = null; } } UI.render(); },
-  armyDel(d) { const id = +d.id; for (const u of G.units) if (u.army === id) u.army = 0; G.armies = G.armies.filter(a => a.id !== id); UI.render(); },
+  armyDel(d) { const id = +d.id; for (const u of G.units) if (u.army === id) u.army = 0; G.armies = G.armies.filter(a => a.id !== id); if (ArmyUI.v && ArmyUI.v.id === id && ArmyUI.v.sel === R.sel) unselect(); ArmyUI.end(); UI.render(); },
   war(d) {
     const c = +d.c, P = G.player;
     UI.dialog(`<h2>War with ${esc(cname(c))}?</h2>${WhyUI.forecast(P, c)}
@@ -501,7 +501,7 @@ const ACT = {
 function ordinal(n) { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); }
 // the first number that no army has now
 function armyName() { let n = 1; while (G.armies.some(a => a.name === ordinal(n) + ' Army')) n++; return ordinal(n) + ' Army'; }
-function setFront(a, e) { Act.run(armySpec(a), () => Army.order(a, { mode: 'front', enemy: e })); UI.render(); unselect(); }
+function setFront(a, e) { ArmyUI.give(a, { mode: 'front', enemy: e }); }
 // after an order to an army nothing is selected any more: the next tap on the map must not send its brigades away
 function unselect() { R.sel.clear(); R.selHex = -1; R.path = null; dirtyMap = true; hideCard(); }
 // Takes back what a tap changed in brigades and armies. us: the brigades, a: their army, how: 'new' or 'gone', the army was made or disbanded
@@ -831,7 +831,7 @@ function setupInput() {
     if (ptrs.size === 1) {
       const h = hexAtScreen(e.clientX, e.clientY);
       cancelAnimationFrame(Start.raf); const glided = Glide.stop(), two = !Start.on && Twice.down(EX, EY) && Twice.fits(), open = Aside.open(), bx = R.sel.size ? boxAt(e.clientX, e.clientY) : null, onSel = R.sel.size && (selUnits().some(u => u.h === h) || !!(bx && bx.list.some(u => R.sel.has(u.id))));
-      gesture = { kind: Start.on || open || two ? 'pan' : UI.frontArmy ? 'fline' : UI.arrowArmy ? 'arrow' : UI.boxSel ? 'box' : ArmyUI.editing() ? 'pan' : onSel ? 'order' : 'pan', x0: EX, y0: EY, t0: performance.now(), moved: 0, h0: h, two, early: glided || Tap.early(e.clientX, e.clientY, true) };   // a touch that stops the gliding map is no tap
+      gesture = { kind: Start.on || open || two ? 'pan' : UI.frontArmy ? 'fline' : UI.arrowArmy ? 'arrow' : UI.boxSel ? 'box' : ArmyUI.bound() ? 'pan' : onSel ? 'order' : 'pan', x0: EX, y0: EY, t0: performance.now(), moved: 0, h0: h, two, early: glided || Tap.early(e.clientX, e.clientY, true) };   // a touch that stops the gliding map is no tap
       if (gesture.kind === 'box') R.box = { x0: EX * View.dpr, y0: EY * View.dpr, x1: EX * View.dpr, y1: EY * View.dpr };
       if (gesture.kind === 'fline') { const [wx, wy] = s2w(...toCanvas(e)); R.fline = [[wx, wy]]; }
       if (gesture.kind === 'arrow') { const [wx, wy] = s2w(...toCanvas(e)); R.arrow = { x0: wx, y0: wy, x1: wx, y1: wy }; }
@@ -869,11 +869,11 @@ function setupInput() {
     const g = gesture; gesture = null; if (g.kind === 'pan' && g.moved >= 9 && g.t0) Glide.flick(); else Glide.trail = [];
     if (g.early && g.moved < 9) { R.box = R.fline = R.arrow = null; R.ovDirty = true; return; }   // a quick second tap after a button
     if (g.kind === 'box') { const b = R.box; R.box = null; R.ovDirty = true; if (g.moved >= 9 && b) { boxSelect(b); return; } }
-    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); const kind = UI.frontArmy; UI.frontArmy = 0; if (kind === LineUI.DRAW) return LineUI.drawn(pts); if (a) { a.last = 0; $('toasts').innerHTML = ''; Act.run(armySpec(a), () => drawnFront(a, pts)); unselect(); } return; }
+    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); const kind = UI.frontArmy; UI.frontArmy = 0; if (kind === LineUI.DRAW) return LineUI.drawn(pts); if (a) { a.last = 0; $('toasts').innerHTML = ''; Act.run(armySpec(a), () => drawnFront(a, pts)); ArmyUI.keep(a); if (a.zone) uncover(a.zone, 1); } return; }
     if (g.kind === 'arrow') {
       const h = hexAtScreen(e.clientX, e.clientY); R.arrow = null; R.ovDirty = true;
       const a = G.armies.find(x => x.id === UI.arrowArmy); UI.arrowArmy = 0;
-      if (!a) return; unselect(); $('toasts').innerHTML = '';   // "Draw the offensive" is done
+      if (!a) return; $('toasts').innerHTML = '';   // "Draw the offensive" is done
       const k = h >= 0 ? G.ctrl[h] : -1;
       if (h < 0 || !atWar(G.player, k)) { UI.notify('The objective must be in land held by a country you are at war with', 'info'); return; }
       ArmyUI.goal(a, h); R.ovDirty = true; return;
@@ -912,6 +912,7 @@ function tap(h) {
   const P = G.player;
   const mineHere = uAt(h).filter(u => u.c === P);
   if (UI.boxSel && mineHere.length) { const all = mineHere.every(u => R.sel.has(u.id)); for (const u of mineHere) all ? R.sel.delete(u.id) : R.sel.add(u.id); R.selHex = -1; dirtyMap = true; showSelected(); return; }
+  if (ArmyUI.bound() && !mineHere.length) { unselect(); R.selHex = h; dirtyMap = true; showHex(h); uncover([h]); return; }
   if (R.sel.size) {
     const selHere = selUnits().some(u => u.h === h);
     if (mineHere.length && !UI.seaMode) {

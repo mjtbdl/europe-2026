@@ -44,9 +44,9 @@ const Marks2 = (() => {
   /* ---------------- brigades: a plate with flag and number. Ours light, all others dark */
   const PW = 35, PH = 20;
   function plate(b) {
-    const mine = b.c === L.G.player, av = mine && O.scene.army, edit = av && av.edit, w = (PW + (b.n > 99 ? 14 : b.n > 9 ? 7 : 0)) * d, h = PH * d, x = b.x - w / 2, y = b.y - h / 2, r = 4 * d; c.lineJoin = 'round'; c.save(); if (av && !b.sel && !edit) c.globalAlpha = .5;   // an army is shown: its brigades are yellow, our others fade
+    const mine = b.c === L.G.player, av = mine && O.scene.army, edit = av && av.edit, w = (PW + (b.n > 99 ? 14 : b.n > 9 ? 7 : 0)) * d, h = PH * d, x = b.x - w / 2, y = b.y - h / 2, r = 4 * d; c.lineJoin = 'round'; c.save(); if (av && !b.sel && !edit && !av.kin) c.globalAlpha = .5;   // an army is shown: its brigades are yellow, our others fade
     c.beginPath(); c.roundRect(x, y, w, h, r); if (b.sel) { c.strokeStyle = LINE; c.lineWidth = 6.5 * d; c.stroke(); c.strokeStyle = WHITE; c.lineWidth = 4 * d; c.stroke(); c.strokeStyle = LINE; c.lineWidth = 1.2 * d; c.stroke(); } else { c.strokeStyle = mine ? LINE : WHITE; c.lineWidth = (mine ? 2 : 2.2) * d; c.stroke(); }
-    c.fillStyle = av && b.sel ? ARMY : mine ? '#f7f5ef' : '#24282e'; c.fill();
+    c.fillStyle = av && (av.kin ? b.kin : b.sel) ? ARMY : mine ? '#f7f5ef' : '#24282e'; c.fill();
     const fw = 13.5 * d, fh = 9 * d, fx = x + 4 * d, fy = b.y - fh / 2; flag(b.c, fx, fy, fw, fh, mine);
     c.fillStyle = mine ? '#15181c' : '#fff'; c.font = `700 ${14 * d}px ${F}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(String(b.n), x + w - (b.n > 99 ? 16 : b.n > 9 ? 12.4 : 9) * d, b.y + 4.9 * d);
     if (b.str != null && b.str < .85) { const bw = w - 8 * d; c.fillStyle = mine ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.25)'; c.fillRect(x + 4 * d, y + h - 3.4 * d, bw, 1.6 * d); c.fillStyle = mine ? '#15181c' : '#fff'; c.fillRect(x + 4 * d, y + h - 3.4 * d, bw * b.str, 1.6 * d); }
@@ -62,8 +62,8 @@ const Marks2 = (() => {
     const sc = O.scene, groups = sc.groups || [], old = O.last;
     // while the map moves the plates keep their places, so that nothing jumps under the finger
     if (moving && old && old.groups === groups && Math.abs(L.s / old.s - 1) < .12 && Math.abs(L.x - old.x) * L.s < 110 && Math.abs(L.y - old.y) * L.s < 110) { for (const s of old.keep) { [s.x0, s.y0] = at(s.h); s.x = s.x0 + s.dx * d; s.y = s.y0 + s.dy * d; } return old.keep; }
-    const m = 130 * d, w0 = L.vw * d + m, h0 = L.vh * d + m, l = []; for (const g of groups) { const [x, y] = at(g.h); if (x < -m || y < -m || x > w0 || y > h0) continue; l.push({ c: g.c, h: g.h, n: g.list.length, men: g.men, full: g.full, list: g.list, x, y, sel: g.sel, bad: g.bad, hs: [g.h] }); }
-    const [mw, mh] = (sc.merge || [PW + 3, PH + 4]).map(v => v * d), keep = []; for (const s of l.sort((a, b) => b.sel - a.sel || b.n - a.n || a.h - b.h)) { const o = keep.find(o => o.sel === s.sel && o.c === s.c && Math.abs(o.x - s.x) < mw && Math.abs(o.y - s.y) < mh); if (o) { o.n += s.n; o.men += s.men; o.full += s.full; o.bad = o.bad || s.bad; o.hs.push(s.h); o.list = o.list.concat(s.list); } else keep.push(s); }
+    const m = 130 * d, w0 = L.vw * d + m, h0 = L.vh * d + m, l = []; for (const g of groups) { const [x, y] = at(g.h); if (x < -m || y < -m || x > w0 || y > h0) continue; l.push({ c: g.c, h: g.h, n: g.list.length, men: g.men, full: g.full, list: g.list, x, y, kin: g.kin, sel: g.sel, bad: g.bad, hs: [g.h] }); }
+    const [mw, mh] = (sc.merge || [PW + 3, PH + 4]).map(v => v * d), keep = []; for (const s of l.sort((a, b) => b.sel - a.sel || b.n - a.n || a.h - b.h)) { const o = keep.find(o => o.sel === s.sel && o.kin === s.kin && o.c === s.c && Math.abs(o.x - s.x) < mw && Math.abs(o.y - s.y) < mh); if (o) { o.n += s.n; o.men += s.men; o.full += s.full; o.bad = o.bad || s.bad; o.hs.push(s.h); o.list = o.list.concat(s.list); } else keep.push(s); }
     for (const s of keep) { s.x0 = s.x; s.y0 = s.y; }
     const gap = 10 * d, w = (PW + 7) * d, h = (PH + 7) * d; keep.sort((a, b) => a.x - b.x);
     for (let r = 0; r < 60; r++) { let mv = 0;
