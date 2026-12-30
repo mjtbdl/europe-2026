@@ -16,13 +16,14 @@ const Slip = {
   MS: 5000, ROW: 1000, OWN: 3000, FAST: 3000,   // how long a slip stays, more for each row, how long a report waits behind our own result, and how long everything stays at speeds 4 and 5, in a war at speed 3 too
   fast() { return (UI.paused ? UI.resumeTo || PeaceUI.resume : G.speed) >= (UI.tight() ? 3 : 4); },   // a card has stopped the clock: the speed that comes back after it
   row(x, i, small) {
+    if (x.same) return `<div class="rr same" data-i="${i}">${MARK[0]}<span class="rn">${esc(Res.name(x))}</span><span class="rv"><i>${esc(Res.words(x)[1])}</i></span></div>`;
     const [a, b] = Res.words(x), g = Res.side(x), t = typeof x.to !== 'number', full = Res.name(x), name = full.length * 6.5 + (a ? a.length + 3 : 0) * 7.5 + b.length * 9.5 > (small ? 330 : 208) ? Res.short(x) || full : full;   // a long name loses its first words, not the country
     return `<div class="rr s${g < 0 ? 'b' : g > 0 ? 'g' : 'n'}${t ? ' tx' : ''}" data-i="${i}">${MARK[g]}<span class="rn">${esc(name)}</span><span class="rv">${a === '' || a == null ? '' : `<i>${esc(a)}</i><u>to</u>`}<b>${esc(b ?? '')}</b></span></div>`;
   },
   icon(x) { if (SG[x.ic]) return svgI(`<path d="${SG[x.ic]}"/>`, 1.6); if (ICON[x.ic]) return ICON[x.ic]; const g = x.go && x.go[0] || (x.main && num(x.main).go[0]) || 'events'; return PAGESIGN[g] ? sign(PAGESIGN[g]) : ICON.k_goal; },
   // at most three numbers now, four with what comes later
   html(x, word, undo) {
-    const later = (x.w || []).filter(s => s.l && s.l.length), now = later.length ? 3 : 4, rest = x.l.length - now + (x.more || 0); let left = Math.max(later.length ? 1 : 0, (word ? 5 : 4) - Math.min(now, x.l.length));
+    const later = (x.w || []).filter(s => s.l && s.l.length), now = later.length ? 3 : 4, rest = x.l.length - now + (x.more || 0); let left = x.full ? 99 : Math.max(later.length ? 1 : 0, (word ? 5 : 4) - Math.min(now, x.l.length));   // full: a fixed list, see Slide.ROWS
     return `<div class="rh">${this.icon(x)}<b>${esc(x.t)}</b>${word ? `<em>${word}</em>` : ''}${undo ? this.UNDO : ''}</div>` + x.l.slice(0, now).map((r, i) => this.row(r, i)).join('') + (rest > 0 ? `<div class="rm">and ${rest} more</div>` : '')
       + (x.w || []).map((s, j) => { if (s.l && s.l.length && left <= 0) return ''; const l = (s.l || []).slice(0, left); left -= l.length; return `<div class="rt">${CLOCK}<span>${esc(s.t)}</span></div>` + l.map((r, i) => this.row(r, `${j}.${i}`)).join(''); }).join('')
       + (x.note ? `<div class="rx">${esc(x.note)}</div>` : '') + this.fw(x);
@@ -32,7 +33,7 @@ const Slip = {
   UNDO: '<span class="ud" role="button">Undo</span>', BACK: 10000,   // marches and orders to armies can be taken back for ten seconds
   line(x, undo) {
     if (x.week) { const n = String((x.l[0] || {}).to).match(/\d+/g) || [0, 0], none = !+n[0] && !+n[1]; return `<div class="rh">${MARK[Res.side(x.l[0] || { k: 't' })]}<b>This week</b><span class="rv"><b>${none ? 'no land moved' : `${n[0]} hex${+n[0] === 1 ? '' : 'es'} won, ${n[1]} lost`}</b></span></div>`; }
-    const r = x.l[0] || ((x.w || []).find(s => s.l && s.l.length) || { l: [] }).l[0]; const [a, b] = r ? Res.words(r) : ['', '']; return `<div class="rh">${r ? MARK[Res.side(r)] : this.icon(x)}<b>${esc(x.t)}</b>${undo ? this.UNDO : r ? `<span class="rv"><u>${esc(Res.name(r).replace(/ (a year|there|with .*)$|, .*$/, ''))}</u><b>${esc(b ?? '')}</b></span>` : ''}</div>`; },
+    const r = x.l[0] || (x.w || []).flatMap(s => s.l || []).find(y => !y.same); const [a, b] = r ? Res.words(r) : ['', '']; return `<div class="rh">${r ? MARK[Res.side(r)] : this.icon(x)}<b>${esc(x.t)}</b>${undo ? this.UNDO : r ? `<span class="rv"><u>${esc(Res.name(r).replace(/ (a year|there|with .*)$|, .*$/, ''))}</u><b>${esc(b ?? '')}</b></span>` : ''}</div>`; },
   // a slip opens on top, the one before folds to one line. More than two folded ones: the oldest is in the Journal only
   show(x, o = {}) {
     if (this.live) this.drop(this.live, true); UI.foldToast();
@@ -58,7 +59,7 @@ const Slip = {
   flat(x) { const el = document.createElement('div'), ms = this.fast() ? this.FAST : this.MS, s = { x, el, ms, left: ms, t: performance.now() }; el.className = 'rs rc fold'; el.innerHTML = this.line(x); this.hands(s); if (this.open) this.open.el.after(el); else $('res').prepend(el); this.folded.unshift(s); this.trim(); resRoom(); this.run(); },
   drop(s, now) {
     if (this.open === s) this.open = null; if (this.live === s) this.live = null; this.folded = this.folded.filter(y => y !== s); if (this.told && this.told.s === s) this.told = null;
-    if (now) s.el.remove(); else { s.el.classList.add('out'); setTimeout(() => { s.el.remove(); resRoom(); }, 220); } this.lit(); resRoom();
+    if (now) s.el.remove(); else { s.el.classList.add('out'); setTimeout(() => { s.el.remove(); resRoom(); }, 220); } this.lit(); resRoom(); if (Slide.draft && s.key !== 'live') setTimeout(() => Slide.keep(), 0);
   },
   // the time of a slip stands still while a finger is on it or a decision is open
   run() {
@@ -78,7 +79,7 @@ const Slip = {
     this.waiting.push(x); if (this.waiting.length > (UI.tight() ? 2 : 4)) { this.waiting.shift(); this.dot(true); } this.next(); this.run();
   },
   next() {
-    if (!this.waiting.length || UI.cardOpen || this.live || this.held || UI.drawing() || (UI.tight() && UI.toast())) return; const s = this.open;
+    if (!this.waiting.length || UI.cardOpen || (this.live && !this.live.rest) || this.held || UI.drawing() || (UI.tight() && UI.toast())) return; const s = this.open;
     if (s && performance.now() - s.t < (s.undo ? this.BACK : s.own ? this.OWN : 1200)) return;
     const x = this.waiting.shift(); if (x.week && UI.handsOn()) this.flat(x); else this.show(x, x.week ? { ms: this.MS } : {});
   },
@@ -109,7 +110,7 @@ const Slip = {
     b.scrollTop = h.offsetTop - b.offsetTop - 4; const n = h.nextElementSibling; if (n) { n.classList.add('gp'); setTimeout(() => n.classList.remove('gp'), 4400); }
   },
   // the same number in the reading line is lit as long as the slip is open
-  lit() { const s = this.open || this.live, l = s ? [...s.x.l, ...(s === this.live ? (s.x.w[0] || { l: [] }).l : [])].map(y => y.k) : []; for (const [k, q] of [['stab', 'stab'], ['budget', 'money'], ['men', 'men'], ['brigades', 'brig']]) { const e = $('stats').querySelector('.' + q); if (e) e.classList.toggle('lit', l.includes(k)); } },
+  lit() { const s = this.open || this.live, l = s ? [...s.x.l, ...(s === this.live ? (s.x.w[0] || { l: [] }).l : [])].filter(y => !y.same).map(y => y.k) : []; for (const [k, q] of [['stab', 'stab'], ['budget', 'money'], ['men', 'men'], ['brigades', 'brig']]) { const e = $('stats').querySelector('.' + q); if (e) e.classList.toggle('lit', l.includes(k)); } },
   dot(on) { const b = document.querySelector('#tabs [data-tab=events]'); if (b) b.classList.toggle('dot', on && UI.tab !== 'events'); },
   clear() { for (const s of [this.open, this.live, ...this.folded]) if (s) s.el.remove(); this.open = this.live = this.told = null; this.folded = []; this.waiting = []; this.held = false; this.dot(false); resRoom(); },
 };
@@ -360,6 +361,9 @@ const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'ar
 /* ---------------------------------------------------------------- sliders: the forecast follows the finger */
 const Slide = {
   KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military gear'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_rnd: ['rnd', 'Research'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'], b_tx0: ['tx', 'Taxes on workers'], b_tx1: ['tx', 'Taxes on companies'], b_tx2: ['tx', 'Taxes on farmers'], b_tx3: ['tx', 'Taxes on the rich'] },
+  // what the card of a slider shows: always these rows in this order, so that nothing jumps under the finger; a number that stays the same is grey.
+  // Chosen by measuring what each slider moves in 12 countries. The first list counts from the 1st, the second in a year
+  ROWS: { ln: ['', 'growth unemp infl equip stab g2 g6'], b_tax: ['budget', 'growth stab g1 g2 g3 g6'], b_tx0: ['budget', 'g2 g1 growth stab'], b_tx1: ['budget', 'g1 g2 growth unemp stab'], b_tx2: ['budget', 'g3 growth stab'], b_tx3: ['budget', 'g1 g6 g2 growth'], b_mil: ['budget', 'equip g0'], b_wel: ['budget', 'g2 g3 g6 g7 growth stab'], b_edu: ['budget', 'g6 growth research'], b_rnd: ['budget research', ''], b_infra: ['budget', 'growth'], b_intel: ['budget t', ''] },
   was: {}, cur: null, hand: null, draft: null,   // draft: { id, v } taxes that are chosen but not set yet
   isTax: id => id === 'b_tax' || id.startsWith('b_tx'), at(id) { return this.draft && this.draft.id === id ? this.draft.v : this.val(id); },
   KNOB: 26, NEAR: 22, SIDE: 8,
@@ -368,48 +372,55 @@ const Slide = {
     const q = x => ((x - min) / (max - min)).toFixed(4), w = this.was[id];
     return `<div class="sld" style="--p:${q(v)}"><i class="tr"></i><i class="fi"></i>${w != null && w !== v ? `<i class="ol" style="--p:${q(w)}"></i>` : ''}<i class="kn"></i><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${v}" ${attr}></div>`;
   },
-  pct: (id, v) => +v.toFixed(id === 'b_intel' || id === 'b_rnd' ? 2 : id.startsWith('ln_') ? 0 : 1) + '%',
+  pct: (id, v) => +v.toFixed(id === 'b_intel' || id === 'b_rnd' ? 2 : 1) + '%',
   txt(id, v) { const w = this.was[id]; return w != null && Math.abs(w - v) > 1e-6 ? `${this.pct(id, w)} <u>to</u> <b>${this.pct(id, v)}</b>` : this.pct(id, v); },
-  val(id) { const e = G.ec[G.player]; return id.startsWith('ln_') ? e.lines[id.slice(3)] * 100 : id.startsWith('b_tx') ? Tax.parts(G.player, e)[+id[4]] : e[this.KEY[id][0]]; },
-  forget() { this.was = {}; this.lines = null; this.cur = this.draft = null; },
-  /* Taxes are set with a key of their own: the finger chooses, what it would bring stands under the slider, and "Set taxes" decides. Until the 1st,
+  val(id) { const e = G.ec[G.player]; return id.startsWith('b_tx') ? Tax.parts(G.player, e)[+id[4]] : e[this.KEY[id][0]]; },
+  forget() { this.was = {}; this.lines = null; this.cur = this.draft = null; Slip.forecast(null); },
+  // while a tax waits for its key its card stays on the map
+  keep() { const D = this.draft; if (!D || this.hand || UI.cardOpen || (Slip.open && !Slip.live)) return; Slip.forecast(this.result({ id: D.id, v: D.v, base: null }).card); Slip.live.rest = 1; },   // rest: nothing has to wait for it
+  leave() { if (this.draft) { delete this.was[this.draft.id]; this.draft = null; Slip.forecast(null); } },   // another page of the panel
+  /* Taxes are set with a key of their own: the finger chooses, the card on the map says what it would bring, and "Set taxes" decides. Until the 1st,
      when they count, one key takes them back. G.res.tax: { was: the taxes before, tx: who paid them, until: that 1st } */
   taxBack() { const b = G.res.tax, e = G.ec[G.player]; return b && b.until > G.day && (Math.abs(b.was - e.tax) > 1e-6 || JSON.stringify(b.tx || null) !== JSON.stringify(e.tx || null)) ? b : null; },
   taxKeys(id) {
     const e = G.ec[G.player], b = this.taxBack(), p = v => this.pct('b_tax', v), key = (a, t, k = '') => `<button data-act="${a}" class="${k}">${t}</button>`;
     if (!this.draft || this.draft.id !== id) return b && !this.draft && id === 'b_tax' ? `<div class="btns">${key('taxBack', Math.abs(b.was - e.tax) > 1e-6 ? `Take it back, stay at ${p(b.was)}` : 'Take it back')}</div><div class="muted">Decided. It counts from ${dateStr(b.until)}.</div>` : '';
-    const x = this.result({ id, v: this.draft.v, base: null });
-    return `<div class="fc">${x.w.map(s => `<div class="rt">${CLOCK}<span>${esc(s.t)}</span></div>${s.l.map((r, i) => Slip.row(r, i, true)).join('')}`).join('')}</div><div class="btns">${key('taxDrop', `Stay at ${p(this.val(id))}`)}${key('taxSet', `Set ${id === 'b_tax' ? 'taxes' : 'them'} to ${p(this.draft.v)}`, 'pri')}</div>`;
+    setTimeout(() => this.keep(), 0);
+    return `<div class="btns">${key('taxDrop', `Stay at ${p(this.val(id))}`)}${key('taxSet', `Set ${id === 'b_tax' ? 'taxes' : 'them'} to ${p(this.draft.v)}`, 'pri')}</div>`;
   },
   // the finger moved the knob
   move(el) {
-    const id = el.id, v = +el.value; if (this.was[id] == null) { this.was[id] = +this.val(id).toFixed(2); if (el.dataset.line && !this.lines) this.lines = { ...G.ec[G.player].lines }; }
-    if (!this.cur || this.cur.id !== id) this.cur = { id, line: el.dataset.line, t: -1e9, base: null };
+    const id = el.id, v = +el.value; if (this.was[id] == null) { this.was[id] = +this.val(id).toFixed(2); }
+    if (!this.cur || this.cur.id !== id) this.cur = { id, t: -1e9, base: null };
     const c = this.cur; c.v = v; const box = el.closest('.sld'), lab = $(id + '_v'); if (box) { box.style.setProperty('--p', ((v - el.min) / (el.max - el.min)).toFixed(4)); if (!box.querySelector('.ol')) box.insertAdjacentHTML('beforeend', `<i class="ol" style="--p:${((this.was[id] - el.min) / (el.max - el.min)).toFixed(4)}"></i>`); }
     if (lab) lab.innerHTML = this.txt(id, v);
-    const n = performance.now(); clearTimeout(c.wait); if (n - c.t >= 100) this.show(); else c.wait = setTimeout(() => this.show(), 100 - (n - c.t));   // ten times a second
+    this.soon();
   },
-  show() { const c = this.cur; if (!c) return; c.t = performance.now(); Slip.forecast(this.result(c)); },
-  change(c, v) { return c.line ? { lines: Econ2.moved(G.ec[G.player].lines, c.line, v / 100) } : c.id.startsWith('b_tx') ? Tax.moved(G.player, +c.id[4], v) : { [this.KEY[c.id][0]]: v }; },
+  soon() { const c = this.cur, n = performance.now(); clearTimeout(c.wait); if (n - c.t >= 100) this.show(); else c.wait = setTimeout(() => this.show(), 100 - (n - c.t)); },   // ten times a second
+  show() { const c = this.cur; if (!c) return; c.t = performance.now(); Slip.forecast(this.result(c).card); },
+  change(c, v) { return c.line ? { lines: Split.lines(v) } : c.id.startsWith('b_tx') ? Tax.moved(G.player, +c.id[4], v) : { [this.KEY[c.id][0]]: v }; },
   result(c) {
     const P = G.player, e = Econ2.ensure(P), w = this.was[c.id];
     // the same parts as in Econ.whatIf, but the way with the old value is worked out only once for each finger
     const way = x => { const q = { ...e, ...x }; return { bal: Res.budget(P, q).balance, research: Learn.rate(P, q), year: Econ.inYear(P, x, c.base.army, c.base.t0) }; };
     if (!c.base) { c.base = { army: Econ.armyCost(P), t0: Econ.trend(P, e) }; Object.assign(c.base, way(c.line ? { lines: this.lines } : this.change(c, w))); }
     const a = c.base, b = way(this.change(c, c.v)), first = [{ k: 'budget', from: a.bal, to: b.bal }], A = a.year, B = b.year, l = B.grp.map((v, k) => ({ k: 'g' + k, from: A.grp[k], to: v }));
-    if (c.id === 'b_intel') { const was = e.intel, n = v => { e.intel = v; const x = Pol.agents(P); e.intel = was; return x; }, x = n(w), y = n(c.v); if (x !== y) first.push(T('Agents', x, y, Math.sign(y - x))); }
+    if (c.id === 'b_intel') { const was = e.intel, n = v => { e.intel = v; const x = Pol.agents(P); e.intel = was; return x; }, x = n(w), y = n(c.v); first.push({ ...T('Agents', x, y, Math.sign(y - x)), same: x === y }); }
     if (c.id === 'b_rnd') first.push({ k: 'research', from: a.research, to: b.research }); if (c.id === 'b_edu') l.push({ k: 'research', from: A.research, to: B.research });
     // the old value and the new one, both a year from now, and shown from today's number: only what the slider brings
     for (const [k, q] of [['growth', 'trend'], ['stab'], ['equip'], ['infl'], ['unemp']]) l.push({ k, from: A[q || k], to: B[q || k] });
     const so = G.so[P], day = k => (k === 'growth' ? a.t0 : k === 'stab' ? so.stab : k[0] === 'g' ? so.grp[+k[1]] : e[k]); for (const x of l) { const d = x.to - x.from; x.from = x.k === 'research' ? a.research : day(x.k); x.to = x.from + d; }
-    const nm = c.line ? LINES[c.line].n : this.KEY[c.id][1], rows = Res.sort(l).slice(0, 3); let note = null;
+    const nm = c.line ? 'Industry' : this.KEY[c.id][1], rows = Res.sort(l.slice()).slice(0, 3); let note = null;
     if (c.id === 'b_mil') { const y = Res.budget(P, { ...e, mil: c.v }), aim = Econ.equipTarget(y); if (aim < 0.95) note = `Too little for our brigades: equipment falls to about ${Math.round(aim * 100)}%.`; }
-    if (c.line) { const L = Econ2.moved(e.lines, c.line, c.v / 100); note = Object.keys(LINES).filter(k => k !== c.line).map(k => `${LINES[k].n} ${Math.round(L[k] * 100)}%`).join(', ') + '.'; }
-    const same = Math.abs(w - c.v) < 1e-6, p = v => this.pct(c.id, v); return { d: G.day, t: same ? `${nm} ${p(w)}` : `${nm} ${p(w)} to ${p(c.v)}`, l: [], w: same ? [] : [c.line ? null : by(`from ${dateStr(nextMonth())}`, first.filter(x => Res.shows(x))), rows.length ? by('in a year, about', rows) : null].filter(Boolean), note: same ? 'No change.' : note, go: ['economy', c.line ? 'Industry and jobs' : 'Budget'], key: `slider:${c.id}:${dateStr(G.day).slice(-8)}`, same };
+    const same = c.line ? w.join() === c.v.join() : Math.abs(w - c.v) < 1e-6, p = v => this.pct(c.id, v), date = `from ${dateStr(nextMonth())}`, year = 'in a year, about';
+    // the card: the fixed list. Rows made by T() (agents) have the key t
+    const [r1, r2] = this.ROWS[c.id].map(q => q.split(' ').filter(Boolean)), all = (ks, from) => ks.map(k => { const x = from.find(y => y.k === k); return !x ? null : { ...x, ...(k === 'budget' ? { n: 'Budget' } : {}), ...(same || x.same || !Res.shows(x) ? { to: x.from, same: 1 } : {}) }; }).filter(Boolean);
+    const card = { t: nm, l: [], w: [r1.length ? by(date, all(r1, first)) : null, r2.length ? by(year, all(r2, l)) : null].filter(Boolean), note, full: 1, go: ['economy', c.line ? 'Industry and jobs' : 'Budget'] };
+    return { d: G.day, t: c.line ? `Industry: ${LINEKEYS.map((k, i) => (w[i] !== c.v[i] ? `${LINES[k].n.split(' ')[0].toLowerCase()} ${w[i]}% to ${c.v[i]}%` : '')).filter(Boolean).join(', ')}` : same ? `${nm} ${p(w)}` : `${nm} ${p(w)} to ${p(c.v)}`, l: [], w: same ? [] : [c.line ? null : by(date, first.filter(x => !x.same && Res.shows(x))), rows.length ? by(year, rows) : null].filter(Boolean), note: same ? 'No change.' : note, go: card.go, key: `slider:${c.id}:${dateStr(G.day).slice(-8)}`, same, card };
   },
   // finger up: the change is set. Taxes wait for their key
   set(el) {
-    if (this.isTax(el.id)) { if (this.draft && this.draft.id !== el.id) delete this.was[this.draft.id]; if (!this.cur || this.cur.id !== el.id) this.move(el); clearTimeout(this.cur.wait); this.cur = null; const v = +el.value, now = this.val(el.id); this.draft = Math.abs(v - now) < (el.id === 'b_tax' ? 1e-6 : 0.04) ? null : { id: el.id, v }; if (!this.draft) delete this.was[el.id]; Slip.forecast(null); return UI.render(); }
+    if (this.isTax(el.id)) { if (this.draft && this.draft.id !== el.id) delete this.was[this.draft.id]; if (!this.cur || this.cur.id !== el.id) this.move(el); clearTimeout(this.cur.wait); this.cur = null; const v = +el.value, now = this.val(el.id); this.draft = Math.abs(v - now) < (el.id === 'b_tax' ? 1e-6 : 0.04) ? null : { id: el.id, v }; if (!this.draft) { delete this.was[el.id]; Slip.forecast(null); } return UI.render(); }
     this.put(el);
   },
   // sure: "Set taxes" was pressed
@@ -422,24 +433,57 @@ const Slide = {
     Slip.show({ d: G.day, t: `Taxes stay at ${this.pct('b_tax', b.was)}`, l: [], note: 'Taken back before it counted.', go: ['economy', 'Budget'] }, { own: true, key: 'b_tax', quiet: true, over: Slip.open && Slip.open.key === 'b_tax' ? Slip.open : null }); UI.render(); updateTop();
   },
   put(el) {
-    if (!this.cur || this.cur.id !== el.id) this.move(el); const c = this.cur, P = G.player; clearTimeout(c.wait); c.v = +el.value; const x = this.result(c);
-    if (c.line) Econ2.setLine(P, c.line, c.v / 100); else Object.assign(G.ec[P], this.change(c, c.v));
-    this.cur = null; const { same, ...y } = x; G.res.done = G.res.done.filter(z => z.key !== y.key); if (!same) Res.store(y);
-    Slip.forecast(null); Slip.show(y, { own: true, key: c.id, word: 'set', ms: 8000 }); UI.render(); updateTop();
+    if (!this.cur || this.cur.id !== el.id) this.move(el); const c = this.cur, P = G.player; clearTimeout(c.wait); if (el.value != null) c.v = +el.value; const x = this.result(c);
+    if (c.line) { Econ2.setLines(P, this.change(c, c.v).lines); if (x.same) G.ec[P].lines = { ...this.lines }; } else Object.assign(G.ec[P], this.change(c, c.v));
+    this.cur = null; const { same, card, ...y } = x; G.res.done = G.res.done.filter(z => z.key !== y.key); if (!same) Res.store(y);
+    Slip.forecast(null); if (same) { if (Slip.open && Slip.open.key === c.id) Slip.drop(Slip.open, true); } else Slip.show(card, { own: true, key: c.id, word: 'set', ms: 8000 }); UI.render(); updateTop();
   },
   /* the finger: the knob moves when the finger starts near it, or goes sideways first. Up or down first: the page scrolls and the value stays */
   down(e) {
-    const s = e.target.closest && e.target.closest('.sld'); if (!s || this.hand) return; const el = s.querySelector('input'), r = s.getBoundingClientRect(), [x, y] = loc(e.clientX, e.clientY), L = ROT.on ? r.top : r.left, W = (ROT.on ? r.height : r.width) - this.KNOB;
+    if (!e.target.closest || this.hand) return; if (e.target.closest('.split')) return Split.down(e); const s = e.target.closest('.sld'); if (!s) return; const el = s.querySelector('input'), r = s.getBoundingClientRect(), [x, y] = loc(e.clientX, e.clientY), L = ROT.on ? r.top : r.left, W = (ROT.on ? r.height : r.width) - this.KNOB;
     const at = L + this.KNOB / 2 + W * (el.value - el.min) / (el.max - el.min); this.hand = { id: e.pointerId, s, el, x, y, L: L + this.KNOB / 2, W, off: x - at, v0: el.value, on: false }; if (Math.abs(x - at) <= this.NEAR) this.grab(e);
   },
-  grab(e) { const h = this.hand; h.on = true; h.s.classList.add('on'); try { h.s.setPointerCapture(e.pointerId); } catch (_) { } },
+  grab(e) { const h = this.hand; h.on = true; (h.grip || h.s).classList.add('on'); try { h.s.setPointerCapture(e.pointerId); } catch (_) { } },
   drag(e) {
     const h = this.hand; if (!h || e.pointerId !== h.id) return; const [x, y] = loc(e.clientX, e.clientY), dx = Math.abs(x - h.x), dy = Math.abs(y - h.y);
     if (!h.on) { if (dy > this.SIDE && dy >= dx) { this.hand = null; return; } if (dx < this.SIDE) return; this.grab(e); }
-    e.stopPropagation(); const el = h.el, st = +el.step, v = Math.max(+el.min, Math.min(+el.max, +el.min + Math.round((x - h.off - h.L) / h.W * (el.max - el.min) / st) * st)); if (Math.abs(v - el.value) < st / 2) return; el.value = v; h.moved = true; this.move(el);
+    e.stopPropagation(); if (h.grip) return Split.drag(h, x); const el = h.el, st = +el.step, v = Math.max(+el.min, Math.min(+el.max, +el.min + Math.round((x - h.off - h.L) / h.W * (el.max - el.min) / st) * st)); if (Math.abs(v - el.value) < st / 2) return; el.value = v; h.moved = true; this.move(el);
   },
-  up(e, lost) { const h = this.hand; if (!h || e.pointerId !== h.id) return; this.hand = null; h.s.classList.remove('on'); if (!h.moved) return; if (lost) { h.el.value = h.v0; this.cur = null; Slip.forecast(null); UI.render(); } else this.set(h.el); },
+  up(e, lost) { const h = this.hand; if (!h || e.pointerId !== h.id) return; this.hand = null; (h.grip || h.s).classList.remove('on'); if (!h.moved) return; if (h.grip) return Split.up(h, lost); if (lost) { h.el.value = h.v0; this.cur = null; Slip.forecast(null); UI.render(); } else this.set(h.el); },
 };
+
+/* ---------------------------------------------------------------- Industry: one bar in three parts, always 100%. A handle moves the border between its two neighbours,
+   the third part stays. In whole percent: [weapons, consumer goods, export goods] */
+const LINEKEYS = ['mil', 'cons', 'exp'];
+const Split = {
+  LO: 5, HI: 80, GRIP: 12, NEAR: 24, now: null,   // LO, HI: as in Econ2.moved
+  parts: L => { const a = Math.round(L.mil * 100), b = Math.round(L.cons * 100); return [a, b, 100 - a - b]; },
+  lines: v => ({ mil: v[0] / 100, cons: v[1] / 100, exp: v[2] / 100 }),
+  // where the handles stand: a share of the bar without the two handles, and how many handles are to the left
+  cut: (v, i) => (i ? v[0] + v[1] : v[0]), left(v, i) { return `calc((100% - ${2 * this.GRIP}px) * ${this.cut(v, i) / 100} + ${i * this.GRIP}px)`; },
+  html(v) {
+    const w = Slide.was.ln, part = (k, i) => `<i class="pt ${k}" style="${this.wide(v, i)}"></i>`, grip = (i, n) => `<i class="grip" data-g="${i}" role="slider" tabindex="0" aria-label="${n}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${this.cut(v, i)}" style="left:${this.left(v, i)}"></i>`;
+    return `<div class="split" data-row="split">${LINEKEYS.map(part).join('')}${[0, 1].map(i => `<i class="old" style="left:${this.left(w || v, i)}"${w && this.cut(w, i) !== this.cut(v, i) ? '' : ' hidden'}></i>`).join('')}${grip(0, 'Between weapons factories and consumer goods')}${grip(1, 'Between consumer goods and export goods')}</div>`;
+  },
+  wide(v, i) { const g = this.GRIP; return `left:${i ? `calc(${this.left(v, i - 1).slice(5, -1)} + ${g}px)` : 0};width:calc((100% - ${2 * g}px) * ${v[i] / 100})`; },
+  txt(v, i) { const w = Slide.was.ln; return w && w[i] !== v[i] ? `${w[i]}% <u>to</u> <b>${v[i]}%</b>` : v[i] + '%'; },
+  // the border i at c percent, as far as both neighbours allow
+  to(v, i, c) { const s = i ? 100 - v[0] : v[0] + v[1], x = Math.max(this.LO, s - this.HI), y = Math.min(this.HI, s - this.LO), a = Math.max(x, Math.min(y, Math.round(i ? c - v[0] : c))); return i ? [v[0], a, s - a] : [a, s - a, v[2]]; },
+  // the nearest handle: at once when the finger is on it, else when it goes sideways
+  down(e) {
+    const s = e.target.closest('.split'), r = s.getBoundingClientRect(), [x, y] = loc(e.clientX, e.clientY), v = this.parts(Econ2.ensure(G.player).lines), L = (ROT.on ? r.top : r.left) + this.GRIP / 2, W = ((ROT.on ? r.height : r.width) - 2 * this.GRIP) / 100;
+    const off = [0, 1].map(i => x - L - i * this.GRIP - W * this.cut(v, i)), i = Math.abs(off[0]) <= Math.abs(off[1]) ? 0 : 1; Slide.hand = { id: e.pointerId, s, grip: s.querySelectorAll('.grip')[i], i, x, y, L, W, off: off[i], v0: v, v, on: false }; if (Math.abs(off[i]) <= this.NEAR) Slide.grab(e);
+  },
+  drag(h, x) { const v = this.to(h.v, h.i, (x - h.off - h.L - h.i * this.GRIP) / h.W); if (v.join() === h.v.join()) return; h.v = v; h.moved = true; this.show(h.s, v); },
+  show(s, v) {
+    if (!Slide.was.ln) { Slide.lines = { ...G.ec[G.player].lines }; Slide.was.ln = this.parts(Slide.lines); } if (!Slide.cur || Slide.cur.id !== 'ln') Slide.cur = { id: 'ln', line: 1, t: -1e9, base: null }; Slide.cur.v = v;
+    const w = Slide.was.ln; s.querySelectorAll('.pt').forEach((q, i) => { q.style.cssText = this.wide(v, i); }); s.querySelectorAll('.grip').forEach((q, i) => { q.style.left = this.left(v, i); q.setAttribute('aria-valuenow', this.cut(v, i)); }); s.querySelectorAll('.old').forEach((q, i) => { q.hidden = this.cut(w, i) === this.cut(v, i); q.style.left = this.left(w, i); });
+    v.forEach((_, i) => { const q = $(`ln_${i}_v`); if (q) q.innerHTML = this.txt(v, i); }); Slide.soon();
+  },
+  up(h, lost) { clearTimeout(Slide.cur.wait); if (lost || h.v.join() === h.v0.join()) { Slide.cur = null; Slip.forecast(null); UI.render(); } else Slide.put({ id: 'ln' }); },
+  key(e) { const g = e.target.closest && e.target.closest('.grip'), d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (!g || !d) return; e.preventDefault(); e.stopPropagation(); const i = +g.dataset.g, v0 = this.parts(Econ2.ensure(G.player).lines), v = this.to(v0, i, this.cut(v0, i) + d); if (v.join() === v0.join()) return; this.show(g.closest('.split'), v); Slide.put({ id: 'ln' }); const q = document.querySelectorAll('.split .grip')[i]; if (q) q.focus(); },
+};
+document.addEventListener('keydown', e => Split.key(e), true);
 document.addEventListener('pointerdown', e => Slide.down(e), true); document.addEventListener('pointermove', e => Slide.drag(e), true);
 document.addEventListener('pointerup', e => Slide.up(e), true); document.addEventListener('pointercancel', e => Slide.up(e, true), true);
 Object.assign(ACT, { taxSet() { Slide.taxSet(); }, taxDrop() { Slide.forget(); UI.render(); }, taxBack() { Slide.taxBackNow(); } });
@@ -452,7 +496,7 @@ Slip.forecast = function (x) {
   if (!this.live) { const el = document.createElement('div'); el.className = 'rs rc live'; UI.foldToast(); if (this.open && this.open.own && SLIDERKEY.test(this.open.key || '')) this.drop(this.open, true); else this.fold(); $('res').prepend(el); this.live = { x, el, key: 'live' }; }
   this.live.x = x; this.live.el.innerHTML = this.html(x, 'forecast'); const n = x.w.map(s => s.l.length).join() + !!x.note; if (n !== this.live.n) { this.live.n = n; this.lit(); resRoom(); }   // the height changes only with the number of rows
 };
-const SLIDERKEY = /^(b_|ln_)/;
+const SLIDERKEY = /^(b_|ln)/;
 
 /* ---------------------------------------------------------------- the Journal */
 const Journal = {
