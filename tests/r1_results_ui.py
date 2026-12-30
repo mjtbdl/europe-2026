@@ -148,7 +148,7 @@ async def play(p):
             if i in('b_tax','b_mil'): await shot('s_'+i)
             await touch('touchEnd',[]); await W(350)
             if i=='b_tax': ok(await E("i=>Slide.val(i)",i)==v0,'taxes wait for their key'); await E("document.querySelector('[data-act=taxSet]').click()"); await W(300); await E("t=>{document.getElementById('pbody').scrollTop=t}",top)
-            v1=await E("i=>Slide.val(i)",i); s=await E(SLIP); ok(bool(live) and 'forecast' in live and same and v1!=v0 and s and 'set' in s['text'] and ' to ' in box and s['journal'] and not s['wide'] and await E("document.getElementById('pbody').scrollTop")==top,f'{i} {v0:.4g} to {v1:.4g}: {fmt(s) if s else live}'); ROWS.append(['slider '+i,fmt(s) if s else ''])
+            v1=await E("i=>Slide.val(i)",i); s=await E(SLIP); ok(bool(live) and 'forecast' in live and same and v1!=v0 and s and 'set' in s['text'] and ' to ' in box and await E("i=>G.res.done[0].key.startsWith('slider:'+i+':')",i) and not s['wide'] and await E("document.getElementById('pbody').scrollTop")==top,f'{i} {v0:.4g} to {v1:.4g}: {fmt(s) if s else live}'); ROWS.append(['slider '+i,fmt(s) if s else ''])
         # up or down first: the page scrolls and the value stays, also from the knob
         await E("Slip.clear()"); r=[]
         for i in ['b_wel','b_edu']:
