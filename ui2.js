@@ -225,7 +225,7 @@ function countryDialog(c, flash) {
     if (Pass.list().some(x => x.h === P && x.g === c && !x.grace)) h += row('passout', 'Close our land to them');
     for (const B of d.blocs.filter(b => b.members.includes(P) && !b.members.includes(c))) h += ask('invite', `Invite to ${esc(B.name)}`, { B });
     h += guar ? row('guarantee', 'Withdraw our guarantee') : row('guarantee', 'Guarantee their independence', kind('guarantee') || '', { off: bl('guarantee') });
-    h += aid ? row('aid', 'Stop our aid', `${money(aid.amt)} a year`) : row('aid', 'Send aid', kind('aid') || `${money(Econ.aid(P))} a year`, { off: bl('aid') });
+    h += aid ? row('aid', 'Stop our aid', `${money(aid.amt)} a year`) : row('aid', 'Send aid', kind('aid') || '', { off: bl('aid') }); if (aid && enemiesOf(c).length && aid.amt < 0.95 * Econ.aid(P, c)) h += row('aidup', 'Send them more, for their war', `${money(Econ.aid(P, c))} a year`);
     if ((M.countries[c].dyn || defOf(c).brokeFrom) && !recog) h += row('recog', 'Recognise their independence');
     if ((d.frozen || []).some(f => f.b === c && f.s === P)) { const un = ops.find(o => o.k === 'union'); h += un ? dead('They vote on joining us', `${daysTxt(Ops.left(un))} left`) : row('union', 'Hold a vote: they join us'); }
     h += `<h3 class="dh">Pressure</h3>`;
@@ -260,8 +260,9 @@ function countryDialog(c, flash) {
     if (isState(c)) { const e = Cease.on(P, c); h += (ops.some(o => o.k === 'cease') ? dead('Ceasefire', 'our envoys are there') : row('cease', e ? 'Break the ceasefire' : 'Offer a ceasefire')) + (Pow.of(P, c) || Pow.of(c, P) ? row('swap', 'Prisoners', `${menTxt(Pow.of(P, c))} of theirs, ${menTxt(Pow.of(c, P))} of ours`) : '') + (Resist.land(P, c).length ? row('hold', 'Occupied land') : ''); }
   }
   if (!war && isState(c)) {
-    h += SwayUI.html(c); const inv = ops.find(o => o.k === 'finvest'), bi = Pol.blocked('finvest', c);
-    h += inv ? dead('We invest in their economy', `${daysTxt(Ops.left(inv))} left`) : row('finvest', 'Invest in their economy', bi ? 'sanctions' : money(G.ec[P].gdp * DEEDV.invest.cost), { off: bi });
+    h += SwayUI.html(c); const inv = ops.find(o => o.k === 'finvest'), bi = inv ? '' : Pol.blocked('finvest', c), own = Stake.of(P, c), their = Stake.of(c, P);
+    h += inv ? dead('We invest in their economy', `${daysTxt(Ops.left(inv))} left`) : row('finvest', 'Invest in their economy', bi ? (/^They refuse/.test(bi) ? 'they refuse' : 'not possible') : money(Stake.price(c)), { off: bi });
+    if (own) h += `<div class="row"><div class="grow">We own ${money(own)} there<small>${Stake.share(P, c).toFixed(1)}% of their output · ${Stake.profit(P, c) ? `${money(Stake.profit(P, c))} a year for us` : 'no profit while sanctions are in force'}</small></div></div>`; if (their) h += `<div class="row"><div class="grow">They own ${money(their)} here<small>${Stake.share(c, P).toFixed(1)}% of our output</small></div></div>`;
     h += LoanUI.html(c);
   }
   // their politics: back a party openly or in secret
@@ -318,9 +319,10 @@ function countryDialog(c, flash) {
         if (sanc) { Pol.unsanction(P, c); f = { t: 'Sanctions lifted.' + relTxt(), k: 'good' }; }
         else { Pol.addRel(P, c, DEEDV.sanction.announce, 0, 'Sanctions announced'); Ops.start({ k: 'sanc', c: P, t: c, days: 18 + rnd() * 8 }); f = { t: `Sanctions announced. Lawyers draft them; they take effect in about three weeks.` + relTxt(), k: 'info' }; }
       }
+      if (a === 'aidup' && aid) { aid.amt = Math.max(aid.amt, Econ.aid(P, c)); Pol.recompute(); f = { t: `Aid to ${cname(c)}: ${money(aid.amt)} a year.`, k: 'good' }; }
       if (a === 'aid') {
         if (aid) { d.aid = d.aid.filter(x => x !== aid); Pol.addRel(P, c, DEEDV.aid.end, 0, 'Aid stopped'); f = { t: 'Aid stopped.' + relTxt(), k: 'bad' }; }
-        else { d.aid.push({ f: P, t: c, amt: Econ.aid(P) }); Pol.addRel(P, c, DEEDV.aid.start, 0, 'Aid'); f = { t: `Aid to ${cname(c)} starts: ${money(Econ.aid(P))} a year.` + relTxt(), k: 'good' }; }
+        else { const v = Econ.aid(P, c, +(b.dataset.v ?? 1)); d.aid.push({ f: P, t: c, amt: v }); Pol.addRel(P, c, DEEDV.aid.start, 0, 'Aid'); f = { t: `Aid to ${cname(c)} starts: ${money(v)} a year.` + relTxt(), k: 'good' }; }
         Pol.recompute();
       }
       if (a === 'provoke') { if (!Pol.blocked('provoke', c)) { Provoke.run(P, c); f = { t: `We provoke ${cname(c)}.` + relTxt() + ' They will answer within days.', k: 'bad' }; } }
@@ -333,7 +335,7 @@ function countryDialog(c, flash) {
       if (typeof CountryExtra !== 'undefined' && CountryExtra.on[a]) f = CountryExtra.on[a](c, b);
       if (a === 'backp') { const x = p.parties[+b.dataset.i]; if (x && Parties.back(P, c, x.n)) f = { t: `We now fund ${x.n} in ${cname(c)} for six months.` + relTxt(), k: 'good' }; }
       if (a === 'actv') { const res = Pol.spyStart(P, c, 'vote', +b.dataset.i); f = res.ok ? { t: `Our agents start helping ${p.parties[+b.dataset.i].n}. About ${daysTxt(Math.round(Ops.left(res.op)))}; chance ${pct(res.ch)}, risk ${pct(res.risk)}.`, k: 'info' } : { t: res.why, k: 'info' }; }
-      if (a === 'finvest') { const r = d.sanc.some(s2 => (s2[0] === P && s2[1] === c) || (s2[0] === c && s2[1] === P)); if (!r && !ops.find(o => o.k === 'finvest')) { const cost = G.ec[P].gdp * DEEDV.invest.cost; G.ec[P].debt += cost; Ops.start({ k: 'finvest', c: P, t: c, days: DEEDV.invest.days, cost }); f = { t: `Investment in ${cname(c)} under way: done in about three months.`, k: 'good' }; } }
+      if (a === 'finvest') { const o = Stake.start(P, c); f = o ? { t: `Investment in ${cname(c)} under way: done in about six months.`, k: 'good' } : { t: Stake.ask(P, c) + '.', k: 'info' }; }
       if (a === 'union') { if (!ops.find(o => o.k === 'union')) { Ops.start({ k: 'union', c: P, t: c, days: 30 }); f = { t: `${cname(c)} holds a vote on joining us in 30 days.`, k: 'info' }; } }
       if (a === 'claim' || a === 'hclaim') { const cl = Pol.startClaim(P, c, +b.dataset.r, a === 'claim' ? 'kin' : null); f = cl ? { t: `Claim on ${claimName(cl)} started. Step 1, "${LADDER[0].n}", takes about ${LADDER[0].days} days.`, k: 'info' } : { t: 'You already press this claim.', k: 'info' }; }
       if (a === 'spy+' || a === 'spy-' || a === 'spy5') { Pol.spyAssign(P, c, assigned + (a === 'spy+' ? 1 : a === 'spy5' ? Math.min(5, free) : -1)); f = { t: `${spy.as[c]} agent${spy.as[c] === 1 ? '' : 's'} now work${spy.as[c] === 1 ? 's' : ''} in ${cname(c)}. The network grows every month.`, k: 'info' }; }

@@ -33,7 +33,7 @@ const DEED = {
   seeTerms: () => { const P = G.player, f = Will.wars(P).map(w => Will.foe(w, P)).sort((x, y) => Will.held(y, P) - Will.held(x, P))[0]; if (f != null) peaceTermsDialog(f, false); },
   joinAlly: (a, b) => { Pol.declare(G.player, b); Pol.addRel(G.player, a, 15); Fav.add(G.player, a, FAVV.war); },
   aidAlly: (a, b) => {
-    const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === a)) G.dip.aid.push({ f: P, t: a, amt: Econ.aid(P) });
+    const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === a)) G.dip.aid.push({ f: P, t: a, amt: Econ.aid(P, a) });
     if (G.cs[P].mp >= 3000) { G.cs[P].mp -= 3000; Ops.start({ k: 'volunteers', c: P, t: a, foe: b, days: 21 }); Fav.add(P, a, FAVV.volunteers); } Pol.addRel(P, a, 8);
   },
   defendAll: () => { Army.defend(); },
@@ -49,11 +49,12 @@ const DEED = {
   incYield: id => { const x = Incident.find(id); if (x) { x.st = 1; Pol.addRel(G.player, x.v, 6, 1, 'An apology'); World2.addGrudge(x.v, G.player, -4 * x.s); Dispute.stir(G.player, x.v, -8); grp(G.player, 5, -4); } },
   incRefuse: id => { const x = Incident.find(id); if (x) { x.st = 2; Pol.addRel(G.player, x.v, -4, 0, 'No apology'); Dispute.stir(G.player, x.v, 4); } },
   // deals, calls and promises (deals.js)
+  landBack: (o, c, hs, yes) => Deal.landBack(o, c, hs, yes),
   dealSign: D => { if (Deal.ask(D.a === G.player ? D.b : D.a, D).no || !Deal.sign(D)) UI.notify('The offer is not possible any more', 'bad'); },
   dealOpen: D => { if (typeof Terms !== 'undefined') Terms.change(D); },
   promise: (t, A, keep) => Call.settle(G.player, t, A, keep),
   callJoin: (c, e, A) => { if (!Call.no(G.player, c, e, 'fight') && atWar(c, e)) Call.done(G.player, c, e, 'fight', A); },
-  callAid: (c, e) => { const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === c)) G.dip.aid.push({ f: P, t: c, amt: Econ.aid(P) }); Pol.addRel(P, c, 8, 0, 'Aid'); Pol.addRel(P, e, -10, 0, 'Our aid to their enemy'); Pol.recompute(); },
+  callAid: (c, e) => { const P = G.player; if (!G.dip.aid.some(x => x.f === P && x.t === c)) G.dip.aid.push({ f: P, t: c, amt: Econ.aid(P, c) }); Pol.addRel(P, c, 8, 0, 'Aid'); Pol.addRel(P, e, -10, 0, 'Our aid to their enemy'); Pol.recompute(); },
   // trade as a weapon (tradewar.js)
   tapOff: c => { Tariff.stop(c, G.player, 'energy', 'we refused its demand'); }, tapYield: (c, w) => { if (!Squeeze.no(c, G.player, w)) Squeeze.yes(c, G.player, w); },
   squeezeDo: (t, v) => { const P = G.player; if (!atWar(P, t)) { Squeeze.run(P, t, v); Res.done(`We make our threat true: ${cname(t)}`, null, null, 'rel:' + t, { c: t, h: M.countries[t].cap, l: [], note: Squeeze.label(v) + '.' }); } }, squeezeOff: t => { const P = G.player, B = G.dip.bluff || (G.dip.bluff = {}); B[P] = (B[P] || 0) + 0.5; G.pol[P].legit = Math.max(0, G.pol[P].legit - 2); },

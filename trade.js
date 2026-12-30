@@ -141,6 +141,8 @@ const Trade = {
       }
       for (const c of live) { if (sh[c]) { const x = sh[c] * p * X.short; vl[c] -= x; shortCost[c] += x; } T[c] += vl[c]; }
     }
+    // goods by contract: what is paid for them, up to what they are worth on the market, is trade like any other
+    for (const r of (G.dip && G.dip.rep) || []) { const v = r.deal ? Deal.goodsPay(r) : 0; if (v && r.f < n && r.t < n) { T[r.f] -= v / (G.ec[r.f].cal || 1); T[r.t] += v / (G.ec[r.t].cal || 1); } }
     // nobody finds a new seller or a new customer in a day. What came from one country until now and does not come any more hurts until everybody is used to it
     const H = G.hab; if (H) for (let e = 0; e < 2; e++) { const R = e ? V.habit.energy : V.habit.other, M1 = e ? E : O, p = e ? G.world.ePrice : 1; for (const k in H[e]) { const j = Math.min(n, k >> 8), i = Math.min(n, k & 255), x = H[e][k] * V.habit.free - M1[j * m + i]; if (x <= 0) continue; if (i < n && G.ec[i]) { pain[i] += x * p * R.buyer; } if (j < n && G.ec[j]) pain[j] += x * p * R.seller; } }
     // ships that must take another way, or wait, cost money too, until new ways are found
@@ -174,8 +176,7 @@ const Trade = {
   loss(c, q2, q = this.now()) { const e = G.ec[c]; return q && q2 && e ? 100 * (q.T[c] - q2.T[c]) * Econ.ABROAD * (e.cal || 1) / e.gdp : 0; },
   partners(c, q = this.now()) { const l = []; for (let k = 0; k < NC(); k++) if (k !== c && G.ec[k]) { const v = this.between(c, k, q); if (v > 0) l.push([k, v]); } return l.sort((a, b) => b[1] - a[1]); },
   // what a trade deal of a and b is worth to c: the more goods go between them, the more
-  dealPart(c, o) { const V = TRADEV.deal; return Math.min(V.most, V.base + V.flow * this.between(c, o) / G.ec[c].gdp); },
-  dealGrowth(c) { const V = TRADEV.deal; let s = 0; if (!G.dip) return 0; for (const x of G.dip.trade) if (x[0] === c || x[1] === c) { const o = x[0] === c ? x[1] : x[0]; if (G.ec[o]) s += V.growth + V.growthFlow * (this.ready() ? this.between(c, o) / G.ec[c].gdp : 0.02); } return Math.min(V.growthMost, s); },
+  dealPart(c, o) { const V = TRADEV.deal; return Math.min(V.most, V.flow * this.between(c, o) / G.ec[c].gdp); },
 
   /* ------------------------------------------------ once a month */
   // before the countries count: a fresh look at what was made

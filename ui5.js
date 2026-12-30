@@ -197,7 +197,7 @@ function opRows(o) {
     case 'spy': return o.a === 'probe' ? [] : [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0), T('Risk to be caught', '', pct(o.risk), o.risk >= 0.3 ? -1 : 0)];
     case 'peace': { if (!o.spec) return []; const d = Peace.build(P, o.t, o.spec), r = Peace.evaluate(d), n = ownHexes(P).length; let to = n; for (const [h, c] of d.land) to += (c === P) - (G.owner[h] === P); return [likely(r), { k: 'hexes', from: n, to }].filter(x => Res.shows(x)); }
     case 'proj': return projRows(o.p, o.h, o.g);
-    case 'finvest': { const i = Pol.influence(P, o.t), r = Pol.rel(P, o.t); return [{ k: 'infl2', from: i, to: Math.min(100, i + DEEDV.invest.influence) }, { k: 'rel:' + o.t, from: r, to: Math.min(100, r + DEEDV.invest.relations) }]; }
+    case 'finvest': { const i = Pol.influence(P, o.t), r = Pol.rel(P, o.t); return [{ k: 'infl2', from: i, to: Math.min(100, i + Stake.gain(P, o.t)) }, { k: 'rel:' + o.t, from: r, to: Math.min(100, r + DEEDV.invest.relations) }]; }
     case 'regime': return [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0)];
     case 'local': return Local.whatIf(P, o.lk, 'region', o.a).rows;
     default: return [];
@@ -292,7 +292,7 @@ const CDO = {
   sanction: c => { const on = Pol.sanctions(G.player, c); return { t: on ? `Sanctions on ${cname(c)} lifted` : `Sanctions on ${cname(c)}`, note: on ? null : Pol.sanctionText(G.player, c) }; },
   aid: c => { const on = G.dip.aid.some(x => x.f === G.player && x.t === c); return { t: on ? `Aid to ${cname(c)} stopped` : `Aid to ${cname(c)}` }; },
   recog: c => ({ t: `We recognise ${cname(c)}`, l: () => [T('Recognised', 'no', 'yes')] }),
-  backp: (c, b) => { const x = G.pol[c].parties[+b.dataset.i]; return { t: `Money for ${x.n}`, tab: 'Politics', main: 'rel:' + c, w: () => { const k = G.backing.find(y => y.c === G.player && y.t === c); const r = k && Res.find('back:' + c); return r ? [by(`by ${dateStr(k.until)}, about`, { k: 'party', n: x.n, from: r.from, to: r.exp, g: 1 })] : null; }, l: () => [T('Price a month', '', money(G.ec[G.player].gdp * DEEDV.party.cost))] }; },
+  backp: (c, b) => { const x = G.pol[c].parties[+b.dataset.i]; return { t: `Money for ${x.n}`, tab: 'Politics', main: 'rel:' + c, w: () => { const k = G.backing.find(y => y.c === G.player && y.t === c); const r = k && Res.find('back:' + c); return r ? [by(`by ${dateStr(k.until)}, about`, { k: 'party', n: x.n, from: r.from, to: r.exp, g: 1 })] : null; }, l: () => [T('Price a month', '', money(Parties.price(c)))] }; },
   actv: (c, b) => ({ t: `Secret help: ${G.pol[c].parties[+b.dataset.i].n}`, main: 'net', tab: 'Politics' }),
   act: (c, b) => ({ t: SPY_ACTS[b.dataset.k].n, main: 'net', tab: 'Spies' }),
   finvest: c => ({ t: `Investment in ${cname(c)}`, main: 'cost' }),

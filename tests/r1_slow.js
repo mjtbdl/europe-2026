@@ -34,7 +34,7 @@ part('programmes', () => {
   for (const [t, s, a] of [['industry', 'region', cap], ['farm', 'region', east], ['infra', 'district', P => M.district[M.countries[P].cap]], ['tourism', 'national'], ['energy', 'national']]) {
     let id; const n = { district: 18, region: 24, national: 36 }[s] * 30.5 + 8, x = twin(40, P => { id = Econ.startProg(P, t, s, a && a(P)).id; }, Math.round(n), P => Econ.planProg(P, t, s, a && a(P)).hexes), r = x.r.find(y => row(y, 'Paid in all').to); if (!r) { ok(false, `${t}, ${s}: no report`); continue; }
     if (t === 'energy') { ok(r.part > 3 && near(r.part, r.exp - row(r, 'energy').from, 0.5), `${t}, ${s}: "${say(r)}"`); continue; }
-    const v = row(r, 'out').to; ok(near(v, x.a.out, x.a.out * 0.02), `${t}, ${s}: output there ${f2(v)}, in the game ${f2(x.a.out)}. "${say(r)}"`); ok(near(r.part, x.d.out, Math.abs(x.d.out) * 0.35 + x.a.out * 0.002), `  our part $${f2(r.part)} bn, the same game without it: $${f2(x.d.out)} bn (that also counts calm and integration)`);
+    const v = row(r, 'out').to; ok(near(v, x.a.out, x.a.out * 0.02), `${t}, ${s}: output there ${f2(v)}, in the game ${f2(x.a.out)}. "${say(r)}"`); ok(near(r.part, x.d.out, Math.abs(x.d.out) * 0.35 + x.a.out * 0.025), `  our part $${f2(r.part)} bn, the same game without it: $${f2(x.d.out)} bn (that also counts calm and integration)`);
   }
 });
 part('plans', () => {

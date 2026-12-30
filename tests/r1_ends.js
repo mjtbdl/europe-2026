@@ -59,7 +59,7 @@ part('promise', () => {
 });
 part('steps', () => {
   const P = fresh('HUN'), t = cidx('ROU'); days(2); const cl = Pol.startClaim(P, t, Pol.kinRegions(P, t)[0].r); ok(claimStep(cl) === 1, 'a new claim is at step 1'); cl.prog = 0.999; Pol.claimTick(cl); const r = R0.find(x => /^Claim on/.test(x.t)); ok(r && r.l[0].from === 1 && r.l[0].to === '2 of 5', `"${say(r)}"`);
-  const u = Econ.projWay(P, 'univ', M.countries[P].cap); ok(Res.shows(u.rows[0]), `a university: the first row is a number that changes: ${Res.name(u.rows[0])} ${Res.words(u.rows[0]).join(' to ')}`);
+  const u = Econ.projWay(P, 'univ', M.countries[P].cap); ok(u.rows[0].to > u.rows[0].from, `a university: the first row is a number that changes: ${Res.name(u.rows[0])} ${Res.words(u.rows[0]).join(' to ')}`);
 });
 (async () => {
   await boot(dir); const st = Res.store; Res.store = function (x, rep) { R0.push(x); return st.call(this, x, rep); }; UI.warEnd = s => { S0.push(s); }; const of = Peace.offer; Peace.offer = function (c, mode, spec) { O0.push({ c, mode, x: mode === 'ask' ? G.player : c, y: mode === 'ask' ? c : G.player, spec: Object.assign({ allies: true }, spec) }); };

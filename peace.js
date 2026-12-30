@@ -121,7 +121,7 @@ const Peace = {
     for (const r of G.dip.rep) {
       const f = G.ec[r.f], t = G.ec[r.t];
       if (f.bankrupt > 0 || atWar(r.f, r.t)) continue;   // nothing is paid during a default or a new war
-      f.debt += r.amt / 12; t.debt -= r.amt / 12; f.repOut += r.amt; t.repIn += r.amt;
+      const v = r.amt - (r.deal ? Deal.goodsPay(r) : 0); f.debt += v / 12; t.debt -= v / 12; f.repOut += v; t.repIn += v;   // what goods are worth, companies pay each other: trade.js counts it
     }
     G.dip.dmz = G.dip.dmz.filter(z => z.until > G.day);
     G.dip.truce = G.dip.truce.filter(t => t.until > G.day);

@@ -16,7 +16,7 @@ const Sway = {
   over(t) { const l = [], I = G.dip.inv || {}; for (const c in I) if (+c !== t && I[c][t] >= 1 && G.ec[c]) l.push([+c, I[c][t]]); return l.sort((a, b) => b[1] - a[1]); },
   // what moves the influence of c in t every month: [[text, points]]
   month(c, t) {
-    const V = INFV.month, L = [], add = (n, v) => { if (v) L.push([n, v]); }, d = G.dip; if (d.aid.some(x => x.f === c && x.t === t)) add('Our aid', V.aid); if (Pol.hasTrade(c, t)) add('Trade', V.trade); if (this.friend(c, t)) add('Their government is our friend', V.friend); if (Side.of(c, t) > 0) add('We help their ambition', V.help);
+    const V = INFV.month, L = [], add = (n, v) => { if (v) L.push([n, v]); }, d = G.dip; { const x = d.aid.find(y => y.f === c && y.t === t); if (x) add('Our aid', V.aid * Econ.aidFelt(t, x.amt)); } if (Pol.hasTrade(c, t)) add('Trade', V.trade); if (this.friend(c, t)) add('Their government is our friend', V.friend); if (Side.of(c, t) > 0) add('We help their ambition', V.help);
     const B = d.blocs.find(b => b.kind === 'union' && b.members.includes(c) && b.members.includes(t)); if (B) add('Our common union', V.union * (B.lv || 1)); const o = Plant.of(c, t); if (o && Plant.party(o)) add(`Our party ${o.n}`, Plant.party(o).s * V.party); const l = Loan.owed(c, t); if (l) add('They owe us money', Math.min(V.loanMost, 100 * l / G.ec[t].gdp * V.loan)); add('People forget', -0.6); return L;
   },
   monthly() {

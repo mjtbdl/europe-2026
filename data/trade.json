@@ -36,7 +36,7 @@
     "worth": { "open": 14, "through": 14, "safe": 0.25, "gives": 5, "shut": 14, "enemy": 22, "look": 8, "years": 5 } },
   "tariff": { "usual": 0.05, "steps": [0, 0.05, 0.1, 0.25, 0.5], "relations": 5, "home": 0.25, "ai": { "start": 9, "relations": 0.15, "answer": 26, "sells": 6, "nationalists": 8, "chance": 0.03 } },
   "embargo": { "energy": { "n": "energy", "relations": -20 }, "food": { "n": "food", "relations": -14 }, "arms": { "n": "arms", "relations": -6 }, "all": { "n": "all goods", "relations": -25 } },
-  "deal": { "base": 0.002, "flow": 0.12, "most": 0.007, "growth": 0.03, "growthFlow": 1.5, "growthMost": 0.5 },
+  "deal": { "flow": 0.7, "most": 0.01 },
   "lean": { "energy": 34, "food": 20, "most": 22, "month": 1.2 },
   "weapon": { "start": 34, "relations": 0.35, "sanctions": 16, "aid": 14, "claim": 8, "income": 10, "word": 25, "fear": 10, "back": 14, "chance": 0.25 },
   "squeeze": { "days": 9, "start": 16, "loss": 14, "proud": 10, "relations": 0.15, "no": -10, "trust": 4, "strait": 6, "asks": ["trade", "unsanc", "pass", "drop", "refuse", "sanc"] },

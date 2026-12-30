@@ -255,3 +255,24 @@ A game day costs 3% more work than in 5.1 (`speed.js`); research itself takes ab
 | `steal` | what spies bring home, as a part of the cost | nobody does research, everybody steals |
 
 `rating.wait` in `home.json` (BUG-88): how many days lenders wait after the war of a country that was attacked. Before 5.2 a small country went bankrupt in the middle of defending itself.
+
+## No free money (5.6)
+
+Values: `rules.json` (`diplomacy.deeds`, `diplomacy.deal`, `economy.projects`, `economy.bankrupt`, `spies.most`), `trade.json` (`deal`), `influence.json` (`loans`). Rules: `deals.js`, `loans.js` (`Stake`), `econ.js`.
+Checked by `tests/r56_money.js`. Nothing may pay for itself without a risk or a wait: a programme pays back in 3 to 5 years, a mine or a university in at least 5.
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `deal.claim`, `deal.claimStep` | what the end of a claim is worth. Only the strongest claim counts, never one in words alone or without a reason, and less from a weak country | claims are made to be sold |
+| `deal.landLost`, `deal.landWon` | points for each percent of output that land earns, for who gives and who gets it. Land is not sold back for less than was paid | nobody ever sells land |
+| `trade.json deal.flow`, `deal.most` | output a trade deal brings, as a part of what goes over the border, and its limit | a deal with a tiny country makes a rich one |
+| `loans.give` | influence and relations for each percent of their output that they owe us, with limits for all loans together | many small loans buy a government |
+| `loans.take.base` | how much of a debt an army base pays off, as a part of their output | a base is the best business |
+| `projects.*.adds`, `projects.*.back` | output of a mine or a university, and the largest part of its price that comes back in a year | building in the capital is free money |
+| `bankrupt.lend`, `bankrupt.most` | what a bankrupt state can still borrow a year, and how fast prices can rise because it prints the rest | bankruptcy has no price |
+| `deeds.aid.sizes`, `aid.war`, `aid.full` | aid in peace as a part of what the receiver makes, aid in a war as a part of what the giver makes, and the aid that is felt in full | big countries are bought with small change |
+| `deeds.invest.*` | buying companies abroad: size of a step, influence, the share owned that halves the next step, profit, limit for all countries together | rich countries own everybody |
+| `deeds.invest.why` | why a government lets us buy more, or not | nobody lets us in |
+| `spies.most` | what a computer country spends on one operation at most, as a part of its output | small countries ruin themselves with spies |
+
+Prices for parties and spies follow the size of the other country: its price is that of a country of $300 bn times the root of (its output / 300).

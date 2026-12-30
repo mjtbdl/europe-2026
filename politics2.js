@@ -103,10 +103,10 @@ const Parties = {
       // AI backs sister parties next door
       if (c !== P && rnd() < 0.008 && !M.countries[c].dyn && landSize(c) > 20) {
         const f = Pol.fam(c);
-        for (const t of Pol.neighbours(c)) { if (t >= NC() || !G.pol[t] || G.pol[t].gov === 'aut' || Pol.fam(t) === f || G.backing.some(b => b.t === t)) continue; const x = G.pol[t].parties.find(y => y.f === f && !y.g && y.n !== 'Others'); if (x && Pol.rel(c, t) < 10) { this.back(c, t, x.n); break; } }
+        for (const t of Pol.neighbours(c)) { if (t >= NC() || !G.pol[t] || G.pol[t].gov === 'aut' || Pol.fam(t) === f || G.backing.some(b => b.t === t) || this.price(t) * 12 > G.ec[c].gdp * SPYV.most * 4) continue; const x = G.pol[t].parties.find(y => y.f === f && !y.g && y.n !== 'Others'); if (x && Pol.rel(c, t) < 10) { this.back(c, t, x.n); break; } }
       }
     }
-    for (const b of G.backing) if (b.until >= G.day && G.pol[b.t] && G.ec[b.c]) { const v = G.ec[b.c].gdp * DEEDV.party.cost, r = b.c === P && Res.find('back:' + b.t); G.ec[b.c].debt += v; if (r) r.paid = (r.paid || 0) + v; const x = G.pol[b.t].parties.find(y => y.n === b.p); if (x && !x.g) Pol.addRel(b.c, b.t, -1); }
+    for (const b of G.backing) if (b.until >= G.day && G.pol[b.t] && G.ec[b.c]) { const v = this.price(b.t), r = b.c === P && Res.find('back:' + b.t); G.ec[b.c].debt += v; if (r) r.paid = (r.paid || 0) + v; const x = G.pol[b.t].parties.find(y => y.n === b.p); if (x && !x.g) Pol.addRel(b.c, b.t, -1); }
     for (const b of G.backing) if (b.c === P && b.until <= G.day) this.backEnd(b);   // on the day of the last payment
     G.backing = G.backing.filter(b => b.until > G.day && G.pol[b.t] && G.ec[b.c]);
     this.electionWarning();
@@ -145,6 +145,7 @@ const Parties = {
     Slow.open('camp', `Campaign for ${y.n}`, { sh: 'Our campaign', p: y.n, main: 'party', n: y.n, from: y.s, exp: Math.min(95, y.s + this.CAMP * k.left), until: Econ.first(k.left), st: { s: G.so[c].stab }, go: ['society', 'Parties'] });
   },
   campaignEnd(c, x) { const y = G.pol[c].parties.find(z => z.n === x.p); if (!y) return Slow.drop('camp'); const d = G.so[c].stab - x.st.s, last = G.pol[c].last; Slow.close('camp', { to: y.s, first: x.pre ? '' : 'After six months.', why: rest => (last && last.d > x.s ? 'the vote' : y.g && d * rest > 0 && Math.abs(d) >= 3 ? `${d > 0 ? 'more' : 'less'} stability` : 'the mood of the groups') }); },
+  price: t => Econ.abroad(t) * DEEDV.party.cost,   // of a party in t, a month
   back(c, t, party) {
     if (G.backing.some(b => b.c === c && b.t === t)) return false;
     const until = this.payDay(this.PAY); G.backing.push({ c, t, p: party, until });

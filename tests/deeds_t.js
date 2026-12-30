@@ -12,7 +12,7 @@ const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t);
   };
   // deals and crises of version 3.1: money for money's worth, a crisis with Greece from either side
   Object.assign(args, {
-    dealSign: [{ a: GR, b: P, A: [{ k: 'money', v: 1, y: 0 }], B: [] }], dealOpen: [{ a: GR, b: P, A: [], B: [] }], promise: [GR, [{ k: 'money', v: 1, y: 0 }], true], callJoin: [GR, BG, []], callAid: [GR, BG], crisisWait: ['THEIRS'], crisisAnswer: ['THEIRS', true], crisisTake: [P, GR, [{ k: 'money', v: 1, y: 0 }]],
+    landBack: [GR, P, [E("[...M.playable].find(h=>G.ctrl[h]===G.player&&G.owner[h]===G.player&&h!==M.countries[G.player].cap)")], true], dealSign: [{ a: GR, b: P, A: [{ k: 'money', v: 1, y: 0 }], B: [] }], dealOpen: [{ a: GR, b: P, A: [], B: [] }], promise: [GR, [{ k: 'money', v: 1, y: 0 }], true], callJoin: [GR, BG, []], callAid: [GR, BG], crisisWait: ['THEIRS'], crisisAnswer: ['THEIRS', true], crisisTake: [P, GR, [{ k: 'money', v: 1, y: 0 }]],
     stand: ['OTHERS', 'b'], warAsk: [GR], backDown: [GR], breakWord: [GR], joinSanc: [GR, BG], stayCalm: [GR], provokeBack: [GR], truth: ['court', P], forge: [GR, E(`M.region[M.countries[${GR}].cap]`)],
   });
   // ceasefire, prisoners and the peace table of version 3.2: Greece and we fight Bulgaria

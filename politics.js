@@ -1,9 +1,9 @@
 /* Europe 2026 — diplomacy, claims ladder, espionage, elections, world tension, AI diplomacy */
 'use strict';
 
-let LADDER, SPY_ACTS, TIES;   // the steps of a claim; what spies can do; what stands between two countries and holds their relations up or down as long as it lasts, each once per pair
+let LADDER, SPY_ACTS, SPYV, TIES;   // the steps of a claim; what spies can do; what stands between two countries and holds their relations up or down as long as it lasts, each once per pair
 let DEEDV;   // what the deeds of the country page cost and bring: the deed and the card before it read the same numbers
-fromData(({ rules: R }) => { DEEDV = R.diplomacy.deeds; LADDER = R.diplomacy.claimSteps; TIES = R.diplomacy.ties; SPY_ACTS = R.spies.acts; });
+fromData(({ rules: R }) => { DEEDV = R.diplomacy.deeds; LADDER = R.diplomacy.claimSteps; TIES = R.diplomacy.ties; SPY_ACTS = R.spies.acts; SPYV = R.spies; });
 
 const tieLists = (d, f) => { for (const x of d.trade) f(x[0], x[1], 'trade'); for (const x of d.allies) f(x[0], x[1], 'pact'); for (const B of d.blocs) if (B.kind === 'defence') for (const a of B.members) for (const b of B.members) if (a < b) f(a, b, 'pact'); for (const x of d.aid) f(x.f, x.t, 'aid'); for (const x of d.guar) f(x[0], x[1], 'guar'); for (const x of d.sanc) f(x[0], x[1], 'sanc'); };
 function ties(a, b) { const s = new Set(); tieLists(G.dip, (x, y, k) => { if ((x === a && y === b) || (x === b && y === a)) s.add(k); }); return Object.keys(TIES).filter(k => s.has(k)); }
@@ -27,7 +27,7 @@ const Pol = {
     G.dip.mystery = { culprit: this.drawCulprit(G.seed0 ?? G.seed), prog: {}, revealed: false, framed: [] };
     // aid, sanctions and partnerships that survive the collapse (approximate; no USA or EU in this scenario)
     const S = DATA.start, all = l => l.map(cidx).filter(x => x >= 0);
-    for (const A of S.aid) { const t = cidx(A.to); if (t >= 0) for (const c of all(A.from)) { G.dip.aid.push({ f: c, t, amt: Econ.aid(c) }); if (this.rel(c, t) < A.relation) this.setBase(c, t, A.relation); } }
+    for (const A of S.aid) { const t = cidx(A.to); if (t >= 0) for (const c of all(A.from)) { G.dip.aid.push({ f: c, t, amt: Econ.aid(c, t) }); if (this.rel(c, t) < A.relation) this.setBase(c, t, A.relation); } }
     for (const A of S.sanctions) { const t = cidx(A.on); if (t >= 0) for (const c of all(A.from)) G.dip.sanc.push([c, t]); }
     for (const p of S.alliances) { const l = all(p); if (l.length === 2) G.dip.allies.push(l); }
     S.blocs.forEach((b, i) => G.dip.blocs.push({ id: i + 1, name: b.name, kind: b.kind, members: all(b.members) }));
@@ -269,7 +269,7 @@ const Pol = {
       const P = G.player;
       UI.eventCard({ kind: 'war', title: `${cname(a)} asks for help`, hex: M.countries[b].cap, text: `Our ally ${cname(a)} has gone to war with ${cname(b)} and asks us to stand with it. The alliance does not force us: it only binds us if ${cname(a)} is attacked.`,
         options: [{ label: 'Join the war', effect: `War on ${cname(b)}. Joining an ally counts as a reason for war. Relations with ${cname(a)} +15.`, fn: deed('joinAlly', a, b) },
-          { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(P))} a year and a volunteer brigade. Relations with ${cname(a)} +8, with ${cname(b)} −25.`, fn: deed('aidAlly', a, b) },
+          { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(P, a))} a year and a volunteer brigade. Relations with ${cname(a)} +8, with ${cname(b)} −25.`, fn: deed('aidAlly', a, b) },
           { label: 'Stay out', effect: `Relations with ${cname(a)} −8.`, fn: deed('rel', a, -8) }] });
     }
     // who comes to help: everybody weighs it (Causes.help). An ally that stays away breaks its word
@@ -280,7 +280,7 @@ const Pol = {
           options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}.`, fn: deed('defend', a, b) },
             { label: 'Stay out', effect: `Relations with ${cname(b)} collapse, the promise ends and others trust our word less.`, fn: deed('abandon', b) }], hex: M.countries[b].cap });
         else UI.eventCard({ kind: 'war', title: `Our friend ${cname(b)} is attacked`, text: `${cname(a)} has attacked ${cname(b)}. No treaty binds us, but ${cname(b)} asks for our help.`,
-          options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}. Relations with ${cname(b)} +15.`, fn: deed('defend', a, b) }, { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(G.player))} a year and a volunteer brigade. Relations with ${cname(b)} +8, with ${cname(a)} −25.`, fn: deed('aidAlly', b, a) }, { label: 'Stay out', effect: `Relations with ${cname(b)} −4.`, fn: deed('rel', b, -4) }], hex: M.countries[b].cap });
+          options: [{ label: 'Join the war', effect: `You declare war on ${cname(a)}. Relations with ${cname(b)} +15.`, fn: deed('defend', a, b) }, { label: 'Send aid and volunteers', effect: `Aid of ${money(Econ.aid(G.player, b))} a year and a volunteer brigade. Relations with ${cname(b)} +8, with ${cname(a)} −25.`, fn: deed('aidAlly', b, a) }, { label: 'Stay out', effect: `Relations with ${cname(b)} −4.`, fn: deed('rel', b, -4) }], hex: M.countries[b].cap });
       } else if (rnd() < x.p) { Peace.endTruce(k, a); join.push(x); declareWar(k, a, ''); Fav.add(k, b, FAVV.war); const v = findWar(k, a); if (v) { v.help = b; v.causes = [[`${cname(k)} came to help: ${x.why}`, 0]]; } }   // standing by an attacked friend breaks no word
       else if (bound) away.push(x);
     }
@@ -336,10 +336,10 @@ const Pol = {
     if (['trade', 'nap', 'alliance', 'join', 'pass'].includes(act)) { const e = op('envoy'); if (e) return `Our envoy is there already. Answer in ${daysTxt(Ops.left(e))}`; if (act === 'join' && x && x.members.includes(t)) return 'They are a member'; if (act === 'trade' && this.hasTrade(P, t)) return 'We have a trade deal'; return ''; }
     if (act === 'improve') { if (d.improve.some(i => i.a === P && i.b === t)) return 'Our diplomats work there already'; return d.improve.filter(i => i.a === P).length >= 3 ? 'Our diplomats work in three countries. Wait until one of them is done' : ''; }
     if (act === 'guarantee') return d.guar.some(g => g[0] === P && g[1] === t) ? '' : this.guarNo(P, t);
-    if (act === 'aid') return !d.aid.some(a => a.f === P && a.t === t) && this.rel(P, t) + TIES.aid[1] <= 10 ? `They take aid only from countries they do not dislike: relations of 3 or more (now ${num(this.rel(P, t))})` : '';
+    if (act === 'aid') return !d.aid.some(a => a.f === P && a.t === t) && !enemiesOf(t).length && Econ.aid(P, t, 0) < DEEDV.aid.least * G.ec[t].gdp ? 'They are too rich: they would not notice our aid' : !d.aid.some(a => a.f === P && a.t === t) && this.rel(P, t) + TIES.aid[1] <= 10 ? `They take aid only from countries they do not dislike: relations of 3 or more (now ${num(this.rel(P, t))})` : '';
     if (act === 'sanction') { const o = op('sanc'); return o ? `They take effect in ${daysTxt(Ops.left(o))}` : ''; }
     if (act === 'provoke') { const o = op('provoke'); return o ? `They answer our last provocation in ${daysTxt(Ops.left(o))}` : ''; }
-    if (act === 'finvest') { const o = op('finvest'); return o ? `We invest there already: ${daysTxt(Ops.left(o))} left` : this.sanctions(P, t) || this.sanctions(t, P) ? 'Not while sanctions are in force' : ''; }
+    if (act === 'finvest') return Stake.ask(P, t);
     if (act === 'claim') { const n = Ops.cool('claim:' + P + ':' + t); return n ? `A vote went against us. A new claim is possible in ${daysTxt(n)}` : ''; }
     if (act === 'war') return this.canDeclare(P, t) || '';
     if (act === 'peace') { const o = op('peace'); return o ? `Talks are under way. An answer in ${daysTxt(Ops.left(o))}` : war ? '' : 'We are not at war with them'; }
@@ -399,7 +399,7 @@ const Pol = {
     const tci = A.self ? 0 : (G.dip.spy[t] ? G.dip.spy[t].ci : 0.3);
     const ch = A.self ? 1 : Math.max(0.05, Math.min(0.95, 0.45 + net / 200 - tci * 0.3));
     const risk = A.self ? 0 : Math.max(0.03, Math.min(0.9, (1 - net / 100) * 0.4 + tci * 0.35));
-    const cost = Math.max(0.01, e.gdp * A.cost);
+    const cost = Math.max(0.01, (A.self ? e.gdp : Econ.abroad(t)) * A.cost);
     const busy = Ops.find(o => o.k === 'spy' && o.c === c && o.t === t);
     let why = '';
     if (busy) why = `${busy.a === 'probe' ? 'The investigation' : SPY_ACTS[busy.a].n} is under way: ${daysTxt(Ops.left(busy))} left`;
@@ -635,7 +635,7 @@ const Pol = {
       // aid to friends at war with someone they dislike
       for (const w of G.wars) for (const [side, foe] of [[w.a, w.b], [w.b, w.a]]) {
         if (side === c || foe === c || gov !== 'dem') continue;
-        if (this.rel(c, side) >= 40 && this.rel(c, foe) <= -30 && !d.aid.some(a => a.f === c && a.t === side) && rnd() < 0.1) d.aid.push({ f: c, t: side, amt: Econ.aid(c) });
+        if (this.rel(c, side) >= 40 && this.rel(c, foe) <= -30 && !d.aid.some(a => a.f === c && a.t === side) && rnd() < 0.1) d.aid.push({ f: c, t: side, amt: Econ.aid(c, side) });
       }
       // target countering a ladder against it
       for (const cl of d.claims) if (cl.t === c && cl.step >= 2 && rnd() < 0.15) this.counterClaim(c, cl);
