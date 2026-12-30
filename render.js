@@ -200,12 +200,14 @@ function seenUnits(h) { const us = uAt(h); return us.some(u => u.c !== G.player)
 /* ---------------------------------------------------------------- brigades */
 // One group for each country in a hex. From far only those that matter: ours, our enemies and the friends in our wars. From near all we know of
 function brigades() {
-  const P = G.player, foes = new Set(enemiesOf(P)), side = new Set([P, ...foes]), out = []; for (const w of G.wars) { if (foes.has(w.a)) side.add(w.b); if (foes.has(w.b)) side.add(w.a); }
+  const P = G.player, av = ArmyUI.on(), foes = new Set(enemiesOf(P)), side = new Set([P, ...foes]), out = []; for (const w of G.wars) { if (foes.has(w.a)) side.add(w.b); if (foes.has(w.b)) side.add(w.a); }
   for (const x of Mass.warnings()) side.add(x.c);
   rebuildIndex();
   for (const h of unitIndex.keys()) {
     const us = seenUnits(h); if (!us.length) continue; const by = new Map(); for (const u of us) { if (u.sail) continue; let l = by.get(u.c); if (!l) by.set(u.c, l = []); l.push(u); }
-    for (const [c, list] of by) { let men = 0, full = 0, bad = false, sel = false; for (const u of list) { men += u.men; full += fullMen(u); if (R.sel.has(u.id)) sel = true; if (c === P && !bad) { const st = unitState(u); bad = st === 'cutoff' || st === 'retreat'; } } out.push({ c, h, list, men, full, bad, sel, far: side.has(c) }); }
+    // an army is shown: its brigades and the others in the same hex have a plate each, so that every number is right
+    const sets = []; for (const [c, list] of by) { const a = av && c === P ? list.filter(u => R.sel.has(u.id)) : []; if (a.length && a.length < list.length) sets.push([c, a], [c, list.filter(u => !R.sel.has(u.id))]); else sets.push([c, list]); }
+    for (const [c, list] of sets) { let men = 0, full = 0, bad = false, sel = false; for (const u of list) { men += u.men; full += fullMen(u); if (R.sel.has(u.id)) sel = true; if (c === P && !bad) { const st = unitState(u); bad = st === 'cutoff' || st === 'retreat'; } } out.push({ c, h, list, men, full, bad, sel, far: side.has(c) }); }
   }
   R.farGroups = out.filter(g => g.far); R.side = side; return out;
 }
@@ -213,7 +215,7 @@ function scene() {
   if (Start.on) return Start.scene();
   const z = View.s / View.dpr, at = new Map(), fights = []; if (z >= 0.35) for (const [h, b] of battles) { const p = fights.find(o => Math.hypot(hx(o.h) - hx(h), hy(o.h) - hy(h)) * z < 34); if (!p) fights.push({ h }); }
   const L = Signs.list(); for (const [h, k] of L.caps) at.set(h, k);
-  return { groups: R.preview || (z < ZOOM.mid && !R.sel.size) ? [] : z < 1 ? R.farGroups : R.groups, merge: z < 1 ? [58, 34] : null, minCells: z < ZOOM.mid ? 14 : 5, levels: !R.preview, noTowns: [], geo: View.mode < 2 && !R.preview && Friends.c < 0, noFlags: !!R.preview, fights: R.preview ? [] : fights, caps: at, under, mid, after,
+  return { army: R.preview ? null : ArmyUI.on(), groups: R.preview || (z < ZOOM.mid && !R.sel.size && !ArmyUI.on()) ? [] : z < 1 ? R.farGroups : R.groups, merge: z < 1 ? [58, 34] : null, minCells: z < ZOOM.mid ? 14 : 5, levels: !R.preview, noTowns: [], geo: View.mode < 2 && !R.preview && Friends.c < 0, noFlags: !!R.preview, fights: R.preview ? [] : fights, caps: at, under, mid, after,
     signs: (c, d, boxes) => { drawWarnings(c, boxes); Signs.draw(c, M.HEX * View.s, boxes); } };
 }
 // where a finger finds the brigades and the names of the countries
@@ -318,7 +320,7 @@ function drawRoutes(ctx) {
     groups.set(k, { kind: atk ? 'attack' : 'move', u, r, n: 1, sel, days: atk ? 0 : routeDays(u, r) });
   }
   if (!groups.size && !R.path) { R.rlabels = null; return; }
-  const list = [...groups.values()].sort((a, b) => a.sel - b.sel);
+  const list = [...groups.values()].filter(g => g.sel || !ArmyUI.on()).sort((a, b) => a.sel - b.sel);   // an army is shown: only its own ways
   const cut = Math.min(hexPx * 0.22, 9 * dpr);
   const labels = new Map(); R.rlabels = labels;
   const addL = (h, n, days, kind) => { const k = h + kind; const l = labels.get(k); if (l) { l.n += n; l.days = Math.max(l.days, days); } else labels.set(k, { h, n, days, kind }); };

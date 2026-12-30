@@ -61,7 +61,7 @@ const ArmyUI = {
   row(a) {
     const l = Army.units(a), n = l.length, wait = AI.waitText(a), avg = g => (n ? l.reduce((s, u) => s + g(u), 0) / n : 0), g = a.gen, res = l.filter(u => u.res).length;
     return `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigade${n === 1 ? '' : 's'}${n ? `, men ${pct(avg(u => u.men / fullMen(u)))}, organisation ${pct(avg(u => Math.max(0, u.org) / typeOf(u).org))}` : ''}${res && a.mode !== 'reserve' ? `, ${res} in reserve` : ''}</small><small class="${a.mode === 'none' && enemiesOf(G.player).length ? 'bad' : ''}">${esc(this.mode(a))}</small>${wait ? `<small class="bad">${esc(wait)}</small>` : ''}<small>${g ? `General ${esc(g.n)}, ${esc(g.t.toLowerCase())}, ${['', 'one star', 'two stars', 'three stars', 'four stars'][g.rank] || 'one star'}` : 'No general'}${g ? `. ${esc(GENTRAIT[g.t])}` : ''}</small></div>
-      <div class="btns" style="width:100%;margin:2px 0 0"><button class="${a.mode === 'none' ? 'pri' : ''}" data-act="armyOrders" data-id="${a.id}">Orders</button><button data-act="armySel" data-id="${a.id}">Show</button><button data-act="armyBold" data-id="${a.id}">Boldness</button><button data-act="armyMore" data-id="${a.id}">More</button></div></div>`;
+      <div class="btns" style="width:100%;margin:2px 0 0"><button class="${a.mode === 'none' ? 'pri' : ''}" data-act="armyOrders" data-id="${a.id}">Orders</button><button data-act="armySel" data-id="${a.id}">Show</button><button data-act="armyEdit" data-id="${a.id}">Edit</button><button data-act="armyMore" data-id="${a.id}">More</button></div></div>`;
   },
   html() {
     const n = Army.idle().length, war = enemiesOf(G.player).length; return `<div class="muted">An army has one general and one order. Its brigades keep the line together, relieve each other and attack together.</div>${war && n ? `<div class="btns"><button class="pri" data-act="defendAll">Defend: ${n} brigade${n === 1 ? '' : 's'} without orders</button></div>` : ''}${G.armies.map(a => this.row(a)).join('')}`;
@@ -78,13 +78,74 @@ const ArmyUI = {
   },
   ask: (...x) => TableUI.ask(...x),
   bold(id) { const a = Army.get(id); if (a) this.ask(`${esc(a.name)}: how bold?`, '<p class="muted">On the way to its goal an army attacks when the chance to win is good enough. Bold armies are faster and lose more men.</p>', [...Army.BOLD.map(([n, p], i) => [n, `Attacks from a chance of ${pct(p)}.`, () => { a.bold = i; UI.notify(`${a.name}: ${n.toLowerCase()}, attacks from ${pct(p)}`, 'info'); }, i === (a.bold ?? 1) ? 'pri' : '']), ['Close', '']]); },
-  more(id) { const a = Army.get(id); if (!a) return; const us = Army.units(a); this.ask(esc(a.name), '', [...this.moves(us, a), ['Disband the army', 'Its brigades stay where they are, without orders.', () => Act.tap('armyDel', { id: String(id) })], ['Close', '']]); },
+  more(id) { const a = Army.get(id); if (!a) return; const us = Army.units(a); this.ask(esc(a.name), '', [['Boldness', `${Army.BOLD[a.bold ?? 1][0]}: attacks from a chance of ${pct(Army.BOLD[a.bold ?? 1][1])}.`, () => this.bold(id)], ...this.moves(us, a), ['Disband the army', 'Its brigades stay where they are, without orders.', () => Act.tap('armyDel', { id: String(id) })], ['Close', '']]); },
   // what a group of brigades can do besides marching. a: the whole army
   moves(us, a) {
     const war = enemiesOf(G.player).length > 0, no = Army.homeNo(us), at = us.length > 0 && us.every(u => u.res); return [
       ...(war ? [['Retreat', 'They go back to safe land with supply, and wait there in reserve.', () => this.retreat(us, a), '', us.length ? '' : 'No brigades']] : []),
       ...(war && !a ? [[at ? 'End the reserve' : 'Wait in reserve here', at ? 'They stay here without orders.' : 'They fill gaps in the front near them by themselves, and come back.', () => { const n = us.length, undo = undoOf(us); Army.reserve(us, !at); Act.tell({ t: at ? 'No longer in reserve' : 'In reserve', l: [T('Brigades', '', n)], note: at ? null : 'They fill gaps in the front near them.' }, 'order', undo); showSel(); }]] : []),
+      ...(a ? [] : this.joins(us)),
       ['Send home', 'The men go back to work, and the upkeep ends.', () => this.home(us), '', no]];
+  },
+  // brigades of the map and their armies: into another one, out of theirs, or a new one of their own
+  joins(us) {
+    const land = us.filter(u => !u.sail), mine = new Set(us.map(u => u.army).filter(i => Army.get(i))), one = mine.size === 1 ? [...mine][0] : 0, all = us.every(u => Army.get(u.army)), to = G.armies.filter(a => a.id !== one || !all); return [
+      ...(to.length && land.length ? [['Add to an army', '', () => this.pick(land, to)]] : []),
+      ...(mine.size ? [[one ? `Take out of the ${esc(Army.get(one).name)}` : 'Take out of their armies', 'They stay here without orders.', () => this.change(null, us)]] : []),
+      ...(all && us.length ? [['New army from these', '', () => Act.tap('armyNew', {})]] : [])];
+  },
+  pick(us, to) {
+    const near = a => { const l = Army.units(a).filter(u => !u.sail); return l.length ? Math.min(...l.map(u => hexDist(u.h, us[0].h))) : 1e9; }, n = us.length;
+    this.ask(`Add ${n} brigade${n === 1 ? '' : 's'} to`, '', [...to.map(a => [a, near(a)]).sort((x, y) => x[1] - y[1]).map(([a]) => { const k = Army.units(a).length; return [esc(a.name), `${k} brigade${k === 1 ? '' : 's'}. ${esc(this.mode(a))}`, () => this.change(a, us)]; }), ['Close', '']]);
+  },
+  // a: the army they join, null: none. out: brigades that leave a at the same time. One slip, and Undo brings everything back
+  change(a, us, out = []) {
+    us = us.filter(u => u.army !== (a ? a.id : 0)); const all = [...us, ...out]; if (!all.length) return; const from = fromArmies(us), back = undoOf(all, a), ids = Landing.list().map(x => [x, x.ids]);
+    Army.move(us, a); Army.move(out, null); dirtyMap = true;
+    Act.tell({ t: a ? a.name : `${us.length} brigade${us.length === 1 ? '' : 's'} without an army`, l: [us.length && a && T('Added', '', us.length, 1), out.length && T('Taken out', '', out.length, -1), ...from.map(([x, k, n]) => T(`Left the ${x.name}`, '', `${k} of ${n}`, -1)), a && T('Brigades in it', '', inArmy(a))].filter(Boolean), go: ['military', 'Armies'] }, 'order', () => { for (const [x, l] of ids) x.ids = l; back(); });
+    if (a) this.show(a.id); else if (R.sel.size) showSel();
+  },
+
+  /* ------------------------------------------------ an army on the map, and which brigades are in it */
+  // v: { id, edit, sel: the selection it made, was: its brigades when the choosing began, at: the brigades tapped last }. Another selection, or none, ends it by itself
+  v: null,
+  on() { const v = this.v; return v && G && R.sel === v.sel && (R.sel.size || v.none) && Army.get(v.id) ? v : null; },
+  end() { this.v = null; },
+  editing() { const v = this.on(); return v && v.edit ? v : null; },
+  set(id, edit) { const us = Army.units(Army.get(id)), ids = us.map(u => u.id); R.sel = new Set(ids); R.selHex = -1; R.path = null; UI.seaMode = false; this.v = { id, edit, sel: R.sel, was: new Set(ids), at: [], none: edit && !ids.length }; dirtyMap = true; showSel(); return us; },
+  show(id) { if (!Army.units(Army.get(id)).length) { unselect(); return []; } if (UI.boxSel) setBoxSel(false); return this.set(id, false); },
+  // the whole army in the part of the map that is free
+  fit(us) {
+    const l = us.filter(u => !u.sail), d = View.dpr; if (!l.length) return; const x = l.map(u => hx(u.h)), y = l.map(u => hy(u.h)), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), w = freeWidth(), L = 118 * d, T = 52 * d, B = 40 * d, r = 34 * d;
+    View.s = Math.max(View.minS, ZOOM.mid * d, Math.min(1.7 * d, (w - L - r) / Math.max(1, x1 - x0), (View.h - T - B) / Math.max(1, y1 - y0))); View.x = (x0 + x1) / 2 - (L + w - r) / 2 / View.s; View.y = (y0 + y1) / 2 - (T + View.h - B) / 2 / View.s; clampView(); R.dirty = R.jump = true; wake();
+  },
+  edit(id) { const a = Army.get(id); if (!a) return; const old = this.on(), same = old && old.id === id; if (UI.boxSel) setBoxSel(false); const us = this.set(id, true); if (!same) this.fit(us); },
+  diff(v = this.v) { const a = Army.get(v.id), sel = selUnits(); return { a, add: sel.filter(u => u.army !== v.id), out: Army.units(a).filter(u => !R.sel.has(u.id)) }; },
+  // tapped while its brigades are chosen: all of them in, or all of them out
+  toggle(us, at = us.map(u => u.id)) { const v = this.on(), all = us.every(u => R.sel.has(u.id)); for (const u of us) all ? R.sel.delete(u.id) : R.sel.add(u.id); v.none = !R.sel.size; v.at = at; dirtyMap = true; showSel(); },
+  tap(b, h) {
+    if (UI.tab) UI.close(); const mine = u => u.c === G.player && !u.sail;
+    if (b && b.c === G.player) return this.toggle(b.list); const l = h >= 0 ? uAt(h).filter(mine) : []; if (l.length) this.toggle(l);
+  },
+  done() { const { a, add, out } = this.diff(); this.change(a, add, out); },
+  card() {
+    const v = this.on(), a = Army.get(v.id), card = $('card'), now = Army.units(a);
+    if (!v.edit) { if (!now.length) { this.end(); return false; } R.sel.clear(); for (const u of now) R.sel.add(u.id); }   // new brigades join it, others fall
+    else for (const u of now) if (u.sail || !v.was.has(u.id)) { v.was.add(u.id); R.sel.add(u.id); }   // new ones since the choosing began, and those at sea, which nobody can tap
+    const us = selUnits(), n = us.length, sea = us.filter(u => u.sail).length, count = `<div class="sub"><i class="aw"></i>${n} brigade${n === 1 ? '' : 's'}${sea ? `, ${sea} at sea` : ''}, yellow on the map</div>`, avg = f => (n ? us.reduce((s, u) => s + f(u), 0) / n : 0), by = {}; for (const u of us) by[u.t] = (by[u.t] || 0) + 1;
+    const bars = (m, o) => `<span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(m)}"></i></div></span><span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(o)}"></i></div></span>`, org = u => Math.max(0, u.org) / typeOf(u).org, men = u => u.men / fullMen(u);
+    let h = `<h4>${flag(G.player)}<span class="t">${esc(a.name)}${v.edit ? ': edit' : ''}</span><button class="x" data-v="x" aria-label="Close">${sign('x')}</button></h4>${count}`;
+    if (v.edit) {
+      const { add, out } = this.diff(), ch = [add.length ? `+${add.length}` : '', out.length ? `−${out.length}` : ''].filter(Boolean).join(' '), here = G.units.filter(u => v.at.includes(u.id) && !u.sail);
+      h += `<div class="btns"><button data-v="no">Cancel</button><button data-v="yes" class="pri" ${no(!n ? 'An army needs a brigade' : ch ? '' : 'Nothing is changed yet')}>Save${ch ? ' ' + ch : ''}</button></div><div class="hint">${here.length > 1 ? 'Single brigades of the stack you tapped:' : 'Tap brigades on the map: + adds them, − takes them out.'}</div>`;
+      if (here.length > 1) h += `<div class="ulist">${here.map(u => { const on = R.sel.has(u.id), x = Army.get(u.army); return `<div class="urow ${on ? 'in' : ''}" data-u="${u.id}"><span class="nm">${typeOf(u).n}<br><small class="muted">${x ? esc(x.name) : 'no army'}</small></span>${bars(men(u), org(u))}<b class="pm">${on ? '−' : '+'}</b></div>`; }).join('')}</div>`;
+    } else {
+      const wait = AI.waitText(a), port = us.every(u => Sea.canBoard(u)); h += `<div class="sub ${a.mode === 'none' && enemiesOf(G.player).length ? 'bad' : ''}">${esc(this.mode(a))}</div>${wait ? `<div class="sub bad">${esc(wait)}</div>` : ''}<div class="btns"><button data-v="orders" class="${a.mode === 'none' ? 'pri' : ''}">Orders</button><button data-v="edit">Edit</button>${port ? `<button data-v="sea" class="${UI.seaMode ? 'pri' : ''}">Sea transport</button>` : ''}<button data-v="more">More</button></div>
+        <div class="ulist"><div class="urow"><span class="nm">${Object.entries(by).map(([t, k]) => `${k} ${TYPES[t].n.toLowerCase()}`).join(', ')}</span>${bars(avg(men), avg(org))}</div></div>${UI.seaMode ? '<div class="hint">Tap a coastal hex to sail there. Landing on an enemy coast is costly.</div>' : a.mode === 'none' ? '<div class="hint">Tap a hex to send them all.</div>' : ''}`;
+    }
+    card.innerHTML = h; card.classList.add('show');
+    const D = { x: () => { this.end(); unselect(); UI.seaMode = false; if (UI.boxSel) setBoxSel(false); }, no: () => (now.length ? this.show(v.id) : unselect()), yes: () => this.done(), orders: () => this.orders(v.id), edit: () => this.edit(v.id), more: () => this.more(v.id), sea: () => { UI.seaMode = !UI.seaMode; showSel(); } };
+    card.querySelectorAll('[data-v]').forEach(e => e.onclick = () => D[e.dataset.v]()); card.querySelectorAll('[data-u]').forEach(e => e.onclick = () => { const u = G.units.find(y => y.id === +e.dataset.u); if (u) this.toggle([u], v.at); }); return true;
   },
   retreat(us, a) { const undo = undoOf(us, a); if (a) Army.order(a, { mode: 'none' }); const n = Army.retreat(us); dirtyMap = true; if (!n) { undo(); return UI.notify('No free way back to land with supply', 'bad'); } Act.tell({ t: 'Retreat', l: [T('Brigades', '', `${n} of ${us.length}`)], note: 'They wait in reserve where they arrive.', go: ['military', 'Armies'] }, 'order', undo); if (R.sel.size) showSel(); },
   home(us) {
@@ -103,7 +164,7 @@ const ArmyUI = {
   },
 };
 Object.assign(ACT, {
-  armyOrders: d => ArmyUI.orders(+d.id), armyBold: d => ArmyUI.bold(+d.id), armyMore: d => ArmyUI.more(+d.id),
+  armyEdit: d => { UI.close(); ArmyUI.edit(+d.id); }, armyOrders: d => ArmyUI.orders(+d.id), armyBold: d => ArmyUI.bold(+d.id), armyMore: d => ArmyUI.more(+d.id),
   defendAll() { const n = Army.defend(); Act.tell({ t: 'Our brigades go to the front', l: [T('Brigades', '', n, 1)], go: ['military', 'Armies'] }, 'order'); dirtyMap = true; UI.render(); },
   planEnd(d) { const p = Plans.of(+d.k); if (p) { Plans.end(p); UI.notify(`The plan with ${cname(p.k)} is over`, 'info'); } R.ovDirty = true; UI.render(); },
 });
