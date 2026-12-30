@@ -168,19 +168,19 @@
     "totalWar": { "step": 0.01, "max": 0.5 },
     "lines": {
       "mil": {
-        "n": "Military equipment",
+        "n": "Weapons factories",
         "needs": ["arms", "steel", "metals"],
-        "d": "Equipment for brigades: more of it lets the army be better equipped than its budget alone allows."
+        "d": "More equipment"
       },
       "cons": {
         "n": "Consumer goods",
         "needs": ["elec", "chem", "oil", "gas"],
-        "d": "Goods for our own people: keeps workers and urban professionals happy and prices down. Below 35% each point missing costs 0.15 stability."
+        "d": "Mood and prices"
       },
       "exp": {
         "n": "Export goods",
         "needs": ["mach", "steel", "elec"],
-        "d": "Goods for the world market: faster growth, more so with trade agreements. Above 50% each point brings less than a third."
+        "d": "Growth"
       }
     },
     "jobStep": 0.08
