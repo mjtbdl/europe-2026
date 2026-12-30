@@ -53,10 +53,10 @@ const PeaceUI = {
     return l.join(' ') || 'A little less, or a little more war, and they may agree.';
   },
   // propose (or, after a capitulation, impose) a deal
-  choose(c, spec, capitulated) {
+  choose(c, spec, capitulated, counter) {
     const P = G.player; if (!findWar(P, c)) return; if (spec.rep) spec = { ...spec, amt: Peace.repAmt(c, spec.rep) };   // the promise of today holds until they answer
     if (capitulated) { this.sign(`Peace with ${cname(c)}`, c, () => Peace.apply(Peace.build(P, c, Object.assign({}, spec, { cap: true })))); Snd.play('goal'); UI.render(); return; }
-    Act.run({ t: `Our terms to ${cname(c)}`, c, note: 'Fighting goes on meanwhile.' }, () => Ops.start({ k: 'peace', c: P, t: c, spec: JSON.parse(JSON.stringify(spec)), days: 6 + rnd() * 5 })); UI.render();
+    Act.run({ t: `Our ${counter ? 'counter-offer' : 'terms'} to ${cname(c)}`, c, note: 'Fighting goes on meanwhile.' }, () => Ops.start({ k: 'peace', c: P, t: c, spec: JSON.parse(JSON.stringify(spec)), ...(counter ? { counter: 1 } : {}), days: counter ? 2 + rnd() * 2 : 6 + rnd() * 5 }));   // who made an offer sits at the table already UI.render();
   },
 
   // the day of a peace: what we won or lost with it
@@ -75,6 +75,7 @@ const PeaceUI = {
       options: [
         { label: ask ? 'Accept' : 'Accept their terms', effect: ask ? 'The war ends on these terms.' : 'The war ends; we give way.', fn: () => { if (findWar(x, y)) Peace.apply(Peace.build(x, y, spec)); } },
         { label: 'See it on the map', look: 1, effect: 'Look at the new borders first, then decide.', fn: () => this.preview(Peace.build(x, y, spec), { title: ev.title, goLabel: 'Accept', offer: ['offer', c, mode, x, y, spec], back: () => this.offerCard(c, mode, x, y, spec), go: () => { if (findWar(x, y)) this.sign(`Peace with ${cname(c)}`, c, () => Peace.apply(Peace.build(x, y, spec))); } }) },
+        { label: 'Make a counter-offer', look: 1, effect: 'Change the terms and see if they would agree.', fn: () => this.openDeal(c, false, ask ? { d: {}, gov: null, rep: 0, dmz: false, rel: null, ...JSON.parse(JSON.stringify(spec)) } : null, [c, mode, x, y, spec]) },
         { label: ask ? 'Fight on' : 'Refuse', effect: 'The war goes on. They may try again later.', fn: () => { } },
       ],
     };
@@ -82,19 +83,22 @@ const PeaceUI = {
   },
 
   /* ---------------------------------------------------------------- your own deal */
-  openDeal(c, capitulated, spec) {
+  // from: the offer of c that this deal answers. It comes back when we send nothing
+  openDeal(c, capitulated, spec, from) {
     const P = G.player; if (!findWar(P, c)) return;
     UI.closeDialog(); UI.close(); hideCard(); R.sel.clear();
-    UI.deal = { c, cap: !!capitulated, spec: spec || { preset: 'keep', d: {}, gov: null, rep: 0, dmz: false, rel: null, allies: true } };
+    UI.deal = { c, from, cap: !!capitulated, spec: spec || { preset: 'keep', d: {}, gov: null, rep: 0, dmz: false, rel: null, allies: true } };
     this.pause();
     $('deal').classList.add('on'); document.documentElement.classList.add('pv');
-    $('dealt').textContent = `${capitulated ? 'Terms for' : 'Peace with'} ${cname(c)}`;
+    $('dealt').textContent = `${from ? 'Counter-offer to' : capitulated ? 'Terms for' : 'Peace with'} ${cname(c)}`;
     const deal = this.renderDeal();
     if (deal) this.fit(deal, $('deal').offsetWidth);
   },
-  closeDeal() {
-    UI.deal = null; this.clear(); this.eyeBack();
-    $('deal').classList.remove('on'); document.documentElement.classList.remove('pv'); this.unpause();
+  closeDeal(sent) {
+    const from = UI.deal && UI.deal.from; UI.deal = null; this.clear(); this.eyeBack();
+    $('deal').classList.remove('on'); document.documentElement.classList.remove('pv'); if (!from) { this.unpause(); return; }
+    // the offer opens again before a day can pass, and so do other cards that waited
+    if (!sent) this.offerCard(...from); if (UI.cardOpen || UI.cards.length) { UI.resumeTo = UI.resumeTo || this.resume; this.resume = 0; } else this.unpause(); setTimeout(() => UI.cardSoon(), 150);
   },
   renderDeal() {
     const D = UI.deal, P = G.player, c = D.c, sp = D.spec;
@@ -119,11 +123,11 @@ const PeaceUI = {
     if (rels.length || sp.rel != null) h += `<h3>Set a nation free</h3><div class="chips">${chip('rel', '', 'No', sp.rel == null)}${rels.map(r => chip('rel', r.cul, `${esc(r.name)} · ${hexesTxt(r.hexes.length)}`, sp.rel === r.cul)).join('')}</div><p class="hint">A new state, friendly to us, from their land where that people is the majority.</p>`;
     if (allies.length) h += `<h3>Allies in this war</h3><div class="chips">${chip('allies', 1, `Peace for ${esc(allies.map(cname).join(', '))} too`, !!sp.allies)}${chip('allies', 0, 'Separate peace', !sp.allies)}</div><p class="hint">${sp.allies ? 'Everybody who fought them sits at one table.' : 'They fight on alone and resent it: relations −20.'}</p>` + TableUI.seats(chip, sp, c, deal);
     h += `<h3>Terms</h3><ul class="terms">${Peace.terms(deal).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
-    h += `<div class="btns dgo"><button class="pri" data-g="go" ${no(D.cap && ev.veto ? `${cname(ev.veto.k)} says no` : '')}>${D.cap ? 'Sign these terms' : ev.ok ? 'Propose' : 'Propose anyway'}</button><button data-g="cancel">Cancel</button></div>`;
+    h += `<div class="btns dgo"><button class="pri" data-g="go" ${no(D.cap && ev.veto ? `${cname(ev.veto.k)} says no` : '')}>${D.cap ? 'Sign these terms' : ev.ok ? 'Propose' : 'Propose anyway'}</button><button data-g="cancel">${D.from ? 'Back to their offer' : 'Cancel'}</button></div>`;
     const body = $('dealb'), st = body.scrollTop; body.innerHTML = h; Tap.scroll(body, st);
     body.querySelectorAll('[data-g]').forEach(b => b.onclick = e => {
       e.stopPropagation(); const g = b.dataset.g, v = b.dataset.v;
-      if (g === 'go') { const spec = Object.assign({}, sp), cap = D.cap; this.closeDeal(); this.choose(c, spec, cap); return; }
+      if (g === 'go') { const spec = Object.assign({}, sp), cap = D.cap; this.closeDeal(true); this.choose(c, spec, cap, D.from); return; }
       if (g === 'cancel') { this.closeDeal(); return; }
       if (g === 'clear') { sp.d = {}; sp.who = {}; }
       else if (TableUI.set(sp, g, v)) { }
