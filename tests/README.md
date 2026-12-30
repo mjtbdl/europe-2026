@@ -33,7 +33,7 @@ One game alone: `node tests/balance.js FOLDER TUR-7-last`. `OUT=FILE` keeps all 
 countries under sanctions. Without it they are in `out/balance_last.json`.
 
 **The values** (`values_t.js`) play games without orders and print every war with its causes, and averages against the targets of `design/values.md`. It is a report, not part of `check.sh`.
-**The windows of 3.0 to 5.2:** `r3_screen.py [upright]`, `r31_screen.py [upright]`, `r32_screen.py [upright]`, `r33_screen.py [upright]`, `r34_screen.py [upright] [part]`, `r40_screen.py [upright] [part]`, `r50_screen.py [upright] [part]`, `r51_screen.py [upright] [part]`, `r52_screen.py [upright] [part]`.
+**The windows of 3.0 to 5.2:** `r3_screen.py [upright]`, `r31_screen.py [upright]`, `r32_screen.py [upright]`, `r33_screen.py [upright]`, `r34_screen.py [upright] [part]`, `r40_screen.py [upright] [part]`, `r50_screen.py [upright] [part]`, `r51_screen.py [upright] [part]`, `r52_screen.py [upright] [part]`, and `r54_go.py [upright]` for the forward buttons: every way finds a real page, Back brings the same place.
 
 **A new check for a rule** is a script `tests/<name>_t.js` that prints lines `PASS text` or `FAIL text`. Start it with `require('./lib.js')`:
 it reads the list of game files from `index.html`, loads the game (`boot`), starts a game with a fixed number (`start('TUR', 2026)`)

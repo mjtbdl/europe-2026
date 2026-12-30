@@ -254,8 +254,8 @@ const UI = {
     $('ptitle').textContent = T[this.tab];
     const body = $('pbody'); const st = body.scrollTop;
     body.innerHTML = this['p_' + this.tab]();
-    this.nav(body); Tap.scroll(body, st); more(body);
-    body.querySelectorAll('[data-act]').forEach(el => el.onclick = (e) => { e.stopPropagation(); Act.tap(el.dataset.act, el.dataset, el); });
+    this.nav(body); body.insertAdjacentHTML('afterbegin', Go.again()); Tap.scroll(body, st); more(body);
+    body.querySelectorAll('[data-act]').forEach(el => el.onclick = (e) => { if (e.target.closest('[data-go]')) return; e.stopPropagation(); Act.tap(el.dataset.act, el.dataset, el); });
   },
 
   // shows the parts of the page that is open, and the row of all pages
@@ -293,7 +293,7 @@ const UI = {
       h += `<div class="row"><div class="grow">${TYPES[q.t].n}<small>${run ? daysTxt(q.left / trainSpeed(P)) + ' left' : 'waiting for a slot'} · ${esc(atPlace(q.at ?? M.countries[P].cap))}</small><div class="meter"><i style="width:${pct(1 - q.left / q.total)}"></i></div></div><button data-act="untrain" data-i="${i}">Cancel</button></div>`;
     });
     { const open = Pass.hosts(P), guests = {}; for (const u of G.units) if (u.c !== P && !u.sail && G.ctrl[u.h] === P && !atWar(P, u.c)) guests[u.c] = (guests[u.c] || 0) + 1;
-      h += `<h3>Passage</h3><div class="row"><div class="grow">${open.length ? `Open to our brigades<small>${open.map(k => `${esc(cname(k))} (${esc(Pass.term(P, k))})`).join(', ')}</small>` : 'No other country is open to our brigades<small>Allies let us through. Others can be asked on their page, under Diplomacy.</small>'}</div></div>`;
+      h += `<h3>Passage</h3><div class="row"><div class="grow">${open.length ? `Open to our brigades<small>${open.map(k => `${esc(cname(k))} (${esc(Pass.term(P, k))})`).join(', ')}</small>` : 'No other country is open to our brigades<small>Allies let us through. Others can be asked.</small>'}</div></div>${Go.row('page|diplomacy|Countries', 'Choose a country to ask')}`;
       for (const k in guests) h += `<div class="row"><div class="grow">${flag(+k)} ${esc(cname(+k))}'s brigades are on our land<small>${guests[k]} brigade${guests[k] > 1 ? 's' : ''} · ${esc(Pass.term(+k, P))}</small></div><button data-act="country" data-c="${k}">Page</button></div>`; }
     h += `<h3>Where your brigades are</h3>`;
     const stacks = new Map(); for (const u of mine) { if (u.sail) continue; let a = stacks.get(u.h); if (!a) stacks.set(u.h, a = []); a.push(u); }
@@ -346,10 +346,10 @@ const UI = {
     const prog = G.ec[P].progs.filter(p => p.left > 0);
     const q = G.cs[P].queue;
     h += `<h3>Under way</h3>`;
-    if (!ops.length && !imp.length && !prog.length && !q.length) h += `<div class="muted">Nothing running. Envoys, spy operations, building projects, law changes and peace talks all take time and show up here.</div>`;
+    if (!ops.length && !imp.length && !prog.length && !q.length && !(G.res && G.res.run.length)) h += `<div class="muted">Nothing running. Envoys, spy operations, building projects, law changes and peace talks all take time and show up here.</div>`;
     for (const o of ops) h += `<div class="row"><div class="grow">${esc(Ops.label(o))}<small>${daysTxt(Ops.left(o))} left · done ${dateStr(o.e)}</small>${Journal.expect(o)}<div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`;
     for (const x of imp) h += `<div class="row"><div class="grow">Improving relations with ${esc(cname(x.b))}<small>${monthsTxt(x.left)} left · relations now ${sgn(Pol.rel(P, x.b))}</small>${Journal.expect({ k: 'improve', t: x.b })}<div class="meter"><i style="width:${pct(1 - x.left / 6)}"></i></div></div></div>`;
-    if (prog.length) h += `<div class="row"><div class="grow">${prog.length} investment programme${prog.length > 1 ? 's' : ''}<small>See Economy</small></div></div>`;
+    if (prog.length) h += Go.row('page|economy|Investment', `${prog.length} investment programme${prog.length > 1 ? 's' : ''}`);
     if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.filter(x => x.r).map(x => x.left), ...q.filter(x => !x.r).slice(0, trainingSlots(P)).map(x => x.left / trainSpeed(P))))}</small></div></div>`;
     h += Journal.running(); Goals.ensure(); World2.ensure();
     { const aim = G.aim || {}; const A = AIMS[aim.k]; const rk = G.rank[P];
@@ -446,7 +446,7 @@ const ACT = {
   armySel(d) { const id = +d.id; UI.close(); R.sel = new Set(G.units.filter(u => u.army === id).map(u => u.id)); dirtyMap = true; showSel(); const u = G.units.find(x => x.army === id && !x.sail); if (u) centerOn(u.h); },
   armyFront(d) {
     const a = G.armies.find(x => x.id === +d.id); const en = enemiesOf(G.player);
-    if (!en.length) { UI.notify('You are not at war. Declare war in Diplomacy first.', 'info'); return; }
+    if (!en.length) { UI.notify('You are not at war. Tap here to choose a country', 'info', -1, () => Go.to('page|diplomacy|Countries')); return; }
     if (en.length === 1) { setFront(a, en[0]); return; }
     UI.dialog(`<h2>${esc(a.name)}: hold the front against</h2>` + en.map(e => `<button class="opt" data-e="${e}"><b>${esc(cname(e))}</b></button>`).join('') + `<button class="opt" id="cx"><b>Cancel</b></button>`, box => {
       box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => { UI.closeDialog(); setFront(a, +b.dataset.e); }); box.querySelector('#cx').onclick = () => UI.closeDialog();
@@ -454,7 +454,7 @@ const ACT = {
   },
   armyOff(d) {
     const a = G.armies.find(x => x.id === +d.id);
-    if (!enemiesOf(G.player).length) { UI.notify('You are not at war. Declare war in Diplomacy first.', 'info'); return; }
+    if (!enemiesOf(G.player).length) { UI.notify('You are not at war. Tap here to choose a country', 'info', -1, () => Go.to('page|diplomacy|Countries')); return; }
     UI.arrowArmy = a.id; UI.close(); UI.notify(`Tap the goal of ${a.name} in enemy land. Two fingers move the map`, 'info');
     R.sel = new Set(G.units.filter(u => u.army === a.id).map(u => u.id)); dirtyMap = true; hideCard();
   },
@@ -677,7 +677,7 @@ function orderTo(target, preview, sure) {
   if (UI.seaMode && !preview) return sailTo(us, target);
   const k = G.ctrl[target];
   const hostile = uAt(target).some(x => atWar(P, x.c));
-  if (k !== P && !atWar(P, k) && !friendly(P, k) && !(hostile && us.some(u => isAdj(u.h, target)))) { if (!preview) UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => { UI.cdTab = 'Diplomacy'; countryDialog(k); }); return null; }
+  if (k !== P && !atWar(P, k) && !friendly(P, k) && !(hostile && us.some(u => isAdj(u.h, target)))) { if (!preview) UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => Go.to(`country|${k}|Diplomacy|pass`)); return null; }
   let moved = 0, attack = 0, days = 0, path0 = null;
   // more brigades than fit in one hex: fill the target, then the hexes around it, nearest first
   const dest = new Map();
@@ -733,7 +733,7 @@ function sailTo(us, t) {
   const P = G.player;
   if (!(M.flags[t] & 1)) { UI.notify('Pick a coastal hex', 'info'); return null; }
   const k = G.ctrl[t];
-  if (k !== P && !atWar(P, k) && !friendly(P, k)) { UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => { UI.cdTab = 'Diplomacy'; countryDialog(k); }); return null; }
+  if (k !== P && !atWar(P, k) && !friendly(P, k)) { UI.notify(`${cname(k)} is closed to our brigades. Tap here to ask for passage.`, 'info', -1, () => Go.to(`country|${k}|Diplomacy|pass`)); return null; }
   const plan = Sea.plan(us, t); if (!plan.go.length) { UI.notify(plan.why, 'info'); return null; }
   // the clock stands still meanwhile, so what is asked is what is paid
   R.path = null; UI.autoPause('event');

@@ -140,6 +140,12 @@ button.warn{background:var(--war)!important;color:#fff!important;font-weight:600
 .tag{font-size:13px;line-height:18px;padding:0 6px;border-radius:3px;border:1px solid #ffffff4d;color:var(--ink);white-space:nowrap;font-weight:400}
 .tag.war{background:var(--war);border-color:var(--war);color:#fff}
 .tag.open{border:0;padding:0;width:14px}.tag.open svg{width:14px;height:14px;display:block}
+/* forward: a row with › opens a place, the first row with ‹ goes back. See ui14.js */
+.fwd{display:flex;width:100%;min-height:44px;align-items:center;gap:10px;margin:8px 0 0;padding:7px 12px;border-radius:var(--r);background:var(--key);text-align:left}.fwd .grow{flex:1;min-width:0}.fwd b{font-weight:500}.fwd small{display:block;font-size:13px;line-height:17px;color:var(--mute)}.fwd:active{filter:brightness(1.2)}#pbody .fwd{margin:0 0 8px}
+.back{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;width:100%;min-height:44px;background:var(--slate);font-weight:600;text-align:left;border-bottom:1px solid var(--line)}.back svg{width:16px;height:16px;flex:none}.back span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mbox .back{top:44px;z-index:1}.back~.flash{top:88px}#pbody>.back:first-child{padding-top:0}#mbox .back+p{padding-top:8px}
+.btns button.quiet{background:none;color:var(--mute);flex-basis:100%}.btns .tag.open{flex:none}.btns .fwd{margin:0;text-align:left;justify-content:flex-start}
+.fw{display:flex;align-items:center;gap:8px;min-height:32px;margin-top:4px;border-top:1px solid var(--line)}.fw b{flex:1;font-weight:500;color:var(--ink)}
 button.link{min-height:0!important;padding:0!important;background:none!important;color:var(--ink);font-size:13px;font-weight:500;text-decoration:underline dotted 1.5px;text-decoration-color:#ffffff8c;text-underline-offset:3.5px;position:relative}
 button.link::after{content:"";position:absolute;inset:-13px -8px}
 h3 .link{float:right}

@@ -25,8 +25,10 @@ const Slip = {
     const later = (x.w || []).filter(s => s.l && s.l.length), now = later.length ? 3 : 4, rest = x.l.length - now + (x.more || 0); let left = Math.max(later.length ? 1 : 0, (word ? 5 : 4) - Math.min(now, x.l.length));
     return `<div class="rh">${this.icon(x)}<b>${esc(x.t)}</b>${word ? `<em>${word}</em>` : ''}${undo ? this.UNDO : ''}</div>` + x.l.slice(0, now).map((r, i) => this.row(r, i)).join('') + (rest > 0 ? `<div class="rm">and ${rest} more</div>` : '')
       + (x.w || []).map((s, j) => { if (s.l && s.l.length && left <= 0) return ''; const l = (s.l || []).slice(0, left); left -= l.length; return `<div class="rt">${CLOCK}<span>${esc(s.t)}</span></div>` + l.map((r, i) => this.row(r, `${j}.${i}`)).join(''); }).join('')
-      + (x.note ? `<div class="rx">${esc(x.note)}</div>` : '');
+      + (x.note ? `<div class="rx">${esc(x.note)}</div>` : '') + this.fw(x);
   },
+  // the way on: x.fw = [place, words], see Go in ui14.js. A tap on the slip that is not on a number goes there
+  fw: x => (x.fw ? `<div class="fw"><b>${esc(x.fw[1])}</b>${OPENS}</div>` : ''),
   UNDO: '<span class="ud" role="button">Undo</span>', BACK: 10000,   // marches and orders to armies can be taken back for ten seconds
   line(x, undo) {
     if (x.week) { const n = String((x.l[0] || {}).to).match(/\d+/g) || [0, 0], none = !+n[0] && !+n[1]; return `<div class="rh">${MARK[Res.side(x.l[0] || { k: 't' })]}<b>This week</b><span class="rv"><b>${none ? 'no land moved' : `${n[0]} hex${+n[0] === 1 ? '' : 'es'} won, ${n[1]} lost`}</b></span></div>`; }
@@ -153,7 +155,7 @@ const Act = {
     const said = [...on.said.map(m => m[0]), ...(r && r.t ? [r.t] : [])].filter(Boolean); let note = val(S.note) || on.done.map(d => d.note).filter(Boolean).join(' ');
     if (S.tell && !note) note = said.map(s => s.replace(/\.?$/, '.')).join(' ') || null;
     if (!l.length && !w.length && !note) { if (!said.length && S.none == null) return null; note = (said.length ? '' : S.none) + [...new Set(said)].map(s => s.replace(/\.?$/, '.')).join(' '); }
-    return { d: G.day, t: val(S.t), main, l, w: w.length ? w : null, note: note || null, h: val(S.h), c: S.c, tab: S.tab, ic: S.ic, go: S.go };
+    return { d: G.day, t: val(S.t), main, l, w: w.length ? w : null, note: note || null, h: val(S.h), c: S.c, tab: S.tab, ic: S.ic, go: S.go, fw: val(S.fw) || (on.done[0] || {}).fw };
   },
   // a button of a page
   tap(name, d, el) {
@@ -243,6 +245,10 @@ function trainedOn(n) {
 const fromArmies = us => { const n = new Map(); for (const u of us) { const a = u.army && G.armies.find(x => x.id === u.army); if (a) n.set(a, (n.get(a) || 0) + 1); } return [...n].map(([a, k]) => [a, k, inArmy(a)]); };
 // taps that cost much and cannot be taken back, or that empty an army, ask first. t: title, p: what happens, s: the price
 const ASK = {
+  dropClaim: d => {
+    const cl = claim(d); if (!cl) return null; const done = cl.step >= LADDER.length, m = Math.max(1, Math.round(LADDER.reduce((s, l) => s + l.days, 0) / Pol.claimSpeed(G.player, { ...cl, rush: false }) / 30));
+    return { t: 'Drop this claim?', p: `${claimName(cl)}. ` + (done ? `Our reason for war against ${cname(cl.t)} goes with it.` : cl.step || cl.prog > 0.01 ? 'What we have reached so far is lost.' : 'It has only just begun.'), s: `A new claim starts at step 1 again: about ${m} month${m > 1 ? 's' : ''}.`, no: 'Keep the claim', yes: 'Drop the claim', sub: '' };
+  },
   armyNew: () => {
     const l = fromArmies(selUnits()).filter(x => x[1] > x[2] / 2); if (!l.length) return null; const doing = a => (a.mode === 'offensive' ? ' for its offensive' : a.mode === 'front' ? ' to hold its front' : '');
     return { t: 'Take brigades out of an army?', p: l.map(([a, k, n]) => `${k} of ${n} brigades leave the ${a.name}, ${n - k ? `${n - k} stay${n - k > 1 ? '' : 's'}` : 'nobody is left'}${doing(a)}.`).join(' '), no: 'Leave them there', yes: 'Make the new army', sub: 'It has no orders at first.' };
@@ -289,12 +295,12 @@ const DO = {
   cvote: d => ({ t: 'We ask for a referendum', go: ['diplomacy', 'Your claims'], note: `${claimName(claim(d))}: today about ${Math.round(claimVote(claim(d)))}% are for us. If they refuse, we have a reason for war.` }),
   cbreak: d => ({ t: 'A breakaway is prepared', go: ['diplomacy', 'Your claims'], note: `${claimName(claim(d))}. It works best where unrest is high.` }),
   cwar: d => ({ t: 'We prepare to intervene', go: ['diplomacy', 'Your claims'], w: () => claimW(claim(d)) }),
-  dropClaim: d => ({ t: `Claim on ${claimName(claim(d))} dropped`, go: ['diplomacy', 'Blocs'], main: 'claims', note: 'A reason for war from it is gone too.' }),
+  dropClaim: d => ({ t: `Claim on ${claimName(claim(d))} dropped`, go: ['diplomacy', 'Your claims'], main: 'claims', note: 'A reason for war from it is gone too.' }),
   counter: d => { const cl = claim(d), s = claimStep(cl); return { t: 'Minority rights granted', c: cl.c, at: { c: cl.c }, l: () => [T('Their claim, step', s, `${cl.step + 1} of 5`, 1)] }; },
   probe: () => ({ t: 'Investigation of 2025', main: 'cost', go: ['diplomacy', 'Espionage'] }),
   joinBloc: d => ({ t: `We ask to join ${G.dip.blocs.find(b => b.id === +d.id).name}`, go: ['diplomacy', 'Blocs'], note: () => { const B = G.dip.blocs.find(b => b.id === +d.id); return ('Every member must agree. ' + (B.kind === 'defence' ? Pol.pactWar(B.members) : '')).trim(); } }),
   leaveBloc: d => ({ t: `We left ${G.dip.blocs.find(b => b.id === +d.id).name}`, main: 'relN', go: ['diplomacy', 'Blocs'], l: () => [T('Member', 'yes', 'no')] }),
-  newBloc: d => ({ t: () => (G.dip.blocs.find(b => b.members.length === 1 && b.members[0] === G.player) || { name: 'A new bloc' }).name, go: ['diplomacy', 'Blocs'], note: `${d.k === 'union' ? 'An economic union' : 'A defence pact'} with one member: us. Invite others from here or from their pages.` }),
+  newBloc: d => ({ t: () => (G.dip.blocs.find(b => b.members.length === 1 && b.members[0] === G.player) || { name: 'A new bloc' }).name, go: ['diplomacy', 'Blocs'], note: `${d.k === 'union' ? 'An economic union' : 'A defence pact'} with one member: us.`, fw: () => { const B = G.dip.blocs.find(b => b.members.length === 1 && b.members[0] === G.player); return B && [`page|diplomacy|Blocs|bloc${B.id}`, 'Invite others']; } }),
   famact: d => ({ t: FAMACT[d.k].n, go: ['society', 'Government actions'], note: fadeNote() }),
   regact: d => ({ t: REGACT[d.k].n, go: ['society', 'Regime'], note: fadeNote() }),
   totalwar: () => { const on = !G.so[G.player].total; return { t: on ? 'Total war' : 'Total war ends', go: ['society', 'Regime'], l: () => [T('Total war', on ? 'no' : 'yes', on ? 'in force' : 'no')], note: on ? 'More men and arms. Growth and stability fall each month.' : null }; },
@@ -321,7 +327,7 @@ const CDO = {
   vol: (c, b) => ({ t: `Volunteers to ${cname(+b.dataset.s)}`, main: 'men' }),
 };
 for (const a of ['trade', 'nap', 'alliance', 'invite', 'pass']) CDO[a] = c => ({ t: `Envoy to ${cname(c)}`, l: () => [a === 'pass' ? T('Request', '', 'passage') : T('Offer', '', DEAL[a === 'invite' ? 'join' : a][0].replace(/^an? /, ''))] });
-for (const a of ['claim', 'hclaim', 'dclaim', 'cclaim']) CDO[a] = c => ({ t: () => { const cl = G.dip.claims[G.dip.claims.length - 1]; return cl ? `Claim on ${claimName(cl)}` : 'Claim'; }, tab: 'Claims', main: 'claims', w: () => claimW(G.dip.claims[G.dip.claims.length - 1]) });
+for (const a of ['claim', 'hclaim', 'dclaim', 'cclaim']) CDO[a] = c => ({ t: () => { const cl = G.dip.claims[G.dip.claims.length - 1]; return cl ? `Claim on ${claimName(cl)}` : 'Claim'; }, tab: 'Claims', main: 'claims', fw: () => { const cl = G.dip.claims[G.dip.claims.length - 1]; return cl && ['claim|' + cl.id, 'Our claim']; }, w: () => claimW(G.dip.claims[G.dip.claims.length - 1]) });
 for (const a of ['spy+', 'spy-', 'spy5']) CDO[a] = c => ({ t: `Agents in ${cname(c)}`, key: 'agents' + c, main: 'agents', tab: 'Spies', w: () => { const s = G.dip.spy[G.player], n = s.net[c] || 0; return [by('in six months, about', { k: 'net', from: n, to: Forecast.net(c, 6) })]; } });
 Act.country = (a, c, b, fn) => { const S = CDO[a] && CDO[a](c, b); return S ? Act.run(Object.assign({ at: { c }, c, main: 'rel:' + c }, S), fn) : fn(); };
 
@@ -481,14 +487,14 @@ const Journal = {
   FEW: 8,
   one(x, i) {
     const l = x.l || [], rows = (a, j) => a.map((r, k) => Slip.row(r, `${j}${k}`, true)).join('');
-    return `<div class="row jr" data-act="resGo" data-i="${i}"><div class="grow"><div class="rh">${Slip.icon(x)}<b>${esc(x.t)}</b><em>${dateStr(x.d)}</em></div>${rows(l, '')}${x.more ? `<div class="rm">and ${x.more} more</div>` : ''}${(x.w || []).map((s, j) => `<div class="rt">${CLOCK}<span>${esc(s.t)}</span></div>${rows(s.l || [], j + '.')}`).join('')}${x.note ? `<div class="rx">${esc(x.note)}</div>` : ''}</div></div>`;
+    return `<div class="row jr" data-act="resGo" data-i="${i}"><div class="grow"><div class="rh">${Slip.icon(x)}<b>${esc(x.t)}</b><em>${dateStr(x.d)}</em></div>${rows(l, '')}${x.more ? `<div class="rm">and ${x.more} more</div>` : ''}${(x.w || []).map((s, j) => `<div class="rt">${CLOCK}<span>${esc(s.t)}</span></div>${rows(s.l || [], j + '.')}`).join('')}${x.note ? `<div class="rx">${esc(x.note)}</div>` : ''}${Slip.fw(x)}</div></div>`;
   },
   html() {
     const l = G.res ? G.res.done : [], all = UI.allRes ? l.length : this.FEW;
     return '<h3>Results</h3>' + (l.length ? l.slice(0, all).map((x, i) => this.one(x, i)).join('') + (l.length > this.FEW ? `<div class="btns"><button data-act="resAll">${UI.allRes ? 'Show fewer' : `Show all ${l.length}`}</button></div>` : '') : '<div class="muted">What your actions change shows up here, with the numbers before and after.</div>');
   },
   // work under way that has no row of its own: how far it is
-  running() { return (G.res ? G.res.run : []).filter(x => !/^(proj|train|diplomats)\b/.test(x.key)).map(x => { const now = x.land ? Taken.look(Taken.hexes(x.land)).i : x.exp; return `<div class="row"><div class="grow">${esc(x.t)}<small>Since ${dateStr(x.s)}${x.until ? ` · until ${dateStr(x.until)}` : ''}${x.at ? ` · next report at ${x.at}%` : ''}</small>${now != null && x.main ? Slip.row({ k: x.main, n: x.n, from: x.from, to: now }, 0, true) : ''}</div></div>`; }).join(''); },
+  running() { const tech = Learn.ready(G.player), end = x => (/^tech:/.test(x.key) ? tech[x.id] && monthOn(tech[x.id]) : x.until); return (G.res ? G.res.run : []).filter(x => !/^(proj|train|diplomats)\b/.test(x.key)).map(x => { const now = x.land ? Taken.look(Taken.hexes(x.land)).i : x.exp; return `<div class="row"><div class="grow">${esc(x.t)}<small>Since ${dateStr(x.s)}${end(x) ? ` · ${/^tech:/.test(x.key) ? 'ready about' : 'until'} ${dateStr(end(x))}` : ''}${x.at ? ` · next report at ${x.at}%` : ''}</small>${now != null && x.main ? Slip.row({ k: x.main, n: x.n, from: x.from, to: now }, 0, true) : ''}</div></div>`; }).join(''); },
   // what work under way will bring, for its row
   expect(o) {
     if (o.k === 'improve') { const w = Pol.improveWay(G.player, o.t); return Slip.row({ k: 'rel:' + o.t, from: w.now, to: w.then }, 0, true); }   // from today on

@@ -87,7 +87,7 @@ const CountryExtra = {
   };
   ACT.armyDraw = function (d) {
     const a = G.armies.find(x => x.id === +d.id); if (!a) return;
-    if (!enemiesOf(G.player).length) { UI.notify('You are not at war. Declare war in Diplomacy first.', 'info'); return; }
+    if (!enemiesOf(G.player).length) { UI.notify('You are not at war. Tap here to choose a country', 'info', -1, () => Go.to('page|diplomacy|Countries')); return; }
     UI.frontArmy = a.id; UI.arrowArmy = 0; UI.close(); hideCard();
     UI.notify(`Draw ${a.name}'s front: drag a finger along the stretch of border it should hold`, 'info');
   };

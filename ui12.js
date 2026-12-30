@@ -47,7 +47,7 @@ const LineUI = {
   },
   begin() { UI.closeDialog(); UI.arrowArmy = 0; UI.frontArmy = this.DRAW; this.hs = null; UI.close(); hideCard(); UI.notify('Draw the line: put your finger on a town of ours and drag it to another one', 'info'); },
   drawn(pts) {
-    $('toasts').innerHTML = ''; const P = G.player, hs = pts.length > 1 ? Line.along(pts) : []; if (hs.length < 2) return UI.notify('Too short. Open Economy, then Build, to draw again', 'info');
+    $('toasts').innerHTML = ''; const P = G.player, hs = pts.length > 1 ? Line.along(pts) : []; if (hs.length < 2) return UI.notify('Too short. Tap here to draw again', 'info', -1, () => this.begin());
     this.hs = hs; R.ovDirty = true; const both = ['rail', 'pipe'].map(k => Line.plan(P, k, hs)), names = both[0].towns.filter(h => M.placeAt.has(h)).map(h => M.placeAt.get(h).n), opt = p => {
       const V = Line.V(p.k), what = p.k === 'pipe' ? `, ${money(p.saves)} of it from cheaper energy` : '';
       return Win.opt('lineGo', `Build a ${V.n.toLowerCase()}: ${money(p.price)}`, `${money(p.year)} a year until ${dateStr(p.day)}. Then about +${money(p.gain)} a year, in full after two more years${what}.${p.gain > 0 ? ` Paid back in about ${Math.max(2, Math.round(p.price / p.gain))} years.` : ''}`, { data: `data-k="${p.k}"`, off: p.no, cls: p.k === 'rail' && !p.no ? 'pri' : '' });
@@ -86,7 +86,7 @@ const PlaceUI = {
   key: h => `<button data-c="follow" class="${Follow.of(h) ? 'pri' : ''}">${Follow.of(h) ? 'Its story' : 'Follow'}</button>`,
   grown(x) { const a = x.l[0], v = G.pop[x.h] / Math.max(1, a[1]) - 1; return Math.abs(v) < 0.001 ? '' : `${signed1(100 * v, '%')}`; },
   since(h) { const x = Follow.of(h), g = x && this.grown(x); return g ? ` (${g} since ${yearOf(x.l[0][0])})` : ''; },
-  tap(h) { if (Follow.of(h)) return this.open(h); const w = Follow.no(h); if (w) return UI.notify(w, 'info'); Follow.add(h); UI.notify(`We follow ${placeOf(h)}. Its story is under News, Places`, 'good'); showHex(h); },
+  tap(h) { if (Follow.of(h)) return this.open(h); const w = Follow.no(h); if (w) return UI.notify(w, 'info'); Follow.add(h); UI.notify(`We follow ${placeOf(h)}. Tap here for its story`, 'good', -1, () => Go.to('page|events|Places')); showHex(h); },
   page() {
     const l = Follow.list(); return `<h3>Places we follow · ${l.length} of ${HOMEV.follow.most}</h3><div class="muted">Tap a place on the map, then Follow, to see how its people, unrest and output change over the years.</div>${l.map(x => { const o = Econ.placeOut([x.h]), g = this.grown(x); return `<div class="row" data-act="place" data-h="${x.h}">${flag(G.ctrl[x.h])}<div class="grow"><b>${esc(placeOf(x.h))}</b><small>${menTxt(G.pop[x.h])} people${g ? ` (${g})` : ''} · unrest ${Math.round(G.unrest[x.h])} · output ${money(o)} a year</small></div>${OPENS}</div>`; }).join('')}`;
   },
