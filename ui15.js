@@ -98,7 +98,7 @@ const Cards = {
 {
   const f = UI.dialog; UI.dialog = function (html, bind) {
     const box = $('mbox'), open = $('modal').classList.contains('show'), from = Cards.on ? null : open && box.querySelector('.keys') ? Cards.from : Cards.place(); Cards.n++; if (!Cards.on) { Cards.last = [html, bind]; Cards.from = from; }
-    const r = f.call(this, html, bind); Cards.same(box); const k = Cards.on ? null : box.querySelector('.keys button'), old = k && k.onclick; if (k && (from || !old)) k.onclick = () => { if (old) old(); Cards.back(from); }; return r;
+    const r = f.call(this, html, bind); Cards.same(box); const ks = box.querySelector('.keys'); if (ks) box.style.setProperty('--kh', ks.offsetHeight + 'px'); const k = Cards.on ? null : box.querySelector('.keys button'), old = k && k.onclick; if (k && (from || !old)) k.onclick = () => { if (old) old(); Cards.back(from); }; return r;
   };
 }
 
