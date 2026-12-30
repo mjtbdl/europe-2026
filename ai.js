@@ -67,7 +67,7 @@ const AI = {
       if (a.mode !== 'offensive') a.wait = null;
       if (a.mode === 'reserve') { if (!at) continue; for (const u of G.units) if (u.army === a.id && u.c === P && !u.res) u.res = u.h + 1; continue; }
       if (a.mode === 'none' || (!us.length && !a.sea)) continue;
-      const share = a.mode === 'front' && !a.zone ? all.get(a.pz != null && !atWar(P, a.pz) ? 'p' + a.pz : a.enemy) : null, first = !share || share[0] === a, both = share && share.length > 1 ? G.units.filter(u => u.c === P && !u.sail && !u.res && !held.has(u.id) && share.some(x => x.id === u.army)) : us;
+      const share = a.mode === 'front' && !a.zone ? all.get(a.pz != null && !atWar(P, a.pz) ? 'p' + a.pz : a.enemy) : null, first = !share || share[0] === a; let both = share && share.length > 1 ? G.units.filter(u => u.c === P && !u.sail && !u.res && !held.has(u.id) && share.some(x => x.id === u.army)) : us;
       // in peace: it stands at the border of a.pz, and everybody can see it there
       if (a.mode === 'front' && a.pz != null) {
         if (atWar(P, a.pz)) { a.enemy = a.pz; delete a.pz; a.last = -99; }
@@ -80,19 +80,27 @@ const AI = {
       if (a.zone || a.mode === 'offensive' || !front.length) { const f2 = Pass.hostFront(P, foes, true); if (f2.length) front = front.concat(f2); }
       if (a.zone && a.mode === 'front') { const z = new Set(a.zone); const f2 = front.filter(h => z.has(h)); if (f2.length) front = f2; }
       if (a.last === -99 || !a.st || a.st.t !== (a.target ?? -1) || a.st.m !== a.mode) a.st = { t: a.target ?? -1, m: a.mode, d: G.day, land: Week.land(), won: 0, lost: 0 };   // since this order
+      if (a.push) {
+        const left = Push.left(a); if (!left.length) { Push.done(a); continue; } if (!us.length) continue;
+        const Z = new Set(a.push.z), wide = front.filter(h => Z.has(h) || Sea.ring(h, 1).some(j => Z.has(j))); if (!a.side) Flank.start(a, us, front); pullBack(P, us);
+        const L = new Set(left), heavy = new Set(wide.filter(h => Sea.ring(h, 1).some(j => L.has(j)))), posts = supplied(P, wide.length ? wide : front), plan = G.day - (a.last ?? -99) >= 2; if (plan) a.last = G.day;
+        const team = Flank.run(a, us, front, posts, plan), quiet = (a.still || 0) >= 3; if (plan) { assignToFront(P, team, posts, { player: true, most: STACK, heavy }); relieve(P, team, posts); }
+        this.waiting(a, team, posts, attackStep(P, team, posts, { thr: Army.BOLD[a.bold ?? 1][1], care: quiet ? 1.18 : 1, miss: 0, coordinate: true, zone: new Map(a.push.z.map((h, i) => [h, i])), press: true })); Ward.run(P, us); continue;
+      }
       if (a.mode === 'offensive') {
         if (G.ctrl[a.target] === P) { this.reached(a); const h = a.target, e = a.enemy; Army.order(a, { mode: 'front', enemy: e }); UI.notify(`${a.name} reached its objective ${nearPlaceName(h)}`, 'good', h); logMsg(`${a.name} reached ${nearPlaceName(h)}`, 'good', h); continue; }
         if (this.overSea(a, us)) continue; if (!us.length) continue;
         // only the front that it can walk to: after a landing that is the land around the beach
         if (a.shore) { const own = new Set(Landing.front(P, us, a.enemy)); if (own.size) front = front.filter(h => own.has(h)); }
-        front.sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target));
+        if (!a.side) Flank.start(a, us, front); front.sort((x, y) => hexDist(x, a.target) - hexDist(y, a.target));
       }
       if (!first) continue;
       pullBack(P, both);
       let posts = supplied(P, front); if (!posts.length && a.shore) posts = front.slice(); if (a.mode === 'offensive') posts = posts.slice(0, Math.max(ringsOf(3), Math.ceil(us.length / (2 * STEP))));
-      if ((G.day - (a.last ?? -99)) >= 2) { for (const x of share || [a]) x.last = G.day; assignToFront(P, both, a.enemy < 0 && posts.length ? posts.concat(Landing.guards(P, foes, both.length).filter(h => !posts.includes(h))) : posts, { player: true, keepCapital: a.enemy < 0, foes: foes.length, most: a.mode === 'offensive' ? STACK : Math.round(4 * STEP) }); if (a.mode === 'offensive') relieve(P, us, posts); }
+      const plan = G.day - (a.last ?? -99) >= 2, crew = us; if (a.mode === 'offensive' && !a.shore) { us = Flank.run(a, us, front, posts, plan); both = us; }
+      if (plan) { for (const x of share || [a]) x.last = G.day; assignToFront(P, both, a.enemy < 0 && posts.length ? posts.concat(Landing.guards(P, foes, both.length).filter(h => !posts.includes(h))) : posts, { player: true, keepCapital: a.enemy < 0, foes: foes.length, most: a.mode === 'offensive' ? STACK : Math.round(4 * STEP) }); if (a.mode === 'offensive') relieve(P, us, posts); }
       // an army on the offensive keeps the pressure up: brigades attack again at half organisation, and after three quiet days at a smaller chance and to the side
-      if (a.mode === 'offensive') { const quiet = (a.still || 0) >= 3; this.waiting(a, us, posts, attackStep(P, us, front, { thr: Army.BOLD[a.bold ?? 1][1], care: quiet ? 1.18 : 1, miss: 0, coordinate: true, target: a.target, only: a.enemy, press: true, side: quiet ? 1.6 : 0.6 })); continue; }
+      if (a.mode === 'offensive') { const quiet = (a.still || 0) >= 3; this.waiting(a, us, posts, attackStep(P, us, front, { thr: Army.BOLD[a.bold ?? 1][1], care: quiet ? 1.18 : 1, miss: 0, coordinate: true, target: a.target, only: a.enemy, press: true, side: quiet ? 1.6 : 0.6 })); Ward.run(P, crew); continue; }
       for (const x of share || [a]) if (!x.st || !x.st.on) { x.st = x.st || { t: -1, m: 'front', d: G.day, land: Week.land(), won: 0, lost: 0 }; const l = share ? both.filter(u => u.army === x.id) : us, S = new Set(front), n = l.filter(u => S.has(u.h)).length; if (n >= Math.min(l.length * 0.8, front.length)) { x.st.on = 1; if (G.day - x.st.d >= 5) Res.done(`${x.name} stands on the front`, null, null, 't', { h: posts[0], go: ['military', 'Armies'], l: [repRow('Brigades on the front', '', `${n} of ${l.length}`, 1), repRow('Front', '', `${hexesTxt(front.length)}`)], note: `The march took ${daysTxt(G.day - x.st.d)}.` }); } }
       for (const u of both) if (u.t === 'artillery') u.ord = u.ord && u.ord.k === 'move' ? u.ord : { k: 'support' };
     }
@@ -318,7 +326,7 @@ function assignToFront(c, units, front, opts = {}) {
     }
     return !u.rest;
   });
-  const most = opts.most || Math.round(4 * STEP), pr = front.map(h => ({ h, p: 1 + threatAt(c, h) * 0.6 + M.value[h] * 0.04, want: 0, have: 0 }));
+  const most = opts.most || Math.round(4 * STEP), pr = front.map(h => ({ h, p: 1 + threatAt(c, h) * 0.6 + M.value[h] * 0.04 + (opts.heavy && opts.heavy.has(h) ? 2 : 0), want: 0, have: 0 }));
   pr.sort((a, b) => b.p - a.p);
   let U = pool.length;
   for (const f of pr) { if (U <= 0) break; f.want = 1; U--; }
@@ -388,6 +396,7 @@ function attackStep(c, units, front, o) {
       const j = M.nb[h * 6 + k]; if (j < 0) continue;
       let k2 = G.ctrl[j]; if (!fights(c, k2)) { const x = typeof Pass !== 'undefined' && Pass.guests.has(j) ? uAt(j).find(u => fights(u.c, c)) : null; if (!x) continue; k2 = x.c; }
       if (o.only !== undefined && k2 !== o.only) continue;
+      if (o.zone && !o.zone.has(j)) continue;
       if (o.target !== undefined && hexDist(j, o.target) > hexDist(h, o.target) + (o.side || 0.6)) continue;
       if (!feeds(j)) continue;
       let t = targets.get(j); if (!t) targets.set(j, t = []);
@@ -404,6 +413,7 @@ function attackStep(c, units, front, o) {
     let held = 0; for (let k = 0; k < 6; k++) { const q = M.nb[j * 6 + k]; if (q >= 0 && G.ctrl[q] === c) held++; }
     score += held * 0.15;
     if (o.target !== undefined) score += 2 / (1 + hexDist(j, o.target) * STEP);
+    if (o.zone) score += 1 - o.zone.get(j) / o.zone.size;   // the nearest land first, so that it goes forward on the whole width
     return { j, defs, score };
   }).sort((a, b) => b.score - a.score);
   const miss = 1 - (1 - (o.miss || 0)) / STEP;   // attacks on wider hexes take longer to prepare
@@ -427,7 +437,7 @@ function attackStep(c, units, front, o) {
       // empty enemy hex: walk in when we have more brigades next to it than the enemy, the same count that decides how fast it is taken
       let foes = 0, beside = 0;
       for (let k = 0; k < 6; k++) { const q = M.nb[t.j * 6 + k]; if (q >= 0) for (const x of uAt(q)) if (atWar(x.c, c)) foes++; else if (x.c === c && x.org > typeOf(x).org * 0.25) beside++; }
-      if (foes && beside <= foes && o.target === undefined) continue;
+      if (foes && beside <= foes && o.target === undefined && !o.zone) continue;
       // and only where it keeps the line together (two of its neighbours already ours)
       let ours = 0; for (let k = 0; k < 6; k++) { const q = M.nb[t.j * 6 + k]; if (q >= 0 && (G.ctrl[q] === c || friendly(c, G.ctrl[q]))) ours++; }
       if (ours < 2) continue;

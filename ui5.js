@@ -232,7 +232,7 @@ const REPORTS = {
 }
 
 /* ---------------------------------------------------------------- what every button does, for its slip */
-const claim = d => G.dip.claims.find(x => x.id === +d.id), army = d => G.armies.find(x => x.id === +d.id), orders = a => (a.mode === 'front' ? (a.pz != null ? 'at the border' : (a.zone ? 'part of front' : 'front')) : a.mode === 'reserve' ? 'in reserve' : a.mode === 'offensive' ? 'offensive' : 'none');
+const claim = d => G.dip.claims.find(x => x.id === +d.id), army = d => G.armies.find(x => x.id === +d.id), orders = a => (a.mode === 'front' ? (a.pz != null ? 'at the border' : (a.zone ? 'part of front' : 'front')) : a.mode === 'reserve' ? 'in reserve' : a.push ? 'push to a line' : a.mode === 'offensive' ? 'offensive' : 'none');
 const inArmy = a => G.units.filter(u => u.army === a.id).length;
 // the day the last n brigades in the queue are ready, or null when somebody has to wait for a place first
 function trainedOn(n) {

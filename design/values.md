@@ -115,6 +115,8 @@ allies), `sea` (boarding, landing, places), `soldiers` (conscription). Measured 
 | `battle.fort` | how much a fortress helps those in it | nobody can take a fortress |
 | `armies.bold` | from which chance an army attacks by itself | armies stand still |
 | `armies.guard.chance` | from which chance waiting brigades attack an enemy in the ring around them | enemies walk past them |
+| `armies.sides.share` | which part of an army guards the front it leaves and the sides of its attack | the enemy walks into the land behind it |
+| `armies.sides.reach` | how far from the attack its open sides are guarded, in steps | the enemy cuts it off |
 | `armies.reserve.worn` | when a reserve relieves a brigade | the front changes all the time |
 | `armies.home.start` | what speaks against sending brigades home | armies grow until the money is gone |
 | `sea.beach.supply` | how far ships bring supply over a beach | nobody needs a port |

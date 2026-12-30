@@ -258,6 +258,8 @@ function mid(c, d) {
   for (const a of G.armies || []) { if (a.mode !== 'offensive') continue; const us = G.units.filter(u => u.army === a.id && !u.sail); if (!us.length) continue; let x = 0, y = 0; for (const u of us) { x += hx(u.h) / us.length; y += hy(u.h) / us.length; } drawArrow(c, w2s(x, y), w2s(hx(a.target), hy(a.target)), DARK); }
   // where an ally attacks, as we agreed: a dashed line, so that it does not look like our own arrow
   for (const p of (G.dip && G.dip.plans) || []) { const f = p.a === G.player && typeof PlanUI !== 'undefined' && PlanUI.from(p); if (f) line(c, [f, [hx(p.h), hy(p.h)]], '#8fc1ff', 3, true); }
+  // the line that an army pushes to
+  for (const a of G.armies || []) if (a.push && !R.preview) { const on = ArmyUI.on(); line(c, a.push.fl, on && on.id === a.id ? ARMYC : '#f3f1ec', 4, true); }
   if (R.fline && R.fline.length > 1) line(c, R.fline, UI.frontArmy > 0 ? ARMYC : INK, UI.frontArmy > 0 ? 5 : 3.4);
   if (R.arrow) drawArrow(c, w2s(R.arrow.x0, R.arrow.y0), w2s(R.arrow.x1, R.arrow.y1), WAR);
 }

@@ -869,7 +869,7 @@ function setupInput() {
     const g = gesture; gesture = null; if (g.kind === 'pan' && g.moved >= 9 && g.t0) Glide.flick(); else Glide.trail = [];
     if (g.early && g.moved < 9) { R.box = R.fline = R.arrow = null; R.ovDirty = true; return; }   // a quick second tap after a button
     if (g.kind === 'box') { const b = R.box; R.box = null; R.ovDirty = true; if (g.moved >= 9 && b) { boxSelect(b); return; } }
-    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); const kind = UI.frontArmy; UI.frontArmy = 0; if (kind === LineUI.DRAW) return LineUI.drawn(pts); if (a) { a.last = 0; $('toasts').innerHTML = ''; Act.run(armySpec(a), () => drawnFront(a, pts)); ArmyUI.keep(a); if (a.zone) uncover(a.zone, 1); } return; }
+    if (g.kind === 'fline') { const pts = R.fline || []; R.fline = null; R.ovDirty = true; const a = G.armies.find(x => x.id === UI.frontArmy); const kind = UI.frontArmy; UI.frontArmy = 0; if (kind === LineUI.DRAW) return LineUI.drawn(pts); if (a) { a.last = 0; $('toasts').innerHTML = ''; Act.run(armySpec(a), () => (UI.pushArmy ? Push.order(a, pts) : drawnFront(a, pts))); ArmyUI.keep(a); R.ovDirty = true; if (a.push || a.zone) uncover(a.push ? a.push.l : a.zone, 1); } return; }
     if (g.kind === 'arrow') {
       const h = hexAtScreen(e.clientX, e.clientY); R.arrow = null; R.ovDirty = true;
       const a = G.armies.find(x => x.id === UI.arrowArmy); UI.arrowArmy = 0;
