@@ -43,6 +43,7 @@
   },
   "armies": {
     "size": 12, "bold": [["Careful", 0.75], ["Normal", 0.55], ["Bold", 0.35]],
+    "guard": { "chance": 0.5, "sure": 0.85, "ready": 0.5, "men": 0.3 },
     "reserve": { "far": 15, "worn": 0.4, "ready": 0.5, "tired": 0.3 },
     "home": { "start": 25, "back": 0.3, "men": 0.95, "calm": 12, "debts": 40, "years": 8, "more": 60, "fear": 45, "dispute": 0.4, "trouble": 25, "keep": 0.6 },
     "plan": { "days": 60, "team": 0.4, "favour": 5, "start": 20, "friend": 0.4, "ally": 15, "near": 25, "km": 0.08, "far": 45, "claim": 15, "danger": 40, "tired": 0.5, "less": 0.1 }

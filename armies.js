@@ -30,7 +30,7 @@ const Army = {
     for (const u of us) { const old = this.get(u.army); if (u.army === (a ? a.id : 0)) continue; if ((old && old.mode !== 'none') || (a && a.mode !== 'none')) this.drop(u); u.army = a ? a.id : 0; u.res = a && a.mode === 'reserve' ? u.h + 1 : 0; }
     if (a && a.mode !== 'none') a.last = Math.min(a.last ?? -99, G.day - 3);   // it finds places for the new ones on the next day
   },
-  hasOrder(u) { const a = this.get(u.army); return !!(u.res || u.ord || (u.path && u.path.length) || (a && a.mode !== 'none')); },
+  hasOrder(u) { const a = this.get(u.army); return !!(u.res || (!(u.ord && u.ord.g) && (u.ord || (u.path && u.path.length))) || (a && a.mode !== 'none')); },   // ord.g: it defends its place by itself
   idle() { return G.units.filter(u => u.c === G.player && !u.sail && !this.hasOrder(u)); },
   // a new order for the whole army: who stood in reserve because the army did, comes along
   order(a, o) { if (a.mode === 'reserve') for (const u of this.units(a)) u.res = 0; for (const k of ['zone', 'fl', 'wait', 'pz', 'sea', 'still', 'shore', 'way']) delete a[k]; Object.assign(a, { enemy: -1, target: -1 }, o, { last: -99 }); if (a.mode === 'reserve') for (const u of this.units(a)) u.res = u.h + 1; },
@@ -40,11 +40,11 @@ const Army = {
   defend() { const l = this.idle(), n = l.length, own = l.filter(u => !this.get(u.army)); if (own.length) this.group(own); for (const a of new Set(l.map(u => this.get(u.army)))) if (a) this.order(a, { mode: 'front', enemy: -1 }); return n; },
   text(n) { return `${n} brigade${n === 1 ? '' : 's'} without orders form armies, go to the front and hold it. You can change every order later.`; },
   // the two answers of the card, or one when everybody has orders
-  answers() { const n = this.idle().length; return n ? [{ label: 'Defend', effect: this.text(n), fn: deed('defendAll') }, { label: 'I give the orders myself', effect: `${n} brigade${n === 1 ? ' stays' : 's stay'} where ${n === 1 ? 'it stands' : 'they stand'}.`, fn: () => { } }] : null; },
+  answers() { const n = this.idle().length; return n ? [{ label: 'Defend the front', effect: this.text(n), fn: deed('defendAll') }, { label: 'Stay and guard', effect: `${n} brigade${n === 1 ? ' stays where it stands and drives' : 's stay where they stand and drive'} the enemy out of the hexes around ${n === 1 ? 'it' : 'them'}. You can give orders at any time.`, fn: () => { } }] : null; },
   // a war that somebody else brought to us: one card for all of them that begin on the same days
   daily() {
     const P = G.player, W = G.wars.filter(w => (w.a === P || w.b === P) && !w.ask && w.attacker !== P && w.help !== P); if (W.length) {
-      for (const w of W) w.ask = 1; const l = this.answers(); if (l) { const e = W.map(w => (w.a === P ? w.b : w.a)); UI.eventCard({ kind: 'war', title: W[0].start < 0 ? 'Our brigades wait for orders' : `War with ${cname(e[0])}`, hex: facing(P, e)[0] ?? M.countries[P].cap, text: `${others(e)} ${e.length > 1 ? 'are' : 'is'} at war with us, and ${this.idle().length} of our brigades have no orders. Without orders they stand still, also when the enemy walks past them.`, options: l }); }
+      for (const w of W) w.ask = 1; const l = this.answers(); if (l) { const e = W.map(w => (w.a === P ? w.b : w.a)); UI.eventCard({ kind: 'war', title: W[0].start < 0 ? 'Our brigades wait for orders' : `War with ${cname(e[0])}`, hex: facing(P, e)[0] ?? M.countries[P].cap, text: `${others(e)} ${e.length > 1 ? 'are' : 'is'} at war with us, and ${this.idle().length} of our brigades have no orders. Without orders they defend only their own hex and the ring around it.`, options: l }); }
     }
     this.reserves(P);
   },
@@ -94,6 +94,58 @@ const Army = {
     }
   },
   start() { const P = G.player, us = G.units.filter(u => u.c === P && G.ctrl[u.h] === P); if (us.length) this.group(us); G.army0 = {}; for (const u of G.units) G.army0[u.c] = (G.army0[u.c] || 0) + 1; },
+};
+
+/* ---------------------------------------------------------------- brigades without orders defend their place */
+// The place is the hex where a brigade stands and those of the six around it that were ours: u.gd = [hex, one bit for each neighbour]. An enemy there is
+// attacked when we would likely win, without leaving the own hex. An empty hex that was lost is taken back by one brigade, which then comes home.
+// Nobody goes over the old border. What a brigade does by itself has ord.g, so it still counts as one without orders
+const Ward = {
+  foe(c, h) { return uAt(h).some(x => !x.sail && fights(c, x.c)); },
+  ours(c, h) { return G.ctrl[h] === c || friendly(c, G.ctrl[h]); },
+  fit(u) { const V = ARMYV.guard; return u.t !== 'artillery' && u.org >= typeOf(u).org * V.ready && u.men > fullMen(u) * V.men; },
+  // may u leave its hex for some days? Not as the last one when the enemy is near. all: never as the last one
+  spare(u, all) { return (!all && !nearFoe(u.c, u.h)) || uAt(u.h).some(x => x !== u && x.c === u.c && this.fit(x) && !(x.path && x.path.length) && !(x.ord && x.ord.walk)); },
+  look(u) {
+    const c = u.c, old = u.gd; let m = old && old[0] === u.h ? old[1] : 0;
+    for (let k = 0; k < 6; k++) { const j = M.nb[u.h * 6 + k]; if (j < 0 || M.ctype[j] !== 2) continue; if (this.ours(c, j) || (old && old[0] === j)) m |= 1 << k; else if (!fights(c, G.ctrl[j])) m &= ~(1 << k); } u.gd = [u.h, m];
+  },
+  go(u, h) { u.path = [h]; u.goal = h; u.ord = { k: 'move', g: 1 }; u.prog = 0; },
+  player(P, held) {
+    const none = new Set([0]), l = []; for (const a of G.armies) if (a.mode === 'none') none.add(a.id);
+    for (const u of G.units) if (u.c === P) { if (u.sail || u.res || held.has(u.id) || (u.army && !none.has(u.army))) u.gd = 0; else l.push(u); } this.run(P, l);
+  },
+  run(c, us) {
+    const V = ARMYV.guard, home = [], hit = new Map(), lost = new Map(), help = new Map(), put = (m, j, u) => { let l = m.get(j); if (!l) m.set(j, l = []); l.push(u); };
+    for (const u of us) {
+      if (u.sail || u.landing) continue; const way = u.path && u.path.length; if ((u.ord || way) && !(u.ord && u.ord.g)) { u.gd = 0; continue; }   // it has other orders
+      if (u.ord && u.ord.k === 'attack' && !u.ord.walk && !this.foe(c, u.ord.h)) u.ord = null;
+      if (!u.gd) this.look(u); if (way || isEngagedDefender(u)) continue; const at = u.gd[0];
+      if (u.h !== at) {   // it is out: back when the hex is ours again, or when they are too many to take it. After a retreat it stays where it is
+        if (u.ord && u.ord.k === 'attack') continue; const o = G.occ[u.h]; if (!this.ours(c, u.h) && o && o.c === c && o.st !== 2) continue;
+        if (hexDist(u.h, at) === 1 && !(u.ret != null && G.day - u.ret <= 1) && this.ours(c, at) && !this.foe(c, at) && room(c, at) > 0) { this.go(u, at); continue; }
+      }
+      this.look(u); if (u.t === 'artillery') u.ord = nearFoe(c, u.h) ? { k: 'support', g: 1 } : null; else if (!u.ord) home.push(u);
+    }
+    for (const u of home) if (this.fit(u)) for (let k = 0; k < 6; k++) {
+      if (!(u.gd[1] >> k & 1)) continue; const j = M.nb[u.h * 6 + k]; if (this.foe(c, j)) put(hit, j, u); else if (!this.ours(c, j)) put(lost, j, u); else { const b = battles.get(j); if (b && b.dc === c) put(help, j, u); }
+    }
+    const used = new Set(), team = l => l.filter(u => !used.has(u));
+    // enemies on our land: the strongest first, until the victory is likely enough
+    for (const [j, l] of hit) {
+      const defs = uAt(j).filter(x => !x.sail && fights(c, x.c)), now = G.units.filter(u => u.c === c && u.ord && u.ord.k === 'attack' && u.ord.h === j), p = new Map(l.map(u => [u, attackPower(u, j)])), more = []; let f = now.length ? Battle.forecast(now, j, defs).p : 0;
+      for (const u of team(l).sort((a, b) => p.get(b) - p.get(a) || a.id - b.id)) { if (f >= V.sure || now.length + more.length >= Math.round(BATTLE.width * STEP)) break; more.push(u); f = Battle.forecast(now.concat(more), j, defs).p; }
+      if (f >= V.chance) for (const u of more) { u.ord = { k: 'attack', h: j, g: 1, stay: 1 }; used.add(u); }
+    }
+    // empty land that was ours: one brigade goes, when they have not more brigades around it than we
+    for (const [j, l] of lost) {
+      if (room(c, j) <= 0 || uAt(j).some(x => x.c === c) || G.units.some(u => u.c === c && u.ord && u.ord.k === 'attack' && u.ord.h === j) || !wouldSupply(c, j)) continue; let foes = 0, own = 0;
+      for (let k = 0; k < 6; k++) { const q = M.nb[j * 6 + k]; if (q >= 0) for (const x of uAt(q)) if (x.org > typeOf(x).org * 0.25) { if (x.c === c) own++; else if (fights(c, x.c)) foes++; } }
+      const u = own >= foes && team(l).find(x => this.spare(x)); if (u) { u.ord = { k: 'attack', h: j, walk: 1, g: 1 }; used.add(u); }
+    }
+    // our brigades next to them are losing a battle: one a day goes to help
+    for (const [j, l] of help) { if (room(c, j) <= 0 || (Battle.now(j) || { p: 0 }).p < 0.5) continue; const u = team(l).find(x => this.spare(x, true)); if (u) { this.go(u, j); used.add(u); } }
+  },
 };
 
 /* ---------------------------------------------------------------- plans with allies: who attacks where */

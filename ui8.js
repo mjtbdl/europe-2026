@@ -64,7 +64,7 @@ const ArmyUI = {
       <div class="btns" style="width:100%;margin:2px 0 0"><button class="${a.mode === 'none' ? 'pri' : ''}" data-act="armyOrders" data-id="${a.id}">Orders</button><button data-act="armyEdit" data-id="${a.id}">Edit</button><button data-act="armyMore" data-id="${a.id}">More</button></div></div>`;
   },
   html() {
-    const n = Army.idle().length, war = enemiesOf(G.player).length; return `<div class="muted">Tap an army to see its brigades and its front in yellow on the map.</div>${war && n ? `<div class="btns"><button class="pri" data-act="defendAll">Defend: ${n} brigade${n === 1 ? '' : 's'} without orders</button></div>` : ''}${G.armies.map(a => this.row(a)).join('')}`;
+    const n = Army.idle().length, war = enemiesOf(G.player).length; return `<div class="muted">Tap an army to see its brigades and its front in yellow on the map.</div>${war && n ? `<div class="btns"><button class="pri" data-act="defendAll">Defend the front: ${n} brigade${n === 1 ? '' : 's'} without orders</button></div>` : ''}${G.armies.map(a => this.row(a)).join('')}`;
   },
   // the army stays chosen, so that its new order can be seen
   give(a, o) { Act.run(armySpec(a), () => Army.order(a, o)); this.keep(a); },
@@ -85,7 +85,7 @@ const ArmyUI = {
   moves(us, a) {
     const war = enemiesOf(G.player).length > 0, no = Army.homeNo(us), at = us.length > 0 && us.every(u => u.res); return [
       ...(war ? [['Retreat', 'They go back to safe land with supply, and wait there in reserve.', () => this.retreat(us, a), '', us.length ? '' : 'No brigades']] : []),
-      ...(war && !a ? [[at ? 'End the reserve' : 'Wait in reserve here', at ? 'They stay here without orders.' : 'They fill gaps in the front near them by themselves, and come back.', () => { const n = us.length, undo = undoOf(us); Army.reserve(us, !at); Act.tell({ t: at ? 'No longer in reserve' : 'In reserve', l: [T('Brigades', '', n)], note: at ? null : 'They fill gaps in the front near them.' }, 'order', undo); showSel(); }]] : []),
+      ...(war && !a ? [[at ? 'End the reserve' : 'Wait in reserve here', at ? 'They stay here and guard their place.' : 'They fill gaps in the front near them by themselves, and come back.', () => { const n = us.length, undo = undoOf(us); Army.reserve(us, !at); Act.tell({ t: at ? 'No longer in reserve' : 'In reserve', l: [T('Brigades', '', n)], note: at ? null : 'They fill gaps in the front near them.' }, 'order', undo); showSel(); }]] : []),
       ...(a ? [] : this.joins(us)),
       ['Send home', 'The men go back to work, and the upkeep ends.', () => this.home(us), '', no]];
   },
@@ -93,7 +93,7 @@ const ArmyUI = {
   joins(us) {
     const land = us.filter(u => !u.sail), mine = new Set(us.map(u => u.army).filter(i => Army.get(i))), one = mine.size === 1 ? [...mine][0] : 0, all = us.every(u => Army.get(u.army)), to = G.armies.filter(a => a.id !== one || !all); return [
       ...(to.length && land.length ? [['Add to an army', '', () => this.pick(land, to)]] : []),
-      ...(mine.size ? [[one ? `Take out of the ${esc(Army.get(one).name)}` : 'Take out of their armies', 'They stay here without orders.', () => this.change(null, us)]] : []),
+      ...(mine.size ? [[one ? `Take out of the ${esc(Army.get(one).name)}` : 'Take out of their armies', 'They stay here and guard their place.', () => this.change(null, us)]] : []),
       ...(all && us.length ? [['New army from these', '', () => Act.tap('armyNew', {})]] : [])];
   },
   pick(us, to) {

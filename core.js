@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '5.5.4';                        // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '5.5.5';                        // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -456,7 +456,7 @@ const steps = l => l.map((h, i) => i ? h - l[i - 1] : h), unsteps = l => { let s
 function serialize() {
   const o = Object.assign({}, G);
   o.units = G.units.map(u => [u.id, u.c, TYPE_KEYS.indexOf(u.t), u.h, Math.round(u.men), +u.org.toFixed(2), +u.exp.toFixed(3), +u.ent.toFixed(3),
-    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null, u.back ?? null, u.res || 0]);
+    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null, u.back ?? null, u.res || 0, u.gd || 0]);
   o.bat = [...battles];
   o.tk = {}; for (const h in G.tk) if (G.day - G.tk[h] < ROADS[1]) o.tk[h] = G.tk[h];   // land whose roads are whole again needs no day
   o.ec = G.ec.map(e => e && e.progs && e.progs.length ? Object.assign({}, e, { progs: e.progs.map(p => p.hexes ? Object.assign({}, p, { hexes: undefined, hx: steps(p.hexes) }) : p) }) : e);
@@ -473,7 +473,7 @@ function deserialize(s) {
   if (o.pk) { const un = a => { const out = new Float32Array(M.N); for (let k = 0; k < M.playable.length; k++) out[M.playable[k]] = a[k]; return out; }; if (o.hm) o.hm = un(o.hm); if (o.pop) o.pop = un(o.pop); delete o.pk; }
   for (const e of o.ec || []) for (const p of (e && e.progs) || []) if (p.hx) { p.hexes = unsteps(p.hx); delete p.hx; }
   o.units = o.units.map(a => ({ id: a[0], c: a[1], t: TYPE_KEYS[a[2]], h: a[3], men: a[4], org: a[5], exp: a[6], ent: a[7], sup: a[8], out: a[9],
-    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined, back: a[23] ?? null, res: a[24] || 0 }));
+    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined, back: a[23] ?? null, res: a[24] || 0, gd: a[25] || 0 }));
   return o;
 }
 // One-time changes to saves from older versions. Each is a step with a name, written in the file it belongs to:
