@@ -14,6 +14,9 @@ const Army = {
   against(a) { return a.enemy >= 0 ? cname(a.enemy) : 'all our enemies'; },
   make(us, o = {}) { const a = { id: G.armies.reduce((m, x) => Math.max(m, x.id), 0) + 1, name: this.name(), mode: 'none', enemy: -1, target: -1, ...o }; G.armies.push(a); for (const u of us) u.army = a.id; if (!a.gen) a.gen = newGeneral(G.player); return a; },
   name() { let n = 1; const s = k => { const e = ['th', 'st', 'nd', 'rd'], v = k % 100; return `${k}${e[(v - 20) % 10] || e[v] || e[0]} Army`; }; while (G.armies.some(a => a.name === s(n))) n++; return s(n); },
+  // a name of our own. Two armies never have the same one
+  nameNo(a, t) { const n = Cities.clean(t); return !n ? 'Write a name' : G.armies.some(x => x !== a && x.name.toLowerCase() === n.toLowerCase()) ? 'Another army has this name' : ''; },
+  rename(a, t) { if (this.nameNo(a, t)) return false; a.name = Cities.clean(t); return true; },
   // Brigades without an army form armies with those that stand near them, about a dozen each
   group(us) {
     const left = us.filter(u => !u.sail), out = []; while (left.length) {

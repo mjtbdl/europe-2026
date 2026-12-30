@@ -11,6 +11,7 @@ const SIGN = {
   front: '<path d="M2.6 2.6 5.6 3.2 14.6 12.2 12.2 14.6 3.2 5.6zM19.4 2.6 16.4 3.2 7.4 12.2 9.8 14.6 18.8 5.6z" fill="currentColor"/><path d="M10.9 16.6 16.6 10.9M11.1 16.6 5.4 10.9M14.6 14.6 18.6 18.6M7.4 14.6 3.4 18.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>',
   pause: '<path d="M5.5 3.5h4v15h-4zM12.5 3.5h4v15h-4z" fill="currentColor"/>',
   play: '<path d="M5.5 2.8 18.6 11 5.5 19.2z" fill="currentColor"/>',
+  pen: '<path d="M4 18l1-4.2L14.6 4.2a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.2 17z M12.8 6l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',
   x: '<path d="M4 4l14 14M18 4 4 18" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
   back: '<path d="M13.5 4 6.5 11l7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   back: '<path d="M12 4l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
