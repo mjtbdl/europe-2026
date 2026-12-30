@@ -9,7 +9,7 @@ let S0 = [], R0 = []; const fresh = (a3, seed = 7, d = 5) => { opt.cards = 'none
 const hold = (c, o, n) => { let i = 0; for (const h of ownHexes(o).slice()) if (i < n && h !== homeCap(o) && G.ctrl[h] === o) { G.ctrl[h] = c; i++; } hexListsDirty(); Will._l = null; };
 
 part('name', () => {
-  for (const [a, b, k] of [['POL', 'BLR', 'RUS'], ['TUR', 'CYP', 'GRC']]) { const P = fresh(a), t = cidx(b), h = cidx(k); if (!Pol.allied(h, t)) G.dip.allies.push([h, t]); Pol.declare(P, t); if (!findWar(P, h)) declareWar(h, P, ''); days(2); hold(P, t, 1); Peace.apply(Peace.build(P, t, { preset: 'keep' }));
+  for (const [a, b, k] of [['POL', 'BLR', 'RUS'], ['TUR', 'CYP', 'GRC']]) { const P = fresh(a, 8), t = cidx(b), h = cidx(k); if (!Pol.allied(h, t)) G.dip.allies.push([h, t]); Pol.declare(P, t); if (!findWar(P, h)) declareWar(h, P, ''); days(2); hold(P, t, 1); Peace.apply(Peace.build(P, t, { preset: 'keep' }));
     const s = S0[0]; ok(S0.length === 1 && s.foe === t && s.foes.includes(h) && !enemiesOf(P).includes(h), `${a} attacks ${b}, ${k} helps with more brigades: the card is about ${cname(s.foe)}`); }
 });
 part('home', () => {

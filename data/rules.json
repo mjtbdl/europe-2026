@@ -156,8 +156,8 @@
       "fiscal": { "n": "Fiscal discipline", "cost": 0, "d": "Interest −1 point, spending −1% of GDP", "down": "growth −0.5 points, workers −10", "g": [0, 6, -10, -3, 0, 0, 2, 0] }
     },
     "projects": {
-      "fort": { "n": "Fortified line", "d": "Defenders in this hex get +40%", "cost": 0.0004, "def": 1.4 },
-      "port": { "n": "Port", "d": "Brigades can sail from here", "cost": 0.0006 },
+      "fort": { "n": "Fortified line", "d": "Defenders in this hex get +40%", "price": 0.25, "def": 1.4 },
+      "port": { "n": "Port", "d": "Brigades can sail from here", "price": 0.5 },
       "mine": { "n": "Mine expansion", "d": "More output from the resources of this hex", "cost": 0.0008, "adds": 0.5, "back": 0.2 },
       "univ": { "n": "University", "d": "Research +2%, a little more output there", "cost": 0.0006, "adds": 0.05, "back": 0.2 },
       "fac": { "n": "Factory", "d": "Makes steel, chemicals, electronics, machines or arms. Whoever holds the town has it", "cost": 0.0015 }

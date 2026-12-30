@@ -25,6 +25,7 @@ const Tariff = {
   // what everybody loses when a does this to b: { a: percent of its output, b: ... }
   stopLoss(a, b, k) { const q = Trade.whatIf(d => { d.emb = d.emb.filter(x => !(x[0] === a && x[1] === b && x[2] === k)); }), z = Trade.whatIf(d => { if (!d.emb.some(x => x[0] === a && x[1] === b && x[2] === k)) d.emb.push([a, b, k, 0]); if (k === 'all') d.trade = d.trade.filter(x => !(x.includes(a) && x.includes(b))); }); return { a: Trade.loss(a, z, q), b: Trade.loss(b, z, q) }; },
   loss(i, j, v) { const q = Trade.now(), z = Trade.whatIf(d => { d.tar[i * 256 + j] = v; }); return q ? { a: Trade.loss(i, z, q), b: Trade.loss(j, z, q), gets: z.tar[i] * (G.ec[i].cal || 1) - q.tar[i] * (G.ec[i].cal || 1) } : { a: 0, b: 0, gets: 0 }; },
+  tolls(c) { const q = Trade.ready() ? Trade.now() : null; return q ? q.toll[c] * (G.ec[c].cal || 1) : 0; },   // from ships that may pass our straits only for a toll
   income(c) { const q = Trade.ready() ? Trade.now() : null; return q ? q.tar[c] * (G.ec[c].cal || 1) : 0; },   // $bn a year for the state, above the usual customs
 
   /* ------------------------------------------------ computer countries */
@@ -135,4 +136,14 @@ Object.assign(Deal, {
   { const a = Sway.monthly; Sway.monthly = function () { if (Trade.ready()) { const q = Trade.now(), I = G.dip.inv || (G.dip.inv = {}); for (let c = 0; c < NC(); c++) if (isState(c)) for (let t = 0; t < NC(); t++) if (t !== c && isState(t) && !atWar(c, t) && !(I[c] && I[c][t]) && Trade.energy(t, c, q) > 0.15) Pol.addInfluence(c, t, 0.7); } return a.call(this); }; }
 }
 onDay(16, () => { if (G.dip && G.ec && G.pol && Trade.ready()) { Tariff.monthly(); Weapon.monthly(); Strait.monthly(); for (let c = 0; c < NC(); c++) if (c !== G.player && isState(c)) Works.ai(c); } });
-saveStep('trade', () => { const d = G.dip; d.close = d.close || []; for (const t of d.straits || []) { const h = cidx('TUR'); if (h >= 0 && t !== h) d.close.push([h, 'turk', t, 2, G.day]); } delete d.straits; Trade.reset(); if (!G.fac) Works.make(); Trade.open_month(true); if (Trade.ready()) for (let c = 0; c < Trade.now().n; c++) { const e = G.ec[c]; if (e && e.trade0 != null) e.trade0 += Trade.now().T[c] - (e.trade || 0); } });   // no country gets richer or poorer because the rules of trade are new
+saveStep('trade', () => { const d = G.dip; d.close = d.close || []; for (const t of d.straits || []) { const h = cidx('TUR'); if (h >= 0 && t !== h) d.close.push([h, 'turk', t, 2, G.day]); } delete d.straits; Trade.reset(); if (!G.fac) Works.make(); Trade.open_month(true); if (Trade.ready()) for (let c = 0; c < Trade.now().n; c++) { const e = G.ec[c]; if (e && e.trade0 != null) { const t = Trade.now().T[c]; e.trade0 += t - (e.trade || 0); e.trade = t; } } });   // no country gets richer or poorer because the rules of trade are new
+
+// 5.8: energy at its real price and counted in full, old debt at the rate it was borrowed for. Nobody gets richer or poorer on the day of loading
+saveStep('budgets', () => {
+  const q = Trade.ready() ? Trade.now() : null;
+  for (let c = 0; c < NC(); c++) {
+    const e = G.ec[c], w = M.countries[c].w; if (!e) continue;
+    if (e.debt0 == null) { e.share0 = w.debt / 100; e.paid = w.paid ?? w.rate; e.def0 = w.deficit; e.debt0 = Math.max(0, Math.min(e.debt, e.gdp0 * e.share0)) * Math.pow(1 - 1 / OLDDEBT, G.day / 30.4); }
+    if (q && c < q.n && e.trade0 != null) { let t = q.T[c] + q.TE[c]; t -= Math.abs(t) * (e.sanctioned || 0) * Econ.SANC.trade; e.trade0 += t - (e.trade || 0); e.trade = t; }
+  }
+});

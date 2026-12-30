@@ -10,7 +10,7 @@ const peace = () => { G.wars = []; G.dip.cease = []; rebuildIndex(); Will._l = n
 const field = (r, u) => { const t = Array.from(M.playable).find(h => G.ctrl[h] === u && M.terrain[h] === 0 && nbs(h).length === 6 && nbs(h).every(j => M.ctype[j] === 2)); return { t, N: nbs(t) }; };
 
 part('chance', () => {
-  const P = fresh('TUR'), R = cidx('RUS'), U = cidx('UKR'); G.wars = G.wars.filter(w => [w.a, w.b].includes(R) && [w.a, w.b].includes(U)); const { t, N } = field(R, U), keep = G.ctrl.slice(), B = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let signs = 0, all = 0, dr = 0, dn = 0;
+  const P = fresh('TUR', 8), R = cidx('RUS'), U = cidx('UKR'); G.wars = G.wars.filter(w => [w.a, w.b].includes(R) && [w.a, w.b].includes(U)); const { t, N } = field(R, U), keep = G.ctrl.slice(), B = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let signs = 0, all = 0, dr = 0, dn = 0;
   for (let q = 0; q < 900; q++) {
     G.units = []; battles = new Map(); G.ctrl.set(keep); rebuildIndex(); const D = [], A = [], nd = 1 + Math.floor(rnd() * 4), na = 1 + Math.floor(rnd() * 7);
     for (let i = 0; i < nd; i++) D.push(addUnit(U, rnd() < 0.7 ? 'infantry' : 'mech', t, { org: 0.5 + rnd() * 0.5, exp: 0.3, ent: rnd() * 0.6 })); for (let i = 0; i < na; i++) { const h = N[Math.floor(rnd() * 3)]; G.ctrl[h] = R; A.push(addUnit(R, rnd() < 0.6 ? 'infantry' : 'armour', h, { org: 0.6 + rnd() * 0.4, exp: 0.3 })); } rebuildIndex();

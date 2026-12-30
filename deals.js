@@ -27,7 +27,7 @@ const Deal = {
   parent(x) { return M.countries[x].dyn ? M.countries[x].parent ?? -1 : defOf(x).brokeFrom ? cidx(defOf(x).brokeFrom) : -1; },
   spare(c) { return Math.max(0, Math.floor((G.ec[c] || { eBal: 0 }).eBal)); },
   // $bn a year that a unit of energy is worth to c
-  unit: c => 0.16 * G.world.ePrice * (G.ec[c].cal || 1),
+  unit: c => Econ.ENERGY * G.world.ePrice * (G.ec[c].cal || 1),
   // years of payments counted as if they came at once: later money is worth less
   years(y) { let s = 0; for (let i = 0; i < y; i++) s += DEALV.later ** i; return s || 1; },
   // the most that c can pay: at once, or a year on top of what it pays already. More than that no bank lends and nobody believes

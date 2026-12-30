@@ -270,7 +270,7 @@ let LETDOWN;   // points that a party loses at the vote for each of its goals th
 })();
 
 /* ---------------------------------------------------------------- goals from the government, the groups and the situation */
-const pc = v => v.toFixed(1) + '%', slack = c => deficitNow(c) <= 3 || null;
+const pc = v => v.toFixed(1) + '%', slack = c => deficitNow(c) <= Math.max(3, (G.ec[c].def0 ?? 0) + 0.5) || null;   // no more than a country is used to
 Object.assign(GOALS, {
   // three sliders: the target must be held for six months, and nobody asks for them while the deficit is over 3% of GDP
   taxcut: { n: 'Cut taxes', days: 365, hold: 180, setup: c => slack(c) && { from: G.ec[c].tax }, val: (d, back) => back ? `taxes are back at ${pc(G.ec[G.player].tax)}` : `taxes ${pc(d.from)} to ${pc(G.ec[G.player].tax)}`, text: d => `Lower taxes to ${pc(d.from - 1)} and hold them there for six months (now ${pc(G.ec[G.player].tax)})`, prog: (c, d) => (d.from - G.ec[c].tax) / 1, reward: 'Business +6, output +0.3%', win(c) { grp(c, 1, 6); G.ec[c].prod *= 1.003; } },

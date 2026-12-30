@@ -90,12 +90,15 @@ const Ways = {
   data() { this.graph(); const d = G.dip, W = G.wars, m = this._k || (this._k = []), l = [G, G.day, NC(), W.length, W[W.length - 1], d.close, d.emb, d.sanc, d.sanc.length, this._g]; let same = !!this._x; for (let i = 0; i < l.length; i++) if (m[i] !== l[i]) { same = false; m[i] = l[i]; } if (same) return this._x; return this._x = this.look(); },
   look() { const s = this.sig(), C = this._d || (this._d = new Map()); let x = C.get(s); if (!x) { if (C.size > 5) C.clear(); C.set(s, x = { from: new Map(), pair: new Map(), rule: {}, pass: new Uint8Array(65536) }); } return x; },
   rule(D, s, c) { if (c < 0) return 0; const T = D.rule[s] || (D.rule[s] = []); return T[c] ?? (T[c] = Strait.state(s, c)); },
+  // who closes a strait to somebody does not carry his goods around it over land
+  shuts(D, x, a, b) { const I = D.shut || (D.shut = {}), one = c => c >= 0 && (I[x * 256 + c] ?? (I[x * 256 + c] = Strait.of(x).some(s => Strait.rule(x, s, c) > 0))); return one(a) || one(b); },
   // the cheapest ways from one point, for goods of a and (when it is known) of b
   search(D, start, a, b) {
     const Q = this.graph(), n = Q.n, m = Q.m, cost = new Float64Array(m).fill(1e9), prev = new Int32Array(Q.m).fill(-1), land = new Float64Array(Q.m), sea = new Float64Array(Q.m), st = new Array(Q.m).fill(null), done = new Uint8Array(Q.m); cost[start] = 0;
     for (;;) {
       let x = -1, least = 1e8; for (let i = 0; i < m; i++) if (cost[i] < least && !done[i]) { least = cost[i]; x = i; } if (x < 0) break; done[x] = 1; if (x < n && x !== start && x !== b && (!this.passes(D, x, a) || !this.passes(D, x, b))) continue;
-      for (const [y, l, w, s] of Q.E[x]) { if (done[y]) continue; let t = 0; if (s) { const r = Math.max(this.rule(D, s, a), this.rule(D, s, b)); if (r === 2) continue; if (r) t = TRADEV.ways.toll; } const v = cost[x] + l + w + t; if (v < cost[y]) { cost[y] = v; prev[y] = x; land[y] = land[x] + l; sea[y] = sea[x] + w; st[y] = s ? [s, t] : null; } }
+      // z: from sea to sea over the land of x
+      for (const [y, l, w, s] of Q.E[x]) { if (done[y]) continue; let t = 0, z = 0; if (x < n && x !== start && y >= n && prev[x] >= n) { if (this.shuts(D, x, a, b)) continue; z = TRADEV.ways.across; } if (s) { const r = Math.max(this.rule(D, s, a), this.rule(D, s, b)); if (r === 2) continue; if (r) t = TRADEV.ways.toll; } const v = cost[x] + l + w + t + z; if (v < cost[y]) { cost[y] = v; prev[y] = x; land[y] = land[x] + l + z; sea[y] = sea[x] + w; st[y] = s ? [s, t] : null; } }
     }
     return { cost, prev, land, sea, st };
   },
