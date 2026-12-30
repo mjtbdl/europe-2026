@@ -5,7 +5,7 @@
 // half: the second half of the middle level, where cities of middle size and the signs of all countries join. What a level brings fades in over the first tenth of it
 const ZOOM = { mid: .3, half: .6, near: 1.2, in: (s, from) => Math.max(0, Math.min(1, (s / from - 1) * 10)) };
 const Marks2 = (() => {
-  const L = Look2, F = '"Fira Sans",system-ui,sans-serif', INK = '#15181c', RED = '#d42a1e', WHITE = '#fbfaf6', LINE = '#17191c';
+  const L = Look2, F = '"Fira Sans",system-ui,sans-serif', INK = '#15181c', RED = '#d42a1e', WHITE = '#fbfaf6', LINE = '#17191c', ARMY = '#ffcf33';
   const O = { scene: {}, boxes: [], seg: [], names: new Map() };
   let c, d;
   const P = (x, y) => [L.sx(x), L.sy(y)], at = h => P(L.hx(h), L.hy(h));
@@ -44,14 +44,16 @@ const Marks2 = (() => {
   /* ---------------- brigades: a plate with flag and number. Ours light, all others dark */
   const PW = 35, PH = 20;
   function plate(b) {
-    const mine = b.c === L.G.player, w = (PW + (b.n > 99 ? 14 : b.n > 9 ? 7 : 0)) * d, h = PH * d, x = b.x - w / 2, y = b.y - h / 2, r = 4 * d; c.lineJoin = 'round';
+    const mine = b.c === L.G.player, av = mine && O.scene.army, edit = av && av.edit, w = (PW + (b.n > 99 ? 14 : b.n > 9 ? 7 : 0)) * d, h = PH * d, x = b.x - w / 2, y = b.y - h / 2, r = 4 * d; c.lineJoin = 'round'; c.save(); if (av && !b.sel && !edit) c.globalAlpha = .5;   // an army is shown: its brigades are yellow, our others fade
     c.beginPath(); c.roundRect(x, y, w, h, r); if (b.sel) { c.strokeStyle = LINE; c.lineWidth = 6.5 * d; c.stroke(); c.strokeStyle = WHITE; c.lineWidth = 4 * d; c.stroke(); c.strokeStyle = LINE; c.lineWidth = 1.2 * d; c.stroke(); } else { c.strokeStyle = mine ? LINE : WHITE; c.lineWidth = (mine ? 2 : 2.2) * d; c.stroke(); }
-    c.fillStyle = mine ? '#f7f5ef' : '#24282e'; c.fill();
+    c.fillStyle = av && b.sel ? ARMY : mine ? '#f7f5ef' : '#24282e'; c.fill();
     const fw = 13.5 * d, fh = 9 * d, fx = x + 4 * d, fy = b.y - fh / 2; flag(b.c, fx, fy, fw, fh, mine);
     c.fillStyle = mine ? '#15181c' : '#fff'; c.font = `700 ${14 * d}px ${F}`; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText(String(b.n), x + w - (b.n > 99 ? 16 : b.n > 9 ? 12.4 : 9) * d, b.y + 4.9 * d);
     if (b.str != null && b.str < .85) { const bw = w - 8 * d; c.fillStyle = mine ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.25)'; c.fillRect(x + 4 * d, y + h - 3.4 * d, bw, 1.6 * d); c.fillStyle = mine ? '#15181c' : '#fff'; c.fillRect(x + 4 * d, y + h - 3.4 * d, bw * b.str, 1.6 * d); }
     if (b.bad) { c.beginPath(); c.arc(x + 1 * d, y + 1 * d, 5 * d, 0, 7); c.fillStyle = '#c62f1f'; c.fill(); c.strokeStyle = WHITE; c.lineWidth = 1.2 * d; c.stroke(); c.fillStyle = '#fff'; c.fillRect(x + .2 * d, y - 2.1 * d, 1.6 * d, 3.8 * d); c.fillRect(x + .2 * d, y + 2.5 * d, 1.6 * d, 1.5 * d); }
-    add(x - 2 * d, y - 2 * d, w + 4 * d, h + 4 * d, 'plate');
+    // while its brigades are chosen: what a tap does
+    if (edit) { const q = x + w - 1 * d, s = 3.6 * d; c.beginPath(); c.arc(q, y, 7 * d, 0, 7); c.fillStyle = '#17191c'; c.fill(); c.strokeStyle = b.sel ? ARMY : WHITE; c.lineWidth = 1.4 * d; c.stroke(); c.lineWidth = 2 * d; c.lineCap = 'butt'; c.beginPath(); c.moveTo(q - s, y); c.lineTo(q + s, y); if (!b.sel) { c.moveTo(q, y - s); c.lineTo(q, y + s); } c.stroke(); }
+    c.restore(); add(x - 2 * d, y - 2 * d, w + 4 * d, h + 4 * d, 'plate');
   }
   function flag(ci, x, y, w, h) { c.drawImage(cloth(ci), x, y, w, h); c.strokeStyle = 'rgba(0,0,0,.35)'; c.lineWidth = .5 * d; c.strokeRect(x, y, w, h); }
   // brigades close together become one plate with the sum, at the place where most of them are. Then every plate steps back from the front, so that the line stays whole

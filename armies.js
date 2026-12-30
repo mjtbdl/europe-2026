@@ -24,6 +24,12 @@ const Army = {
   },
   // the army that a new brigade joins: the nearest one that is not full. Computer countries have none
   near(c, h) { if (c !== G.player) return 0; let b = null; for (const a of G.armies) { const l = this.units(a).filter(u => !u.sail); if (!l.length || l.length >= ARMYV.size * 1.5) continue; const d = Math.min(...l.map(u => hexDist(u.h, h))); if (!b || d < b.d) b = { a, d }; } return b ? b.a.id : 0; },
+  // Brigades join an army or leave one, and the armies they come from. Who comes under other orders drops the old ones, but nobody runs from a battle that goes on
+  drop(u) { for (const x of Landing.list()) if (x.c === u.c && x.st === 'gather' && x.ids.includes(u.id)) x.ids = x.ids.filter(i => i !== u.id); if (!(u.ord && u.ord.k === 'attack')) { u.path = null; u.ord = null; u.prog = 0; } },
+  move(us, a) {
+    for (const u of us) { const old = this.get(u.army); if (u.army === (a ? a.id : 0)) continue; if ((old && old.mode !== 'none') || (a && a.mode !== 'none')) this.drop(u); u.army = a ? a.id : 0; u.res = a && a.mode === 'reserve' ? u.h + 1 : 0; }
+    if (a && a.mode !== 'none') a.last = Math.min(a.last ?? -99, G.day - 3);   // it finds places for the new ones on the next day
+  },
   hasOrder(u) { const a = this.get(u.army); return !!(u.res || u.ord || (u.path && u.path.length) || (a && a.mode !== 'none')); },
   idle() { return G.units.filter(u => u.c === G.player && !u.sail && !this.hasOrder(u)); },
   // a new order for the whole army: who stood in reserve because the army did, comes along

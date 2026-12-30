@@ -60,8 +60,8 @@ async def play(p):
         await press('[data-act=armyOrders]'); t=await whole('orders in peace'); ok('Stand at the border with' in t,'WAR-37 in peace an army can stand at a border'); await shot('orders_peace'); await E('UI.closeDialog()')
         await E(WAR); await E("UI.close();UI.open('military')"); await W(400); t=await whole('Military at war','pbody'); ok('Defend:' in t,'WAR-41 one button sends everybody without orders to the front'); await scrolled('armies_war','pbody')
         await press('[data-act=armyOrders]'); t=await whole('orders at war'); ok('Take a place' in t and 'Wait in reserve' in t and 'Only against' in t,'WAR-37, WAR-32 the orders of an army'); await scrolled('orders_war'); await E('UI.closeDialog()'); await W(400)
-        await press('[data-act=armyBold]'); t=await whole('how bold'); ok('Attacks from a chance of' in t,'WAR-20 how bold an army is, as a chance'); await shot('bold'); await E('UI.closeDialog()'); await W(400)
-        await press('[data-act=armyMore]'); t=await whole('more orders'); ok('Retreat' in t and 'Send home' in t,'WAR-32, WAR-45 retreat and home'); await shot('more'); await E('UI.closeDialog()'); await W(400)
+        await E('ArmyUI.bold(G.armies[0].id)'); await W(500); t=await whole('how bold'); ok('Attacks from a chance of' in t,'WAR-20 how bold an army is, as a chance'); await shot('bold'); await E('UI.closeDialog()'); await W(400)
+        await press('[data-act=armyMore]'); t=await whole('more orders'); ok('Retreat' in t and 'Send home' in t and 'Boldness' in t,'WAR-32, WAR-45 retreat and home'); await shot('more'); await E('UI.closeDialog()'); await W(400)
         await press('[data-act=defendAll]'); await W(300); ok(await E("Army.idle().length===0&&G.armies.every(a=>a.mode==='front')"),'WAR-41 after it nobody is without orders'); await shot('defended')
         await E("UI.close();UI.open('society')"); await W(300); t=''
         for i in range(8):
