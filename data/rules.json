@@ -164,7 +164,7 @@
     "programmes": 3,
     "universities": 10,
     "equipment": 1.1,
-    "bankrupt": { "lend": 0.02, "most": 6 },
+    "bankrupt": { "lend": 0.02, "most": 3 },
     "totalWar": { "step": 0.01, "max": 0.5 },
     "lines": {
       "mil": {
@@ -404,7 +404,7 @@
       "pass": ["a request for passage", 8]
     },
     "deeds": {
-      "invest": { "size": 0.01, "days": 180, "influence": 10, "least": 0.3, "best": 1.3, "half": 3, "relations": 2, "stays": 1, "output": 0.15, "profit": 0.04, "most": 0.05,
+      "invest": { "size": 0.01, "days": 180, "influence": 10, "least": 0.3, "best": 1.3, "half": 3, "output": 0.15, "profit": 0.04, "most": 0.05,
         "why": { "jobs": 14, "guard": 8, "relations": 0.3, "owned": 1.2, "need": 10, "claim": 25, "fear": 8 } },
       "sanction": { "announce": -5, "force": -15, "lift": 5, "growth": 3, "bigger": 0.5 },
       "guarantee": { "start": 10, "end": -15 },

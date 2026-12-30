@@ -197,7 +197,7 @@ function opRows(o) {
     case 'spy': return o.a === 'probe' ? [] : [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0), T('Risk to be caught', '', pct(o.risk), o.risk >= 0.3 ? -1 : 0)];
     case 'peace': { if (!o.spec) return []; const d = Peace.build(P, o.t, o.spec), r = Peace.evaluate(d), n = ownHexes(P).length; let to = n; for (const [h, c] of d.land) to += (c === P) - (G.owner[h] === P); return [likely(r), { k: 'hexes', from: n, to }].filter(x => Res.shows(x)); }
     case 'proj': return projRows(o.p, o.h, o.g);
-    case 'finvest': { const i = Pol.influence(P, o.t), r = Pol.rel(P, o.t); return [{ k: 'infl2', from: i, to: Math.min(100, i + Stake.gain(P, o.t)) }, { k: 'rel:' + o.t, from: r, to: Math.min(100, r + DEEDV.invest.relations) }]; }
+    case 'finvest': { const i = Pol.influence(P, o.t); return [{ k: 'infl2', from: i, to: Math.min(100, i + Stake.gain(P, o.t)) }]; }
     case 'regime': return [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0)];
     case 'local': return Local.whatIf(P, o.lk, 'region', o.a).rows;
     default: return [];
