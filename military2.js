@@ -33,7 +33,7 @@ function drawnFront(a, pts) {
   const zone = [...near].filter(h => G.ctrl[h] === P || friendly(P, G.ctrl[h]));
   const foes = {}; for (const h of near) { const k = G.ctrl[h]; if (k !== P && atWar(P, k)) foes[k] = (foes[k] || 0) + 1; }
   const e = Object.keys(foes).sort((x, y) => foes[y] - foes[x])[0];
-  if (!zone.length || e == null) { UI.notify('The line must run along a front with a country you are at war with', 'info'); return; }
+  if (!zone.length || e == null) { UI.notify('The line must run along the front as it is now. To go further, use Push to a line', 'info'); return; }
   Army.order(a, { mode: 'front', enemy: +e }); a.zone = zone; a.fl = pts.length > 40 ? pts.filter((_, i) => i % Math.ceil(pts.length / 40) === 0 || i === pts.length - 1) : pts; a.last = -99;
   UI.notify(`${a.name} holds the drawn front against ${cname(+e)} (${hexesTxt(zone.length)})`, 'good'); dirtyMap = true; R.ovDirty = true; UI.render();
 }

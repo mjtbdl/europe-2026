@@ -55,6 +55,7 @@ const PlanUI = {
 /* ---------------------------------------------------------------- armies */
 const ArmyUI = {
   mode(a) {
+    if (a.push) return `${Push.text(a)}${enemiesOf(G.player).some(e => fights(G.player, e)) ? '' : '. Waits while the ceasefire holds'}`;
     if (a.mode === 'offensive') { const x = a.sea && Landing.list().find(y => y.id === a.sea); return `Goal: ${placeOf(a.target)}${x ? `. ${Landing.text(x)}` : !fights(G.player, a.enemy) && atWar(G.player, a.enemy) ? '. Waits while the ceasefire holds' : ''}`; }
     if (a.mode === 'front') return a.pz != null ? `Stands at the border with ${cname(a.pz)}` : `Holds ${a.zone ? 'a part of the front' : 'the front'} against ${Army.against(a)}`; return a.mode === 'reserve' ? 'In reserve: it fills gaps in the front by itself' : 'No orders';
   },
@@ -72,9 +73,9 @@ const ArmyUI = {
   orders(id) {
     const a = Army.get(id); if (!a) return; const P = G.player, en = enemiesOf(P), b = [], on = f => (f ? 'pri' : ''); if (!Army.units(a).length) return UI.notify(`${a.name} has no brigades`, 'info'); this.pickArmy(id);
     if (en.length) {
-      b.push(['Take a place', 'Then tap the goal on the map. If no road leads there, the army goes by ship.', () => ACT.armyOff({ id })], [`Hold the front${en.length > 1 ? ' against all our enemies' : ` against ${esc(cname(en[0]))}`}`, 'It spreads over the border, and stays there.', () => this.give(a, { mode: 'front', enemy: -1 }), on(a.mode === 'front' && !a.zone)]);
+      b.push(['Take a place', 'Then tap the goal on the map. If no road leads there, the army goes by ship.', () => ACT.armyOff({ id })], ['Push to a line', 'Draw it in enemy land. The army goes forward over the whole width, then holds the line.', () => ACT.armyDraw({ id, push: 1 }), on(!!a.push)], [`Hold the front${en.length > 1 ? ' against all our enemies' : ` against ${esc(cname(en[0]))}`}`, 'It spreads over the border and drives out who comes over it.', () => this.give(a, { mode: 'front', enemy: -1 }), on(a.mode === 'front' && !a.zone)]);
       if (en.length > 1) for (const e of en.slice(0, 4)) b.push([`Only against ${esc(cname(e))}`, '', () => this.give(a, { mode: 'front', enemy: e })]);
-      b.push(['Hold a part of the front', 'Then draw it with a finger.', () => ACT.armyDraw({ id })], ['Wait in reserve', 'It stays behind the front. When a place there is empty or worn out, a brigade goes and fills it.', () => this.give(a, { mode: 'reserve' }), on(a.mode === 'reserve')]);
+      b.push(['Hold a part of the front', 'Draw it along the front as it is now. The army stays on our side.', () => ACT.armyDraw({ id })], ['Wait in reserve', 'It stays behind the front. When a place there is empty or worn out, a brigade goes and fills it.', () => this.give(a, { mode: 'reserve' }), on(a.mode === 'reserve')]);
     } else for (const k of Pol.neighbours(P).filter(k => isState(k) && facing(P, [k]).length).sort((x, y) => Pol.rel(P, x) - Pol.rel(P, y)).slice(0, 6)) b.push([`Stand at the border with ${esc(cname(k))}`, `Relations ${WhyUI.num(Pol.rel(P, k)) || 0}. It will see our brigades there.`, () => this.give(a, { mode: 'front', pz: k }), on(a.pz === k)]);
     if (a.mode !== 'none') b.push(['No orders', 'The brigades stay where they are.', () => Act.tap('armyStop', { id: String(id) })]); this.ask(`${esc(a.name)}: orders`, `<p class="muted">Now: ${esc(lowFirst(this.mode(a)))}.</p>`, [...b, ['Close', '']]);
   },

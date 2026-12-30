@@ -83,8 +83,8 @@ const CountryExtra = {
   ACT.armyDraw = function (d) {
     const a = G.armies.find(x => x.id === +d.id); if (!a) return;
     if (!enemiesOf(G.player).length) { UI.notify('You are not at war. Tap here to choose a country', 'info', -1, () => Go.to('page|diplomacy|Countries')); return; }
-    UI.frontArmy = a.id; UI.arrowArmy = 0; UI.close(); ArmyUI.show(a.id); hideCard();
-    UI.notify(`Draw ${a.name}'s front: drag a finger along the stretch of border it should hold`, 'info');
+    UI.frontArmy = a.id; UI.pushArmy = !!d.push; UI.arrowArmy = 0; UI.close(); ArmyUI.show(a.id); hideCard();
+    UI.notify(d.push ? `Draw the line in enemy land that ${a.name} should push to` : `Draw ${a.name}'s front: drag a finger along the stretch of border it should hold`, 'info');
   };
 })();
 

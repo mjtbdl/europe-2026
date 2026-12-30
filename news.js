@@ -144,6 +144,7 @@ const Week = {
   // what an army of ours does next, in words
   next(a) {
     const wait = AI.waitText(a); if (wait) return wait[0].toLowerCase() + wait.slice(1); if (a.mode === 'front') return `holds the front with ${cname(a.enemy)}`; if (a.mode !== 'offensive') return 'has no orders';
+    if (a.push) return lowFirst(Push.text(a));
     // the quarter that is closest, a lone brigade on an island does not count
     const l = G.units.filter(u => u.army === a.id && !u.sail).sort((p, q) => hexDist(p.h, a.target) - hexDist(q.h, a.target)), u = l[l.length >> 2], to = nearPlaceName(a.target).replace(/^near /, '');
     if (u && !findPath(u.c, u.h, a.target)) return `finds no way over land to ${to}`;
