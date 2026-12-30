@@ -11,6 +11,8 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.6 | 30 December 2026 | no free money: claims, passage and small trade deals can no longer be sold for a fortune, land is not sold back for less than it cost, loans leave the rest owed when a pledge is too small, programmes, mines and universities pay back in years and not in months, a bankrupt state has to print money; and a new rule for investing abroad: 1% of their economy a step, with influence, a yearly profit, a government that can say no, and everything lost in a war |
+| 5.5.1 to 5.5.11 | 30 December 2026 | small versions: armies on the map and Edit, armies and waiting brigades that defend their land, push to a line, counter-offers for peace, names for armies |
 | 5.5 | 30 December 2026 | confirm cards: what you cannot take back for free opens a card first, with at most five numbers, Cancel on the left and the deed with its price on the right ("Invest $1.6 bn"); the pages keep only the name, one short fact and ›; wrong texts about money and answers of others repaired |
 | 5.4 | 30 December 2026 | forward buttons: a text that sends you somewhere is a row with › that opens the exact thing, with a way back to where you were; a finished claim leads to the price of the war; dropping a claim asks first; on the page of a country the tab Diplomacy is called Relations |
 | 5.3 | 29 December 2026 | the map in three levels: from far the names of countries; then brigades, signs, large regions and big cities; from near every town and all details |

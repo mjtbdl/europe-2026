@@ -138,7 +138,7 @@ const Causes = {
     for (const x of d.aid) if (x.f !== P && isState(x.t) && !(G.so[x.t] || {}).civil && (atWar(x.f, x.t) || Pol.rel(x.f, x.t) < 0 || (!enemiesOf(x.t).length && rnd() < 0.2))) x.end = 1; d.aid = d.aid.filter(x => !x.end);
     for (const w of G.wars) {
       const a = w.attacker, b = a === w.a ? w.b : w.a; if (a == null || w.help != null || !isState(b)) continue; const l = [];
-      for (let k = 0; k < NC(); k++) { if (k === P || k === a || k === b || !isState(k) || !G.ec[k] || enemiesOf(k).length || gives(k, b)) continue; const s = Pol.rel(k, b) - Pol.rel(k, a) * 0.6 - AI.interest(k) * 150 - 45; if (s > 0 && rnd() < s / 250) { d.aid.push({ f: k, t: b, amt: Econ.aid(k) }); l.push(k); } }
+      for (let k = 0; k < NC(); k++) { if (k === P || k === a || k === b || !isState(k) || !G.ec[k] || enemiesOf(k).length || gives(k, b)) continue; const s = Pol.rel(k, b) - Pol.rel(k, a) * 0.6 - AI.interest(k) * 150 - 45; if (s > 0 && rnd() < s / 250) { d.aid.push({ f: k, t: b, amt: Econ.aid(k, b) }); l.push(k); } }
       if (l.length) News.tell('pact', [b, a, ...l], `${cname(l[0])}${l.length > 1 ? ` and ${l.length - 1} other${l.length > 2 ? 's' : ''} send` : ' sends'} money to ${b === P ? 'us' : cname(b)}. Reason: ${a === P ? 'our attack' : `the attack of ${cname(a)}`}`, M.countries[b].cap, { k: b === P ? 'good' : 'info', to: b === P ? undefined : 'log' });
     }
   },

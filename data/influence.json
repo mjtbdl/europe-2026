@@ -36,11 +36,12 @@
   },
   "loans": {
     "sizes": [0.005, 0.01, 0.02, 0.04, 0.07, 0.1], "mostLender": 0.05, "mostDebtor": 0.12, "rates": [1, 2, 3, 4, 5, 6, 8, 10], "years": [3, 5, 10],
-    "pledges": { "port": { "n": "Port", "share": 0.12, "value": 4 }, "mine": { "n": "Mine", "share": 0.15, "value": 4 }, "base": { "n": "Army base", "share": 0.03, "value": 14 } },
+    "pledges": { "port": { "n": "Port", "share": 0.12, "value": 4 }, "mine": { "n": "Mine", "share": 0.15, "value": 4 }, "base": { "n": "Army base", "share": 0.03, "value": 14 }, "none": { "n": "Nothing", "share": 0, "value": 0 } },
+    "give": { "influence": 1.5, "mostInfluence": 3, "relations": 2, "mostRelations": 5 },
     "borrow": { "start": 14, "deficit": 3, "debts": 60, "war": 12, "rate": 6, "size": 1.5, "relations": 0.2, "claim": 40, "pledge": 7, "trust": 0.4, "before": 60, "depend": 6 },
     "lend": { "start": 14, "rate": 4, "relations": 0.25, "deficit": 4, "risk": 70, "pledge": 5, "near": 8, "ambition": 10, "size": 3 },
     "pay": { "word": 34, "pledge": 12, "next": 0.6, "relations": 0.25, "deficit": 3, "debts": 45, "size": 8, "fear": 12, "trust": 0.3 },
-    "take": { "relations": -15, "legit": -4, "nationalists": 8, "years": 8, "lender": 12, "sum": 4 },
+    "take": { "relations": -15, "legit": -4, "nationalists": 8, "years": 8, "base": 0.01, "lender": 12, "sum": 4 },
     "ally": { "start": 42, "size": 7, "relations": 0.5, "influence": 0.35, "war": 25, "fear": 10 },
     "sell": { "start": 6, "influence": 0.25, "late": 15, "relations": 0.2, "premium": 0.03 },
     "wait": { "relations": 4, "influence": 5 }, "need": { "deficit": 3, "debts": 50, "loan": 100, "most": 30 }, "ai": 0.05, "aiBuy": 0.03

@@ -141,6 +141,7 @@ const World2 = {
         if (kind === 'sabotage' || kind === 'rebels') { const own = M.playable.filter(h => G.owner[h] === t); if (!own.length) continue; const b = kind === 'rebels' ? own.reduce((x, h) => G.unrest[h] > G.unrest[x] ? h : x, own[0]) : own.reduce((x, h) => M.out[h] > M.out[x] ? h : x, own[0]); arg = M.region[b]; }
         if (kind === 'vote') { const f = Pol.fam(c); const ps = G.pol[t].parties; let bi = ps.findIndex(x => x.f === f && !x.g); if (bi < 0) bi = ps.findIndex(x => !x.g && x.n !== 'Others'); if (bi < 0) continue; arg = bi; }
         if (kind === 'stir') { const ns = Pol.neighbours(t).filter(k => k !== c && k < NC() && G.ec[k] && !atWar(t, k)); if (!ns.length) continue; arg = ns.reduce((x, k) => Pol.rel(t, k) < Pol.rel(t, x) ? k : x, ns[0]); }
+        if (Pol.spyPlan(c, t, kind).cost > G.ec[c].gdp * SPYV.most) continue;   // too dear for a small country
         const r = Pol.spyStart(c, t, kind, arg); if (r.ok) break;
       }
     }

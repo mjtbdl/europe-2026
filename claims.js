@@ -284,9 +284,8 @@ Object.assign(OPX, {
     label: o => `Investing in ${cname(o.t)}`,
     run(o) {
       if (atWar(o.c, o.t)) return Ops.say(o, `The investment in ${cname(o.t)} was cancelled: you are at war`, 'bad');
-      const i0 = Pol.influence(o.c, o.t), r0 = Pol.rel(o.c, o.t); const V = DEEDV.invest; Pol.addInfluence(o.c, o.t, V.influence); Pol.addRel(o.c, o.t, V.relations, V.stays, 'Investment');
-      if (G.ec[o.t]) G.ec[o.t].prod *= 1 + V.output;
-      if (o.c === G.player) Res.done(`Investment in ${cname(o.t)} is done`, null, null, 'infl2', { c: o.t, h: M.countries[o.t].cap, l: [{ k: 'infl2', from: i0, to: Pol.influence(o.c, o.t) }, { k: 'rel:' + o.t, from: r0, to: Pol.rel(o.c, o.t) }], note: 'Influence helps votes, deals and claims. It fades by 0.6 a month.' });
+      const i0 = Pol.influence(o.c, o.t), r0 = Pol.rel(o.c, o.t); if (!isState(o.t) || !isState(o.c)) return; Stake.done(o.c, o.t, o.cost);
+      if (o.c === G.player) Res.done(`Investment in ${cname(o.t)} is done`, null, null, 'infl2', { c: o.t, h: M.countries[o.t].cap, l: [{ k: 'infl2', from: i0, to: Pol.influence(o.c, o.t) }, { k: 'rel:' + o.t, from: r0, to: Pol.rel(o.c, o.t) }, { k: 't', n: 'Profit a year', from: '', to: money(Stake.profit(o.c, o.t)), g: 1 }], note: 'Influence helps votes, deals and claims. It fades by 0.6 a month.' });
       Ops.say(o, `Our investment in ${cname(o.t)} is done. Influence there: ${Math.round(Pol.influence(o.c, o.t))}.`, 'good', M.countries[o.t].cap);
     },
   },

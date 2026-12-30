@@ -14,8 +14,9 @@ let PROJECTS;
 function progFit(type, h) { return Math.min(1, PROG[type].fit(h)); }
 let WARAID;        // aid to a country at war
 let EQUIP;         // the most equipment that money alone buys, see equipMax()
+let BUSTV;   // a bankrupt state: what others still lend it a year, and how fast prices can rise because of the rest
 let PROGS, UNIS;   // programmes at the same time; universities in a country
-fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, warAid: WARAID, programmes: PROGS, universities: UNIS } = R.economy); });
+fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, warAid: WARAID, bankrupt: BUSTV, programmes: PROGS, universities: UNIS } = R.economy); });
 function resAt(h, k) { return M.res[h * M.resNames.length + k] / 10 / STEP ** 2; }
 function hasPlan(c, k) { const e = G.ec[c]; return e && e.plans.some(p => p.t === k); }
 function planRamp(c, k) { const e = G.ec[c]; const p = e && e.plans.find(p => p.t === k); if (!p) return 0; return Math.min(1, (G.day - p.start) / 720); }
@@ -77,7 +78,7 @@ const Econ = {
     }
     // aid: what the one pays the other gets
     for (const e of G.ec) if (e) e.aidIn = e.aidOut = e.armsIn = 0;
-    if (G.dip) for (const a of G.dip.aid) if (G.ec[a.f] && G.ec[a.t]) { G.ec[a.f].aidOut += a.amt; G.ec[a.t].aidIn += a.amt; if (enemiesOf(a.t).length) G.ec[a.t].armsIn += a.amt; }
+    if (G.dip) for (const a of G.dip.aid) if (G.ec[a.f] && G.ec[a.t]) { if (a.f !== G.player && enemiesOf(a.t).length) a.amt = Math.max(a.amt, this.aid(a.f, a.t)); G.ec[a.f].aidOut += a.amt; G.ec[a.t].aidIn += a.amt; if (enemiesOf(a.t).length) G.ec[a.t].armsIn += a.amt; }
     // food first, then the market of the month, then every country counts with it (trade.js)
     for (let c = 0; c < nC; c++) if (G.ec[c]) Object.assign(G.ec[c], this.food(c, G.ec[c], accF[c])); Trade.open_month(first);
     for (let c = 0; c < nC; c++) this.country(c, accO[c], accT[c], accE[c], accF[c], first, allO[c], allT[c]);
@@ -88,11 +89,17 @@ const Econ = {
     else G.world.fPrice += (Math.max(0.6, Math.min(2.5, 1 - 3 * (r / G.world.f0 - 1))) - G.world.fPrice) * 0.15;
     if (!first) { Trade.prices(); Learn.monthly(); }
   },
+  // all that c owes: to the banks, and to other states
+  owes: (c, e = G.ec[c]) => e.debt + (G.dip ? Loan.all(c) : 0),
   // interest in percent a year: dearer with a worse credit rating, a high debt, in war and after a bankruptcy. The part for the debt ends at 10 points,
   // or a state that has lost its land would owe without end
-  rate(c, e = G.ec[c]) { return Math.max(0.5, e.rate + Rating.interest(e) + techFx(c, 'rate') - planRamp(c, 'fiscal') + Math.min(10, Math.max(0, e.debt / e.gdp - 0.9) * 5) + (e.bankrupt > 0 ? 6 : 0) + (enemiesOf(c).length ? 1.5 : 0)); },
-  // aid to one country: 0.1% of the giver's GDP a year, the same for everybody. country() takes it from the giver
-  aid(c) { return +(G.ec[c].gdp * 0.001).toPrecision(4); },
+  rate(c, e = G.ec[c]) { return Math.max(0.5, e.rate + Rating.interest(e) + techFx(c, 'rate') - planRamp(c, 'fiscal') + Math.min(10, Math.max(0, this.owes(c, e) / e.gdp - 0.9) * 5) + (e.bankrupt > 0 ? 6 : 0) + (enemiesOf(c).length ? 1.5 : 0)); },
+  // Aid of c to t, $bn a year. To a country at war 0.1% of what the giver makes; in peace a part of what the receiver makes: small, usual or big (size 0 to 2)
+  aid(c, t, size = 1) { const V = DEEDV.aid, y = G.ec[c].gdp; return +(enemiesOf(t).length ? y * V.war : Math.min(y * V.most, G.ec[t].gdp * V.sizes[size])).toPrecision(4); },
+  // how much aid is felt there, 0 to 1: the first money counts most
+  aidFelt: (t, v) => Math.min(1, v / G.ec[t].gdp / DEEDV.aid.full) ** DEEDV.aid.curve,
+  // Prices abroad, for parties and spies: a big country is dearer, but not as many times as it is bigger. As for a country that makes $300 bn
+  abroad: t => 300 * Math.sqrt(G.ec[t].gdp / 300),
   // yearly growth of productivity in percent: how output moves when nothing else happens
   trend(c, e = G.ec[c]) {
     let g = e.gro;
@@ -100,7 +107,7 @@ const Econ = {
     g -= Math.max(0, e.infl - 10) * 0.08;
     if (enemiesOf(c).length) g -= 1.5;
     if (planRamp(c, 'fiscal') > 0) g -= 0.5;
-    g += 0.6 * planRamp(c, 'industry');
+    g += 0.2 * planRamp(c, 'industry');
     { const p = e.plans.find(x => x.t === 'education'); if (p) g += 0.4 * Math.max(0, Math.min(1, (G.day - p.start - 720) / 720)); }   // from year 3, in full from year 4
     g += (e.infra - 2.5) * 0.2 + (e.edu - e.edu0) * 0.1;
     g -= (e.sanctioned || 0) * DEEDV.sanction.growth;
@@ -121,8 +128,9 @@ const Econ = {
     const rate = this.rate(c, e), interest = Math.max(0, e.debt) * rate / 100;   // debt below zero is the state reserve: no interest
     const extra = e.base > 0 ? Y * 0.001 : 0, aidOut = e.aidOut || 0;   // extra: the old alliance base
     const spend = milSpend + Y * (e.wel + e.edu + e.infra + e.intel + (e.rnd || 0)) / 100 + progCost + planCost + interest + extra + aidOut;
-    const printed = e.print ? Y * 0.04 : 0, aid = e.aidIn || 0, balance = revenue + aid + printed - spend;
-    return { customs, revenue, spend, interest, milSpend, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, rate };
+    // a bankrupt state finds nobody who lends it more than a little: the rest of the gap is printed, and prices rise
+    const aid = e.aidIn || 0, gap = spend - revenue - aid - (e.print ? Y * 0.04 : 0), forced = e.bankrupt > 0 ? Math.max(0, gap - Y * BUSTV.lend) : 0, printed = (e.print ? Y * 0.04 : 0) + forced, balance = forced - gap;
+    return { customs, revenue, spend, interest, milSpend, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, forced, rate };
   },
   // tanks cost more to keep than infantry
   armyCost(c) { let brigs = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs += TYPES[u.t].upk; if (u.merc) mercs++; } return { brigs, mercs }; },
@@ -159,7 +167,7 @@ const Econ = {
   inflStep(c, e = G.ec[c], eDem = this.energyNeed(c, e)) {
     const target = Math.max(2, e.infl0 ?? M.countries[c].w.inf);
     let dInf = (Math.min(target, 4) - e.infl) * 0.04;
-    if (e.print) dInf += 1.2;
+    if (e.print) dInf += 1.2; if (e.last && e.last.forced > 0 && e.bankrupt > 0) dInf += Math.min(BUSTV.most, 30 * e.last.forced / e.gdp);   // 4% of the output a year: 1.2 points a month
     if (enemiesOf(c).length) dInf += 0.15;
     if (e.eBal < 0) dInf += Math.min(0.3, -e.eBal / eDem * 0.3) * (G.world.ePrice - 1);
     if (e.fBal < 0) dInf += Math.min(0.3, -e.fBal / Math.max(0.01, e.fD) * 0.3) * (G.world.fPrice - 1);
@@ -245,18 +253,18 @@ const Econ = {
     if (kind === 'fort') { r.now.def = G.fort[h] ? PROJECTS.fort.def : 1; r.then.def = PROJECTS.fort.def; r.rows.push({ k: 'def', from: r.now.def, to: r.then.def }); }
     if (kind === 'port') { r.now.sail = !!(M.flags[h] & 2); r.then.sail = true; r.rows.push({ k: 't', n: 'Brigades can sail', from: r.now.sail ? 'yes' : 'no', to: 'yes', g: 1 }); }
     if (kind === 'mine') { grow(this.mineGain(c, h)); if (M.energy[h] > 0) { const f = v => M.energy[h] * hexEff(h, c) * Math.max(1, v); r.now.energy = e.eBal; r.then.energy = e.eBal + f(Math.min(2, G.hm[h] * this.mineGain(c, h))) - f(G.hm[h]); r.rows.push({ k: 'energy', from: r.now.energy, to: r.then.energy }); } }
-    if (kind === 'univ') { r.now.research = Learn.rate(c); r.then.research = Learn.rate(c, { ...e, univ: (e.univ || 0) + 1 }); r.rows.push({ k: 'research', from: r.now.research, to: r.then.research }); grow(1.05); if (!Res.shows(r.rows[0])) r.rows.reverse(); }   // the first row is what the report is about: +2% is less than a point in a small country
+    if (kind === 'univ') { r.now.research = Learn.rate(c); r.then.research = Learn.rate(c, { ...e, univ: (e.univ || 0) + 1 }); r.rows.push({ k: 'research', from: r.now.research, to: r.then.research }); grow(this.buildGain(c, h, 'univ')); if (!Res.shows(r.rows[0])) r.rows.reverse(); }   // the first row is what the report is about: +2% is less than a point in a small country
     return r;
   },
   // what stands between the output of the hexes and the output of the country: tourism alone, everything, and sanctions, which cost output at once
   outMul(c, e = G.ec[c]) {
-    const so = G.so && G.so[c]; let tourMul = 1 + 0.2 * planRamp(c, 'tourism');
+    const so = G.so && G.so[c]; let tourMul = 1 + 0.07 * planRamp(c, 'tourism');
     // tourism collapses near war and unrest
     if (enemiesOf(c).length > 0) tourMul *= 0.5;
     if (so && so.ohal > 0) tourMul *= 0.5;
     // law and emergency penalties
     const lawPen = so ? Soc.families(c).out : 0, ohalPen = so && so.ohal > 0 ? 0.03 : 0, ideoTrade = so ? (IDEO[Pol.fam(c)] || IDEO.cr).trade : 0, unionB = G.dip ? Pol.unionBonus(c) : 0;
-    return { tourMul, mul: e.prod * (1 + techFx(c, 'out')) * (1 + 0.03 * planRamp(c, 'infra')) * (1 - lawPen - ohalPen + ideoTrade * 0.3 + unionB), hit: 1 - this.SANC.out * (e.sanctioned || 0) };
+    return { tourMul, mul: e.prod * (1 + techFx(c, 'out')) * (1 + 0.01 * planRamp(c, 'infra')) * (1 - lawPen - ohalPen + ideoTrade * 0.3 + unionB), hit: 1 - this.SANC.out * (e.sanctioned || 0) };
   },
   // Output of some hexes in $bn a year, by the same rule as the monthly round: all hexes of a country together, and its trade, are its GDP.
   // It counts what c holds of them (without c: what everybody holds). hm: h => another value of the place, for a forecast. land = 0: only tourism
@@ -316,7 +324,7 @@ const Econ = {
     for (const p of e.progs) if (p.left > 0) { p.left--; this.applyProg(c, p); if (!p.left && c === G.player) this.progEnd(c, p); }
     e.progs = e.progs.filter(p => p.left > 0 || G.day - p.started < 30 * 48);
     // credit rating and bankruptcy
-    const dr = e.debt / Y, ir = L.interest / Math.max(0.001, L.revenue);
+    const dr = this.owes(c, e) / Y, ir = L.interest / Math.max(0.001, L.revenue);
     Rating.put(c, e, dr, ir);
     if (e.bankrupt > 0) e.bankrupt--;
     else if ((ir > 0.38 || dr > 2.6) && G.day > 60 && !Rating.waits(c)) this.default(c);
@@ -387,15 +395,15 @@ const Econ = {
     // we pay for what can gain: output of the area times how well it fits. The programme calms and integrates in the same measure (w)
     let out = 0, all = 0; for (const h of hexes) { const v = M.out[h] * G.hm[h]; all += v; out += v * progFit(type, h); }
     const w = all ? out / all : 0, share = this.outShare(c, hexes);
-    const cfg = { national: [36, 0.024, 0.04], region: [24, 0.12, 0.12], district: [18, 0.24, 0.20] }[scope];
+    const cfg = { national: [36, 0.024, 0.014, 0.04], region: [24, 0.12, 0.045, 0.12], district: [18, 0.24, 0.07, 0.2] }[scope], gain = cfg[type === 'energy' ? 3 : 2];   // months, price, gain, and the part of the need that power plants cover
     let cost = out * (e.cal || 1) * e.prod * cfg[1];   // $bn per year while it runs
     if (type === 'industry') cost *= 1 - 0.2 * planRamp(c, 'industry');
     // power plants cost 1.25 years of what the same energy costs on the world market at the normal price
-    if (type === 'energy') cost = 2 * cfg[2] * share * (M.countries[c].w.meta || { eDemand: 1 }).eDemand * 0.16 * (e.cal || 1) * 1.25 / (cfg[0] / 12);
-    return { id: (e.progs.reduce((m, x) => Math.max(m, x.id), 0) + 1), type, scope, area, total: cfg[0], left: cfg[0], cost: Math.max(0.005, cost), gain: cfg[2], w, share, hexes, started: G.day };
+    if (type === 'energy') cost = 2 * gain * share * (M.countries[c].w.meta || { eDemand: 1 }).eDemand * 0.16 * (e.cal || 1) * 1.25 / (cfg[0] / 12);
+    return { id: (e.progs.reduce((m, x) => Math.max(m, x.id), 0) + 1), type, scope, area, total: cfg[0], left: cfg[0], cost: Math.max(0.005, cost), gain, w, share, hexes, started: G.day };
   },
   // debt below zero is money the state has put aside
-  debtText(c) { const e = G.ec[c]; return e.debt < 0 ? `reserve ${money(-e.debt)}` : `debt ${(e.debt / e.gdp * 100).toFixed(0)}% of GDP`; },
+  debtText(c) { const e = G.ec[c]; return e.debt < 0 ? `reserve ${money(-e.debt)}` : `debt ${(this.owes(c, e) / e.gdp * 100).toFixed(0)}% of GDP`; },
   projectCost(c, kind) { return Math.max(0.02, G.ec[c].gdp * PROJECTS[kind].cost); },
   // may this be built here? Gives the reason for the button
   canProject(c, kind, h) {
@@ -410,8 +418,9 @@ const Econ = {
     return { ok: true, why: '' };
   },
   unis(c) { return (G.ec[c].univ || 0) + (G.ops || []).filter(o => o.k === 'proj' && o.c === c && o.p === 'univ').length; },
-  // a mine adds half of the hex's output, but at most its own price a year
-  mineGain(c, h) { const e = G.ec[c]; return 1 + Math.min(0.5, this.projectCost(c, 'mine') / Math.max(1e-6, M.out[h] * G.hm[h] * (e.cal || 1) * e.prod)); },
+  // a mine adds up to half of the output of its hex, a university a twentieth, but never more than a fifth of its price a year
+  buildGain(c, h, kind) { const e = G.ec[c], V = PROJECTS[kind]; return 1 + Math.min(V.adds, V.back * this.projectCost(c, kind) / Math.max(1e-6, M.out[h] * G.hm[h] * (e.cal || 1) * e.prod)); },
+  mineGain(c, h) { return this.buildGain(c, h, 'mine'); },
   // what the button says a project brings in this hex
   projText(c, kind, h) {
     if (kind === 'univ') return `${PROJECTS.univ.d}. ${this.unis(c)} of ${UNIS} built`;
@@ -426,7 +435,7 @@ const Econ = {
     if (kind === 'fort') G.fort[h] = 1;
     if (kind === 'port') M.flags[h] |= 2;
     if (kind === 'mine') G.hm[h] = Math.max(G.hm[h], Math.min(2, G.hm[h] * this.mineGain(c, h)));
-    if (kind === 'univ') { e.univ = (e.univ || 0) + 1; G.hm[h] = Math.max(G.hm[h], Math.min(2, G.hm[h] * 1.05)); }
+    if (kind === 'univ') { e.univ = (e.univ || 0) + 1; G.hm[h] = Math.max(G.hm[h], Math.min(2, G.hm[h] * this.buildGain(c, h, 'univ'))); }
     (G.projects = G.projects || []).push({ c, kind, h, d: G.day });
   },
   setPlans(c, list) {

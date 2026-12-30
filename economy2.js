@@ -70,7 +70,7 @@ const Econ2 = {
     }
   },
   // export growth, read by the economy each month. Above half of industry each point brings less than a third
-  growthAdj(c, e = G.ec[c]) { if (!e || !e.lines) return 0; return (Math.min(e.lines.exp, 0.5) - 0.3 + Math.max(0, e.lines.exp - 0.5) * 0.3) * 4 * (e.inp ? e.inp.exp : 0.7) * (1 + Trade.dealGrowth(c)) - (e.lines.mil - 0.15) * 1.5; },
+  growthAdj(c, e = G.ec[c]) { if (!e || !e.lines) return 0; return (Math.min(e.lines.exp, 0.5) - 0.3 + Math.max(0, e.lines.exp - 0.5) * 0.3) * 4 * (e.inp ? e.inp.exp : 0.7) - (e.lines.mil - 0.15) * 1.5; },
   /* ------------------------------------------------ redrawing districts */
   canRedraw(c, h) { return G.owner[h] === c && G.ctrl[h] === c && G.integ[h] >= 100 && M.country[h] !== c && !(G.distx && G.distx[h] != null && this.isOurs(c, G.distx[h])); },
   isOurs(c, d) { return M.playable.some(x => M.district[x] === d && M.country[x] === c) || (G.newDist || []).some(n => n.id === d && n.c === c); },

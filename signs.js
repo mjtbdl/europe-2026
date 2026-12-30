@@ -170,7 +170,7 @@ const Signs = {
       if (g.k === 'fort') out.push(['fort', `Fort: defence ×1.4 for ${who(G.ctrl[h])}`]);
       if (g.k === 'port') out.push(['port', g.dry ? 'Port: no supply until its holder has a port of its own' : 'Port: brigades can sail from here']);
       if (g.k === 'site') { const o = (G.ops || []).find(o => o.k === 'proj' && o.h === h && o.p === g.p); if (o) out.push([g.p, `${o.g ? Works.name(o.g) : PROJECTS[g.p].n}: ${daysTxt(Ops.left(o))} left`]); }
-      if (g.k === 'mine') out.push(['mine', 'Mine: output +50%']); if (g.k === 'univ') out.push(['univ', 'University: research +2%']);
+      if (g.k === 'mine') out.push(['mine', 'Mine: more output here']); if (g.k === 'univ') out.push(['univ', 'University: research +2%']);
       if (/^factory/.test(g.k)) for (const f of Works.at(h)) out.push([g.k, `${Works.name(f[1])}: ${money(Works.out(f) * ((G.ec[G.ctrl[h]] || {}).cal || 1))} a year for ${who(G.ctrl[h])}`]);
       if (g.k === 'train') { const q = G.cs[P].queue.filter(x => !x.r); out.push(['train', `Training place${q.length ? `: ${q.length} brigade${q.length > 1 ? 's' : ''}` : ''}`]); }
       if (/^u\d$/.test(g.k) && !g.far) out.push([g.k, `${STAGE.find(x => x[1] === g.k)[2]}: unrest ${Math.round(g.u)}`]);
