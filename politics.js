@@ -2,7 +2,8 @@
 'use strict';
 
 let LADDER, SPY_ACTS, TIES;   // the steps of a claim; what spies can do; what stands between two countries and holds their relations up or down as long as it lasts, each once per pair
-fromData(({ rules: R }) => { LADDER = R.diplomacy.claimSteps; TIES = R.diplomacy.ties; SPY_ACTS = R.spies.acts; });
+let DEEDV;   // what the deeds of the country page cost and bring: the deed and the card before it read the same numbers
+fromData(({ rules: R }) => { DEEDV = R.diplomacy.deeds; LADDER = R.diplomacy.claimSteps; TIES = R.diplomacy.ties; SPY_ACTS = R.spies.acts; });
 
 const tieLists = (d, f) => { for (const x of d.trade) f(x[0], x[1], 'trade'); for (const x of d.allies) f(x[0], x[1], 'pact'); for (const B of d.blocs) if (B.kind === 'defence') for (const a of B.members) for (const b of B.members) if (a < b) f(a, b, 'pact'); for (const x of d.aid) f(x.f, x.t, 'aid'); for (const x of d.guar) f(x[0], x[1], 'guar'); for (const x of d.sanc) f(x[0], x[1], 'sanc'); };
 function ties(a, b) { const s = new Set(); tieLists(G.dip, (x, y, k) => { if ((x === a && y === b) || (x === b && y === a)) s.add(k); }); return Object.keys(TIES).filter(k => s.has(k)); }
@@ -105,7 +106,7 @@ const Pol = {
   // what sanctions of a do to b, in words, before or right after they start
   sanctionText(a, b, w0 = this.sanctionWeight(b), w1 = this.sanctionWeight(b, a), deal = this.hasTrade(a, b), z = this.goodsLoss(a, b)) {
     const n = v => (v >= 0.95 ? Math.round(v) : v.toFixed(1)), us = b === G.player ? 'Our' : 'Their', o = this.sanctionLoss(b, w0, w1) + z.b, back = a === G.player ? z.a : 0;
-    return `${o < 0.05 ? `${us} output hardly changes` : `${us} output −${n(o)}%, growth −${((w1 - w0) * 3).toFixed(1)} points a year`}${deal ? `. ${a === G.player || b === G.player ? 'Our' : 'Their'} trade deal ends` : ''}${back >= 0.05 ? `. Without their goods our output −${n(back)}%` : ''}`;
+    return `${o < 0.05 ? `${us} output hardly changes` : `${us} output −${n(o)}%, growth −${((w1 - w0) * DEEDV.sanction.growth).toFixed(1)} points a year`}${deal ? `. ${a === G.player || b === G.player ? 'Our' : 'Their'} trade deal ends` : ''}${back >= 0.05 ? `. Without their goods our output −${n(back)}%` : ''}`;
   },
   // what the two lose when no goods go between them any more, in percent of their output. Only counted when the player is one of them
   goodsLoss(a, b) { if (!Trade.ready() || (a !== G.player && b !== G.player)) return { a: 0, b: 0 }; const q = Trade.now(), z = Trade.whatIf(d => { d.sanc = d.sanc.filter(s => !(s[0] === a && s[1] === b)); d.sanc.push([a, b, 0]); d.trade = d.trade.filter(x => !(x.includes(a) && x.includes(b))); }); return { a: Math.max(0, Trade.loss(a, z, q)), b: Math.max(0, Trade.loss(b, z, q)) }; },
@@ -120,14 +121,14 @@ const Pol = {
   },
   // the player's sanctions come into force: relations, what they cost the other side, and a report. Returns the text
   sanctionNow(a, b) {
-    const us = a === G.player, r0 = this.rel(a, b), w0 = this.sanctionWeight(b), n0 = us ? Econ.nextGdp(b) : 0, deal = this.hasTrade(a, b), t = this.sanction(a, b) || `Sanctions on ${cname(b)} are in force`, w1 = this.sanctionWeight(b), e = G.ec[b]; this.addRel(a, b, -15, 0, 'Sanctions');
+    const us = a === G.player, r0 = this.rel(a, b), w0 = this.sanctionWeight(b), n0 = us ? Econ.nextGdp(b) : 0, deal = this.hasTrade(a, b), t = this.sanction(a, b) || `Sanctions on ${cname(b)} are in force`, w1 = this.sanctionWeight(b), e = G.ec[b]; this.addRel(a, b, DEEDV.sanction.force, 0, 'Sanctions');
     if (us) Res.done(`Sanctions on ${cname(b)} in force`, null, null, 'rel:' + b, { h: M.countries[b].cap, c: b, l: [{ k: 'rel:' + b, from: r0, to: this.rel(a, b) }, ...(deal ? [{ k: 't', n: 'Our trade deal', from: 'yes', to: 'ended', g: -1 }] : [])],
-      w: [{ t: `by ${dateStr(monthOn(1))}, about`, l: [{ k: 'gdp', n: 'Their output', from: e.gdp, to: e.gdp + Econ.nextGdp(b) - n0, g: 1 }, { k: 'growth', n: 'Their growth', from: e.trend ?? 0, to: (e.trend ?? 0) - (w1 - w0) * 3, g: 1 }] }] });
+      w: [{ t: `by ${dateStr(monthOn(1))}, about`, l: [{ k: 'gdp', n: 'Their output', from: e.gdp, to: e.gdp + Econ.nextGdp(b) - n0, g: 1 }, { k: 'growth', n: 'Their growth', from: e.trend ?? 0, to: (e.trend ?? 0) - (w1 - w0) * DEEDV.sanction.growth, g: 1 }] }] });
     return t;
   },
   // sanctions of a on b end. Returns what it means for b, in words
   unsanction(a, b) {
-    const d = G.dip, w0 = this.sanctionWeight(b); if (!this.sanctions(a, b)) return ''; const n0 = a === G.player ? Econ.nextGdp(b) : 0; d.sanc = d.sanc.filter(s => !(s[0] === a && s[1] === b)); this.addRel(a, b, 5, 0, 'Sanctions lifted');
+    const d = G.dip, w0 = this.sanctionWeight(b); if (!this.sanctions(a, b)) return ''; const n0 = a === G.player ? Econ.nextGdp(b) : 0; d.sanc = d.sanc.filter(s => !(s[0] === a && s[1] === b)); this.addRel(a, b, DEEDV.sanction.lift, 0, 'Sanctions lifted');
     if (a === G.player) Res.done(`Sanctions on ${cname(b)} lifted`, null, null, 'rel:' + b, { l: [], w: [{ t: `by ${dateStr(monthOn(1))}, about`, l: [{ k: 'gdp', n: 'Their output', from: G.ec[b].gdp, to: G.ec[b].gdp + Econ.nextGdp(b) - n0, g: 0 }] }] });
     const v = this.sanctionLoss(b, this.sanctionWeight(b), w0), us = b === G.player ? 'Our' : 'Their'; return v < 0.05 ? `${us} output hardly changes` : `${us} output +${v >= 0.95 ? Math.round(v) : v.toFixed(1)}%`;
   },
@@ -309,12 +310,12 @@ const Pol = {
   },
   propose(from, to, kind, bloc) {
     const r = this.wouldAccept(from, to, kind);
-    if (!r.ok) { this.addRel(from, to, -2); return r; }
+    if (!r.ok) { this.addRel(from, to, DEEDV.refused); return r; }
     if (kind === 'alliance') G.dip.allies.push([from, to]);
     if (kind === 'nap') G.dip.nap.push([from, to, G.day + 365 * 5]);
     if (kind === 'trade') G.dip.trade.push([from, to]);
     if (kind === 'join') { if (bloc && !bloc.members.includes(to)) bloc.members.push(to); if (this.newPartner(from, to)) this.addRel(from, to, 15, 0, bloc ? `Partners in ${bloc.name}` : 'Partners'); }
-    else this.addRel(from, to, kind === 'trade' ? 13 : 5, 0, { trade: 'Trade deal signed', alliance: 'Alliance signed', nap: 'Pact signed' }[kind]);
+    else this.addRel(from, to, DEEDV.signed[kind], 0, { trade: 'Trade deal signed', alliance: 'Alliance signed', nap: 'Pact signed' }[kind]);
     logMsg(`${cname(from)} and ${cname(to)} sign ${{ alliance: 'an alliance', nap: 'a non-aggression pact', trade: 'a trade agreement', join: 'a bloc membership' }[kind]}`, 'info');
     return r;
   },
@@ -377,7 +378,7 @@ const Pol = {
     if (cl.step >= LADDER.length) return;   // it is a reason for war already: too late
     const s = claimStep(cl); cl.step = Math.max(0, cl.step - 1); cl.prog = 0;
     if (cl.c === G.player) Res.done(`${cname(t)} answers our claim on ${claimName(cl)}`, null, null, 't', { c: t, h: claimHexes(cl)[0], bad: true, l: [{ k: 't', n: 'Step', from: s, to: `${claimStep(cl)} of 5`, g: -1 }], note: 'New rights for our people there answer our claim. It goes on from the step before.' });
-    this.addRel(t, cl.c, 3); if (G.so) G.so[t].grp[5] -= 8, G.so[t].grp[7] += 8;
+    const V = DEEDV.counter; this.addRel(t, cl.c, V.relations); if (G.so) G.so[t].grp[5] += V.nationalists, G.so[t].grp[7] += V.minorities;
   },
   /* ------------------------------------------------ espionage */
   agents(c) { const e = G.ec[c]; return Math.max(0, Math.floor(e.intel * Math.sqrt(Math.max(0.1, e.gdp)) * 2)); },
@@ -418,7 +419,7 @@ const Pol = {
   spyStart(c, t, kind, arg) {
     const p = this.spyPlan(c, t, kind); if (!p.ok) return p;
     G.ec[c].debt += p.cost;
-    if (!SPY_ACTS[kind].self) G.dip.spy[c].net[t] = p.net - SPY_ACTS[kind].net * 0.6;
+    if (!SPY_ACTS[kind].self) G.dip.spy[c].net[t] = p.net - SPY_ACTS[kind].net * DEEDV.spies.used;
     p.op = Ops.start({ k: 'spy', c, t, a: kind, arg, ch: p.ch, risk: p.risk, days: p.days * (0.85 + rnd() * 0.3) });
     return p;
   },
@@ -434,7 +435,7 @@ const Pol = {
       // the same trick again within a year works half as well: people and police know it
       if (kind === 'opp') { const p = G.pol[t], so = G.so && G.so[t], k = so ? 0.5 ** ((so.opps = (so.opps || []).filter(d => G.day - d < 365)).length) : 1; for (const x of p.parties) x.s += (x.g ? -2.5 : 1.5) * k; this.normalise(t); if (so) { stab(t, -5 * k); so.opps.push(G.day); } msg = `${cname(t)}'s opposition gains ground and its stability falls`; }
       if (kind === 'rebels') { const r = arg ?? M.region[M.countries[t].cap]; if (G.so[t]) (G.so[t].funded = G.so[t].funded || {})[r] = { by: c, until: G.day + 540 }; for (const h of M.playable) if (M.region[h] === r && G.unrest) { G.unrest[h] = Math.min(100, G.unrest[h] + 25); if (hex < 0) hex = h; } msg = `Armed groups we fund are active in ${M.regions[r].n} (${cname(t)}): unrest rises sharply`; }
-      if (kind === 'vote') { const p = G.pol[t]; const k = arg ?? 0; if (p.parties[k]) { Parties.lift(p, p.parties[k], 5); if (!caught) this.secretHelp(c, t, p.parties[k].n); } msg = `Votes in ${cname(t)} shift toward ${p.parties[k] ? p.parties[k].n : 'your choice'} (+5 points)`; }
+      if (kind === 'vote') { const p = G.pol[t]; const k = arg ?? 0; if (p.parties[k]) { Parties.lift(p, p.parties[k], DEEDV.party.secret); if (!caught) this.secretHelp(c, t, p.parties[k].n); } msg = `Votes in ${cname(t)} shift toward ${p.parties[k] ? p.parties[k].n : 'your choice'} (+5 points)`; }
       if (kind === 'frame') { const m = G.dip.mystery; m.framed.push({ by: c, t, d: G.day }); this.allAddRel(t, -20, k => k !== c); G.dip.cb.push({ c, t, region: -1, until: G.day + 365 }); msg = `The fake evidence worked: Europe now suspects ${cname(t)} of the 2025 sabotage, and you have a reason for war on them for a year`; }
       if (kind === 'coup') { if (this.plotters(t)) { const was = G.pol[t].leader; Soc.coup(t, true); vain = G.pol[t].leader === was; msg = vain ? `The coup in ${cname(t)} was put down` : `The army takes power in ${cname(t)}`; } else { vain = true; msg = `The army of ${cname(t)} stayed loyal; the coup never started`; } }
       if (kind === 'probe') { const m = G.dip.mystery; m.prog[c] = (m.prog[c] || 0) + this.probeGain(c); msg = `Investigation of the 2025 sabotage: ${Math.min(100, Math.round(m.prog[c]))}%`; if (m.prog[c] >= 100) this.reveal(c); }
@@ -506,10 +507,11 @@ const Pol = {
     const i = !was[1] && at(80) ? 1 : !was[0] && at(50) ? 0 : -1, l = this.probeLead(); if (i < 0 || !l) return;
     const t = `${cname(l.c)} is ${i ? 'close to' : 'halfway to'} the truth about 2025: about ${l.v}%. We are at ${Math.min(99, Math.round(m.prog[G.player] || 0))}%`; News.tell('probe', [l.c], t, M.countries[l.c].cap, { k: i ? 'bad' : 'info' });
   },
+  canAnswer: (t, by) => G.ec[t].gdp > G.ec[by].gdp * DEEDV.sanction.bigger,   // big enough to answer with sanctions of its own
   // an AI government answers a hostile act from the player
   retort(t, by, why) {
     if (!G.ec[t] || atWar(t, by)) return; const P = G.player, r0 = this.rel(t, by), g0 = G.ec[by].gdp, w0 = this.sanctionWeight(by), n0 = by === P ? Econ.nextGdp(by) : 0;
-    const big = G.ec[t].gdp > G.ec[by].gdp * 0.5;
+    const big = this.canAnswer(t, by);
     let txt;
     if (why === 'sanc' && big && !this.sanctions(t, by)) { const s = this.sanction(t, by, '', 1); this.addRel(t, by, -5, 0, 'Their answer'); txt = `${cname(t)} answers with sanctions of its own. ${s.slice(s.indexOf('. ') + 2)}`; }
     else if (rnd() < 0.5) { this.addRel(t, by, -6, 0, 'Their answer'); txt = `${cname(t)} expels ${by === P ? 'our' : cname(by) + "'s"} ambassador`; }

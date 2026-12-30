@@ -10,6 +10,8 @@ const NEWS = {
   join: { s: 2, near: 'msg', far: 'log' }, uprising: { s: 2, near: 'msg', far: 'log' }, default: { s: 2, near: 'msg', far: 'log' }, troops: { s: 2.5, near: 'msg', far: 'log' }, election: { s: 1.5, near: 'msg', far: 'log' }, pact: { s: 1.5, near: 'msg', far: 'log' },
   sanctions: { s: 1, near: 'log', far: 'log' }, treaty: { s: 1, near: 'log', far: 'log' }, battle: { s: 1, near: 'log', far: 'log' },
 };
+// a reason is told only when it says something: two countries that quarrel have bad relations, everybody knows that
+const plainNews = t => t.replace(/\. Reason: (bad relations( with [^.]*)?|an incident)(?=\.|$)/, '');
 const News = {
   DAYS: 30, CARDS: 1, MSGS: 4, REST: 10,   // in any 30 days about others: one card and four messages. No card about others in the ten days after another card
   BIG: ['city', 'capital'],                // these go before all other messages and are never dropped
@@ -20,7 +22,7 @@ const News = {
      quiet: true when the player gets his own card or message about it }
      About us it is shown at once. About others the day is collected first, then the biggest comes first (daily) */
   tell(kind, countries, text, hex = -1, o = {}) {
-    const N = NEWS[kind], how = this.how(countries), col = o.k || 'info'; if (o.log !== false) logMsg(text, col, hex);
+    text = plainNews(text); const N = NEWS[kind], how = this.how(countries), col = o.k || 'info'; if (o.log !== false) logMsg(text, col, hex);
     if (how === 'ours') { if (!o.quiet) { if (o.card) this.card(o.card, text, hex, col); else UI.notify(text, col, hex, null, { big: this.BIG.includes(kind) }); } return how; }
     const lv = kind === 'election' && enemiesOf(G.player).length ? 'log' : o.to || N[how]; if (lv === 'log')   // votes abroad do not come between us and our war
       { G.news.n++; return how; }

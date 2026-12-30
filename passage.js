@@ -88,7 +88,7 @@ const Pass = {
   },
   grant(h, g, days) { const a = this.list(); G.dip.acc = a.filter(x => !(x.h === h && x.g === g)); G.dip.acc.push({ h, g, until: days == null ? null : G.day + days }); this.dirty(); },
   // the host shows them the door
-  close(h, g) { if (!this.list().some(x => x.h === h && x.g === g && !x.grace)) return; G.dip.acc = this.list().filter(x => !(x.h === h && x.g === g)); Pol.addRel(h, g, -10); if (G.dip.garr) { const own = new Set(G.units.filter(u => u.c === g && G.ctrl[u.h] === h).map(u => u.id)); G.dip.garr = G.dip.garr.filter(id => !own.has(id)); } this.dirty(); this.notice(h, g); },
+  close(h, g) { if (!this.list().some(x => x.h === h && x.g === g && !x.grace)) return; G.dip.acc = this.list().filter(x => !(x.h === h && x.g === g)); Pol.addRel(h, g, DEEDV.passageEnds); if (G.dip.garr) { const own = new Set(G.units.filter(u => u.c === g && G.ctrl[u.h] === h).map(u => u.id)); G.dip.garr = G.dip.garr.filter(id => !own.has(id)); } this.dirty(); this.notice(h, g); },
   // brigades still there get a month to leave
   notice(h, g) {
     if (this.ok(g, h) || !G.units.some(u => u.c === g && !u.sail && G.ctrl[u.h] === h)) return;

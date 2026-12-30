@@ -245,8 +245,8 @@ const Soc = {
     const so = G.so[c]; if (so.mobil > 0) return 'Reserves are already mobilised';
     const n = this.reserves(c);
     if (n < 1) return 'No trained reserves';
-    so.mobil = 12; stab(c, -3); Tell.loss(c, 'reserves', -0.03, 365);
-    for (let k = 0; k < n; k++) G.cs[c].queue.unshift({ t: 'infantry', left: 30, total: 30, r: 1 });   // r: trained men, they need no training place
+    const V = DEEDV.callUp; so.mobil = 12; stab(c, V.stability); Tell.loss(c, 'reserves', V.output, 365);
+    for (let k = 0; k < n; k++) G.cs[c].queue.unshift({ t: 'infantry', left: V.days, total: V.days, r: 1 });   // r: trained men, they need no training place
     M.countries[c].res = Math.max(0, M.countries[c].res - n * MEN); (G.resUsed = G.resUsed || {})[c] = (G.resUsed[c] || 0) + n * MEN;
     if (c === G.player) Slow.open('reserves', 'Reserves called up', { sh: 'The call-up', b: n, until: Econ.firstFrom(G.day + 365), go: ['economy', 'Overview'] });
     return null;

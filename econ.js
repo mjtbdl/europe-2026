@@ -103,7 +103,7 @@ const Econ = {
     g += 0.6 * planRamp(c, 'industry');
     { const p = e.plans.find(x => x.t === 'education'); if (p) g += 0.4 * Math.max(0, Math.min(1, (G.day - p.start - 720) / 720)); }   // from year 3, in full from year 4
     g += (e.infra - 2.5) * 0.2 + (e.edu - e.edu0) * 0.1;
-    g -= (e.sanctioned || 0) * 3;
+    g -= (e.sanctioned || 0) * DEEDV.sanction.growth;
     if (typeof Econ2 !== 'undefined') g += Econ2.growthAdj(c, e);
     return g;
   },

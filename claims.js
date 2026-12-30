@@ -57,7 +57,7 @@ Object.assign(Pol, {
   },
   claimSpeed(c, cl) {
     let s = (IDEO[this.fam(c)] || IDEO.cr).claim * (1 + 0.4 * planRamp(c, 'kin') / 0.6) * SCOPE[claimScope(cl)].speed;
-    s *= cl.kind ? CLAIMK[cl.kind].speed : cl.hist ? 0.5 : 1; if (cl.rush) s *= 2;
+    s *= cl.kind ? CLAIMK[cl.kind].speed : cl.hist ? 0.5 : 1; if (cl.rush) s *= DEEDV.rush.speed;
     if (G.pol[c] && G.pol[c].legit > 70) s *= 1.15;   // a strong mandate makes claims more convincing
     if (cl.back != null && G.ec[cl.back]) s *= REWV.claim;   // a country that we helped in its war backs it (talks.js)
     return s;
@@ -83,7 +83,7 @@ Object.assign(Pol, {
     const us = cl.c === G.player, was = us ? this.claimLook(cl) : null;
     cl.prog = 0; this.addRel(cl.c, cl.t, Math.round(L.rel * m), 0, `Claim on ${claimName(cl)}`); G.dip.tension = Math.min(100, G.dip.tension + L.ten * m * (cl.c === G.player ? 1 : 0.4));
     if (claimScope(cl) === 'country' || cl.kind === 'any') this.allAddRel(cl.c, -2, k => k !== cl.t);   // nobody likes to see that
-    if (cl.rush) { this.allAddRel(cl.c, -4); G.dip.tension = Math.min(100, G.dip.tension + 2); }
+    if (cl.rush) { this.allAddRel(cl.c, DEEDV.rush.relations); G.dip.tension = Math.min(100, G.dip.tension + 2); }
     if (L.unrest && G.unrest) for (const h of claimHexes(cl)) if (kinShare(cl.c, h) >= 15) G.unrest[h] = Math.min(100, G.unrest[h] + L.unrest);
     if (cl.step === 4) G.dip.cb.push({ c: cl.c, t: cl.t, region: claimScope(cl) === 'country' ? -1 : cl.region, scope: claimScope(cl), dist: cl.dist, until: G.day + 730 });
     cl.step++; cl.last = G.day;
@@ -284,10 +284,10 @@ Object.assign(OPX, {
     label: o => `Investing in ${cname(o.t)}`,
     run(o) {
       if (atWar(o.c, o.t)) return Ops.say(o, `The investment in ${cname(o.t)} was cancelled: you are at war`, 'bad');
-      const i0 = Pol.influence(o.c, o.t), r0 = Pol.rel(o.c, o.t); Pol.addInfluence(o.c, o.t, 15); Pol.addRel(o.c, o.t, 4, 1, 'Investment');
-      if (G.ec[o.t]) G.ec[o.t].prod *= 1.003;
+      const i0 = Pol.influence(o.c, o.t), r0 = Pol.rel(o.c, o.t); const V = DEEDV.invest; Pol.addInfluence(o.c, o.t, V.influence); Pol.addRel(o.c, o.t, V.relations, V.stays, 'Investment');
+      if (G.ec[o.t]) G.ec[o.t].prod *= 1 + V.output;
       if (o.c === G.player) Res.done(`Investment in ${cname(o.t)} is done`, null, null, 'infl2', { c: o.t, h: M.countries[o.t].cap, l: [{ k: 'infl2', from: i0, to: Pol.influence(o.c, o.t) }, { k: 'rel:' + o.t, from: r0, to: Pol.rel(o.c, o.t) }], note: 'Influence helps votes, deals and claims. It fades by 0.6 a month.' });
-      Ops.say(o, `Our companies have invested in ${cname(o.t)}. Influence there: ${Math.round(Pol.influence(o.c, o.t))}. It helps votes, deals and claims.`, 'good', M.countries[o.t].cap);
+      Ops.say(o, `Our investment in ${cname(o.t)} is done. Influence there: ${Math.round(Pol.influence(o.c, o.t))}.`, 'good', M.countries[o.t].cap);
     },
   },
   union: {

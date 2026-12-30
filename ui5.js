@@ -140,7 +140,7 @@ const Act = {
     if (S.bad || on.said.some(m => S.rep && m[1] === 'bad')) x.bad = true; if (S.rep) { Res.store(x, true); return r; }
     if (o) G.res.done = G.res.done.filter(y => y !== o.x); Res.store(x);
     // the card at the end of a war says more than the slip
-    if (WarEnd.on()) Slip.dot(true); else Slip.show(x, { own: true, key: S.key, act: A, over: o, undo: S.undo && S.undo.after ? S.undo.with(o && o.undo) : (o && o.undo) || S.undo }); updateTop(); return r;
+    if (WarEnd.on() || (this.asked && !S.undo)) Slip.dot(true); else Slip.show(x, { own: true, key: S.key, act: A, over: o, undo: S.undo && S.undo.after ? S.undo.with(o && o.undo) : (o && o.undo) || S.undo }); if (this.asked && S.undo) Slip.fold(); updateTop(); return r;
   },
   sum(S, A, on, r) {
     const a = A.snap, b = A.last = Res.snap(S.at), P = G.player, val = f => (typeof f === 'function' ? f(r, A.n, a, b) : f), own = [...(val(S.l) || []), ...on.done.flatMap(d => d.l)].filter(Boolean);
@@ -159,9 +159,7 @@ const Act = {
   },
   // a button of a page
   tap(name, d, el) {
-    const q = ASK[name] && !(d && d.sure) && ASK[name](d); if (q) return UI.dialog(`<h2>${esc(q.t)}</h2><p>${esc(q.p)}</p>${q.s ? `<p class="muted">${esc(q.s)}</p>` : ''}<button class="opt pri" id="no"><b>${esc(q.no)}</b></button><button class="opt" id="yes"><b>${esc(q.yes)}</b><span>${esc(q.sub || '')}</span></button>`, box => {
-      box.querySelector('#yes').onclick = () => { UI.closeDialog(); this.tap(name, { ...d, sure: 1 }, el); }; box.querySelector('#no').onclick = () => UI.closeDialog();
-    });
+    if (ASK[name] && !(d && d.sure) && Cards.show(ASK[name], d || {}, x => this.tap(name, { ...x, sure: 1 }, el))) return;   // it asks first (ui15.js)
     const S = DO[name] && DO[name](d, el); return S ? this.run(S, () => ACT[name](d, el)) : ACT[name](d, el);
   },
 };
@@ -199,7 +197,7 @@ function opRows(o) {
     case 'spy': return o.a === 'probe' ? [] : [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0), T('Risk to be caught', '', pct(o.risk), o.risk >= 0.3 ? -1 : 0)];
     case 'peace': { if (!o.spec) return []; const d = Peace.build(P, o.t, o.spec), r = Peace.evaluate(d), n = ownHexes(P).length; let to = n; for (const [h, c] of d.land) to += (c === P) - (G.owner[h] === P); return [likely(r), { k: 'hexes', from: n, to }].filter(x => Res.shows(x)); }
     case 'proj': return projRows(o.p, o.h, o.g);
-    case 'finvest': { const i = Pol.influence(P, o.t), r = Pol.rel(P, o.t); return [{ k: 'infl2', from: i, to: Math.min(100, i + 15) }, { k: 'rel:' + o.t, from: r, to: Math.min(100, r + 4) }]; }
+    case 'finvest': { const i = Pol.influence(P, o.t), r = Pol.rel(P, o.t); return [{ k: 'infl2', from: i, to: Math.min(100, i + DEEDV.invest.influence) }, { k: 'rel:' + o.t, from: r, to: Math.min(100, r + DEEDV.invest.relations) }]; }
     case 'regime': return [T('Chance', '', pct(o.ch), o.ch >= 0.5 ? 1 : 0)];
     case 'local': return Local.whatIf(P, o.lk, 'region', o.a).rows;
     default: return [];
@@ -243,32 +241,7 @@ function trainedOn(n) {
 }
 // the armies that lose brigades when the selected ones leave: [army, how many, of how many]
 const fromArmies = us => { const n = new Map(); for (const u of us) { const a = u.army && G.armies.find(x => x.id === u.army); if (a) n.set(a, (n.get(a) || 0) + 1); } return [...n].map(([a, k]) => [a, k, inArmy(a)]); };
-// taps that cost much and cannot be taken back, or that empty an army, ask first. t: title, p: what happens, s: the price
-const ASK = {
-  dropClaim: d => {
-    const cl = claim(d); if (!cl) return null; const done = cl.step >= LADDER.length, m = Math.max(1, Math.round(LADDER.reduce((s, l) => s + l.days, 0) / Pol.claimSpeed(G.player, { ...cl, rush: false }) / 30));
-    return { t: 'Drop this claim?', p: `${claimName(cl)}. ` + (done ? `Our reason for war against ${cname(cl.t)} goes with it.` : cl.step || cl.prog > 0.01 ? 'What we have reached so far is lost.' : 'It has only just begun.'), s: `A new claim starts at step 1 again: about ${m} month${m > 1 ? 's' : ''}.`, no: 'Keep the claim', yes: 'Drop the claim', sub: '' };
-  },
-  armyNew: () => {
-    const l = fromArmies(selUnits()).filter(x => x[1] > x[2] / 2); if (!l.length) return null; const doing = a => (a.mode === 'offensive' ? ' for its offensive' : a.mode === 'front' ? ' to hold its front' : '');
-    return { t: 'Take brigades out of an army?', p: l.map(([a, k, n]) => `${k} of ${n} brigades leave the ${a.name}, ${n - k ? `${n - k} stay${n - k > 1 ? '' : 's'}` : 'nobody is left'}${doing(a)}.`).join(' '), no: 'Leave them there', yes: 'Make the new army', sub: 'It has no orders at first.' };
-  },
-  ohal: () => {
-    const P = G.player, so = G.so[P], was = so.ohal; if (was) return null; const own = ownHexes(P), look = () => [Econ.nextGdp(P), Res.budget(P).balance, Soc.unrestWay(P, own).target], a = look(); so.ohal = 6; let b; try { b = look(); } finally { so.ohal = was; }
-    const y = moneyPair(a[0], b[0]), m = moneyPair(a[1], b[1], true);
-    return { t: 'Declare a state of emergency?', p: `${Math.round(a[2]) - Math.round(b[2]) >= 1 ? `Unrest goes to about ${Math.round(b[2])}, without it to ${Math.round(a[2])}` : 'Unrest is low, so it calms hardly anything'}. Any conscription law can be passed. It ends by itself after six months.`, s: `Price: legitimacy −${Math.round(Soc.ohalPrice(P))} now and 1 more each month, output ${y[0]} to ${y[1]}, budget ${m[0]} to ${m[1]} a year while it lasts. Urban professionals and business are angry.`, no: 'Not now', yes: 'Declare it', sub: 'You can end it earlier. The legitimacy does not come back.' };
-  },
-  plan: d => {
-    const P = G.player, p = G.ec[P].plans.find(x => x.t === d.k); if (!p) return null; const early = PlanCost.early(p), l = GROUPS.filter((_, k) => PLANS[d.k].g[k] > 0);
-    return { t: `Drop the plan ${PLANS[d.k].n}?`, p: `Its bonus ends today: ${lowFirst(PLANS[d.k].d)}. We save ${money(PlanCost.year(P, d.k))} a year.`, s: early ? `Price for stopping before five years: ${money(PlanCost.stop(P, d.k))} for broken contracts, stability −4${l.length ? `, ${listTxt(l.map(lowFirst), 4)} −8` : ''}.` : 'It ran for five years: stopping costs nothing.', no: 'Keep it', yes: 'Drop it', sub: 'Its place is free for another plan.' };
-  },
-  progStop: d => { const p = G.ec[G.player].progs.find(x => x.id === +d.id); return p && { t: `Stop: ${Econ.progName(p)}?`, p: `What it built stays. We save ${money(p.cost)} a year for ${monthsTxt(p.left)}. The places under it are calmed no more.`, s: `Price: ${money(Stop.progPrice(p))} for the builders.`, no: 'Let it go on', yes: 'Stop it', sub: '' }; },
-  lineStop: d => { const L = Line.list().find(x => x.id === +d.id); return L && { t: `Stop building: ${Line.name(L)}?`, p: 'What is built so far is lost.', s: `Price: ${money(Line.stopPrice(L))} for the builders.`, no: 'Build on', yes: 'Stop it', sub: '' }; },
-  mobilise: () => {
-    const P = G.player, n = Soc.reserves(P); if (n < 1 || G.so[P].mobil > 0) return null;
-    return { t: 'Call up the reserves?', p: `${n} infantry brigade${n > 1 ? 's are' : ' is'} ready on ${dateStr(G.day + 30)}.`, s: `Price: stability −3, output −3% for a year (−${money(Econ.nextGdp(P) * 0.03)}), and ${money(n * TYPES.infantry.upk * G.ec[P].upk)} a year for the new brigades. Possible again in a year.`, no: 'Not now', yes: 'Call them up', sub: 'This cannot be taken back.' };
-  },
-};
+const ASK = {};   // the cards of the pages: ui15.js
 const claimW = cl => [cl && Pol.claimWhen(cl) ? by(Pol.claimWhen(cl).text, T('Step', cl.step + 1, cl.step === 4 ? 'reason for war' : `${cl.step + 2} of 5`)) : null];
 const DO = {
   train: d => ({ t: (r, n) => (n > 1 ? `${n} × ` : '') + `${TYPES[d.t].n} ordered`, key: 'train' + d.t, main: 'men', go: ['military', 'Training'], w: (r, n) => { const b = G.units.filter(u => u.c === G.player).length, q = G.cs[G.player].queue.length; return [by(`ready on ${dateStr(trainedOn())}`, { k: 'brigades', from: b, to: b + q })]; } }),
@@ -313,13 +286,13 @@ function trainSpec(h) { const was = G.rally != null && !canTrainAt(G.player, G.r
 
 /* the country page: a: the button, c: the country, b: the button element */
 const CDO = {
-  improve: c => ({ t: `Diplomats to ${cname(c)}`, w: () => Forecast.diplomats(c) }),
+  improve: c => (G.dip.improve.some(x => x.a === G.player && x.b === c) ? null : { t: `Diplomats to ${cname(c)}`, w: () => Forecast.diplomats(c) }),
   passout: () => ({ t: 'Our land is closed to them', note: 'Their brigades have a month to leave.' }),
   guarantee: c => { const on = G.dip.guar.some(x => x[0] === G.player && x[1] === c); return { t: on ? 'Guarantee withdrawn' : `We guarantee ${cname(c)}`, note: on ? null : 'If they are attacked, we are asked to join.' }; },
   sanction: c => { const on = Pol.sanctions(G.player, c); return { t: on ? `Sanctions on ${cname(c)} lifted` : `Sanctions on ${cname(c)}`, note: on ? null : Pol.sanctionText(G.player, c) }; },
   aid: c => { const on = G.dip.aid.some(x => x.f === G.player && x.t === c); return { t: on ? `Aid to ${cname(c)} stopped` : `Aid to ${cname(c)}` }; },
   recog: c => ({ t: `We recognise ${cname(c)}`, l: () => [T('Recognised', 'no', 'yes')] }),
-  backp: (c, b) => { const x = G.pol[c].parties[+b.dataset.i]; return { t: `Money for ${x.n}`, tab: 'Politics', main: 'rel:' + c, w: () => { const k = G.backing.find(y => y.c === G.player && y.t === c); const r = k && Res.find('back:' + c); return r ? [by(`by ${dateStr(k.until)}, about`, { k: 'party', n: x.n, from: r.from, to: r.exp, g: 1 })] : null; }, l: () => [T('Price a month', '', money(G.ec[G.player].gdp * 0.0002))] }; },
+  backp: (c, b) => { const x = G.pol[c].parties[+b.dataset.i]; return { t: `Money for ${x.n}`, tab: 'Politics', main: 'rel:' + c, w: () => { const k = G.backing.find(y => y.c === G.player && y.t === c); const r = k && Res.find('back:' + c); return r ? [by(`by ${dateStr(k.until)}, about`, { k: 'party', n: x.n, from: r.from, to: r.exp, g: 1 })] : null; }, l: () => [T('Price a month', '', money(G.ec[G.player].gdp * DEEDV.party.cost))] }; },
   actv: (c, b) => ({ t: `Secret help: ${G.pol[c].parties[+b.dataset.i].n}`, main: 'net', tab: 'Politics' }),
   act: (c, b) => ({ t: SPY_ACTS[b.dataset.k].n, main: 'net', tab: 'Spies' }),
   finvest: c => ({ t: `Investment in ${cname(c)}`, main: 'cost' }),
@@ -349,12 +322,11 @@ const Forecast = {
   kept: new Map(), last: new Map(), queue: [],
   progLine(t, s, a, name) {
     const e = G.ec[G.player], k = [G.seed0, dateStr(G.day).slice(-8), t, s, a, e.progs.filter(p => p.left > 0).map(p => p.id), e.plans.length].join('|'), got = this.kept.get(k); if (this.kept.size > 90) this.kept.clear();
-    if (got === undefined) { this.queue.push([k, t, s, a, name]); if (this.queue.length === 1) setTimeout(() => this.work(), 60); } return `<small class="fl" data-fc="${k}">${got ?? this.last.get(`${t}|${s}|${a}`) ?? '…'}</small>`;   // two lines of a fixed height: nothing moves when the text comes
+    if (got === undefined) { this.queue.push([k, t, s, a, name]); if (this.queue.length === 1) setTimeout(() => this.work(), 60); } return `<span class="fcs" data-fc="${k}">${got ?? this.last.get(`${t}|${s}|${a}`) ?? '<i>…</i><i class="c2">…</i>'}</span>`;
   },
-  // what a programme brings a year once it is ready, and its whole price
-  progText(f, name) {
-    if (!f) return ''; const x = f.rows[0], m = v => money(v).replace('.0 ', ' '); const gain = x.k === 'energy' ? `+${Math.max(1, Math.round(x.to - x.from))} units of energy a year (${m(f.saves)})` : `+${m(Math.max(0, x.to - x.from))} output a year`;
-    return `<b>${name}: ${gain}</b><br>Costs ${m(f.total)} in total, ready ${dateStr(f.day).slice(-8)}${f.few ? '. Few places suit it' : ''}`;
+  // the whole price of a programme, and what it brings a year once it is ready: two columns
+  progText(f) {
+    if (!f) return '<i></i><i class="c2"></i>'; const x = f.rows[0], m = v => money(v).replace('.0 ', ' '); return `<i>${m(f.total)}</i><i class="c2">+${m(x.k === 'energy' ? f.saves : Math.max(0, x.to - x.from))}</i>`;
   },
   work() {
     const q = this.queue[0]; if (!q || UI.tab !== 'economy') { this.queue = []; return; } const [k, t, s, a, name] = q; this.queue.shift();

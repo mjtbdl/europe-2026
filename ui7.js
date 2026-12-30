@@ -5,7 +5,7 @@
 const TableUI = {
   num: v => `<span class="${v > 0 ? 'good' : 'bad'}">${WhyUI.num(v) || 0}</span>`,
   // a window with a question, its reasons, and buttons. b: [[label, note, function, class, why not]]
-  ask(title, body, b) { UI.dialog(`<h2>${title}</h2>${body}${b.map(([l, n, , c, off], i) => `<button class="opt ${c || ''}" data-n="${i}" ${no(off || '')}><b>${l}</b>${off || n ? `<span>${off ? esc(off) + '.' : n}</span>` : ''}</button>`).join('')}`, box => box.querySelectorAll('[data-n]').forEach(e => e.onclick = () => { UI.closeDialog(); const f = b[+e.dataset.n][2]; if (f) f(); UI.render(); })); },
+  ask(title, body, b) { UI.dialog(`<h2>${title}</h2>${body}${b.map(([l, n, , c, off], i) => `<button class="opt ${c || ''}" data-n="${i}" ${no(off || '')}><b>${l}</b>${off || n ? `<span>${off ? esc(off) + '.' : n}</span>` : ''}</button>`).join('')}`, box => { Cards.keys(box, b); box.querySelectorAll('[data-n]').forEach(e => e.onclick = () => { UI.closeDialog(); const f = b[+e.dataset.n][2]; if (f) f(); UI.render(); }); }); },
   verdict: (c, s) => `<p><b class="${s > 0 ? 'good' : 'bad'}">${esc(cname(c))} would ${s > 0 ? 'agree' : 'refuse'} (${Math.round(s) || 0})</b></p>`,
 
   /* -------- our war with e, in the page Diplomacy */

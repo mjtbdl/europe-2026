@@ -400,6 +400,25 @@
       "join": ["bloc membership", 14],
       "pass": ["a request for passage", 8]
     },
+    "deeds": {
+      "invest": { "cost": 0.001, "days": 90, "influence": 15, "relations": 4, "stays": 1, "output": 0.003 },
+      "sanction": { "announce": -5, "force": -15, "lift": 5, "growth": 3, "bigger": 0.5 },
+      "guarantee": { "start": 10, "end": -15 },
+      "aid": { "start": 8, "end": -10 },
+      "recognise": { "relations": 30, "stays": 15 },
+      "signed": { "trade": 13, "alliance": 5, "nap": 5 },
+      "refused": -2,
+      "leaveBloc": -10,
+      "party": { "cost": 0.0002, "months": 6, "relations": -8, "secret": 5 },
+      "campaign": { "cost": 0.0005, "months": 6 },
+      "media": { "governing": 1.5, "others": -1, "legitimacy": 6, "hybrid": 3, "professionals": -6, "days": 120 },
+      "volunteers": { "cost": 0.0005, "men": 3000, "days": 21, "relations": -25, "friend": 15 },
+      "passageEnds": -10,
+      "callUp": { "stability": -3, "output": -0.03, "days": 30 },
+      "counter": { "relations": 3, "nationalists": -8, "minorities": 8, "days": 180 },
+      "rush": { "speed": 2, "relations": -4 },
+      "spies": { "used": 0.6 }
+    },
     "wars": {
       "start": 78,
       "badRelations": 0.4,
