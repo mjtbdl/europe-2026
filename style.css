@@ -159,11 +159,16 @@ h3 .link{float:right}
 /* a field to write in: 16 points, a smaller one makes the phone zoom */
 .nm-in{display:flex;gap:8px;margin:8px 0 0}.nm-in input{flex:1;min-width:0;height:48px;padding:0 12px;border:0;border-radius:var(--r);background:var(--pit);box-shadow:inset 0 0 0 1px #ffffff66;color:var(--ink);font:500 16px/20px var(--font);-webkit-user-select:text;user-select:text;-webkit-appearance:none;appearance:none}.nm-in input:focus{outline:0;box-shadow:inset 0 0 0 2px var(--light)}.nm-in input::placeholder{color:var(--mute);font-weight:400}
 .nm-in button{flex:none;height:48px;padding:0 14px;border-radius:var(--r)}.nm-in button:disabled{background:var(--key)!important;color:var(--mute)!important}
-/* what a choice would bring, under its slider */
-.fc{padding:2px 0 4px}.fc .rt{margin-top:4px}
+/* Industry: one bar, three parts, two handles */
+.split{position:relative;height:60px;cursor:pointer;touch-action:pan-y}html.portrait .split{touch-action:none}.split i{position:absolute}
+.pt{top:18px;height:24px}.pt.mil{border-radius:var(--r) 0 0 var(--r)}.pt.exp{border-radius:0 var(--r) var(--r) 0}:is(.pt,.sw).mil{background:#8d97a5}:is(.pt,.sw).cons{background:#dcb978}:is(.pt,.sw).exp{background:#58a3c4}
+.grip{top:10px;width:12px;height:40px;border-radius:var(--r);background:var(--light);box-shadow:0 0 0 2px var(--slate)}.grip::after{content:"";position:absolute;left:5px;top:13px;width:2px;height:14px;background:#8b8a86}.grip.on{box-shadow:0 0 0 2px var(--slate),0 0 0 5px #ffffff8c;z-index:1}
+.split .old{top:12px;width:2px;height:36px;margin-left:5px;background:#fff}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:9px;vertical-align:-2px}.lnr small{padding-left:23px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);padding:0!important}
 /* two sides of a war: our brigades and theirs */
 .sides{display:flex;justify-content:space-between;gap:12px;margin:8px 0 2px}.sides b{font-weight:600}
-.sv{color:var(--mute);float:right}.sv u{text-decoration:none;font-size:13px}.sv b{color:var(--ink);font-weight:600}
+.sv{color:var(--mute);float:right}.sv~small{clear:both}.sv u{text-decoration:none;font-size:13px}.sv b{color:var(--ink);font-weight:600}
 
 /* 4. The card of a hex or of brigades: in the place of the panel, as high as it needs, the four keys stay free */
 #card{position:absolute;right:0;top:0;width:var(--pw);max-height:calc(100% - var(--sb) - 56px);padding:calc(var(--st) + 0px) var(--sr) 10px 12px;border-bottom-left-radius:var(--r);display:none;z-index:5;overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
@@ -203,6 +208,7 @@ body:has(#panel.open) :is(#mkey,#key),body:has(#card.show) #mkey,body:has(#key.o
 .ud{flex:none;font-size:13px;line-height:28px;font-weight:500;color:var(--ink);background:var(--key);border-radius:var(--r);padding:0 10px;margin:-3px 0}.rc.fold .ud{line-height:22px}
 .rr{display:flex;align-items:center;gap:8px;min-height:24px;white-space:nowrap}.mk{width:16px;height:16px;flex:none}.rr .rn{flex:1 1 30px;font-size:13px;line-height:17px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;min-width:0}
 .rv{flex:none;display:flex;align-items:baseline;gap:4px;max-width:100%}.rv i{font-style:normal;font-size:15px;color:var(--mute)}.rv u{font-size:13px;color:var(--mute);text-decoration:none}.rv b{font-size:15px;font-weight:600;color:var(--ink)}
+.rr.same .rn,.rr.same .rv i{color:#9b9a96}.rr.same .mk{opacity:.6}
 /* words: the name gives way first, then the old word, the new word never */
 .tx .rv{flex:0 0 auto;max-width:calc(100% - 58px)}.tx .rv b{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}.tx .rv i{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.tx .rv u{flex:none}
 .rt{display:flex;align-items:center;gap:8px;height:22px;color:var(--mute);font-size:13px}.rt svg{width:16px;height:16px;flex:none}.rt span{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rt::after{content:"";flex:1;border-top:1px solid var(--line)}

@@ -88,13 +88,13 @@ const CountryExtra = {
   };
 })();
 
-/* ---------------------------------------------------------------- economy: production lines and unemployment */
+/* ---------------------------------------------------------------- economy: production lines (the bar is Split in ui5.js) and unemployment */
 (function () {
   const old = UI.p_economy.bind(UI);
   UI.p_economy = function () {
     const P = G.player, e = Econ2.ensure(P); const inp = e.inp || Econ2.inputs(P);
-    let h = `<h3>Industry and jobs</h3><div class="row"><div class="grow"><b>Unemployment ${e.unemp.toFixed(1)}%</b>${e.unemp > 8 ? '<small class="bad">Above 8% stability falls and radical parties grow</small>' : ''}</div></div>`;
-    for (const k of ['mil', 'cons', 'exp']) h += `<div class="row" style="flex-wrap:wrap"><div class="grow"><span class="sv" id="ln_${k}_v">${Slide.txt('ln_' + k, Math.round(e.lines[k] * 100))}</span><b>${LINES[k].n}</b><small>${esc(LINES[k].d)} <span class="${inp[k] < 0.75 ? 'bad' : ''}">Has ${pct(inp[k])} of the ${LINES[k].needs.map(g => (GOODS[g] ? lowFirst(GOODS[g].n) : g)).join(', ')} it needs.</span></small></div>${Slide.html('ln_' + k, Math.round(e.lines[k] * 100), 5, 80, 1, `data-slider="${k}" data-line="${k}"`)}</div>`;
+    const p = Split.parts(e.lines), fact = k => `${LINES[k].d} · ${pct(inp[k])} supplied`;
+    const h = `<h3 class="vh">Industry and jobs</h3>${Split.html(p)}${LINEKEYS.map((k, i) => `<div class="row lnr"><div class="grow"><span class="sv" id="ln_${i}_v">${Split.txt(p, i)}</span><b><i class="sw ${k}"></i>${LINES[k].n}</b><small>${fact(k)}</small></div></div>`).join('')}<div class="row"><div class="grow"><b>Unemployment ${e.unemp.toFixed(1)}%</b>${e.unemp > 8 ? '<small class="bad">Above 8% stability falls and radical parties grow</small>' : ''}</div></div>`;
     const o = old(); const i = o.indexOf('<h3>Budget</h3>');
     return i >= 0 ? o.slice(0, i) + h + o.slice(i) : o + h;
   };

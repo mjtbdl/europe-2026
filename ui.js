@@ -121,7 +121,7 @@ const UI = {
   busy() { return !!(Slip.open || Slip.live || this.toast()); },
   isBig: m => !!(m[4] && m[4].big), old: m => !!(m[4] && m[4].ok && !m[4].big && !m[4].ok()),
   // for a big message: only the result of the player's own tap, and another big one, get their first seconds
-  mustWait() { const s = Slip.open, t = this.toast(), n = performance.now(); return !!Slip.live || !!(s && s.own && n - s.t < Slip.OWN) || !!(t && this.isBig(t._d) && n - t._t < 2500); },
+  mustWait() { const s = Slip.open, t = this.toast(), n = performance.now(); return !!(Slip.live && !Slip.live.rest) || !!(s && s.own && n - s.t < Slip.OWN) || !!(t && this.isBig(t._d) && n - t._t < 2500); },
   queue(m) {
     const L = this.later, x = { m, t: performance.now() }, i = this.isBig(m) ? L.findIndex(y => !this.isBig(y.m)) : -1; L.splice(i < 0 ? L.length : i, 0, x);
     const l = L.filter(y => !this.isBig(y.m)); if (L.length > 3 && l.length) { const y = l.find(z => z.m[1] === 'info') || l[0]; L.splice(L.indexOf(y), 1); this.miss(y.m); }
@@ -264,7 +264,7 @@ const UI = {
     for (const e of body.children) { if (e.tagName === 'H3') { const n = e.textContent.trim(), i = L.findIndex(p => p[1].test(n)); if (i >= 0) at = i; } e.hidden = at !== this.page; if (e.hidden || !first) continue; if (e.tagName === 'H3' && e.textContent.trim() === L[at][0]) { e.hidden = true; continue; } first = false; e.classList.add('first'); }
     const key = this.tab + this.page; if (key === this._nav) return; this._nav = key;
     nav.innerHTML = L.map((p, i) => `<button data-i="${i}" class="${i === this.page ? 'on' : ''}">${p[0]}</button>`).join('');
-    nav.querySelectorAll('button').forEach(b => b.onclick = () => { this.page = +b.dataset.i; body.scrollTop = 0; this.render(); body.scrollTop = 0; });
+    nav.querySelectorAll('button').forEach(b => b.onclick = () => { Slide.leave(); this.page = +b.dataset.i; body.scrollTop = 0; this.render(); body.scrollTop = 0; });
   },
 
   /* -------------------------------------------------------------- panels */
