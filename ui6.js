@@ -11,13 +11,44 @@ const Verdict = {
   },
 };
 
+// a district by the name that the list shows: a region that is one district goes by the name of the region
+const landName = d => { const l = Peace.distHexes(d), r = l.length ? M.region[l[0]] : -1; if (!landName.m || landName.of !== M) { landName.of = M; const m = landName.m = new Map(); for (const h of M.playable) { let s = m.get(M.region[h]); if (!s) m.set(M.region[h], s = new Set()); s.add(M.district[h]); } } return r >= 0 && landName.m.get(r).size === 1 ? M.regions[r].n : (M.districts[d] || { n: '?' }).n; };
+
+/* ---------------------------------------------------------------- the land of a demand or a deal on the map, while the sheet is open: striped in the colour of
+   the country that would get it, as taken land in a war. The region that is open in the list, not chosen yet, has thin stripes, as land that was taken only now. The view goes there, and back when the sheet closes */
+const Wanted = {
+  was: null, at: null,
+  // the hexes of one thing: for a deal only what the giver really holds, for land that must be won first all that the owner has
+  hexes: (it, own, won) => (won ? it.d.flatMap(d => Peace.distHexes(d)).filter(h => G.owner[h] === own) : Deal.hexes(it, own)),
+  // S: the sheet. look: hexes of the open region, not chosen. to: who would get them. go: hexes to move to, or nothing
+  show(S, look, to, go) {
+    const land = new Map(); for (const side of ['A', 'B']) { const [, t, own] = Terms.ends(side); for (const it of S.D[side]) if (it.k === 'land' || it.k === 'promise') for (const h of this.hexes(it, it.k === 'promise' ? it.x : own, it.k === 'promise' || S.mode === 'call')) land.set(h, t); }
+    R.want = land.size ? land : null; const byHex = [1, 2, 3, 4, 6].includes(View.mode), hi = byHex ? [...land.keys(), ...look] : []; R.hi = hi.length ? hi : null; R.lit = look.length ? new Map(look.map(h => [h, to])) : null;   // a map with a colour for each hex has no stripes
+    dirtyMap = true; if (go && go.length) this.fit(go); wake();
+  },
+  // the land in the middle of the free part of the screen, with some country round it. If it can be seen well already, the map stays
+  fit(hs) {
+    const d = View.dpr, x0 = $('sp0').offsetLeft, x1 = $('mbox').offsetLeft - 6, y0 = 36, y1 = View.h / d - 64; if (x1 - x0 < 80) return;
+    let a = 1e9, b = 1e9, e = -1e9, f = -1e9; for (const h of hs) { const x = hx(h), y = hy(h); a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); }
+    const r = M.HEX * 0.6, near = ZOOM.near * 1.3 * d, all = Math.min((x1 - x0) * d / (e - a + 6 * M.HEX), (y1 - y0) * d / (f - b + 4 * M.HEX)), s = Math.max(View.minS, Math.min(View.maxS, near, all)), at = (x, y) => w2s(x, y).map(v => v / d), [p, q] = at(a - r, b - r), [u, v] = at(e + r, f + r);
+    if (p > x0 && u < x1 && q > y0 && v < y1 && View.s > s * 0.7) return;
+    const k = View.s > s && View.s <= Math.min(all, near * 2) ? View.s : s, to = [(a + e) / 2 - (x0 + x1) / 2 * d / k, (b + f) / 2 - (y0 + y1) / 2 * d / k, k];
+    this.was = this.was || [View.x, View.y, View.s]; this.at = Glide.to(to);
+  },
+  // the sheet is gone. The view comes back if no finger has moved the map
+  off() {
+    if (R.want || R.lit || R.hi) { R.want = R.lit = R.hi = null; dirtyMap = true; } const w = this.was, a = this.at; this.was = this.at = null; if (!w || !a) return wake();
+    if ((Glide.on && Glide.m.to === a) || [View.x, View.y, View.s].every((v, i) => Math.abs(v - a[i]) < 1e-6)) { Glide.to(w); } wake();
+  },
+};
+
 /* ---------------------------------------------------------------- the sheet. S: { mode: 'deal' | 'ultimatum' | 'call', D: { a: us, b: them, A, B }, foe, what: 'fight' | 'money', pick: { side, k } while something is chosen } */
 const Terms = {
   s: null, STEPS: [0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 6, 8, 10], GAS: [5, 10, 20, 30, 50, 75, 100, 150, 200, 300, 400, 600, 800], YEARS: [0, 1, 3, 5, 10],
   NAME: { land: 'Land', promise: 'Promise land of others', money: 'Money', gas: 'Gas', pass: 'Passage', recog: 'Recognition', drop: 'Give up claims', unsanc: 'End sanctions', leave: 'Leave a country alone' },
-  open(mode, c, o = {}) { const P = G.player; this.s = { mode, D: { a: P, b: c, A: [], B: [] }, what: 'fight', ...o }; this.draw(); },
+  open(mode, c, o = {}) { const P = G.player; this.s = { mode, D: { a: P, b: c, A: [], B: [] }, what: 'fight', ...o }; this.go = 'all'; this.draw(); },
   // a deal that somebody offered, from our side
-  change(D) { const P = G.player, turn = D.b === P; this.s = { mode: 'deal', D: turn ? { ...(D.secret ? { secret: 1 } : {}), a: P, b: D.a, A: D.B.map(x => ({ ...x })), B: D.A.map(x => ({ ...x })) } : { ...D, A: D.A.map(x => ({ ...x })), B: D.B.map(x => ({ ...x })) } }; this.draw(); },
+  change(D) { const P = G.player, turn = D.b === P; this.s = { mode: 'deal', D: turn ? { ...(D.secret ? { secret: 1 } : {}), a: P, b: D.a, A: D.B.map(x => ({ ...x })), B: D.A.map(x => ({ ...x })) } : { ...D, A: D.A.map(x => ({ ...x })), B: D.B.map(x => ({ ...x })) } }; this.go = 'all'; this.draw(); },
   ends(side) { const { D, mode, foe } = this.s; return side === 'A' ? [D.a, D.b, mode === 'call' ? foe : D.a] : [D.b, D.a, D.b]; },   // who gives, who gets, whose land it is
   // the states whose independence can be recognised by f, and the countries that f could leave alone
   // the countries whose land f could promise to t
@@ -40,9 +71,9 @@ const Terms = {
   year(side, i) { const it = this.s.D[side][i], l = it.k === 'money' && this.s.mode !== 'call' ? this.YEARS : it.k === 'pass' ? [1, 3, 5] : [3, 5, 10], [f] = this.ends(side); it.y = l[(l.indexOf(it.y) + 1) % l.length]; if (it.k === 'money') it.v = +Math.min(it.v, Deal.most(f, it.y)).toPrecision(2); this.draw(); },
 
   item(side, it, i) {
-    const [f, t, own] = this.ends(side), mode = this.s.mode, no = mode === 'call' && it.k === 'land' ? '' : Deal.no(it, f, t), txt = it.k === 'land' ? `Land: ${Deal.places(it, own)}` : Deal.text(it, f, t), pm = it.k === 'money' || it.k === 'gas', yr = pm && !(mode === 'call') || it.k === 'pass';
+    const [f, t, own] = this.ends(side), mode = this.s.mode, no = mode === 'call' && it.k === 'land' ? '' : Deal.no(it, f, t), ld = it.k === 'land', txt = ld ? `Land: ${it.d.length} district${it.d.length > 1 ? 's' : ''}, ${hexesTxt(Deal.hexes(it, own).length || Wanted.hexes(it, own, 1).length)}` : Deal.text(it, f, t), pm = it.k === 'money' || it.k === 'gas', yr = pm && !(mode === 'call') || it.k === 'pass';
     return `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(txt)}</b>${no ? `<small class="bad">${esc(no)}.</small>` : it.k === 'money' ? `<small>${(100 * it.v / G.ec[f].gdp).toFixed(it.v / G.ec[f].gdp < 0.001 ? 2 : 1)}% of ${f === G.player ? 'our' : 'their'} output</small>` : it.k === 'gas' ? `<small>Worth ${money(it.v * Deal.unit(t))} a year. They have ${f === G.player ? 'and we have' : ''} ${Deal.spare(f)} to spare</small>`.replace('They have and we have', 'We have') : ''}</div><button data-t="del" data-s="${side}" data-i="${i}" aria-label="Take it out">✕</button>
-      ${pm || yr || it.k === 'land' ? `<div class="btns" style="width:100%;margin:2px 0 0">${pm ? `<button data-t="less" data-s="${side}" data-i="${i}">Less</button><button data-t="more" data-s="${side}" data-i="${i}">More</button>` : ''}${yr ? `<button data-t="year" data-s="${side}" data-i="${i}">${it.y ? `${it.y} year${it.y > 1 ? 's' : ''}` : 'At once'}</button>` : ''}${it.k === 'land' ? `<button data-t="land" data-s="${side}">Choose districts</button>` : ''}</div>` : ''}</div>`;
+      ${pm || yr || it.k === 'land' ? `<div class="btns" style="width:100%;margin:2px 0 0">${pm ? `<button data-t="less" data-s="${side}" data-i="${i}">Less</button><button data-t="more" data-s="${side}" data-i="${i}">More</button>` : ''}${yr ? `<button data-t="year" data-s="${side}" data-i="${i}">${it.y ? `${it.y} year${it.y > 1 ? 's' : ''}` : 'At once'}</button>` : ''}${ld ? `${it.d.slice(0, 8).map(d => `<button data-t="undist" data-s="${side}" data-i="${i}" data-k="${d}" aria-label="Take out ${esc(landName(d))}">${esc(landName(d))} ✕</button>`).join('')}<button data-t="land" data-s="${side}">${it.d.length > 8 ? `${it.d.length - 8} more, + More land` : '+ More land'}</button>` : ''}</div>` : ''}</div>`;
   },
   side(side, title) { const l = this.s.D[side], k = this.kinds(side); return `<h3 class="dh">${title}</h3>${l.length ? l.map((x, i) => this.item(side, x, i)).join('') : '<div class="muted">Nothing yet.</div>'}${k.length ? `<div class="btns">${k.map(x => `<button data-t="add" data-s="${side}" data-k="${x}">+ ${this.NAME[x]}</button>`).join('')}</div>` : ''}`; },
   html() {
@@ -68,18 +99,30 @@ const Terms = {
     if (k !== 'land' && k !== 'promise') return `<h2>${k === 'recog' ? 'Recognise which state?' : `Whom must ${esc(cname(f))} leave alone?`}</h2>${(k === 'recog' ? this.states(f) : this.alone(f, t)).map(x => `<button class="opt" data-t="who" data-k="${x}"><b>${flag(x)}${esc(cname(x))}</b>${k === 'recog' ? `<span>It broke away from ${esc(cname(Deal.parent(x)))}.</span>` : ''}</button>`).join('')}<button class="opt" data-t="back"><b>Back</b></button>`;
     const R = new Map(), cap = M.district[M.countries[own].cap]; for (const d of Deal.districts(own)) { const hs = Peace.distHexes(d).filter(h => G.owner[h] === own), r = M.region[hs[0]]; let x = R.get(r); if (!x) R.set(r, x = []); const n = hs.length || 1; x.push({ d, n, kin: hs.reduce((s, h) => s + kinShare(t, h), 0) / n, near: hs.some(h => { for (let q = 0; q < 6; q++) { const j = M.nb[h * 6 + q]; if (j >= 0 && G.ctrl[j] === t) return true; } return false; }) }); }
     const l = [...R].map(([r, x]) => ({ r, x, near: x.some(y => y.near), kin: Math.max(...x.map(y => y.kin)), on: x.filter(y => on.has(y.d)).length })).sort((a, b) => b.near - a.near || b.kin - a.kin || M.regions[a.r].n.localeCompare(M.regions[b.r].n)), us = t === G.player ? 'our' : 'their';
-    return `<h2>Land of ${esc(cname(own))}</h2><p class="muted">${it && it.d.length ? esc(k === 'promise' ? `${it.d.length} district${it.d.length > 1 ? 's' : ''} promised` : Deal.places(it, own)) + '. ' : ''}Regions next to ${us} land come first.</p><button class="opt pri" data-t="back"><b>Done</b></button>${l.map(o => `<button class="opt" data-t="reg" data-k="${o.r}"><b>${esc(M.regions[o.r].n)}${o.on ? ` · ${o.on} chosen` : ''}</b><span>${o.x.length} district${o.x.length > 1 ? 's' : ''}${o.near ? `, next to ${us} land` : ''}${o.kin >= 5 ? `, up to ${Math.round(o.kin)}% ${us} people` : ''}</span></button>${reg === o.r ? `<div class="btns">${o.x.map(y => `<button data-t="dist" data-k="${y.d}" class="${on.has(y.d) ? 'pri' : ''}" ${no(y.d === cap && this.s.mode !== 'call' && k !== 'promise' ? 'The seat of government is not for sale' : '')}>${esc((M.districts[y.d] || { n: '?' }).n)} (${hexesTxt(y.n)})</button>`).join('')}</div>` : ''}`).join('')}`;
+    const n = on.size, free = d => !(d === cap && this.s.mode !== 'call' && k !== 'promise'), name = d => esc((M.districts[d] || { n: '?' }).n), all = [...on].reduce((s, d) => s + Peace.distHexes(d).filter(h => G.owner[h] === own).length, 0);
+    return `<h2>Land of ${esc(cname(own))}</h2><p class="muted">Tap as many as you like, tap again to take one out. Next to ${us} land comes first.</p><button class="opt pri" data-t="back"><b>${n ? `Done: ${n} district${n > 1 ? 's' : ''}, ${hexesTxt(all)}` : 'Back'}</b></button>${l.map(o => { const one = o.x.length === 1, y = o.x[0], open = reg === o.r && !one, shut = one && !free(y.d);
+      return `<button class="opt${o.on ? ' on' : ''}" ${one ? `data-t="dist" data-k="${y.d}" ${no(shut ? 'The seat of government is not for sale' : '')}` : `data-t="reg" data-k="${o.r}" aria-expanded="${open}"`}><b>${o.on ? '✓ ' : ''}${esc(M.regions[o.r].n)}</b><span>${one ? hexesTxt(y.n) : o.on ? `${o.on} of ${o.x.length} districts chosen` : `${o.x.length} districts`}${o.near ? `, next to ${us} land` : ''}${o.kin >= 5 ? `, up to ${Math.round(o.kin)}% ${us} people` : ''}</span></button>${open ? `<div class="btns">${o.x.filter(y => free(y.d)).length > 1 ? `<button data-t="whole" data-k="${o.x.filter(y => free(y.d)).map(y => y.d).join()}">${o.x.every(y => on.has(y.d) || !free(y.d)) ? 'None of it' : 'All of it'}</button>` : ''}${o.x.map(y => `<button data-t="dist" data-k="${y.d}" class="${on.has(y.d) ? 'pri' : ''}" ${no(free(y.d) ? '' : 'The seat of government is not for sale')}>${on.has(y.d) ? '✓ ' : ''}${name(y.d)} (${hexesTxt(y.n)})</button>`).join('')}</div>` : ''}`; }).join('')}`;
   },
-  draw(top) { const bind = box => { if (top) box.scrollTop = 0; box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => this.tap(b.dataset, b)); }; bind.keep = true; UI.dialog(this.html(), bind); },
+  draw(top) { const bind = box => { if (top) box.scrollTop = 0; box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => this.tap(b.dataset, b)); }; bind.keep = bind.land = true; UI.dialog(this.html(), bind); this.map(); },
+  // what the map shows beside the sheet, and where it goes: to the place that was just touched, or to all of the land when the sheet itself is open
+  map() {
+    const S = this.s, p = S.pick, go = this.go; this.go = null; let look = []; if (p && p.reg >= 0 && (p.k === 'land' || p.k === 'promise')) { const own = p.x ?? this.ends(p.side)[2]; look = (landLists('owner').l[own] || []).filter(h => M.region[h] === p.reg && (p.k === 'promise' || G.ctrl[h] === own)); }
+    const had = new Set(); for (const l of [S.D.A, S.D.B]) for (const it of l) if (it.k === 'land' || it.k === 'promise') for (const d of it.d) for (const h of Peace.distHexes(d)) had.add(h);
+    Wanted.show(S, look.filter(h => !had.has(h)), p ? this.ends(p.side)[1] : -1, go === 'region' ? look : go === 'all' ? [...had] : go ? go.flatMap(d => Peace.distHexes(d)) : null);
+  },
+  // put districts in or take them out of what is being chosen
+  pickLand(l, inn) { const S = this.s, D = S.D, { side, k, x } = S.pick, q = D[side]; let it = q.find(y => y.k === k && (k === 'land' || y.x === x)); if (!it) q.push(it = k === 'land' ? { k, d: [] } : { k, d: [], x }); it.d = it.d.filter(d => !l.includes(d)); if (inn) it.d.push(...l); if (!it.d.length) D[side] = q.filter(y => y !== it); if (inn) this.go = l; this.draw(); },
   tap(d) {
     const S = this.s, D = S.D, P = G.player, c = D.b, i = +d.i; if (!G.ec[c]) return UI.closeDialog();
     switch (d.t) {
       case 'quit': return countryDialog(c);
       case 'add': return this.add(d.s, d.k); case 'del': D[d.s].splice(i, 1); return this.draw(); case 'less': case 'more': return this.step(d.s, i, d.t === 'more' ? 1 : -1); case 'year': return this.year(d.s, i);
-      case 'land': S.pick = { side: d.s, k: 'land' }; return this.draw(true); case 'reg': S.pick.reg = S.pick.reg === +d.k ? -1 : +d.k; return this.draw();
+      case 'land': S.pick = { side: d.s, k: 'land' }; return this.draw(true); case 'reg': S.pick.reg = S.pick.reg === +d.k ? -1 : +d.k; this.go = 'region'; return this.draw();
       case 'owner': S.pick.x = +d.k; return this.draw(true); case 'secret': if (D.secret) delete D.secret; else D.secret = 1; return this.draw();
-      case 'dist': { const l = D[S.pick.side], k = S.pick.k; let it = l.find(x => x.k === k && (k === 'land' || x.x === S.pick.x)); if (!it) l.push(it = k === 'land' ? { k, d: [] } : { k, d: [], x: S.pick.x }); it.d = it.d.includes(+d.k) ? it.d.filter(x => x !== +d.k) : [...it.d, +d.k]; if (!it.d.length) D[S.pick.side] = l.filter(x => x !== it); return this.draw(); }
-      case 'who': D[S.pick.side].push({ k: S.pick.k, x: +d.k }); S.pick = null; return this.draw(true); case 'back': S.pick = null; return this.draw(true);
+      case 'dist': { const { side, k, x } = S.pick, it = D[side].find(y => y.k === k && (k === 'land' || y.x === x)); return this.pickLand([+d.k], !(it && it.d.includes(+d.k))); }
+      case 'whole': { const { side, k, x } = S.pick, it = D[side].find(y => y.k === k && (k === 'land' || y.x === x)), l = d.k.split(',').map(Number); return this.pickLand(l, !(it && l.every(q => it.d.includes(q)))); }
+      case 'undist': { const it = D[d.s][i]; it.d = it.d.filter(x => x !== +d.k); if (!it.d.length) D[d.s].splice(i, 1); return this.draw(); }
+      case 'who': D[S.pick.side].push({ k: S.pick.k, x: +d.k }); S.pick = null; return this.draw(true); case 'back': S.pick = null; this.go = 'all'; return this.draw(true);
       case 'what': S.what = d.k; if (d.k === 'money') D.A = D.A.filter(x => x.k !== 'land'); return this.draw(); case 'foe': S.foe = +d.k; D.A = D.A.filter(x => x.k !== 'land'); return this.draw();
       case 'price': { const y = (D.A.find(x => x.k === 'money') || { y: 0 }).y, p = Deal.price(D, P, y) || (y ? null : Deal.price(D, P, 5)); if (p) { S.D = p.D; UI.notify(p.v ? `They would sign for ${money(p.v)}${p.D.A.find(x => x.k === 'money').y ? ' a year' : ''}` : 'They would sign without our money', 'info'); } else UI.notify('No sum that we can pay makes them sign', 'bad'); return this.draw(); }
       case 'send': return this.act({ t: `Envoy to ${cname(c)}: a deal`, note: Deal.words(D), ic: 'rel' }, () => Ops.start({ k: 'deal', c: P, t: c, D: JSON.parse(JSON.stringify(D)), days: DEALV.days * (0.8 + rnd() * 0.4) }));

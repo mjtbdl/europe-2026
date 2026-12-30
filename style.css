@@ -241,7 +241,7 @@ p.muted,div.muted{font-size:13px;line-height:17px}
 .mx{position:sticky;float:right;top:0;margin:0 -12px 0 0;width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:var(--slate);z-index:3}
 .mx svg{width:20px;height:20px}
 .opt{display:block;width:100%;min-height:48px;padding:7px 12px;margin:8px 0 0;border-radius:var(--r);background:var(--key)}
-.opt b{display:block;font-weight:500}
+.opt b{display:block;font-weight:500}.opt.on{box-shadow:inset 0 0 0 2px var(--light)}
 .opt b .flag{margin-right:4px}
 .opt span:not(.flag){display:block;font-size:13px;line-height:17px;color:var(--mute);font-weight:400}
 .opt span:not(.flag)>span:not(.flag){display:inline}

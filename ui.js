@@ -214,16 +214,16 @@ const UI = {
     $('modal').classList.add('show'); box.scrollTop = 0; more(box); if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
     Look.show(Look.place(ev), box);
   },
-  dialog(html, bind) { Aside.off(); if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; Look.back(); } $('mbox').classList.remove('big');   // a decision card that was open comes back after the dialog
+  dialog(html, bind) { Aside.off(); if (!(bind && bind.land)) Wanted.off(); if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; Look.back(); } $('mbox').classList.remove('big');   // a decision card that was open comes back after the dialog
     const box = $('mbox'); const same = $('modal').classList.contains('show'); if (!same) this.openedAt = performance.now(); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close">${sign('x')}</button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && ((bind && bind.keep) || Tap.stays(box))) Tap.scroll(box, st); else box.scrollTop = 0; more(box); bind && bind(box); },
-  closeDialog() { Aside.off(); $('modal').classList.remove('show'); setTimeout(() => this.cardSoon(), 150); },
+  closeDialog() { Aside.off(); Wanted.off(); $('modal').classList.remove('show'); setTimeout(() => this.cardSoon(), 150); },
   // a clean desk for another game
   reset() {
     this.cdTab = null; this.cdC = -1; WarEnd.day = -1; PeaceUI.view = PeaceUI.eye = null; PeaceUI.resume = 0; Aside.off(); Glide.stop(); Twice.last = Twice.wait = null; Look.was = null; Look.hex = -1; $('modal').classList.remove('place'); Slip.clear(); Slide.forget(); clearTimeout(this.cardT); clearTimeout(PeaceUI.late); PeaceUI.held = 0; this.pops(null); this.cards.length = 0; this.held.length = 0; this.later.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null;
     $('modal').classList.remove('show'); $('toasts').innerHTML = '';
     if (this.boxSel) setBoxSel(false); if (this.deal) PeaceUI.closeDeal();
     $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
-    R.preview = R.chg = R.hi = R.dmzv = R.path = R.arrow = R.fline = R.box = null;
+    Wanted.was = Wanted.at = null; R.want = R.lit = R.preview = R.chg = R.hi = R.dmzv = R.path = R.arrow = R.fline = R.box = null;
   },
   // the pages of a panel, all to be seen at once. Each has the parts whose heading fits
   PAGES: {
