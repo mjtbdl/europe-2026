@@ -506,13 +506,13 @@ function setFront(a, e) { ArmyUI.give(a, { mode: 'front', enemy: e }); }
 function unselect() { R.sel.clear(); R.selHex = -1; R.path = null; dirtyMap = true; hideCard(); }
 // Takes back what a tap changed in brigades and armies. us: the brigades, a: their army, how: 'new' or 'gone', the army was made or disbanded
 function undoOf(us, a, how) {
-  const was = us.map(u => [u, u.h, u.path, u.ord, u.prog, u.army, u.res]), old = a && { ...a }, id = Math.max(0, ...G.armies.map(x => x.id)) + 1, sel = [...R.sel];
+  const was = us.map(u => [u, u.h, u.path, u.ord, u.prog, u.army, u.res, u.gd]), old = a && { ...a }, id = Math.max(0, ...G.armies.map(x => x.id)) + 1, sel = [...R.sel];
   return () => {
     if (how === 'new') G.armies = G.armies.filter(x => x.id !== id); const back = how === 'gone' && !G.armies.includes(a);
     if (a) { for (const k in a) if (!(k in old)) delete a[k]; Object.assign(a, old); if (a.mode !== 'none') a.last = -99; }
     if (back) { if (G.armies.some(x => x.id === a.id)) a.id = Math.max(...G.armies.map(x => x.id)) + 1; if (G.armies.some(x => x.name === a.name)) a.name = armyName(); G.armies.push(a); }   // its number or its name may belong to a newer army
     // a brigade that has moved meanwhile stays where it is; its army gives it a new order
-    for (const [u, h, path, ord, prog, army, res] of was) { if (!G.units.includes(u) || u.sail) continue; const same = u.h === h, mine = a && army === old.id ? a.id : army; u.army = G.armies.some(x => x.id === mine) ? mine : 0; u.path = same ? path : null; u.ord = same ? ord : null; u.prog = same ? prog : 0; u.res = res; }
+    for (const [u, h, path, ord, prog, army, res, gd] of was) { if (!G.units.includes(u) || u.sail) continue; const same = u.h === h, mine = a && army === old.id ? a.id : army; u.army = G.armies.some(x => x.id === mine) ? mine : 0; u.path = same ? path : null; u.ord = same ? ord : null; u.prog = same ? prog : 0; u.res = res; u.gd = same ? gd : 0; }
     R.sel = new Set(a ? [] : sel.filter(i => G.units.some(u => u.id === i))); dirtyMap = true; if (R.sel.size) showSel(); else hideCard(); UI.render(); updateTop();
   };
 }
@@ -713,7 +713,7 @@ function orderTo(target, preview, sure) {
   if (moved && !sure && [...leave].some(([a, n]) => n > armyUnits(a).length / 2 || days > 20)) { askLeave(target, leave, days); return null; }
   if (attack && !sure) { Fight.ask(plan.filter(x => x[1] && x[1].k === 'attack').map(x => x[0]), target, () => { if (orderTo(target, false, true) && UI.boxSel) setBoxSel(false); }, [...leave].map(([a, n]) => `${n} of ${armyUnits(a).length} leave the ${a.name}.`).join(' ')); return null; }
   const undo = undoOf(us), left = [...leave].map(([a, n]) => T(`Left the ${a.name}`, '', `${n} of ${armyUnits(a).length}`, -1));
-  for (const [u, ord, p] of plan) { u.path = p || null; u.ord = ord; if (p) u.prog = 0; if (ord) detach(u); }
+  for (const [u, ord, p] of plan) { u.path = p || null; u.ord = ord; u.gd = 0; if (p) u.prog = 0; if (ord) detach(u); }
   if (attack) {
     const att = us.filter(u => u.ord && u.ord.k === 'attack');
     const f = Battle.forecast(att, target, Fight.defs(target));

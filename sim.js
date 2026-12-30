@@ -151,7 +151,7 @@ function* dayParts() {
       const next = u.path[0], T = typeOf(u), cost = TERRAIN[M.terrain[next]].cost;
       if (!canEnter(u.c, next)) { u.path = null; u.ord = null; break; }
       if (uAt(next).some(x => x.c !== u.c && fights(u.c, x.c))) { // contact: turn into an attack on that hex
-        u.ord = { k: 'attack', h: next, then: u.path.slice(1) }; u.path = null; break;
+        u.ord = { k: 'attack', h: next, then: u.path.slice(1), ...(u.ord && u.ord.g ? { g: 1 } : {}) }; u.path = null; break;
       }
       if (room(u.c, next) <= 0) break;
       // pulling out of contact: enemy brigades next to us and the step takes us away from them
@@ -457,8 +457,8 @@ function resolveBattles() {
       if (atWar(attC, G.ctrl[t])) flipHex(t, attC);   // enemies driven off a friend's land: it stays theirs
       delete G.occ[t];
       for (const u of advancing) {
-        const then = u.ord && u.ord.then;
-        u.ord = null; u.landing = false;
+        const then = u.ord && u.ord.then, stay = u.ord && u.ord.stay;
+        u.ord = null; u.landing = false; if (stay) continue;   // it drove them out and stays in its own hex
         if (u.c !== G.ctrl[t]) continue;   // allies who helped, or who took it back for a friend, stay where they are
         if (u.h !== t) { if (room(u.c, t) <= 0) continue; moveUnit(u, t); }
         u.ent = 0; u.org -= typeOf(u).org * 0.1; if (then && then.length) { u.path = then; u.ord = { k: 'move' }; }

@@ -10,6 +10,7 @@ const AI = {
       if (c === G.player) continue;
       const en = enemiesOf(c);
       let away = Mass.held(c), sea = Landing.held(c), mine = G.units.filter(u => u.c === c && !u.sail && !away.has(u.id) && !sea.has(u.id) && !(typeof Pass !== 'undefined' && Pass.isBase(u)));   // away: they watch another border
+      for (const u of mine) if (u.gd) u.gd = 0; if (away.size || G.dip.garr) Ward.run(c, G.units.filter(u => u.c === c && !u.sail && !sea.has(u.id) && (away.has(u.id) || Pass.isBase(u))));   // who watches another border or a base defends its place
       if (!mine.length) continue;
       const due = (G.day - (this.lastAssign[c] ?? -99)) >= D.every;
       const front = frontHexes(c, en);
@@ -58,7 +59,7 @@ const AI = {
     cs.mp -= TYPES[t].men; cs.queue.push({ t, left: TYPES[t].days, total: TYPES[t].days });
   },
   playerArmies() {
-    const P = G.player, at = enemiesOf(P).length > 0, held = Landing.held(P), all = new Map();
+    const P = G.player, at = enemiesOf(P).length > 0, held = Landing.held(P), all = new Map(); Ward.player(P, held);
     // armies that hold the same front share it: together they are one line
     for (const a of G.armies) if (a.mode === 'front' && !a.zone) { const k = a.pz != null && !atWar(P, a.pz) ? 'p' + a.pz : a.enemy; if (!all.has(k)) all.set(k, []); all.get(k).push(a); }
     for (const a of G.armies) {
