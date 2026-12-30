@@ -200,14 +200,14 @@ function seenUnits(h) { const us = uAt(h); return us.some(u => u.c !== G.player)
 /* ---------------------------------------------------------------- brigades */
 // One group for each country in a hex. From far only those that matter: ours, our enemies and the friends in our wars. From near all we know of
 function brigades() {
-  const P = G.player, av = ArmyUI.on(), foes = new Set(enemiesOf(P)), side = new Set([P, ...foes]), out = []; for (const w of G.wars) { if (foes.has(w.a)) side.add(w.b); if (foes.has(w.b)) side.add(w.a); }
+  const P = G.player, av = ArmyUI.on(), kin = !av && ArmyUI.kin(), foes = new Set(enemiesOf(P)), side = new Set([P, ...foes]), out = []; for (const w of G.wars) { if (foes.has(w.a)) side.add(w.b); if (foes.has(w.b)) side.add(w.a); }
   for (const x of Mass.warnings()) side.add(x.c);
   rebuildIndex();
   for (const h of unitIndex.keys()) {
     const us = seenUnits(h); if (!us.length) continue; const by = new Map(); for (const u of us) { if (u.sail) continue; let l = by.get(u.c); if (!l) by.set(u.c, l = []); l.push(u); }
     // an army is shown: its brigades and the others in the same hex have a plate each, so that every number is right
-    const sets = []; for (const [c, list] of by) { const a = av && c === P ? list.filter(u => R.sel.has(u.id)) : []; if (a.length && a.length < list.length) sets.push([c, a], [c, list.filter(u => !R.sel.has(u.id))]); else sets.push([c, list]); }
-    for (const [c, list] of sets) { let men = 0, full = 0, bad = false, sel = false; for (const u of list) { men += u.men; full += fullMen(u); if (R.sel.has(u.id)) sel = true; if (c === P && !bad) { const st = unitState(u); bad = st === 'cutoff' || st === 'retreat'; } } out.push({ c, h, list, men, full, bad, sel, far: side.has(c) }); }
+    const sets = []; for (const [c, list] of by) { const a = c !== P ? [] : av ? list.filter(u => R.sel.has(u.id)) : kin ? list.filter(u => u.army === kin.id) : []; if (a.length && a.length < list.length) sets.push([c, a], [c, list.filter(u => !a.includes(u))]); else sets.push([c, list]); }
+    for (const [c, list] of sets) { let men = 0, full = 0, bad = false, sel = false; for (const u of list) { men += u.men; full += fullMen(u); if (R.sel.has(u.id)) sel = true; if (c === P && !bad) { const st = unitState(u); bad = st === 'cutoff' || st === 'retreat'; } } out.push({ c, h, list, men, full, bad, sel, kin: !!kin && c === P && list[0].army === kin.id, far: side.has(c) }); }
   }
   R.farGroups = out.filter(g => g.far); R.side = side; return out;
 }
@@ -215,7 +215,7 @@ function scene() {
   if (Start.on) return Start.scene();
   const z = View.s / View.dpr, at = new Map(), fights = []; if (z >= 0.35) for (const [h, b] of battles) { const p = fights.find(o => Math.hypot(hx(o.h) - hx(h), hy(o.h) - hy(h)) * z < 34); if (!p) fights.push({ h }); }
   const L = Signs.list(); for (const [h, k] of L.caps) at.set(h, k);
-  return { army: R.preview ? null : ArmyUI.on(), groups: R.preview || (z < ZOOM.mid && !R.sel.size && !ArmyUI.on()) ? [] : z < 1 ? R.farGroups : R.groups, merge: z < 1 ? [58, 34] : null, minCells: z < ZOOM.mid ? 14 : 5, levels: !R.preview, noTowns: [], geo: View.mode < 2 && !R.preview && Friends.c < 0, noFlags: !!R.preview, fights: R.preview ? [] : fights, caps: at, under, mid, after,
+  return { army: R.preview ? null : ArmyUI.on() || ArmyUI.kin(), groups: R.preview || (z < ZOOM.mid && !R.sel.size && !ArmyUI.on()) ? [] : z < 1 ? R.farGroups : R.groups, merge: z < 1 ? [58, 34] : null, minCells: z < ZOOM.mid ? 14 : 5, levels: !R.preview, noTowns: [], geo: View.mode < 2 && !R.preview && Friends.c < 0, noFlags: !!R.preview, fights: R.preview ? [] : fights, caps: at, under, mid, after,
     signs: (c, d, boxes) => { drawWarnings(c, boxes); Signs.draw(c, M.HEX * View.s, boxes); } };
 }
 // where a finger finds the brigades and the names of the countries
@@ -231,17 +231,34 @@ function under(c, d) {
   const dmz = new Set(R.dmzv || []); if (G.dip && G.dip.dmz && !R.preview) for (const z of G.dip.dmz) if (z.until > G.day && (z.c === G.player || z.by === G.player)) for (const h of z.hexes) dmz.add(h);
   if (dmz.size) { c.save(); c.beginPath(); for (const h of dmz) hexPath(c, h, 1.01); c.clip(); c.strokeStyle = 'rgba(243,241,236,.5)'; c.lineWidth = 1.2 * d; c.beginPath(); for (let x = -View.h; x < View.w; x += 7 * d) { c.moveTo(x, 0); c.lineTo(x + View.h * 0.5, View.h); } c.stroke(); c.restore(); }
   if (R.hi) { c.beginPath(); for (const h of R.hi) hexPath(c, h, 1.01); c.fillStyle = 'rgba(251,250,246,.38)'; c.fill(); }
+  heldFronts(c, d);
   if (R.selHex >= 0 && !R.sel.size) { c.beginPath(); hexPath(c, R.selHex, 0.97); c.lineJoin = 'round'; c.fillStyle = 'rgba(251,250,246,.16)'; c.fill(); c.strokeStyle = DARK; c.lineWidth = 3.6 * d; c.stroke(); c.strokeStyle = '#fbfaf6'; c.lineWidth = 2 * d; c.stroke(); }
 }
+// The part of the front that an army holds: a band along the front line itself, yellow for the army that is chosen, light for the parts of the others that you drew.
+// Nothing for the others that hold a whole front, else everything would be marked
+function heldPart(a, f) {
+  if (f._h && f._h.a === a.id && f._h.z === a.zone && f._h.n === f.pts.length) return f._h.l; const Z = a.zone && new Set(a.zone), at = h => h >= 0 && (Z.has(h) || [0, 1, 2, 3, 4, 5].some(k => Z.has(M.nb[h * 6 + k]))), l = []; let p = null;
+  for (const q of f.pts) { if (!Z || at(worldToHex(...q))) { if (!p) l.push(p = []); p.push(q); } else p = null; }
+  Object.defineProperty(f, '_h', { value: { a: a.id, z: a.zone, n: f.pts.length, l }, configurable: true, writable: true }); return l;
+}
+function heldFronts(c, d) {
+  if (R.preview || Start.on) return; const P = G.player, on = ArmyUI.on(), l = (G.armies || []).filter(a => a.mode === 'front' && a.pz == null && a.id !== UI.frontArmy && (a.zone || (on && on.id === a.id))).sort((a, b) => !!(on && on.id === a.id) - !!(on && on.id === b.id));
+  for (const a of l) {
+    const me = on && on.id === a.id; for (const f of Look2.front) {
+      const e = f.a === P ? f.b : f.b === P ? f.a : -1; if (e < 0 || (a.enemy >= 0 && e !== a.enemy)) continue;
+      for (const p of heldPart(a, f)) { if (p.length < 2) continue; c.beginPath(); p.forEach((q, i) => c[i ? 'lineTo' : 'moveTo'](...w2s(...q))); c.lineJoin = 'round'; c.lineCap = 'round'; for (const [col, w] of me ? [[DARK, 21], [ARMYC, 18]] : [['rgba(243,241,236,.55)', 14]]) { c.strokeStyle = col; c.lineWidth = w * d; c.stroke(); } }
+    }
+  }
+}
+const ARMYC = '#ffcf33';   // the army that is chosen: its brigades (marks.js), its front and the line you draw for it
 function line(c, pts, col, wid, dash) { for (const [q, w] of [[DARK, wid + 2.4], [col, wid]]) { c.beginPath(); pts.forEach(([x, y], i) => { const [a, b] = w2s(x, y); i ? c.lineTo(a, b) : c.moveTo(a, b); }); c.setLineDash(dash ? [6 * View.dpr, 5 * View.dpr] : []); c.lineCap = dash ? 'butt' : 'round'; c.lineJoin = 'round'; c.strokeStyle = q; c.lineWidth = w * View.dpr; c.stroke(); } c.setLineDash([]); }
 function mid(c, d) {
-  for (const a of G.armies || []) if (a.fl && a.mode === 'front' && a.zone) line(c, a.fl, INK, 2, true);
   LineUI.draw(c, d); drawRoutes(c);
   // the way an army goes in its offensive: already ordered, so dark. Red is only the one you draw now
   for (const a of G.armies || []) { if (a.mode !== 'offensive') continue; const us = G.units.filter(u => u.army === a.id && !u.sail); if (!us.length) continue; let x = 0, y = 0; for (const u of us) { x += hx(u.h) / us.length; y += hy(u.h) / us.length; } drawArrow(c, w2s(x, y), w2s(hx(a.target), hy(a.target)), DARK); }
   // where an ally attacks, as we agreed: a dashed line, so that it does not look like our own arrow
   for (const p of (G.dip && G.dip.plans) || []) { const f = p.a === G.player && typeof PlanUI !== 'undefined' && PlanUI.from(p); if (f) line(c, [f, [hx(p.h), hy(p.h)]], '#8fc1ff', 3, true); }
-  if (R.fline && R.fline.length > 1) line(c, R.fline, INK, 3.4);
+  if (R.fline && R.fline.length > 1) line(c, R.fline, UI.frontArmy > 0 ? ARMYC : INK, UI.frontArmy > 0 ? 5 : 3.4);
   if (R.arrow) drawArrow(c, w2s(R.arrow.x0, R.arrow.y0), w2s(R.arrow.x1, R.arrow.y1), WAR);
 }
 function after(c, d) {

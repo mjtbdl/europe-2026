@@ -56,19 +56,21 @@ const PlanUI = {
 const ArmyUI = {
   mode(a) {
     if (a.mode === 'offensive') { const x = a.sea && Landing.list().find(y => y.id === a.sea); return `Goal: ${placeOf(a.target)}${x ? `. ${Landing.text(x)}` : !fights(G.player, a.enemy) && atWar(G.player, a.enemy) ? '. Waits while the ceasefire holds' : ''}`; }
-    if (a.mode === 'front') return a.pz != null ? `Stands at the border with ${cname(a.pz)}` : `Holds ${a.zone ? 'a drawn front' : 'the front'} against ${Army.against(a)}`; return a.mode === 'reserve' ? 'In reserve: it fills gaps in the front by itself' : 'No orders';
+    if (a.mode === 'front') return a.pz != null ? `Stands at the border with ${cname(a.pz)}` : `Holds ${a.zone ? 'a part of the front' : 'the front'} against ${Army.against(a)}`; return a.mode === 'reserve' ? 'In reserve: it fills gaps in the front by itself' : 'No orders';
   },
   row(a) {
     const l = Army.units(a), n = l.length, wait = AI.waitText(a), avg = g => (n ? l.reduce((s, u) => s + g(u), 0) / n : 0), g = a.gen, res = l.filter(u => u.res).length;
-    return `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigade${n === 1 ? '' : 's'}${n ? `, men ${pct(avg(u => u.men / fullMen(u)))}, organisation ${pct(avg(u => Math.max(0, u.org) / typeOf(u).org))}` : ''}${res && a.mode !== 'reserve' ? `, ${res} in reserve` : ''}</small><small class="${a.mode === 'none' && enemiesOf(G.player).length ? 'bad' : ''}">${esc(this.mode(a))}</small>${wait ? `<small class="bad">${esc(wait)}</small>` : ''}<small>${g ? `General ${esc(g.n)}, ${esc(g.t.toLowerCase())}, ${['', 'one star', 'two stars', 'three stars', 'four stars'][g.rank] || 'one star'}` : 'No general'}${g ? `. ${esc(GENTRAIT[g.t])}` : ''}</small></div>
-      <div class="btns" style="width:100%;margin:2px 0 0"><button class="${a.mode === 'none' ? 'pri' : ''}" data-act="armyOrders" data-id="${a.id}">Orders</button><button data-act="armySel" data-id="${a.id}">Show</button><button data-act="armyEdit" data-id="${a.id}">Edit</button><button data-act="armyMore" data-id="${a.id}">More</button></div></div>`;
+    return `<div class="row ${(this.on() || {}).id === a.id ? 'in' : ''}" style="flex-wrap:wrap" data-act="armySel" data-id="${a.id}"><div class="grow"><b>${esc(a.name)}</b><small>${n} brigade${n === 1 ? '' : 's'}${n ? `, men ${pct(avg(u => u.men / fullMen(u)))}, organisation ${pct(avg(u => Math.max(0, u.org) / typeOf(u).org))}` : ''}${res && a.mode !== 'reserve' ? `, ${res} in reserve` : ''}</small><small class="${a.mode === 'none' && enemiesOf(G.player).length ? 'bad' : ''}">${esc(this.mode(a))}</small>${wait ? `<small class="bad">${esc(wait)}</small>` : ''}<small>${g ? `General ${esc(g.n)}, ${esc(g.t.toLowerCase())}, ${['', 'one star', 'two stars', 'three stars', 'four stars'][g.rank] || 'one star'}` : 'No general'}${g ? `. ${esc(GENTRAIT[g.t])}` : ''}</small></div>
+      <div class="btns" style="width:100%;margin:2px 0 0"><button class="${a.mode === 'none' ? 'pri' : ''}" data-act="armyOrders" data-id="${a.id}">Orders</button><button data-act="armyEdit" data-id="${a.id}">Edit</button><button data-act="armyMore" data-id="${a.id}">More</button></div></div>`;
   },
   html() {
-    const n = Army.idle().length, war = enemiesOf(G.player).length; return `<div class="muted">An army has one general and one order. Its brigades keep the line together, relieve each other and attack together.</div>${war && n ? `<div class="btns"><button class="pri" data-act="defendAll">Defend: ${n} brigade${n === 1 ? '' : 's'} without orders</button></div>` : ''}${G.armies.map(a => this.row(a)).join('')}`;
+    const n = Army.idle().length, war = enemiesOf(G.player).length; return `<div class="muted">Tap an army to see its brigades and its front in yellow on the map.</div>${war && n ? `<div class="btns"><button class="pri" data-act="defendAll">Defend: ${n} brigade${n === 1 ? '' : 's'} without orders</button></div>` : ''}${G.armies.map(a => this.row(a)).join('')}`;
   },
-  give(a, o) { Act.run(armySpec(a), () => Army.order(a, o)); UI.render(); unselect(); },
+  // the army stays chosen, so that its new order can be seen
+  give(a, o) { Act.run(armySpec(a), () => Army.order(a, o)); this.keep(a); },
+  keep(a) { if (G.armies.includes(a)) this.show(a.id); dirtyMap = true; UI.render(); },
   orders(id) {
-    const a = Army.get(id); if (!a) return; const P = G.player, en = enemiesOf(P), b = [], on = f => (f ? 'pri' : ''); if (!Army.units(a).length) return UI.notify(`${a.name} has no brigades`, 'info');
+    const a = Army.get(id); if (!a) return; const P = G.player, en = enemiesOf(P), b = [], on = f => (f ? 'pri' : ''); if (!Army.units(a).length) return UI.notify(`${a.name} has no brigades`, 'info'); this.pickArmy(id);
     if (en.length) {
       b.push(['Take a place', 'Then tap the goal on the map. If no road leads there, the army goes by ship.', () => ACT.armyOff({ id })], [`Hold the front${en.length > 1 ? ' against all our enemies' : ` against ${esc(cname(en[0]))}`}`, 'It spreads over the border, and stays there.', () => this.give(a, { mode: 'front', enemy: -1 }), on(a.mode === 'front' && !a.zone)]);
       if (en.length > 1) for (const e of en.slice(0, 4)) b.push([`Only against ${esc(cname(e))}`, '', () => this.give(a, { mode: 'front', enemy: e })]);
@@ -77,8 +79,8 @@ const ArmyUI = {
     if (a.mode !== 'none') b.push(['No orders', 'The brigades stay where they are.', () => Act.tap('armyStop', { id: String(id) })]); this.ask(`${esc(a.name)}: orders`, `<p class="muted">Now: ${esc(lowFirst(this.mode(a)))}.</p>`, [...b, ['Close', '']]);
   },
   ask: (...x) => TableUI.ask(...x),
-  bold(id) { const a = Army.get(id); if (a) this.ask(`${esc(a.name)}: how bold?`, '<p class="muted">On the way to its goal an army attacks when the chance to win is good enough. Bold armies are faster and lose more men.</p>', [...Army.BOLD.map(([n, p], i) => [n, `Attacks from a chance of ${pct(p)}.`, () => { a.bold = i; UI.notify(`${a.name}: ${n.toLowerCase()}, attacks from ${pct(p)}`, 'info'); }, i === (a.bold ?? 1) ? 'pri' : '']), ['Close', '']]); },
-  more(id) { const a = Army.get(id); if (!a) return; const us = Army.units(a); this.ask(esc(a.name), '', [['Boldness', `${Army.BOLD[a.bold ?? 1][0]}: attacks from a chance of ${pct(Army.BOLD[a.bold ?? 1][1])}.`, () => this.bold(id)], ...this.moves(us, a), ['Disband the army', 'Its brigades stay where they are, without orders.', () => Act.tap('armyDel', { id: String(id) })], ['Close', '']]); },
+  bold(id) { const a = Army.get(id); if (a) this.pickArmy(id); if (a) this.ask(`${esc(a.name)}: how bold?`, '<p class="muted">On the way to its goal an army attacks when the chance to win is good enough. Bold armies are faster and lose more men.</p>', [...Army.BOLD.map(([n, p], i) => [n, `Attacks from a chance of ${pct(p)}.`, () => { a.bold = i; UI.notify(`${a.name}: ${n.toLowerCase()}, attacks from ${pct(p)}`, 'info'); }, i === (a.bold ?? 1) ? 'pri' : '']), ['Close', '']]); },
+  more(id) { const a = Army.get(id); if (!a) return; this.pickArmy(id); const us = Army.units(a); this.ask(esc(a.name), '', [['Boldness', `${Army.BOLD[a.bold ?? 1][0]}: attacks from a chance of ${pct(Army.BOLD[a.bold ?? 1][1])}.`, () => this.bold(id)], ...this.moves(us, a), ['Disband the army', 'Its brigades stay where they are, without orders.', () => Act.tap('armyDel', { id: String(id) })], ['Close', '']]); },
   // what a group of brigades can do besides marching. a: the whole army
   moves(us, a) {
     const war = enemiesOf(G.player).length > 0, no = Army.homeNo(us), at = us.length > 0 && us.every(u => u.res); return [
@@ -111,12 +113,18 @@ const ArmyUI = {
   v: null,
   on() { const v = this.v; return v && G && R.sel === v.sel && (R.sel.size || v.none) && Army.get(v.id) ? v : null; },
   end() { this.v = null; },
+  // single brigades of one army are chosen: the rest of it is yellow too
+  kin() { if (!R.sel.size || this.on()) return null; const l = selUnits(), i = l.length && l[0].army; return i && l.every(u => u.army === i) && Army.get(i) ? { id: i, kin: 1 } : null; },
+  // an army with an order goes where Orders says: a tap or a finger on the map does not send it away
+  bound() { const v = this.on(); return !!v && !UI.seaMode && (v.edit || Army.get(v.id).mode !== 'none'); },
+  // the army is chosen, on the map and in the list, while the page stays open
+  pickArmy(id) { const v = this.on(); if ((v && v.id === id && !v.edit) || !Army.units(Army.get(id)).length) return; this.fit(this.show(id)); },
   editing() { const v = this.on(); return v && v.edit ? v : null; },
   set(id, edit) { const us = Army.units(Army.get(id)), ids = us.map(u => u.id); R.sel = new Set(ids); R.selHex = -1; R.path = null; UI.seaMode = false; this.v = { id, edit, sel: R.sel, was: new Set(ids), at: [], none: edit && !ids.length }; dirtyMap = true; showSel(); return us; },
   show(id) { if (!Army.units(Army.get(id)).length) { unselect(); return []; } if (UI.boxSel) setBoxSel(false); return this.set(id, false); },
   // the whole army in the part of the map that is free
   fit(us) {
-    const l = us.filter(u => !u.sail), d = View.dpr; if (!l.length) return; const x = l.map(u => hx(u.h)), y = l.map(u => hy(u.h)), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), w = freeWidth(), L = 118 * d, T = 52 * d, B = 40 * d, r = 34 * d;
+    const v = this.on(), z = (v && Army.get(v.id).zone) || [], l = us.filter(u => !u.sail).map(u => u.h).concat(z), d = View.dpr; if (!l.length) return; const x = l.map(hx), y = l.map(hy), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), w = freeWidth(), L = 118 * d, T = 52 * d, B = 40 * d, r = 34 * d;
     View.s = Math.max(View.minS, ZOOM.mid * d, Math.min(1.7 * d, (w - L - r) / Math.max(1, x1 - x0), (View.h - T - B) / Math.max(1, y1 - y0))); View.x = (x0 + x1) / 2 - (L + w - r) / 2 / View.s; View.y = (y0 + y1) / 2 - (T + View.h - B) / 2 / View.s; clampView(); R.dirty = R.jump = true; wake();
   },
   edit(id) { const a = Army.get(id); if (!a) return; const old = this.on(), same = old && old.id === id; if (UI.boxSel) setBoxSel(false); const us = this.set(id, true); if (!same) this.fit(us); },
@@ -158,7 +166,7 @@ const ArmyUI = {
     if (findPath(P, u.h, h, 60000)) return this.give(a, { mode: 'offensive', enemy: e, target: h });
     const from = Landing.board(P, us, h), S = from < 0 ? [] : Landing.places(P, e, h, us, from).map(x => ({ ...x, r: Sea.route(from, x.h, P) })).filter(x => x.r && x.r.km <= Sea.KM), pick = []; for (const x of S) if (pick.length < 3 && pick.every(y => hexDist(x.h, y.h) > 2)) pick.push(x); UI.autoPause('event');
     if (!pick.length) return this.ask(`No way to ${esc(placeOf(h))}`, `<p>No road leads there, and ${from < 0 ? 'we hold no coast that is free of enemies' : `no coast of ${esc(cname(e))} near it can be reached by ship`}.</p>`, [['Close', '']]);
-    const cost = x => us.reduce((s, u) => s + Sea.fare({ ...u, h: from }, x.r.km), 0), go = x => { Act.run(armySpec(a), () => { Army.order(a, { mode: 'offensive', enemy: e, target: h }); const r = Landing.begin(P, us, h, e, { army: a.id, to: x.h }); if (typeof r === 'string') a.wait = { k: 'sea', why: r }; else { r.fix = 1; a.sea = r.id; } a.way = h; }); R.ovDirty = true; };
+    const cost = x => us.reduce((s, u) => s + Sea.fare({ ...u, h: from }, x.r.km), 0), go = x => { Act.run(armySpec(a), () => { Army.order(a, { mode: 'offensive', enemy: e, target: h }); const r = Landing.begin(P, us, h, e, { army: a.id, to: x.h }); if (typeof r === 'string') a.wait = { k: 'sea', why: r }; else { r.fix = 1; a.sea = r.id; } a.way = h; }); this.keep(a); };
     this.ask(`By ship to ${esc(placeOf(h))}`, `<p>No road leads there. ${us.length} brigades gather ${esc(atPlace(from))}, sail, land and go on to the goal by themselves. Where should they land?</p><p class="muted">The best place, ${esc(placeOf(pick[0].h))}:</p>${WhyUI.list(pick[0].L.slice().sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 6))}`,
       [...pick.map((x, i) => [`Land ${esc(atPlace(x.h))}`, `${x.r.km.toLocaleString('en')} km, ${daysTxt(Sea.days(P, x.r.km, from))} at sea, ${money(cost(x))}. ${x.f ? `Chance to win the landing: ${Battle.text(x.f.p)}.` : 'Nobody defends it now.'}`, () => go(x), i ? '' : 'pri']), ['Not now', '']]);
   },
