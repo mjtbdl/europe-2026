@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.5 | 30 December 2026 | confirm cards: what you cannot take back for free opens a card first, with at most five numbers, Cancel on the left and the deed with its price on the right ("Invest $1.6 bn"); the pages keep only the name, one short fact and ›; wrong texts about money and answers of others repaired |
 | 5.4 | 30 December 2026 | forward buttons: a text that sends you somewhere is a row with › that opens the exact thing, with a way back to where you were; a finished claim leads to the price of the war; dropping a claim asks first; on the page of a country the tab Diplomacy is called Relations |
 | 5.3 | 29 December 2026 | the map in three levels: from far the names of countries; then brigades, signs, large regions and big cities; from near every town and all details |
 | 5.2 | 29 December 2026 | research: money and scientists instead of points; several projects at once in six fields; countries start with what they really know, and knowledge spreads to neighbours, partners and allies; learn, buy or sell licences, research together, or steal it with spies; experience from wars makes research cheaper; drones and a doctrine for the army; every computer country chooses by what it needs; lenders wait while a country that was attacked defends itself |

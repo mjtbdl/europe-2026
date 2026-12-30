@@ -14,18 +14,16 @@ const HomeUI = {
     const u = Tax.usual(P, e), now = Tax.parts(P, e), lost = Tax.leak(P, e) * e.gdp / 100;
     return PAYERS.map((k, i) => {
       const V = HOMEV.payers[k], id = 'b_tx' + i, v = Slide.at(id), g = +Object.keys(V.groups)[0], m = G.so[P].grp[g], span = Math.max(1.5, Math.min(6, u[i] * 0.6)), r = x => Math.round(x * 10) / 10;
-      return sliderRow(id, `${V.n} pay`, v, Math.max(0, r(Math.min(u[i] - span, now[i]))), r(Math.max(u[i] + span, now[i]) + 0.05), 0.1, `${V.d}. Usual ${u[i].toFixed(1)}%. ${GROUPS[g]} are ${m < -25 ? '<span class="bad">angry</span>' : m > 25 ? 'content' : 'calm'} (${sgn(Math.round(m))})`) + Slide.taxKeys(id);
-    }).join('') + `<div class="muted">All in percent of our output. Whoever pays more is angrier. Companies and farmers grow slower, and money of the rich leaves the country.${lost > 0.005 ? ` <span class="bad">${money(lost)} a year is hidden from us now.</span>` : ''}</div>`;
+      return sliderRow(id, `${V.n} pay`, v, Math.max(0, r(Math.min(u[i] - span, now[i]))), r(Math.max(u[i] + span, now[i]) + 0.05), 0.1, [Math.abs(v - u[i]) > 0.05 ? `usual ${u[i].toFixed(1)}%` : '', m < -25 ? `<span class="bad">${GROUPS[g]}: angry</span>` : ''].filter(Boolean).join(' · ')) + Slide.taxKeys(id);
+    }).join('') + `${lost > 0.005 ? `<div class="muted bad">${money(lost)} a year is hidden from us.</div>` : ''}`;
   },
   /* ------------------------------------------------ national plans (ECO-17) */
   plans(P, e) {
     const most = PlanCost.most(), full = e.plans.length >= most ? `All ${most === 3 ? 'three' : most} places are taken: drop one first` : '', all = PlanCost.all(P, e);
-    return `<h3>National plan · ${e.plans.length} of ${most}</h3><div class="muted">Choose what matters most. A plan costs money every year, and its bonus grows over two years. Dropping it before five years has a price.${all > 0 ? ` Our plans cost ${money(all)} a year.` : ''}</div>${Object.keys(PLANS).map(k => {
-      const on = e.plans.find(p => p.t === k), c = PlanCost.year(P, k, e);
-      return `<div class="row"><div class="grow"><b>${PLANS[k].n}</b>${on ? ` <span class="tag">${Math.round(planRamp(P, k) * 100)}%</span>` : ''}<small>${PLANS[k].d}. Downside: ${PLANS[k].down}.</small><small>${c > 0 ? `Costs ${money(c)} a year` : 'Costs nothing'}${on && PlanCost.early(on) ? `. To drop it now: ${c > 0 ? money(PlanCost.stop(P, k)) + ' and ' : ''}stability −4` : ''}</small>${!on && full ? `<small class="bad">${full}</small>` : ''}</div><button data-act="plan" data-k="${k}" class="${on ? 'pri' : ''}" ${on ? '' : no(full)}>${on ? 'Drop' : 'Add'}</button></div>`;
+    return `<h3>National plan · ${e.plans.length} of ${most}${all > 0 ? ` · ${money(all)} a year` : ''}</h3>${full ? `<div class="muted">${full}.</div>` : ''}${Cards.head('Plan', 'Price a year')}${Object.keys(PLANS).map(k => {
+      const on = e.plans.find(p => p.t === k), c = PlanCost.year(P, k, e); return Cards.act('plan', PLANS[k].n, c > 0 ? money(c) : 'free', `data-k="${k}"`, { sub: on ? `runs, ${Math.round(planRamp(P, k) * 100)}%` : Cards.main(PLANS[k].d), off: on ? '' : full, on: null, run: on });
     }).join('')}`;
   },
-  tradeEnd(P, c, opt) { const x = Stop.tradeLoss(P, c); return opt('tradeend', 'End our trade deal', `The price: relations −${HOMEV.stop.trade}, trust in our word −${HOMEV.stop.tradeTrust}. ${TradeUI.hurts(x.a, x.b)}.`, { cls: 'warn' }); },
 };
 
 /* ---------------------------------------------------------------- railways and pipelines (ECO-21) */
@@ -33,9 +31,9 @@ const LineUI = {
   DRAW: -1, hs: null,
   page(P) {
     const l = Line.list().filter(L => L.c === P), w = l.some(L => Line.building(L));
-    return `<h3>Railways and pipelines</h3><div class="muted">Draw a line from town to town. Towns along it earn more and draw people. A pipeline also brings energy from a field, a port or a friendly border. Enemies on the line cut it.</div>${l.map(L => {
+    return `<h3>Railways and pipelines</h3>${l.map(L => {
       const b = Line.building(L), x = Line.cut(L), gain = b ? 0 : Line.plan(P, L.k, L.hs) && L.hs.reduce((s, h) => s + (G.owner[h] === P ? Econ.placeOut([h], P) * Line.weight(h) : 0), 0) * L.f * Line.ramp(L);
-      return `<div class="row"><div class="grow" data-act="lineSee" data-id="${L.id}"><b>${esc(Line.name(L))}</b><small>${b ? `Ready ${dateStr(L.e)} · ${money(L.cost / L.m * 12)} a year until then` : `Brings about ${money(gain)} a year${Line.ramp(L) < 1 ? ', and grows' : ''}`}</small>${x >= 0 ? `<small class="bad">Cut ${esc(atPlace(x))}: ${b ? 'work stands still' : 'it brings nothing'}</small>` : ''}${b ? Win.meter((G.day - L.s) / Math.max(1, L.e - L.s)) : ''}</div>${b ? `<button data-act="lineStop" data-id="${L.id}">Stop</button>` : ''}</div>`;
+      return `<div class="row"><div class="grow" data-act="lineSee" data-id="${L.id}"><b>${esc(Line.name(L))}</b><small>${b ? `Ready ${dateStr(L.e)} · ${money(L.cost / L.m * 12)} a year until then` : `Brings about ${money(gain)} a year${Line.ramp(L) < 1 ? ', and grows' : ''}`}</small>${x >= 0 ? `<small class="bad">Cut ${esc(atPlace(x))}: ${b ? 'work stands still' : 'it brings nothing'}</small>` : ''}${b ? Win.meter((G.day - L.s) / Math.max(1, L.e - L.s)) : ''}</div></div>${b ? Cards.act('lineStop', 'Stop building it', money(Line.stopPrice(L)), `data-id="${L.id}"`) : ''}`;
     }).join('')}<div class="btns"><button data-act="lineDraw" class="${w ? '' : 'pri'}">Draw a new line</button></div>`;
   },
   draw(c, d) {
@@ -48,11 +46,7 @@ const LineUI = {
   begin() { UI.closeDialog(); UI.arrowArmy = 0; UI.frontArmy = this.DRAW; this.hs = null; UI.close(); hideCard(); UI.notify('Draw the line: put your finger on a town of ours and drag it to another one', 'info'); },
   drawn(pts) {
     $('toasts').innerHTML = ''; const P = G.player, hs = pts.length > 1 ? Line.along(pts) : []; if (hs.length < 2) return UI.notify('Too short. Tap here to draw again', 'info', -1, () => this.begin());
-    this.hs = hs; R.ovDirty = true; const both = ['rail', 'pipe'].map(k => Line.plan(P, k, hs)), names = both[0].towns.filter(h => M.placeAt.has(h)).map(h => M.placeAt.get(h).n), opt = p => {
-      const V = Line.V(p.k), what = p.k === 'pipe' ? `, ${money(p.saves)} of it from cheaper energy` : '';
-      return Win.opt('lineGo', `Build a ${V.n.toLowerCase()}: ${money(p.price)}`, `${money(p.year)} a year until ${dateStr(p.day)}. Then about +${money(p.gain)} a year, in full after two more years${what}.${p.gain > 0 ? ` Paid back in about ${Math.max(2, Math.round(p.price / p.gain))} years.` : ''}`, { data: `data-k="${p.k}"`, off: p.no, cls: p.k === 'rail' && !p.no ? 'pri' : '' });
-    };
-    Win.open(`<h2>A new line</h2><p>${Math.round(hs.length * STEP * 20)} km${names.length ? ` through ${esc(listTxt(names, 5))}` : ''}. Mountains make it dearer. If an enemy takes a place on it, or a battle is fought there, it stands still.</p>${both.map(opt).join('')}${Win.opt('lineDraw', 'Draw it again', 'Another way.')}${Win.opt('lineNo', 'Not now', '')}`);
+    this.hs = hs; R.ovDirty = true; Cards.show(ASK.lineGo, {}, d => Act.tap('lineGo', { ...d, sure: 1 }));
   },
   over() { this.hs = null; R.ovDirty = true; },
 };
@@ -64,10 +58,10 @@ const PeopleUI = {
   page() {
     const P = G.player, y = People.year(P), d = People.door(P), at = n => People.later(P, n), yr = yearNow(), side = l => esc(listTxt(l.slice(0, 3).map(([c, v]) => `${cname(c)} ${this.n(v)}`), 3));
     const row = (t, v, sub) => `<div class="row"><div class="grow">${t}${sub ? `<small>${sub}</small>` : ''}</div>${this.s(v)}</div>`, sum = l => l.reduce((s, x) => s + x[1], 0);
-    let h = `<h3>Our people · ${menTxt(y.pop)}</h3><div class="muted">A year from now: ${this.s(y.sum)}. More people mean more output and more soldiers.</div>`;
-    h += row('Births less deaths', y.births, enemiesOf(P).length && Will.lost(P) > 0.01 ? 'The war makes families wait' : '') + row('The usual coming and going', y.world) + row('More who come from Europe', sum(y.inn), side(y.inn) || 'Nobody at the moment') + row('More who leave for Europe', -sum(y.out), side(y.out) || 'Nobody at the moment');
-    h += `<div class="muted">People leave a place where life gets worse, and go where it gets better: income, jobs, calm, peace, taxes. For us it is ${People.now(P) > 0.5 ? '<span class="good">better</span>' : People.now(P) < -0.5 ? '<span class="bad">worse</span>' : 'the same'} than people are used to.</div>`;
-    h += `${this.chart(P)}<div class="muted">${yr + 10}: about ${menTxt(at(10))}. ${yr + 30}: about ${menTxt(at(30))}. From the forecast of the United Nations and what happens in the game.</div>`;
+    let h = `<h3>Our people · ${menTxt(y.pop)}</h3><div class="muted">A year from now: ${this.s(y.sum)}.</div>`;
+    h += row('Births less deaths', y.births, enemiesOf(P).length && Will.lost(P) > 0.01 ? 'The war makes families wait' : '') + row('The usual coming and going', y.world) + row('More who come from Europe', sum(y.inn), side(y.inn)) + row('More who leave for Europe', -sum(y.out), side(y.out));
+    h += `<div class="muted">Life here is ${People.now(P) > 0.5 ? '<span class="good">better</span>' : People.now(P) < -0.5 ? '<span class="bad">worse</span>' : 'as good'} ${Math.abs(People.now(P)) > 0.5 ? 'than' : 'as'} people are used to.</div>`;
+    h += `${this.chart(P)}<div class="muted">${yr + 10}: about ${menTxt(at(10))}. ${yr + 30}: about ${menTxt(at(30))}.</div>`;
     return h + `<h3>Our people: who may come</h3>${HOMEV.move.doors.map((D, v) => { const x = v === d ? y : People.year(P, v), g = Object.keys(D.g); return `<button class="opt ${v === d ? 'pri' : ''}" data-act="door" data-v="${v}"><b>${D.n}${v === d ? ', as now' : ''}</b><span>${this.s(x.sum)} people a year.${g.length ? ` ${esc(g.map(k => `${GROUPS[k]} ${sgn(D.g[k])}`).join(', '))}.` : ''}</span></button>`; }).join('')}`;
   },
   chart(c) { const l = []; for (let y = 0; y <= 30; y += 3) l.push([G.day + y * 365, People.later(c, y)]); return Chart.svg(l, 'People in the next 30 years', menTxt); },

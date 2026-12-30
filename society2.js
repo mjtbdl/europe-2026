@@ -89,6 +89,6 @@ function civilSides(c) {
 Object.assign(OPX, {
   volunteers: {
     label: o => `Volunteers to ${cname(o.t)}`,
-    run(o) { if (!G.ec[o.t] || !findWar(o.t, o.foe)) return Ops.say(o, 'The volunteers turned back: the war is over', 'info'); const h = M.countries[o.t].cap; const at = G.ctrl[h] === o.t ? h : M.playable.find(x => G.ctrl[x] === o.t); if (at == null) return; addUnit(o.t, 'infantry', at, { men: 3000, org: 0.9, exp: 0.3 }); Pol.addRel(o.c, o.t, 15); Pol.addRel(o.c, o.foe, -25); World2.addGrudge(o.foe, o.c, 20); dirtyMap = true; Ops.say(o, `Our volunteers have joined ${cname(o.t)}`, 'good', at); },
+    run(o) { if (!G.ec[o.t] || !findWar(o.t, o.foe)) return Ops.say(o, 'The volunteers turned back: the war is over', 'info'); const h = M.countries[o.t].cap; const at = G.ctrl[h] === o.t ? h : M.playable.find(x => G.ctrl[x] === o.t); if (at == null) return; addUnit(o.t, 'infantry', at, { men: DEEDV.volunteers.men, org: 0.9, exp: 0.3 }); Pol.addRel(o.c, o.t, DEEDV.volunteers.friend); Pol.addRel(o.c, o.foe, DEEDV.volunteers.relations); World2.addGrudge(o.foe, o.c, 20); dirtyMap = true; Ops.say(o, `Our volunteers have joined ${cname(o.t)}`, 'good', at); },
   },
 });

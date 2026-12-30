@@ -16,11 +16,11 @@ const ResearchUI = {
     const good = best.slice(0, 3).map(x => { const n = this.names(x.t.id), off = 1 - x.p.v / (x.t.cost * (1 + LEARNV.price.early * x.p.early)); return `<div class="row"><div class="grow" data-act="techWin" data-id="${x.t.id}"><b>${x.t.n}</b><small>${esc(x.L.length ? x.L[0][0] : this.gives(P, x.t))}. ${n.t ? `${esc(n.t)} know${n.l.length === 1 && n.t !== 'Others' ? 's' : ''} it` : 'Nobody near us knows it'}${off > 0.04 ? `, ${pct(off)} cheaper` : ''}</small></div>${b('techGo', 'Start', x.t.id, !run.length)}</div>`; }).join('');
     const fit = Object.keys(e.fit || {}), into = fit.map(id => { const t = TECHI[id], v = Learn.fit(e, id), over = e.lic && e.lic[id] === 0, f = !over && Learn.full(P, id); return `<div class="row" data-act="techWin" data-id="${id}"><div class="grow"><b>${t.n}</b><small>${t.tree === 'mil' ? `In ${pct(v)} of the army` : `In ${pct(v)} of the economy`}${over ? '. The licence is over, it wears out' : `, everywhere about ${dateStr(f)}`}</small>${Win.meter(v)}</div></div>`; }).join('');
     return `<h3>Research · ${this.pts(pts)} points a month</h3>
-      <div class="row"><div class="grow">Money <b>${all.toFixed(1)}%</b> of output · Scientists <b>${Math.round(e.sci * 100)}</b>, ${aim > e.sci * 1.01 ? 'rising' : aim < e.sci * 0.99 ? 'falling' : 'steady'}<small>The state pays ${e.rnd.toFixed(2)}%, companies the rest. Good schools bring scientists, slowly: 100 is usual.</small></div><button data-go="page|economy|Budget|b_rnd">Change${OPENS}</button></div>
+      <div class="row"><div class="grow">Money <b>${all.toFixed(1)}%</b> of output · Scientists <b>${Math.round(e.sci * 100)}</b>, ${aim > e.sci * 1.01 ? 'rising' : aim < e.sci * 0.99 ? 'falling' : 'steady'}<small>The state pays ${e.rnd.toFixed(2)}%, companies the rest</small></div><button data-go="page|economy|Budget|b_rnd">Change${OPENS}</button></div>
       <h3>Under way</h3>${under || `<div class="muted">${G.autoResearch ? 'The game chooses on the 1st, or start something yourself.' : 'Nothing. Start something below.'}${e.rpBank >= 1 ? ` ${this.pts(e.rpBank)} points wait for a project.` : ''}</div>`}
       <h3>Good for us now</h3>${good || '<div class="muted">We know all that would help us today.</div>'}
       <div class="btns"><button data-act="autores" class="${G.autoResearch ? 'pri' : ''}">Let the game choose: ${G.autoResearch ? 'on' : 'off'}</button><button data-act="techMap" data-id="">Show on map</button></div>
-      ${into ? `<h3>Coming into use</h3><div class="muted">The army takes over new things with the money that is left after its upkeep. A small army is faster than a huge one.</div>${into}` : ''}
+      ${into ? `<h3>Coming into use</h3>${into}` : ''}
       <h3>All fields · ${e.tech.length} of ${TECH.length} known</h3>${Object.keys(FIELDS).map(k => { const l = TECH.filter(t => t.field === k), n = l.filter(t => e.tech.includes(t.id)).length, p = e.prac && e.prac[k]; return `<div class="row" data-act="techField" data-k="${k}"><div class="grow"><b>${FIELDS[k]}</b> ${n} of ${l.length}${p > 0.1 ? `<small>Practice makes it ${pct(p * LEARNV.price.practice)} cheaper</small>` : ''}</div>${OPENS}</div>`; }).join('')}`;
   },
   gives: (P, t) => (t.d ? t.d : Learn.rows(P, t).map(r => `${r.n} ${ResearchUI.plus(t, r.n)}`).join(', ') || 'Shows us all brigades'),
@@ -70,11 +70,8 @@ const ResearchUI = {
 }
 /* ---------------------------------------------------------------- spies choose what they steal */
 {
-  SpyUI.KINDS.push('tech'); const pick = SpyUI.pick, go = SpyUI.go;
-  SpyUI.pick = function (c, k) {
-    if (k !== 'tech') return pick.call(this, c, k); const P = G.player, A = SPY_ACTS.tech, pl = Pol.spyPlan(P, c, k), l = Pol.loot(P, c);
-    Win.open(`<h2>${flag(c)}Steal which technology?</h2><p class="muted">Half of the way for us. About ${SPY_DAYS.tech} days · chance ${pct(pl.ch)} · risk ${pct(pl.risk)} · ${money(pl.cost)}.</p>${l.map(id => `<button class="opt" data-act="spyTech" data-c="${c}" data-id="${id}"><b>${TECHI[id].n}</b><span>${esc(ResearchUI.gives(P, TECHI[id]))}. ${pct(Learn.at(P, id))} done, then ${pct(Math.min(1, Learn.at(P, id) + LEARNV.steal))}.</span></button>`).join('') || '<p>They have nothing that we could use now.</p>'}`, SwayUI.back(c));
-  };
+  SpyUI.KINDS.push('tech'); const places = SpyUI.places, go = SpyUI.go;
+  SpyUI.places = function (c, k) { if (k !== 'tech') return places.call(this, c, k); const P = G.player; return Pol.loot(P, c).map(id => { const t = TECHI[id], a = Learn.at(P, id); return { v: id, name: t.n, n: t.n, f: esc(ResearchUI.gives(P, t)), l: [['We know of it', `${pct(a)} → ${pct(Math.min(1, a + LEARNV.steal))}`]] }; }); };
   ACT.spyTech = d => { const P = G.player, c = +d.c; UI.closeDialog(); Act.run({ at: { c }, c, main: 'net', ...CDO.act(c, { dataset: { k: 'tech' } }), note: `${TECHI[d.id].n}.` }, () => { const r = Pol.spyStart(P, c, 'tech', d.id); return r.ok ? null : { t: r.why }; }); UI.render(); updateTop(); countryDialog(c); };
 }
 

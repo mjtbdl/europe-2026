@@ -106,7 +106,7 @@ const Parties = {
         for (const t of Pol.neighbours(c)) { if (t >= NC() || !G.pol[t] || G.pol[t].gov === 'aut' || Pol.fam(t) === f || G.backing.some(b => b.t === t)) continue; const x = G.pol[t].parties.find(y => y.f === f && !y.g && y.n !== 'Others'); if (x && Pol.rel(c, t) < 10) { this.back(c, t, x.n); break; } }
       }
     }
-    for (const b of G.backing) if (b.until >= G.day && G.pol[b.t] && G.ec[b.c]) { const v = G.ec[b.c].gdp * 0.0002, r = b.c === P && Res.find('back:' + b.t); G.ec[b.c].debt += v; if (r) r.paid = (r.paid || 0) + v; const x = G.pol[b.t].parties.find(y => y.n === b.p); if (x && !x.g) Pol.addRel(b.c, b.t, -1); }
+    for (const b of G.backing) if (b.until >= G.day && G.pol[b.t] && G.ec[b.c]) { const v = G.ec[b.c].gdp * DEEDV.party.cost, r = b.c === P && Res.find('back:' + b.t); G.ec[b.c].debt += v; if (r) r.paid = (r.paid || 0) + v; const x = G.pol[b.t].parties.find(y => y.n === b.p); if (x && !x.g) Pol.addRel(b.c, b.t, -1); }
     for (const b of G.backing) if (b.c === P && b.until <= G.day) this.backEnd(b);   // on the day of the last payment
     G.backing = G.backing.filter(b => b.until > G.day && G.pol[b.t] && G.ec[b.c]);
     this.electionWarning();
@@ -130,7 +130,7 @@ const Parties = {
   },
   // v points more for one party, the others give them. Adding v and sharing out again would bring less than the text says: 1 point only 0.6 for a party with 35%
   lift(p, x, v) { const sum = p.parties.reduce((a, y) => a + y.s, 0) || 1, s = x.s * 100 / sum, to = Math.max(0.5, Math.min(95, s + v)), f = (100 - to) / Math.max(1e-6, 100 - s); for (const y of p.parties) y.s = y === x ? to : y.s * 100 / sum * f; },
-  DAY: 21, PAY: 6,   // the day of the month on which all this happens; payments to a party abroad
+  DAY: 21, get PAY() { return DEEDV.party.months; },   // the day of the month on which all this happens; payments to a party abroad
   payDay(n) { const t = dateOf(G.day); return Math.round((Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + n - (t.getUTCDate() < this.DAY ? 1 : 0), this.DAY) - Date.UTC(START.y, START.m, START.d)) / 864e5); },   // the n-th one from today
   help(c, t) { return 1.1 * (1 + Pol.influence(c, t) / 100); },   // points a month that our money brings a party there
   // the report of a party that we fund abroad
@@ -149,7 +149,7 @@ const Parties = {
     if (G.backing.some(b => b.c === c && b.t === t)) return false;
     const until = this.payDay(this.PAY); G.backing.push({ c, t, p: party, until });
     const x = G.pol[t].parties.find(y => y.n === party); if (x && c === G.player) Slow.open('back:' + t, `Money for ${party}`, { sh: `${party}, ${cname(t)}`, main: 'party', n: party, from: x.s, exp: Math.min(95, x.s + this.PAY * this.help(c, t)), g: x.g, c: t, h: M.countries[t].cap, until });
-    if (x && !x.g) Pol.addRel(c, t, -8);
+    if (x && !x.g) Pol.addRel(c, t, DEEDV.party.relations);
     if (c !== G.player && (t === G.player || Pol.neighbours(G.player).includes(t))) logMsg(`${cname(c)} openly funds ${party} in ${cname(t)}`, t === G.player ? 'bad' : 'info');
     if (t === G.player) UI.notify(`${cname(c)} openly funds ${party} in our country`, 'bad');
     return true;

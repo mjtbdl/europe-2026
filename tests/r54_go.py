@@ -50,8 +50,8 @@ async def play(p):
     await press('#pbody [data-go$="b_intel"]'); s=await state(); ok(s['p']=='economy' and await E(vis+"[0]?.innerText.includes('Intelligence')"),'goal: the slider itself is lit'); await shot('8_slider')
     await press('#pnav button:nth-child(3)'); ok(not (await state())['back'],'another page by its key: the row Back goes'); await act('UI.close()',100)
     # a result leads on
-    await act("__clr(); UI.cdTab='Claims'; countryDialog(cidx('GEO'))"); await press('#mbox [data-a=hclaim],#mbox [data-a=claim],#mbox [data-a=cclaim]',900); await shot('9_slip'); q=await E("!!document.querySelector('.rs .fw')"); ok(q,'the result of a new claim has a way on')
-    await E("(()=>{const x=G.res.done.find(y=>y.fw); Slip.go(x,null)})()"); await W(400); s=await state(); ok(s['p']=='diplomacy' and 'Georgia, Claims' in s['back'],'and it opens the claim')
+    await act("__clr(); UI.cdTab='Claims'; countryDialog(cidx('GEO'))"); await press('#mbox [data-a=hclaim],#mbox [data-a=claim],#mbox [data-a=cclaim]',900); await press('#mbox .keys button:last-child',900); await shot('9_claim'); q=await E("[UI.cdTab,!document.querySelector('.rs'),!!document.querySelector('#mbox [data-go^=claim]')]"); ok(q==['Claims',True,True],f'a new claim: back at the claims of the country, no slip, a row to the claim {q}')
+    await press('#mbox [data-go^=claim]'); s=await state(); ok(s['p']=='diplomacy' and 'Georgia, Claims' in s['back'],'and it opens the claim')
     # under way
     await act("__clr(); UI.close(); for(const id of Learn.best(G.player).slice(0,2).map(x=>x.t.id))G.ec[G.player].run.push(id); Learn.watch(G.player); G.res.run.filter(x=>/^tech/.test(x.key)).forEach(x=>x.until-=700); UI.open('events','Under way')"); t=await E("$('pbody').innerText"); a=await E("Learn.run(G.ec[G.player]).map(id=>dateStr(Learn.day(G.player,id)))"); ok('Nothing running' not in t and len(a)>0 and all(x in t for x in a),'research: the same date on both pages, and no "Nothing running" above it'); await shot('10_underway')
     await act("__clr();UI.close();UI.open('diplomacy','Crises')"); await shot('11_deals')
