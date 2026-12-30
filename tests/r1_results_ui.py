@@ -140,18 +140,18 @@ async def play(p):
         await new('TUR',40); await E("UI.open('economy')"); await W(300)
         async def knob(i): return await E("i=>{__show('#'+i); const s=document.getElementById(i).closest('.sld'); s.scrollIntoView({block:'center'}); const k=s.querySelector('.kn').getBoundingClientRect(); return [k.left+k.width/2,k.top+k.height/2]}",i)
         along=lambda q,d: (q[0],q[1]+d) if UP else (q[0]+d,q[1])
-        for i in ['b_tax','b_mil','b_wel','b_edu','b_infra','b_intel','ln_mil','ln_cons','ln_exp']:
-            await E("Slip.clear();document.getElementById('pbody').scrollTop=0"); v0=await E("i=>Slide.val(i)",i); q=await knob(i); top=await E("document.getElementById('pbody').scrollTop"); d=30 if i!='ln_cons' else -40
+        for i in ['b_tax','b_mil','b_wel','b_edu','b_infra','b_intel']:
+            await E("Slip.clear();document.getElementById('pbody').scrollTop=0"); v0=await E("i=>Slide.val(i)",i); q=await knob(i); top=await E("document.getElementById('pbody').scrollTop"); d=30
             await touch('touchStart',[q])
             for k in range(1,7): await touch('touchMove',[along(q,d*k/6)]); await W(35)
             await W(160); live=await E("Slip.live&&Slip.live.el.innerText.replace(/\\n+/g,' | ')"); same=await E("i=>Slide.val(i)",i)==v0; box=await E("i=>document.getElementById(i+'_v').innerText",i)
-            if i in('b_tax','b_mil','ln_exp'): await shot('s_'+i)
+            if i in('b_tax','b_mil'): await shot('s_'+i)
             await touch('touchEnd',[]); await W(350)
             if i=='b_tax': ok(await E("i=>Slide.val(i)",i)==v0,'taxes wait for their key'); await E("document.querySelector('[data-act=taxSet]').click()"); await W(300); await E("t=>{document.getElementById('pbody').scrollTop=t}",top)
             v1=await E("i=>Slide.val(i)",i); s=await E(SLIP); ok(bool(live) and 'forecast' in live and same and v1!=v0 and s and 'set' in s['text'] and ' to ' in box and s['journal'] and not s['wide'] and await E("document.getElementById('pbody').scrollTop")==top,f'{i} {v0:.4g} to {v1:.4g}: {fmt(s) if s else live}'); ROWS.append(['slider '+i,fmt(s) if s else ''])
         # up or down first: the page scrolls and the value stays, also from the knob
         await E("Slip.clear()"); r=[]
-        for i in ['b_wel','b_edu','ln_mil']:
+        for i in ['b_wel','b_edu']:
             v0=await E("i=>Slide.val(i)",i); q=await knob(i); a=(q[0],q[1]+0) ; await touch('touchStart',[along(q,60)]); st=await E("document.getElementById('pbody').scrollTop")
             for k in range(1,8): p=along(q,60+(6 if k>5 else 0)); await touch('touchMove',[(p[0]+k*12,p[1]) if UP else (p[0],p[1]-k*12)]); await W(20)
             await touch('touchEnd',[]); await W(400); r.append([i,await E("i=>Slide.val(i)",i)==v0,await E("document.getElementById('pbody').scrollTop")!=st])

@@ -56,7 +56,7 @@ async def play(p):
     async def look(sel): await E("s=>{const e=[...document.querySelectorAll(s)].find(x=>x.offsetParent);if(e)e.scrollIntoView({block:'start'})}",sel)
     if want('budget'):
         await new('TUR',70); await act("UI.open('economy')",900); t=await whole('Budget','pbody'); ok('Our biggest problems' in t and 'Companies pay' in t and 'The rich pay' in t,'ECO-16 problems first, ECO-18 four payers'); await scrolled('budget','pbody')
-        await act("const e=document.getElementById('b_tx1');e.value=+e.value+1;Slide.move(e);Slide.set(e)",700); await look('#b_tx1'); t=await whole('a draft','pbody'); ok('Set them to' in t and 'In a year' in t or 'in a year' in t,'ECO-18 the forecast before it counts'); await shot('payers'); v=await E('Tax.parts(G.player)[1]'); await press('[data-act=taxSet]',900); ok(await E('Tax.parts(G.player)[1]')>v+.9,'ECO-18 companies pay more'); await shot('payers_set')
+        await act("const e=document.getElementById('b_tx1');e.value=+e.value+1;Slide.move(e);Slide.set(e)",700); await look('#b_tx1'); t=await whole('a draft','pbody'); ok('Set them to' in t and await E("!!Slip.live&&Slip.live.el.innerText.includes('in a year')"),'ECO-18 the forecast before it counts'); await shot('payers'); v=await E('Tax.parts(G.player)[1]'); await press('[data-act=taxSet]',900); ok(await E('Tax.parts(G.player)[1]')>v+.9,'ECO-18 companies pay more'); await shot('payers_set')
         await press('[data-act=taxBack]',700); ok(abs(await E('Tax.parts(G.player)[1]')-v)<.01,'ECO-18 taken back')
         await act("UI.close();UI.open('economy')",500); await press('[data-act=worry]',900); await shot('worry')
     if want('plan'):
