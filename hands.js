@@ -6,7 +6,7 @@ const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // The map moves by itself: it glides on after a flick, or comes closer after a double tap. The loop asks for the next step before each picture.
 // A finger on the screen ends it, and so does anything else that moves the map
 const Glide = {
-  on: false, SLOW: 325, ZOOM: 200, trail: [],
+  on: false, SLOW: 325, ZOOM: 200, GO: 320, trail: [],
   // the way of the finger in the last moments
   mark(x, y) { const t = performance.now(); this.trail.push([t, x, y]); while (this.trail.length > 2 && t - this.trail[0][0] > 80) this.trail.shift(); },
   flick() {
@@ -18,11 +18,17 @@ const Glide = {
   closer(x, y) { const f = Math.min(2, View.maxS / View.s); if (f < 1.01) return; if (calm()) return zoomAt(x * View.dpr, y * View.dpr, f); this.start({ x, y, f, u: 0 }); },
   // the map moves to the left by so many device pixels
   aside(d) { if (calm()) { View.x += d / View.s; clampView(); R.dirty = true; return wake(); } this.start({ d, u: 0 }); },
+  // to = [x, y, scale] of the view: a short way there. Gives back the place where it will end
+  to(v) { const o = [View.x, View.y, View.s]; [View.x, View.y, View.s] = v; clampView(); v = [View.x, View.y, View.s]; R.dirty = R.jump = true; if (calm()) { this.stop(); wake(); return v; } [View.x, View.y, View.s] = o; this.start({ to: v, from: o, u: 0 }); return v; },
   start(m) { this.m = m; this.on = true; this.t = performance.now(); this.keep(); wake(); },
   keep() { this.at = [View.x, View.y, View.s]; },
   stop() { const was = this.on; this.on = false; this.trail = []; return was; },
   step() {
     if (!this.on) return; const m = this.m, now = performance.now(), dt = Math.min(50, now - this.t), a = this.at; this.t = now; if (a[0] !== View.x || a[1] !== View.y || a[2] !== View.s) return this.stop();
+    if (m.to) {   // the middle of the screen goes straight, the scale by equal steps
+      const u = m.u = Math.min(1, m.u + dt / this.GO), e = u * u * (3 - 2 * u), [a0, b0, s0] = m.from, [a1, b1, s1] = m.to, s = s0 * (s1 / s0) ** e, W = View.w / 2, H = View.h / 2, x = a0 + W / s0 + (a1 + W / s1 - a0 - W / s0) * e, y = b0 + H / s0 + (b1 + H / s1 - b0 - H / s0) * e;
+      if (u >= 1) { [View.x, View.y, View.s] = m.to; this.stop(); R.ovDirty = true; } else { View.s = s; View.x = x - W / s; View.y = y - H / s; clampView(); } R.dirty = true; return this.keep();
+    }
     if (m.f) { const e = u => 1 - (1 - u) ** 3, u = Math.min(1, m.u + dt / this.ZOOM); zoomAt(m.x * View.dpr, m.y * View.dpr, m.f ** (e(u) - e(m.u))); m.u = u; if (u >= 1) this.stop(); return this.keep(); }
     if (m.d) { const e = u => 1 - (1 - u) ** 3, u = Math.min(1, m.u + dt / this.ZOOM); View.x += m.d * (e(u) - e(m.u)) / View.s; clampView(); R.dirty = true; m.u = u; if (u >= 1) { this.stop(); R.ovDirty = true; } return this.keep(); }
     const k = Math.exp(-dt / this.SLOW), way = this.SLOW * (1 - k) * View.dpr / View.s, x = View.x - m.vx * way, y = View.y - m.vy * way; View.x = x; View.y = y; clampView(); R.dirty = true;
@@ -71,7 +77,7 @@ const Aside = {
 const Here = {
   KEY: STORE + '-view', key: '',
   keep() {
-    if (!G || Start.on || Glide.on || ptrs.size || R.preview || PeaceUI.view) return; const [x, y, s] = Look.was || [View.x, View.y, View.s];   // a decision showed its place: the view from before is ours
+    if (!G || Start.on || Glide.on || ptrs.size || R.preview || PeaceUI.view) return; const [x, y, s] = Look.was || Wanted.was || [View.x, View.y, View.s];   // a decision showed its place: the view from before is ours
     const v = [G.created, Math.round(x + View.w / 2 / s), Math.round(y + View.h / 2 / s), +(s / View.dpr).toFixed(4), View.mode], k = v.join(); if (k === this.key) return; this.key = k; try { localStorage.setItem(this.KEY, JSON.stringify(v)); } catch (e) { }
   },
   // true: the view of this game is back

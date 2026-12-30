@@ -134,9 +134,11 @@ function resize() {
 function syncMap() {
   if (Start.on) { Start.sync(); R.groups = R.farGroups = []; return; }
   R._seen = null; const owner = G.owner.slice(), ctrl = R.preview ? G.owner.slice() : G.ctrl.slice(); if (R.preview) for (const [h, o] of R.preview) ctrl[h] = o;
+  // the land of an open demand or deal: stripes as in a war. Two countries at war have no front line meanwhile, because it would go round that land
+  const gone = new Set(); let tk = G.tk; if (!R.preview && (R.want || R.lit)) { tk = { ...G.tk }; for (const [l, t] of [[R.lit, G.day], [R.want, null]]) if (l) for (const [h, o] of l) { ctrl[h] = o; tk[h] = t; gone.add(owner[h] * 256 + o); } }
   const m = View.mode, kind = m + '|' + (m >= 2 ? G.day : 0) + '|' + G.player + '|' + M.countries.length + '|' + (m === 2 || m === 5 ? R.kindN || 0 : 0) + (m === 8 ? ResearchUI.map || '' : '');
   if (kind !== R.kind) { R.kind = kind; const byHex = m === 1 || m === 2 || m === 3 || m === 4 || m === 6; Look2.palette(landColours()); Look2.setTint(byHex ? hexKind(m) : null); drawKey(); }
-  Look2.setState({ owner, ctrl, wars: R.preview ? [] : G.wars.map(w => ({ a: w.a, b: w.b, att: w.a })), player: G.player, day: G.day, tk: R.preview ? null : G.tk });
+  Look2.setState({ owner, ctrl, wars: R.preview ? [] : G.wars.filter(w => !gone.has(w.a * 256 + w.b) && !gone.has(w.b * 256 + w.a)).map(w => ({ a: w.a, b: w.b, att: w.a })), player: G.player, day: G.day, tk: R.preview ? null : tk });
   R.groups = brigades();
 }
 function draw() {

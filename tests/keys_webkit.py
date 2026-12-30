@@ -37,11 +37,11 @@ try:
         for k,l in E("return Object.entries(UI.PAGES).map(([k,l])=>[k,l.length])"):
             for i in range(l): E("const [k,i]=arguments;__rows('pbody','.ln[data-act],.opt[data-act]',()=>{__clr();UI.close();UI.open(k);UI.page=i;UI.render();UI.openedAt=0},k+' '+i)",k,i)
         # the bigger sheets
-        for n,j in (('war',"ACT.war({c:cidx('ARM')})"),('ultimatum',"Terms.open('ultimatum',cidx('ARM'))"),('deal',"Terms.open('deal',cidx('BGR'))"),('deal, all chosen',"Terms.open('deal',cidx('BGR'));Terms.add('A','money');Terms.add('B','money')"),
+        for n,j in (('war',"ACT.war({c:cidx('ARM')})"),('ultimatum',"Terms.open('ultimatum',cidx('ARM'))"),('ultimatum for land',"const c=cidx('ARM'),k=M.district[M.countries[c].cap];Terms.open('ultimatum',c,{D:{a:G.player,b:c,A:[],B:[{k:'land',d:[...Deal.districts(c)].filter(d=>d!==k).slice(0,3)}]}})"),('deal',"Terms.open('deal',cidx('BGR'))"),('deal, all chosen',"Terms.open('deal',cidx('BGR'));Terms.add('A','money');Terms.add('B','money')"),
                     ('loan',"LoanUI.open(cidx('BGR'))"),('ask for a loan',"LoanUI.open(cidx('BGR'),1)"),('threat',"TradeUI.threat(cidx('BGR'))"),('attack',"declareWar(G.player,cidx('ARM'));const P=G.player,t=G.units.find(u=>u.c===cidx('ARM')).h;Fight.ask(G.units.filter(u=>u.c===P).slice(0,6),t,()=>{})"),('ask for help',"Terms.open('call',cidx('BGR'),{foe:cidx('ARM')})"),('sanctions together',"Asks.sanctions(cidx('ARM'))")):
             r=E("__clr();"+j+";return __look(arguments[0])",n); r or E("__bad.push(arguments[0]+': no keys')",n)
             if SHOT:
-                for e in (0,9999): E("$('mbox').scrollTop=arguments[0]",e); time.sleep(.2); d.save_screenshot(f'{SHOT}/{n}_{"end" if e else "top"}.png')
+                for e in (0,9999): E("$('mbox').scrollTop=arguments[0]",e); time.sleep(.6); d.save_screenshot(f'{SHOT}/{n}_{"end" if e else "top"}.png')
         n,l,b=E('return [__n,__long,__bad]')
         for x in b[:30]: print('FAIL '+x)
         if n<45 or l<8: b.append('few'); print('FAIL only',n,'cards,',l,'longer than the screen')
