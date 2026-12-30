@@ -45,22 +45,24 @@ const Econ = {
   initCountry(c, share) {
     const w = M.countries[c].w;
     const gdp = w.gdp * (share ?? 1);
-    const brig = G.units ? upkWeight(c) : 0;
-    const mil = w.mil, edu = w.edu, infra = 2.5, intel = 0.15;
+    // the military budget of the first day: wages are what the brigades cost, the slider is the rest
+    const army = G.units ? this.armyCost(c) : { men: 0, gear: 0, mercs: 0 }, war = enemiesOf(c).length > 0, wages = 100 * Force.need(c, army, { gdp }).wages / gdp, slider = Math.max(0.1, w.mil - wages);
+    const mil = slider + wages, edu = w.edu, infra = 2.5, intel = 0.15;
     const rate = w.rate;
     const deficit0 = w.deficit, before = mil + edu + infra + intel - deficit0;
     G.ec[c] = {
-      gdp, gdp0: gdp, prod: 1, debt: gdp * w.debt / 100, tax: w.rev, tax0: w.rev, mil, mil0: mil, wel: 0, wel0: 0, edu, edu0: edu, infra, intel,
+      gdp, gdp0: gdp, prod: 1, debt: gdp * w.debt / 100, tax: w.rev, tax0: w.rev, mil: slider, mil0: slider, pay0: wages / (war ? FORCEV.war : 1), wel: 0, wel0: 0, edu, edu0: edu, infra, intel,
       infl: w.inf, gro: w.gro, rate, rating: 'BBB', print: false, bankrupt: 0, progs: [], plans: [], tech: [], doc: null,
-      merc: 0, mercYear: 0, equip: 1, upk: Math.max(0.01, gdp * mil / 100 * 0.55 / Math.max(1, brig)), trade0: null, eBal: 0, fBal: 0, trade: 0,
+      merc: 0, mercYear: 0, equip: 1, store: 0, trade0: null, eBal: 0, fBal: 0, trade: 0,
       last: {}, aidIn: 0, sanctioned: 0,
     };
     // welfare gets what is left over, after the same interest as in every monthly round
     { const e = G.ec[c]; Learn.begin(c, e); e.wel = e.wel0 = Math.max(6, w.rev - before - w.debt / 100 * this.rate(c, e)) - e.rnd; }
-    { const gap = defOf(c).natoGear; if (gap && !M.countries[c].dyn && G.day < 1) { G.ec[c].gap = gap; G.ec[c].equip = 1 - gap; } }   // the end of NATO: its gear, stores and repair are gone
-    // a state born in play works with the land, prices and brigade costs of the one it left
+    if (!M.countries[c].dyn) { const e = G.ec[c]; e.equip = Math.min(1, this.equipTarget(this.budget(c, e, army))); }
+    { const gap = defOf(c).natoGear; if (gap && !M.countries[c].dyn && G.day < 1) { G.ec[c].gap = gap; G.ec[c].equip -= gap; } }   // the end of NATO: its gear, stores and repair are gone
+    // a state born in play works with the land, the prices and the military budget of the one it left
     const par = M.countries[c].dyn ? G.ec[M.countries[c].parent] : null;
-    if (par) { const e = G.ec[c]; e.cal = par.cal; e.prod = par.prod; e.upk = par.upk; e.equip = Math.min(1, par.equip || 1); e.infl = par.infl; e.fresh = 1; const r = e.rnd; Object.assign(e, Learn.inherit(par)); e.wel += r - e.rnd; e.wel0 += r - e.rnd; }
+    if (par) { const e = G.ec[c]; e.cal = par.cal; e.prod = par.prod; e.mil = par.mil; e.mil0 = par.mil0; e.pay0 = par.pay0; e.equip = Math.min(1, par.equip || 1); e.infl = par.infl; e.fresh = 1; const r = e.rnd; Object.assign(e, Learn.inherit(par)); e.wel += r - e.rnd; e.wel0 += r - e.rnd; }
   },
   // monthly economy for every country
   monthly(first) {
@@ -78,7 +80,10 @@ const Econ = {
     }
     // aid: what the one pays the other gets
     for (const e of G.ec) if (e) e.aidIn = e.aidOut = e.armsIn = 0;
-    if (G.dip) for (const a of G.dip.aid) if (G.ec[a.f] && G.ec[a.t]) { if (a.f !== G.player && enemiesOf(a.t).length) a.amt = Math.max(a.amt, this.aid(a.f, a.t)); G.ec[a.f].aidOut += a.amt; G.ec[a.t].aidIn += a.amt; if (enemiesOf(a.t).length) G.ec[a.t].armsIn += a.amt; }
+    if (G.dip) for (const a of G.dip.aid) if (G.ec[a.f] && G.ec[a.t]) { if (a.f !== G.player && enemiesOf(a.t).length) a.amt = Math.max(a.amt, this.aid(a.f, a.t)); G.ec[a.f].aidOut += a.amt; this.aidGot(G.ec[a.t], a); }
+    for (let c = 0; c < nC; c++) if (G.ec[c] && defOf(c).armedBy) { const k = Force.patron(c); if (k >= 0) G.ec[k].aidOut += this.armyCost(c).gear * FORCEV.repair; }
+    // weapons from friends go to a store: it pays for new gear, and a third of it reaches the brigades every month
+    for (const e of G.ec) if (e) { e.drawn = (e.store || 0) / WARAID.months * 12; e.store = Math.max(0, (e.store || 0) - e.drawn / 12) + e.armsIn / 12; }
     // food first, then the market of the month, then every country counts with it (trade.js)
     for (let c = 0; c < nC; c++) if (G.ec[c]) Object.assign(G.ec[c], this.food(c, G.ec[c], accF[c])); Trade.open_month(first);
     for (let c = 0; c < nC; c++) this.country(c, accO[c], accT[c], accE[c], accF[c], first, allO[c], allT[c]);
@@ -98,6 +103,8 @@ const Econ = {
   aid(c, t, size = 1) { const V = DEEDV.aid, y = G.ec[c].gdp; return +(enemiesOf(t).length ? y * V.war : Math.min(y * V.most, G.ec[t].gdp * V.sizes[size])).toPrecision(4); },
   // how much aid is felt there, 0 to 1: the first money counts most
   aidFelt: (t, v) => Math.min(1, v / G.ec[t].gdp / DEEDV.aid.full) ** DEEDV.aid.curve,
+  // aid to a country at war is half money, half weapons
+  aidGot(e, a) { const w = enemiesOf(a.t).length ? a.amt * WARAID.weapons : 0; e.aidIn = (e.aidIn || 0) + a.amt - w; e.armsIn = (e.armsIn || 0) + w; },
   // Prices abroad, for parties and spies: a big country is dearer, but not as many times as it is bigger. As for a country that makes $300 bn
   abroad: t => 300 * Math.sqrt(G.ec[t].gdp / 300),
   // yearly growth of productivity in percent: how output moves when nothing else happens
@@ -118,28 +125,29 @@ const Econ = {
   energyNeed(c, e = G.ec[c]) { return (M.countries[c].w.meta || { eDemand: 1 }).eDemand * Math.pow(Math.max(0.2, e.gdp / e.gdp0), 0.85) * (1 + techFx(c, 'eDem')); },
   energyOwn(c, e = G.ec[c]) { const m = M.countries[c].w.meta || { eDemand: 1, eDomestic: 0 }; return m.eDomestic + m.eDemand * (techFx(c, 'eDom') + 0.12 * planRamp(c, 'energy') + (e.eBoost || 0) + (e.pipe || 0)); },   // without the mines. eBoost: power plants built, pipe: pipelines that work, as shares of our demand
   foodMul(c, e = G.ec[c]) { return (1 + techFx(c, 'food') + 0.15 * planRamp(c, 'rural') - 0.05 * planRamp(c, 'industry')) * Tax.food(c, e); },
-  // the budget of a year in $bn. army: { brigs, mercs } of armyCost()
+  // The budget of a year in $bn. army: from armyCost(). milSpend: the slider, for gear, ships and aircraft; wages come on top.
+  // forces: the part of both that serves the brigades, with the weapons of friends
   budget(c, e = G.ec[c], army = this.armyCost(c)) {
     const Y = e.gdp, so = G.so && G.so[c];
     const customs = Trade.ready() ? Tariff.income(c) : 0, revenue = customs + Y * Tax.comes(c, e) / 100 * (1 + techFx(c, 'tax')) * (so && so.ohal > 0 ? 0.95 : 1);
-    const upkeepNeed = army.brigs * e.upk * (1 - 0.15 * planRamp(c, 'military')) + army.mercs * e.upk * 2, milSpend = Y * e.mil / 100;
+    // a state that has lost its land can't pay the wages of the army it had: they take at most a part of all that comes in
+    const aid = e.aidIn || 0, { wages: wageNeed, gear: gearNeed, all: upkeepNeed } = Force.need(c, army, e), wages = Math.min(wageNeed, FORCEV.most * (revenue + aid)), milSpend = Y * e.mil / 100, arms = e.drawn || 0, gearSpend = FORCEV.part * milSpend + arms, forces = FORCEV.part * (milSpend + wages) + arms;
     let progCost = 0; for (const p of e.progs) if (p.left > 0) progCost += p.cost; progCost += Line.cost(c);
     const planCost = PlanCost.all(c, e) - Y * 0.01 * planRamp(c, 'fiscal');
     const rate = this.rate(c, e), interest = Math.max(0, e.debt) * rate / 100;   // debt below zero is the state reserve: no interest
     const extra = e.base > 0 ? Y * 0.001 : 0, aidOut = e.aidOut || 0;   // extra: the old alliance base
-    const spend = milSpend + Y * (e.wel + e.edu + e.infra + e.intel + (e.rnd || 0)) / 100 + progCost + planCost + interest + extra + aidOut;
+    const spend = milSpend + wages + Y * (e.wel + e.edu + e.infra + e.intel + (e.rnd || 0)) / 100 + progCost + planCost + interest + extra + aidOut;
     // a bankrupt state finds nobody who lends it more than a little: the rest of the gap is printed, and prices rise
-    const aid = e.aidIn || 0, gap = spend - revenue - aid - (e.print ? Y * 0.04 : 0), forced = e.bankrupt > 0 ? Math.max(0, gap - Y * BUSTV.lend) : 0, printed = (e.print ? Y * 0.04 : 0) + forced, balance = forced - gap;
-    return { customs, revenue, spend, interest, milSpend, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, forced, rate };
+    const gap = spend - revenue - aid - (e.print ? Y * 0.04 : 0), forced = e.bankrupt > 0 ? Math.max(0, gap - Y * BUSTV.lend) : 0, printed = (e.print ? Y * 0.04 : 0) + forced, balance = forced - gap;
+    return { customs, revenue, spend, interest, milSpend, wages, wageNeed, gearNeed, gearSpend, forces, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, forced, rate };
   },
-  // tanks cost more to keep than infantry
-  armyCost(c) { let brigs = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs += TYPES[u.t].upk; if (u.merc) mercs++; } return { brigs, mercs }; },
+  // brigs: how many, men: who gets wages, gear: the price of all their weapons, mercs: brigades of mercenaries, who bring their own
+  armyCost(c) { const f = Force.soviet(c) ? FORCEV.soviet : 1; let brigs = 0, men = 0, gear = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs++; if (u.merc) mercs++; else { men += Force.paid(u.t, u.men); gear += TYPES[u.t].gear * f; } } return { brigs, men, gear, mercs }; },
   // equipment that a military budget pays for in the long run; every month a tenth of the way
-  equipTarget(milSpend, need) { const r = milSpend / Math.max(0.001, need); return milSpend >= need ? Math.min(EQUIP, 0.95 + 0.15 * (r - 1)) : r; },
-  // above that: our own production, the old alliance base, the arms economy of a total war, and weapons from friends. gap: what NATO brought and is missing now
-  equipMore(e) { return (e.lineEq || 0) - (e.gap || 0) + (e.base > 0 ? 0.05 : 0) + (e.arms || 0) + this.aidArms(e); },
-  // aid to a country at war comes as weapons: how much better its brigades are equipped. The first weapons count most
-  aidArms(e, more = 0) { const a = (e.armsIn || 0) + more, need = (e.last && e.last.upkeepNeed) || 0; return a > 0 && need > 0 ? WARAID.most * (1 - Math.exp(-a / need / WARAID.scale)) : 0; },
+  // Wages alone buy no weapons: without money for repair the gear is gone
+  equipTarget(L) { const r = L.forces / Math.max(1e-4, L.upkeepNeed), g = L.gearSpend / Math.max(1e-5, L.gearNeed); return Math.min(r >= 1 ? Math.min(EQUIP, 0.95 + 0.15 * (r - 1)) : 0.95 * r, g < 1 ? g : EQUIP); },
+  // above that: our own production, the old alliance base and the arms economy of a total war. gap: what NATO brought and is missing now
+  equipMore(e) { return (e.lineEq || 0) - (e.gap || 0) + (e.base > 0 ? 0.05 : 0) + (e.arms || 0); },
   gapStep(e) { return 0.0055 * Math.max(0.4, Math.min(2.5, e.mil / Math.max(0.1, e.mil0))); },   // the gear that NATO brought is replaced in about three years, sooner with more money
   equipMax(e) { return EQUIP + this.equipMore(e); },   // the one limit of equipment, for everything that changes it
   SANC: { out: 0.1, trade: 0.2 }, ABROAD: 0.5,   // what sanctions of the full weight take from output and from foreign trade; how much of the trade balance counts as output. trade: banks, insurance, everything that is not one of the goods. The goods themselves are stopped in trade.js
@@ -190,7 +198,7 @@ const Econ = {
     const look = more => {
       const e = { ...e0, ...more }; e.trend = this.trend(c, e); e.growth = (e.growth ?? t0) + e.trend - t0; if (more.lines) Object.assign(e, Econ2.goods(e)); e.sci = Learn.sciAim(c, e);
       const b = this.budget(c, e, army), grp = Soc.groupTarget(c, e, minor), eq = this.equipMore(e);
-      return { revenue: b.revenue, spend: b.spend, balance: b.balance, trend: e.trend, equip: Math.max(0.3, Math.min(this.equipMax(e), this.equipTarget(b.milSpend, b.upkeepNeed) + eq)), infl: this.inflStep(c, e), research: Learn.rate(c, e), jobless: Econ2.jobsTarget(c, e), grp, stab: Soc.stabTarget(c, e, grp, unrest) };
+      return { revenue: b.revenue, spend: b.spend, balance: b.balance, trend: e.trend, equip: Math.max(0.3, Math.min(this.equipMax(e), this.equipTarget(b) + eq)), infl: this.inflStep(c, e), research: Learn.rate(c, e), jobless: Econ2.jobsTarget(c, e), grp, stab: Soc.stabTarget(c, e, grp, unrest) };
     };
     const now = { stab: G.so[c].stab, grp: [...G.so[c].grp], trend: t0, equip: e0.equip, infl: e0.infl, unemp: e0.unemp, research: Learn.rate(c) };
     const a = this.inYear(c, {}, army, t0, minor, unrest), b = this.inYear(c, change, army, t0, minor, unrest), lim = { stab: [0, 100], equip: [0.3, 9], infl: [-1, 200], unemp: [1.5, 35] }, then = { grp: now.grp.map((v, k) => Math.max(-100, Math.min(100, v + b.grp[k] - a.grp[k]))) };
@@ -215,7 +223,7 @@ const Econ = {
     const e = Econ2.ensure(c), army = this.armyCost(c), t0 = this.trend(c, e), minor = Soc.minorityMood(c), unrest = Soc.unrestNow(c), a = this.inYear(c, {}, army, t0, minor, unrest, n), b = this.inYear(c, old, army, t0, minor, unrest, n, less || {});
     const r = { growth: a.trend - b.trend, gr: a.gr - b.gr, gdp: a.out - b.out }; for (const k of ['stab', 'equip', 'infl', 'unemp']) r[k] = a[k] - b[k]; a.grp.forEach((v, k) => { r['g' + k] = v - b.grp[k]; const m = a.mod[k] - b.mod[k]; if (m) r['m' + k] = m; }); return r;
   },
-  equipNext(e, L) { const more = this.equipMore(e), v = e.equip + (this.equipTarget(L.milSpend, L.upkeepNeed) - e.equip) * 0.1; return Math.max(0.3, Math.min(this.equipMax(e), v + more * 0.1)); },   // equipment a month later
+  equipNext(e, L) { const more = this.equipMore(e), v = e.equip + (this.equipTarget(L) - e.equip) * 0.1; return Math.max(0.3, Math.min(this.equipMax(e), v + more * 0.1)); },   // equipment a month later
   // A programme. then: when it is finished; then.unrest and then.budget while it runs. price: a year, total: until the end. few: hardly any place there suits it
   progWay(c, { prog, scope, area }) {
     const e = G.ec[c], mine = e.progs.find(p => p.left > 0 && p.type === prog && p.scope === scope && (p.area ?? -1) === (area ?? -1)), p = mine || this.planProg(c, prog, scope, area); if (!p) return null;
@@ -312,7 +320,7 @@ const Econ = {
     e.prod *= 1 + (g - People.rate(c) / 10) / 1200;   // the rest of the growth is more, or fewer, people
     // budget ($bn per year)
     const Y = e.gdp, army = this.armyCost(c), L = e.last = this.budget(c, e, army);
-    e.merc = army.mercs;
+    e.merc = army.mercs; e.refill0 = e.refill || 0; e.refill = 0;   // refill0: gear for replaced losses in the last month
     if (e.gap) e.gap = Math.max(0, +(e.gap - this.gapStep(e)).toFixed(5));
     e.equip = this.equipNext(e, L); e.poor = Welfare.next(e);
     if (e.base > 0) e.base--;
@@ -510,7 +518,7 @@ const Econ = {
     if (at) e.mil = Math.min(e.mil0 * 1.5 + 1, e.mil + 0.1); else if (arm) { if (e.mil < e.mil0 * 1.3) e.mil += 0.05; if (e.equip >= 0.9 - (e.gap || 0) && rnd() < fear.v * 0.2) AI.recruit(c, 'fear'); }
     else {
       // in peace, with a big hole in the budget: what a war budget has above the needs of its brigades is cut month by month, and everybody gets used to it
-      const need = 125 * (e.last.upkeepNeed || 0) / Y, cut = bal < -0.05 * Y && need < e.mil; e.mil += cut ? (need - e.mil) * 0.18 : (e.mil0 - e.mil) * 0.05; if (cut && e.mil < e.mil0) e.mil0 += (e.mil - e.mil0) * 0.3;
+      const L = e.last, need = Math.max(0.1, 100 * Math.max(1.25 * (L.upkeepNeed || 0) / FORCEV.part - (L.wages || 0), 1.25 * (L.gearNeed || 0) / FORCEV.part) / Y), cut = bal < -0.05 * Y && need < e.mil; e.mil += cut ? (need - e.mil) * 0.18 : (e.mil0 - e.mil) * 0.05; if (cut && e.mil < e.mil0) e.mil0 += (e.mil - e.mil0) * 0.3;
     }
     if (bal < -0.055 * Y) e.wel = Math.max(e.wel0 * 0.85, e.wel - 0.15);
     else if (bal > -0.01 * Y && e.wel < e.wel0 || bal > 0) e.wel = Math.min(e.wel0 * 1.1, e.wel + 0.1);
@@ -527,3 +535,7 @@ const Econ = {
 
 // older saves showed the trend as growth: start the memory of the last twelve months from it, so the number goes on without a jump
 saveStep('growth', () => { for (const e of G.ec) if (e && !e.hist) { e.trend = e.growth ?? e.gro; e.hist = pastYear(e.gdp, e.trend, 11); } });
+
+// 5.7: wages come on top of the military budget. What a brigade costs a year is no share of the first budget any more
+saveStep('wages', () => { for (let c = 0; c < NC(); c++) { const e = G.ec[c]; if (!e || e.pay0 != null) continue; const w = 100 * Force.need(c, Econ.armyCost(c)).wages / Math.max(0.01, e.gdp), was = e.mil; e.pay0 = w / (enemiesOf(c).length ? FORCEV.war : 1); e.mil = Math.max(0.1, e.mil - w); e.mil0 = Math.max(0.1, e.mil0 - (was - e.mil)); e.store = 0; delete e.upk; if (e.last && e.last.balance != null) { const { wages, gearNeed, gearSpend, forces, upkeepNeed, milSpend } = Econ.budget(c, e); Object.assign(e.last, { wages, gearNeed, gearSpend, forces, upkeepNeed, milSpend }); } }
+  for (const x of (G.res && G.res.run) || []) if (x.st && x.st.army && x.st.army.men == null) { x.st.army = Econ.armyCost(G.player); x.st.e.mil = G.ec[G.player].mil; } });

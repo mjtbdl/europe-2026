@@ -436,8 +436,8 @@ const Will = {
 
   // the country as it was when its wars began
   begin(c) {
-    const cs = G.cs[c]; if (cs.w0) return cs.w0; const e = G.ec[c]; let men = 0, n = 0, upk = 0; for (const u of G.units) if (u.c === c) { men += fullMen(u); n++; upk += TYPES[u.t].upk; }
-    return cs.w0 = { day: G.day, cas: cs.cas, men, n, gdp: e ? e.gdp : 1, lost: this.lost(c), army: e ? 100 * upk * e.upk / e.gdp : 0, cost: 0 };
+    const cs = G.cs[c]; if (cs.w0) return cs.w0; const e = G.ec[c]; let men = 0, n = 0; for (const u of G.units) if (u.c === c) { men += fullMen(u); n++; }
+    return cs.w0 = { day: G.day, cas: cs.cas, men, n, gdp: e ? e.gdp : 1, lost: this.lost(c), army: e ? 100 * Force.need(c).all / e.gdp : 0, cost: 0 };
   },
   // the list behind the will: [key, text, points], the start value first
   lines(c) {
@@ -471,10 +471,10 @@ const Will = {
 
   // every five days: the army costs money, and the will of every country at war is worked out again
   tick() {
-    if (G.day % 5) return; const upk = new Float64Array(NC()); for (const u of G.units) upk[u.c] += TYPES[u.t].upk;
+    if (G.day % 5) return;
     for (let c = 0; c < NC(); c++) {
       const cs = G.cs[c], e = G.ec[c]; if (!cs || !e || !this.atWar(c)) { if (cs && cs.w0) this.over(c); continue; }
-      const s = this.begin(c), cost = upk[c] * e.upk, aid = cost > 0 ? Math.max(0, Math.min(0.5, ((e.last && e.last.aid) || 0) / cost)) : 0; s.cost += 100 * cost * (1 - aid) / s.gdp * 5 / 365;
+      const s = this.begin(c), cost = Force.need(c).all, aid = cost > 0 ? Math.max(0, Math.min(0.5, ((e.aidIn || 0) + (e.armsIn || 0)) / cost)) : 0; s.cost += 100 * cost * (1 - aid) / s.gdp * 5 / 365;
     }
     for (let c = 0; c < NC(); c++) { const cs = G.cs[c]; if (!cs || !cs.w0) continue; const L = this.lines(c); cs.will = Math.round(this.sum(L) * 100) / 100; cs.exh = Math.max(0, Math.min(100, L[0][2] - cs.will)); }
     this.tell();

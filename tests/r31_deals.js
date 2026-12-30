@@ -9,7 +9,7 @@ const nap = (a, b) => G.dip.nap.some(x => x.includes(a) && x.includes(b) && x[2]
 const reload = () => { setG(deserialize(serialize())); afterLoad(); }, same = (a, b) => Math.abs(a - b) < 1e-6 * Math.max(1, Math.abs(a));
 
 part('money', () => {
-  const P = fresh('TUR', 9), g = cidx('AZE'); days(1);   // a game without an energy shock in the first month: with one the seller has a reason to break it
+  const P = fresh('TUR', 10), g = cidx('AZE'); days(1);   // a game without an energy shock in the first month: with one the seller has a reason to break it
   const D = { a: P, b: g, A: [{ k: 'money', v: 2, y: 0 }], B: [{ k: 'gas', v: 20, y: 5 }] }, r = Deal.ask(g, D); ok(!r.no && r.L.length >= 3 && same(r.s, sum(r.L)), `DIP-22 the answer is the sum of its reasons: ${r1(r.s)} from ${r.L.length}`);
   const p = Deal.price(D, P, 0); ok(p && Deal.ask(g, p.D).ok && (p.v === 0 || !Deal.ask(g, { ...D, A: [{ k: 'money', v: p.v * 0.8, y: 0 }] }).ok), `DIP-22 the smallest price with which they sign: ${p && money(p.v)}`);
   const e0 = Deal.gas(P); Ops.start({ k: 'deal', c: P, t: g, D: p.D, days: 1 }); const o = Ops.mine(x => x.k === 'deal')[0]; o.day = G.day; days(2); ok(Deal.list().length === 1 && Deal.gas(P) === e0 + 20 && Deal.gas(g) === -20, 'the envoy comes back and the gas runs');

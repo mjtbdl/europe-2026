@@ -23,7 +23,7 @@ function techFx(c, key) {
 const Learn = {
   /* ------------------------------------------------ what a country has */
   used: e => (e.lic ? [...e.tech, ...Object.keys(e.lic).filter(k => !e.tech.includes(k))] : e.tech),
-  uses(c, id) { const e = G.ec[c]; return e.tech.includes(id) || !!(e.lic && e.lic[id]); },
+  uses(c, id) { const e = G.ec[c]; return !!e && (e.tech.includes(id) || !!(e.lic && e.lic[id])); },   // no e: the state is gone
   fit: (e, id) => (e.fit && e.fit[id] != null ? e.fit[id] : 1),
   // how much of its effect counts. Only one doctrine is used, and the old one fades while the new one comes in
   weight(e, id) { if (e.old && e.old.includes(id)) return 0; if (TECHI[id].doc && e.doc && id !== e.doc) return id === e.docWas ? 1 - this.fit(e, e.doc) : 0; return this.fit(e, id); },
@@ -119,7 +119,7 @@ const Learn = {
   // months until something new of this level is everywhere, when nothing else comes in at the same time
   span(c, t, e = G.ec[c]) {
     const V = LEARNV.reach, m = V[t.tree][t.lv - 1]; if (t.tree === 'eco') return m / within(e.sci || 1, 0.5, 1.5);
-    const L = e.last || {}, need = Math.max(0.001, L.upkeepNeed || 0.001), free = ((L.milSpend || 0) + (e.armsIn || 0) - V.need * need) / need; return m / within(free, ...V.pace);   // money that is left after the upkeep of the brigades
+    const L = e.last || {}; return m / within(V.money * (L.forces || 0) / Math.max(0.001, L.upkeepNeed || 0.001), ...V.pace);   // what the budget has for the brigades, against what they need
   },
   coming(e, tree) { return Object.keys(e.fit || {}).filter(id => TECHI[id].tree === tree && !(e.lic && e.lic[id] === 0)); },
   step(c, t, e = G.ec[c]) { return 1 / this.span(c, t, e) / Math.sqrt(Math.max(1, this.coming(e, t.tree).length)); },

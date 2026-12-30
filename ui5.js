@@ -359,7 +359,7 @@ const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'ar
 
 /* ---------------------------------------------------------------- sliders: the forecast follows the finger */
 const Slide = {
-  KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_rnd: ['rnd', 'Research'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'], b_tx0: ['tx', 'Taxes on workers'], b_tx1: ['tx', 'Taxes on companies'], b_tx2: ['tx', 'Taxes on farmers'], b_tx3: ['tx', 'Taxes on the rich'] },
+  KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military gear'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_rnd: ['rnd', 'Research'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'], b_tx0: ['tx', 'Taxes on workers'], b_tx1: ['tx', 'Taxes on companies'], b_tx2: ['tx', 'Taxes on farmers'], b_tx3: ['tx', 'Taxes on the rich'] },
   was: {}, cur: null, hand: null, draft: null,   // draft: { id, v } taxes that are chosen but not set yet
   isTax: id => id === 'b_tax' || id.startsWith('b_tx'), at(id) { return this.draft && this.draft.id === id ? this.draft.v : this.val(id); },
   KNOB: 26, NEAR: 22, SIDE: 8,
@@ -403,7 +403,7 @@ const Slide = {
     for (const [k, q] of [['growth', 'trend'], ['stab'], ['equip'], ['infl'], ['unemp']]) l.push({ k, from: A[q || k], to: B[q || k] });
     const so = G.so[P], day = k => (k === 'growth' ? a.t0 : k === 'stab' ? so.stab : k[0] === 'g' ? so.grp[+k[1]] : e[k]); for (const x of l) { const d = x.to - x.from; x.from = x.k === 'research' ? a.research : day(x.k); x.to = x.from + d; }
     const nm = c.line ? LINES[c.line].n : this.KEY[c.id][1], rows = Res.sort(l).slice(0, 3); let note = null;
-    if (c.id === 'b_mil') { const y = Res.budget(P), pays = y.milSpend * c.v / e.mil; if (pays < y.upkeepNeed) note = `Upkeep needs ${money(y.upkeepNeed)}, this pays ${money(pays)}.`; }
+    if (c.id === 'b_mil') { const y = Res.budget(P, { ...e, mil: c.v }), aim = Econ.equipTarget(y); if (aim < 0.95) note = `Too little for our brigades: equipment falls to about ${Math.round(aim * 100)}%.`; }
     if (c.line) { const L = Econ2.moved(e.lines, c.line, c.v / 100); note = Object.keys(LINES).filter(k => k !== c.line).map(k => `${LINES[k].n} ${Math.round(L[k] * 100)}%`).join(', ') + '.'; }
     const same = Math.abs(w - c.v) < 1e-6, p = v => this.pct(c.id, v); return { d: G.day, t: same ? `${nm} ${p(w)}` : `${nm} ${p(w)} to ${p(c.v)}`, l: [], w: same ? [] : [c.line ? null : by(`from ${dateStr(nextMonth())}`, first.filter(x => Res.shows(x))), rows.length ? by('in a year, about', rows) : null].filter(Boolean), note: same ? 'No change.' : note, go: ['economy', c.line ? 'Industry and jobs' : 'Budget'], key: `slider:${c.id}:${dateStr(G.day).slice(-8)}`, same };
   },

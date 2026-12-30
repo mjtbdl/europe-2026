@@ -9,9 +9,9 @@ global.esc=s=>String(s);vm.runInThisContext(files.map(f=>fs.readFileSync(dir+'/'
 const ok=(c,t)=>console.log((c?'PASS ':'FAIL ')+t);
 (async()=>{ await loadMap(); await loadWorld(); const T=cidx('TUR'),K=cidx('KOS'),R=cidx('ARM'),Gr=cidx('GRC'),S=cidx('SRB');
  const fresh=p=>{newGame(p,'normal',2026);notes.length=0;cards.length=0;rebuildIndex()};
- fresh('TUR'); const e=G.ec[T]; console.log('   costs', TYPE_KEYS.map(k=>`${k}: ${TYPES[k].men} men, ${money(trainCost(T,k))}, ${money(e.upk*TYPES[k].upk)}/y`).join(' | '), '| army', money(e.last.upkeepNeed), 'budget', money(e.last.milSpend));
+ fresh('TUR'); const e=G.ec[T]; console.log('   costs', TYPE_KEYS.map(k=>`${k}: ${TYPES[k].men} men, ${money(trainCost(T,k))}, ${money(Force.year(T,k).all)}/y`).join(' | '), '| army', money(e.last.upkeepNeed), 'budget', money(e.last.milSpend));
  ok(new Set(TYPE_KEYS.map(k=>trainCost(T,k))).size===5&&trainCost(T,'armour')>3*trainCost(T,'infantry'),'each type has its own price');
- ok(Math.abs(e.last.upkeepNeed/(e.gdp*e.mil/100)-0.55)<0.02,'the starting army costs the same share of the budget as before');
+ ok(Math.abs((e.last.milSpend+e.last.wages)/e.gdp-0.0285)<0.0005&&e.last.upkeepNeed<0.75*(e.last.milSpend+e.last.wages),'the starting army fits into the military budget');
  // training place
  const kars=M.places.find(p=>p.n==='Kars')||M.places.filter(p=>G.owner[p.i]===T)[8]; G.cs[T].queue=[{t:'infantry',left:3,total:45,at:kars.i}]; const n0=G.units.length; for(let i=0;i<4;i++)tickDay(); const nu=G.units.filter(u=>u.c===T).sort((a,b)=>b.id-a.id)[0]; ok(nu.h===kars.i&&nu.men===4000,`brigade trained in ${kars.n}: appears ${nearPlaceName(nu.h)}`);
  for(let i=0;i<STACK;i++)addUnit(T,'infantry',kars.i); rebuildIndex(); const h2=trainHex(T,kars.i);  ok(h2!==kars.i&&hexDist(h2,kars.i)<1.5,'full hex: the next one appears beside it');

@@ -241,11 +241,13 @@ const Soc = {
     if (to > old) { stab(c, -price); grp(c, 2, -8); grp(c, 0, 6); }
   },
   reserves(c) { return Math.min(12, Math.floor(M.countries[c].res * 0.3 / MEN)); },   // brigades that can be called up
+  callPrice(c) { return this.reserves(c) * trainCost(c, 'infantry') * FORCEV.callUp; },
   mobilise(c) {
     const so = G.so[c]; if (so.mobil > 0) return 'Reserves are already mobilised';
     const n = this.reserves(c);
     if (n < 1) return 'No trained reserves';
     const V = DEEDV.callUp; so.mobil = 12; stab(c, V.stability); Tell.loss(c, 'reserves', V.output, 365);
+    if (G.ec && G.ec[c]) Force.buy(c, this.callPrice(c));   // old gear from the stores, made ready
     for (let k = 0; k < n; k++) G.cs[c].queue.unshift({ t: 'infantry', left: V.days, total: V.days, r: 1 });   // r: trained men, they need no training place
     M.countries[c].res = Math.max(0, M.countries[c].res - n * MEN); (G.resUsed = G.resUsed || {})[c] = (G.resUsed[c] || 0) + n * MEN;
     if (c === G.player) Slow.open('reserves', 'Reserves called up', { sh: 'The call-up', b: n, until: Econ.firstFrom(G.day + 365), go: ['economy', 'Overview'] });

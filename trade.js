@@ -24,7 +24,7 @@ const Works = {
   make() {
     G.fac = []; const V = TRADEV, made = GK.filter(g => GOODS[g].group === 'made'); for (let c = 0; c < NC(); c++) {
       const e = G.ec[c]; if (!e || !isState(c)) continue; const a3 = M.countries[c].a3, all = e.gdp * (V.industry[a3] ?? V.industry.usual), skill = V.skill[a3] || {}, T = this.towns(c).sort((a, b) => M.out[b] - M.out[a] || a - b).slice(0, 14); if (!T.length || all < 0.02) continue;
-      const n = Math.max(1, Math.min(12, Math.round(1 + Math.sqrt(e.gdp) / 6))), want = {}; let s = 0; for (const g of made) want[g] = GOODS[g].need || GOODS[g].army * Math.min(e.mil, V.factory.peace) / 100; for (const g of [...made].reverse()) for (const i in GOODS[g].from) if (want[i]) want[i] += want[g] * GOODS[g].from[i]; for (const g of made) s += want[g] *= skill[g] || 1;
+      const n = Math.max(1, Math.min(12, Math.round(1 + Math.sqrt(e.gdp) / 6))), want = {}; let s = 0; for (const g of made) want[g] = GOODS[g].need || GOODS[g].army * Math.min(e.mil + (e.pay0 || 0), V.factory.peace) / 100; for (const g of [...made].reverse()) for (const i in GOODS[g].from) if (want[i]) want[i] += want[g] * GOODS[g].from[i]; for (const g of made) s += want[g] *= skill[g] || 1;
       const w = Array.from({ length: n }, (_, i) => Math.sqrt(M.out[T[i % T.length]] || 0.01)), W = w.reduce((x, y) => x + y, 0); for (const g of made) want[g] /= s;
       for (let i = 0; i < n; i++) { const h = T[i % T.length], v = w[i] / W; let b = made[0], bs = -1e9; for (const g of made) { const q = want[g] * this.fit(g, h); if (q > bs) { bs = q; b = g; } } want[b] -= v; this.add(h, b, all * v); }
     }
@@ -70,7 +70,7 @@ const Trade = {
       const e = G.ec[c]; if (!e) continue; need[c] = Econ.energyNeed(c, e); const p = pow[c] + Econ.energyOwn(c, e), used = Math.min(p, need[c] * V.power.most), left = Math.max(0, need[c] - used); S.gas[c] += p - used;   // power that is left over is sold like gas
       let w = 0; const own = FUELS.reduce((s, g) => s + S[g][c], 0), W = FUELS.map(g => GOODS[g].base * (1 + (left ? V.power.home * Math.min(1, S[g][c] / left) : 0))); for (const x of W) w += x; FUELS.forEach((g, i) => { N[g][c] = left * W[i] / w; }); E[c] = own - left;
       S.food[c] = e.fS || 0; N.food[c] = e.fD || 0; Fo[c] = S.food[c] - N.food[c];
-      for (const g of GK) { const X = GOODS[g]; if (X.need) N[g][c] += e.gdp * X.need; if (X.army) N[g][c] += e.gdp * e.mil / 100 * X.army; if (X.from) for (const i in X.from) if (GOODS[i].group !== 'energy') N[i][c] += cap[g][c] * X.from[i]; }
+      for (const g of GK) { const X = GOODS[g]; if (X.need) N[g][c] += e.gdp * X.need; if (X.army) N[g][c] += e.gdp * Force.share(c, e) / 100 * X.army; if (X.from) for (const i in X.from) if (GOODS[i].group !== 'energy') N[i][c] += cap[g][c] * X.from[i]; }
     }
     return { n, S, N, cap, e: E, f: Fo, need, g: G, m: M.countries.length };
   },

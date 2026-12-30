@@ -50,6 +50,7 @@ part r40_influence node "$T/r40_influence.js" "$GAME"
 part r50_trade node "$T/r50_trade.js" "$GAME"
 part r51_home node "$T/r51_home.js" "$GAME"
 part r56_money node "$T/r56_money.js" "$GAME"
+part r57_army node "$T/r57_army.js" "$GAME"
 part r52_research node "$T/r52_research.js" "$GAME"
 part open   python3 "$T/open_t.py"
 all

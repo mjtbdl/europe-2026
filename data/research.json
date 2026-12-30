@@ -17,7 +17,7 @@
   "free": { "mil": 0.004, "eco": 0.008 },
   "world": { "mil": 0.03, "eco": 0.08, "most": 0.6 },
   "tie": { "start": 0.02, "relations": 0.002, "worst": -40, "border": 0.05, "trade": 1.5, "tradeMost": 0.06, "ally": 0.05, "union": 0.03, "most": 0.25, "army": 0.6, "size": [0.4, 1500] },
-  "reach": { "mil": [12, 18, 24], "eco": [24, 36, 48], "need": 0.9, "pace": [0.25, 1.2], "fade": 12 },
+  "reach": { "mil": [12, 18, 24], "eco": [24, 36, 48], "money": 0.45, "pace": [0.25, 1.2], "fade": 12 },
   "practice": { "fight": 5, "most": 0.1, "work": 0.03, "plan": 0.02, "factory": 0.02, "fade": 0.96 },
   "start": { "rich": 55000, "byWealth": 0.5, "points": 40, "byPoints": 0.4, "known": { "UKR": ["dr1", "cd1", "rec1", "art1"], "RUS": ["dr1", "cd1", "rec1", "art1"], "TUR": ["dr1"] } },
   "need": {
