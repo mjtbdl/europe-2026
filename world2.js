@@ -193,7 +193,7 @@ let RANKN, RANKB, COALV; fromData(({ rules: R }) => { ({ ranks: RANKN, rankBonus
 function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
 function aimCard() {
   const P = G.player;
-  UI.eventCard({ kind: 'story', title: 'What is our aim?', text: `Every government needs a goal for the long run. Our national ambition: ${Ambition.text(P)} You can change this later in the Journal.`,
+  UI.eventCard({ kind: 'story', title: 'What is our aim?', text: `Every government needs a goal for the long run. Our national ambition: ${Ambition.text(P)} You can change this later under News, Goals.`,
     options: Object.keys(AIMS).map(k => { const A = AIMS[k], done = A.prog(P) >= 1; return { label: A.n, effect: done ? 'Already true. Choose another aim.' : `${A.d} ${A.now(P)}`.trim(), off: done, fn: deed('aim', k) }; }) });
 }
 

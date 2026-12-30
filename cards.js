@@ -73,7 +73,7 @@ const DEED = {
   // influence, parties, loans, secrets and unions (version 4.0)
   swayYes: (c, w, x) => { const P = G.player; if (Sway.no(c, P, w, x ?? undefined)) return; Sway.give(c, P, w, x ?? undefined); Pol.addRel(P, c, 6, 0, 'We did what it wished'); },
   guard: (how, c, n) => Guard.act(how, c, n),
-  loan: (id, how) => { const x = Loan.get(id); if (!x) return; if (how === 'wait') Loan.wait(x); else if (how === 'take') Loan.take(x); else { const r = Loan.ally(x); if (!r.ok) { Pol.addRel(G.player, x.t, -4, 0, 'Our demand'); UI.notify(`${cname(x.t)} refuses an alliance: ${lowFirst(worst(r.L))}. The loan stands under Diplomacy, Deals`, 'bad'); } } },
+  loan: (id, how) => { const x = Loan.get(id); if (!x) return; if (how === 'wait') Loan.wait(x); else if (how === 'take') Loan.take(x); else { const r = Loan.ally(x); if (!r.ok) { Pol.addRel(G.player, x.t, -4, 0, 'Our demand'); UI.notify(`${cname(x.t)} refuses an alliance: ${lowFirst(worst(r.L))}. Tap here to go to the loan`, 'bad', -1, () => Go.to('page|diplomacy|Loans')); } } },
   loanTake: D => { if (Loan.no(D)) UI.notify('The offer is not possible any more', 'bad'); else Loan.give(D); },
   loanSell: (id, b) => { const x = Loan.get(id); if (x && x.c === G.player) Loan.sell(b, x); },
   secretOut: id => { const x = Secret.get(id); if (x) Secret.tell(x); },

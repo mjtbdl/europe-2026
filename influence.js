@@ -165,7 +165,7 @@ OPX.plant = {
   label: o => `Founding a party in ${cname(o.t)}`,
   run(o) {
     const P = G.player, us = o.c === P, T = cname(o.t); if (!G.pol[o.t] || G.pol[o.t].gov === 'aut' || atWar(o.c, o.t) || Plant.of(o.c, o.t)) return Ops.say(o, `The new party in ${T} was not founded`, 'bad'); const x = Plant.found(o.c, o.t, o.f); if (!us) return; const y = Plant.of(P, o.t);
-    Res.done(`${x.n} is founded in ${T}`, null, null, 'party', { c: o.t, h: M.countries[o.t].cap, l: [{ k: 'party', n: x.n, from: 0, to: x.s, g: 1 }], w: [{ t: 'a month, about', l: [Tell.row('Votes', '', signed1(Plant.gain(y), ' points'), Math.sign(Plant.gain(y)))] }], note: `${x.ln} leads it. We pay ${money(Plant.cost(o.t, y.m))} a year. Change it on their page under Politics.` });
+    Res.done(`${x.n} is founded in ${T}`, null, null, 'party', { c: o.t, h: M.countries[o.t].cap, l: [{ k: 'party', n: x.n, from: 0, to: x.s, g: 1 }], w: [{ t: 'a month, about', l: [Tell.row('Votes', '', signed1(Plant.gain(y), ' points'), Math.sign(Plant.gain(y)))] }], note: `${x.ln} leads it. We pay ${money(Plant.cost(o.t, y.m))} a year.`, fw: [`country|${o.t}|Politics`, 'Change what we pay'] });
   },
 };
 
@@ -205,7 +205,7 @@ const Guard = {
       if (t === P || !isState(t) || G.pol[t].gov === 'aut') continue; const l = this.list(t).filter(m => this.known(m) || this.suspect(m)).map(m => ({ m, s: Causes.sum(this.why(t, m)) })).filter(x => x.s > 0).sort((a, b) => b.s - a.s); if (!l.length || rnd() > INFV.guard.ai) continue; const { m, s } = l[0];
       if (!this.known(m)) { if (!this.no(t, 'expose', m)) Ops.start({ k: 'expose', c: t, t: m.c, p: m.p, days: INFV.guard.expose.days }); continue; } if (m.own && m.own.out && s > 25 && !this.no(t, 'forbid', m)) { this.forbid(t, m.p); continue; } if (l.length > 1 && !this.no(t, 'ban')) { this.ban(t); continue; } if (!this.no(t, 'expel', m)) this.expel(t, m.c); else if (!this.no(t, 'ban')) this.ban(t);
     }
-    for (const m of this.list(P)) if (m.own && !m.own.said && this.suspect(m)) { m.own.said = 1; UI.notify(`Our services think that somebody abroad pays ${m.p}. See Politics, Parties`, 'info'); }
+    for (const m of this.list(P)) if (m.own && !m.own.said && this.suspect(m)) { m.own.said = 1; UI.notify(`Our services think that somebody abroad pays ${m.p}. Tap here for the answers we have`, 'info', -1, () => Go.to('page|society|Parties')); }
   },
   // our own country: somebody pays a party here
   card(m) {
