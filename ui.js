@@ -509,7 +509,7 @@ function undoOf(us, a, how) {
   const was = us.map(u => [u, u.h, u.path, u.ord, u.prog, u.army, u.res, u.gd]), old = a && { ...a }, id = Math.max(0, ...G.armies.map(x => x.id)) + 1, sel = [...R.sel];
   return () => {
     if (how === 'new') G.armies = G.armies.filter(x => x.id !== id); const back = how === 'gone' && !G.armies.includes(a);
-    if (a) { for (const k in a) if (!(k in old)) delete a[k]; Object.assign(a, old); if (a.mode !== 'none') a.last = -99; }
+    if (a) { for (const k in a) if (!(k in old)) delete a[k]; Object.assign(a, old, { name: a.name }); if (a.mode !== 'none') a.last = -99; }
     if (back) { if (G.armies.some(x => x.id === a.id)) a.id = Math.max(...G.armies.map(x => x.id)) + 1; if (G.armies.some(x => x.name === a.name)) a.name = armyName(); G.armies.push(a); }   // its number or its name may belong to a newer army
     // a brigade that has moved meanwhile stays where it is; its army gives it a new order
     for (const [u, h, path, ord, prog, army, res, gd] of was) { if (!G.units.includes(u) || u.sail) continue; const same = u.h === h, mine = a && army === old.id ? a.id : army; u.army = G.armies.some(x => x.id === mine) ? mine : 0; u.path = same ? path : null; u.ord = same ? ord : null; u.prog = same ? prog : 0; u.res = res; u.gd = same ? gd : 0; }

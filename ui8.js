@@ -80,7 +80,14 @@ const ArmyUI = {
   },
   ask: (...x) => TableUI.ask(...x),
   bold(id) { const a = Army.get(id); if (a) this.pickArmy(id); if (a) this.ask(`${esc(a.name)}: how bold?`, '<p class="muted">On the way to its goal an army attacks when the chance to win is good enough. Bold armies are faster and lose more men.</p>', [...Army.BOLD.map(([n, p], i) => [n, `Attacks from a chance of ${pct(p)}.`, () => { a.bold = i; UI.notify(`${a.name}: ${n.toLowerCase()}, attacks from ${pct(p)}`, 'info'); }, i === (a.bold ?? 1) ? 'pri' : '']), ['Close', '']]); },
-  more(id) { const a = Army.get(id); if (!a) return; this.pickArmy(id); const us = Army.units(a); this.ask(esc(a.name), '', [['Boldness', `${Army.BOLD[a.bold ?? 1][0]}: attacks from a chance of ${pct(Army.BOLD[a.bold ?? 1][1])}.`, () => this.bold(id)], ...this.moves(us, a), ['Disband the army', 'Its brigades stay where they are, without orders.', () => Act.tap('armyDel', { id: String(id) })], ['Close', '']]); },
+  more(id) { const a = Army.get(id); if (!a) return; this.pickArmy(id); const us = Army.units(a); this.ask(esc(a.name), '', [['Rename', 'Give the army a name of your own.', () => this.rename(id)], ['Boldness', `${Army.BOLD[a.bold ?? 1][0]}: attacks from a chance of ${pct(Army.BOLD[a.bold ?? 1][1])}.`, () => this.bold(id)], ...this.moves(us, a), ['Disband the army', 'Its brigades stay where they are, without orders.', () => Act.tap('armyDel', { id: String(id) })], ['Close', '']]); },
+  rename(id) {
+    const a = Army.get(id); if (!a) return; UI.dialog(`<h2>Rename the ${esc(a.name)}</h2><div class="nm-in"><input type="text" maxlength="${Cities.MAX}" value="${esc(a.name)}" aria-label="Name of the army" autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"><button class="pri" disabled>Save</button></div><p class="muted" data-no></p>`, box => {
+      const t = box.querySelector('input'), b = box.querySelector('.nm-in button'), say = box.querySelector('[data-no]'), same = () => Cities.clean(t.value) === a.name;
+      const give = () => { const was = a.name; if (!Army.rename(a, t.value)) return; t.blur(); UI.closeDialog(); if (this.on()) showSel(); UI.render(); R.ovDirty = true; Slip.show({ d: G.day, t: `${was} is now ${a.name}`, l: [], note: null }, { own: true, key: 'army' + id }); };
+      t.oninput = () => { const n = Army.nameNo(a, t.value); b.disabled = !!n || same(); say.textContent = n; }; b.onclick = give; t.onkeydown = e => { if (e.key === 'Enter' && !b.disabled) give(); }; t.onblur = () => scrollTo(0, 0);   // the keyboard of the phone leaves the page pushed up
+    });
+  },
   // what a group of brigades can do besides marching. a: the whole army
   moves(us, a) {
     const war = enemiesOf(G.player).length > 0, no = Army.homeNo(us), at = us.length > 0 && us.every(u => u.res); return [
@@ -142,7 +149,7 @@ const ArmyUI = {
     else for (const u of now) if (u.sail || !v.was.has(u.id)) { v.was.add(u.id); R.sel.add(u.id); }   // new ones since the choosing began, and those at sea, which nobody can tap
     const us = selUnits(), n = us.length, sea = us.filter(u => u.sail).length, count = `<div class="sub"><i class="aw"></i>${n} brigade${n === 1 ? '' : 's'}${sea ? `, ${sea} at sea` : ''}, yellow on the map</div>`, avg = f => (n ? us.reduce((s, u) => s + f(u), 0) / n : 0), by = {}; for (const u of us) by[u.t] = (by[u.t] || 0) + 1;
     const bars = (m, o) => `<span class="m2"><small class="muted">men</small><div class="meter"><i style="width:${pct(m)}"></i></div></span><span class="m2"><small class="muted">org</small><div class="meter"><i style="width:${pct(o)}"></i></div></span>`, org = u => Math.max(0, u.org) / typeOf(u).org, men = u => u.men / fullMen(u);
-    let h = `<h4>${flag(G.player)}<span class="t">${esc(a.name)}${v.edit ? ': edit' : ''}</span><button class="x" data-v="x" aria-label="Close">${sign('x')}</button></h4>${count}`;
+    let h = `<h4>${flag(G.player)}<span class="t">${esc(a.name)}${v.edit ? ': edit' : ''}</span><button class="x" data-v="name" aria-label="Rename the army">${sign('pen')}</button><button class="x" data-v="x" aria-label="Close">${sign('x')}</button></h4>${count}`;
     if (v.edit) {
       const { add, out } = this.diff(), ch = [add.length ? `+${add.length}` : '', out.length ? `−${out.length}` : ''].filter(Boolean).join(' '), here = G.units.filter(u => v.at.includes(u.id) && !u.sail);
       h += `<div class="btns"><button data-v="no">Cancel</button><button data-v="yes" class="pri" ${no(!n ? 'An army needs a brigade' : ch ? '' : 'Nothing is changed yet')}>Save${ch ? ' ' + ch : ''}</button></div><div class="hint">${here.length > 1 ? 'Single brigades of the stack you tapped:' : 'Tap brigades on the map: + adds them, − takes them out.'}</div>`;
@@ -152,7 +159,7 @@ const ArmyUI = {
         <div class="ulist"><div class="urow"><span class="nm">${Object.entries(by).map(([t, k]) => `${k} ${TYPES[t].n.toLowerCase()}`).join(', ')}</span>${bars(avg(men), avg(org))}</div></div>${UI.seaMode ? '<div class="hint">Tap a coastal hex to sail there. Landing on an enemy coast is costly.</div>' : a.mode === 'none' ? '<div class="hint">Tap a hex to send them all.</div>' : ''}`;
     }
     card.innerHTML = h; card.classList.add('show');
-    const D = { x: () => { this.end(); unselect(); UI.seaMode = false; if (UI.boxSel) setBoxSel(false); }, no: () => (now.length ? this.show(v.id) : unselect()), yes: () => this.done(), orders: () => this.orders(v.id), edit: () => this.edit(v.id), more: () => this.more(v.id), sea: () => { UI.seaMode = !UI.seaMode; showSel(); } };
+    const D = { x: () => { this.end(); unselect(); UI.seaMode = false; if (UI.boxSel) setBoxSel(false); }, no: () => (now.length ? this.show(v.id) : unselect()), yes: () => this.done(), orders: () => this.orders(v.id), edit: () => this.edit(v.id), more: () => this.more(v.id), name: () => this.rename(v.id), sea: () => { UI.seaMode = !UI.seaMode; showSel(); } };
     card.querySelectorAll('[data-v]').forEach(e => e.onclick = () => D[e.dataset.v]()); card.querySelectorAll('[data-u]').forEach(e => e.onclick = () => { const u = G.units.find(y => y.id === +e.dataset.u); if (u) this.toggle([u], v.at); }); return true;
   },
   retreat(us, a) { const undo = undoOf(us, a); if (a) Army.order(a, { mode: 'none' }); const n = Army.retreat(us); dirtyMap = true; if (!n) { undo(); return UI.notify('No free way back to land with supply', 'bad'); } Act.tell({ t: 'Retreat', l: [T('Brigades', '', `${n} of ${us.length}`)], note: 'They wait in reserve where they arrive.', go: ['military', 'Armies'] }, 'order', undo); if (R.sel.size) showSel(); },
