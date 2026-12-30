@@ -24,14 +24,14 @@ const Works = {
   make() {
     G.fac = []; const V = TRADEV, made = GK.filter(g => GOODS[g].group === 'made'); for (let c = 0; c < NC(); c++) {
       const e = G.ec[c]; if (!e || !isState(c)) continue; const a3 = M.countries[c].a3, all = e.gdp * (V.industry[a3] ?? V.industry.usual), skill = V.skill[a3] || {}, T = this.towns(c).sort((a, b) => M.out[b] - M.out[a] || a - b).slice(0, 14); if (!T.length || all < 0.02) continue;
-      const n = Math.max(1, Math.min(12, Math.round(1 + Math.sqrt(e.gdp) / 6))), want = {}; let s = 0; for (const g of made) want[g] = GOODS[g].need || GOODS[g].army * Math.min(e.mil, V.factory.peace) / 100; for (const g of [...made].reverse()) for (const i in GOODS[g].from) if (want[i]) want[i] += want[g] * GOODS[g].from[i]; for (const g of made) s += want[g] *= skill[g] || 1;
+      const n = Math.max(1, Math.min(12, Math.round(1 + Math.sqrt(e.gdp) / 6))), want = {}; let s = 0; for (const g of made) want[g] = GOODS[g].need || GOODS[g].army * Math.min(e.mil + (e.pay0 || 0), V.factory.peace) / 100; for (const g of [...made].reverse()) for (const i in GOODS[g].from) if (want[i]) want[i] += want[g] * GOODS[g].from[i]; for (const g of made) s += want[g] *= skill[g] || 1;
       const w = Array.from({ length: n }, (_, i) => Math.sqrt(M.out[T[i % T.length]] || 0.01)), W = w.reduce((x, y) => x + y, 0); for (const g of made) want[g] /= s;
       for (let i = 0; i < n; i++) { const h = T[i % T.length], v = w[i] / W; let b = made[0], bs = -1e9; for (const g of made) { const q = want[g] * this.fit(g, h); if (q > bs) { bs = q; b = g; } } want[b] -= v; this.add(h, b, all * v); }
     }
   },
   add(h, g, v) { const f = this.list().find(x => x[0] === h && x[1] === g); if (f) f[2] = +(f[2] + v).toPrecision(3); else this.list().push([h, g, +v.toPrecision(3)]); },
   // a new one
-  size(c) { const V = TRADEV.factory; return G.ec[c].gdp * V.cost * V.gives; },
+  size(c) { const V = TRADEV.factory; return Econ.projectCost(c, 'fac') * V.gives; },
   no(c, h) {
     const V = TRADEV.factory; if (!this.town(h)) return 'Only in a town'; const n = this.at(h).length + (G.ops || []).filter(o => o.k === 'proj' && o.p === 'fac' && o.h === h).length; return n >= Math.max(V.hex, 1 + Math.floor((M.pop[h] || 0) / 1e6)) ? 'There is no room for one more factory here' : '';
   },
@@ -70,7 +70,7 @@ const Trade = {
       const e = G.ec[c]; if (!e) continue; need[c] = Econ.energyNeed(c, e); const p = pow[c] + Econ.energyOwn(c, e), used = Math.min(p, need[c] * V.power.most), left = Math.max(0, need[c] - used); S.gas[c] += p - used;   // power that is left over is sold like gas
       let w = 0; const own = FUELS.reduce((s, g) => s + S[g][c], 0), W = FUELS.map(g => GOODS[g].base * (1 + (left ? V.power.home * Math.min(1, S[g][c] / left) : 0))); for (const x of W) w += x; FUELS.forEach((g, i) => { N[g][c] = left * W[i] / w; }); E[c] = own - left;
       S.food[c] = e.fS || 0; N.food[c] = e.fD || 0; Fo[c] = S.food[c] - N.food[c];
-      for (const g of GK) { const X = GOODS[g]; if (X.need) N[g][c] += e.gdp * X.need; if (X.army) N[g][c] += e.gdp * e.mil / 100 * X.army; if (X.from) for (const i in X.from) if (GOODS[i].group !== 'energy') N[i][c] += cap[g][c] * X.from[i]; }
+      for (const g of GK) { const X = GOODS[g]; if (X.need) N[g][c] += e.gdp * X.need; if (X.army) N[g][c] += e.gdp * Force.share(c, e) / 100 * X.army; if (X.from) for (const i in X.from) if (GOODS[i].group !== 'energy') N[i][c] += cap[g][c] * X.from[i]; }
     }
     return { n, S, N, cap, e: E, f: Fo, need, g: G, m: M.countries.length };
   },
@@ -131,7 +131,7 @@ const Trade = {
   },
   // the money of it at the prices of today
   solve(I, z = this.move(I)) {
-    const { n, m, F, Q, E, O, short, live } = z, V = TRADEV, K = V.market, W = n, A = () => new Float64Array(n), T = A(), tar = A(), tarCost = A(), shortCost = A(), toll = A(), pain = A(), val = {};
+    const { n, m, F, Q, E, O, short, live } = z, V = TRADEV, K = V.market, W = n, A = () => new Float64Array(n), T = A(), TE = A(), tar = A(), tarCost = A(), shortCost = A(), toll = A(), pain = A(), val = {};
     for (const g of GK) {
       const X = GOODS[g], p = this.price(g) * X.value, f = F[g], vl = val[g] = A(), sh = short[g], { go, cost } = z.way[g];
       // the buyer pays price, way and tariff. The seller gets the price, and on the world market a little less
@@ -139,15 +139,15 @@ const Trade = {
         const j = (k / m) | 0, i = k % m, x = f[k] * p; if (i === W) { vl[j] += x * (1 - K.sell * Math.min(1, cost[k])); if (Q.toll[k]) Ways.tolls(-1, j, x, toll); continue; }
         const t = Q.tar[k]; vl[i] -= x * (1 + cost[k] + t); if (j < W) { vl[j] += x; if (t > V.tariff.usual) tar[i] += x * (t - V.tariff.usual); tarCost[i] += x * Math.max(0, t - V.tariff.usual); } if (Q.toll[k]) Ways.tolls(j === W ? -1 : j, i, x, toll);
       }
-      for (const c of live) { if (sh[c]) { const x = sh[c] * p * X.short; vl[c] -= x; shortCost[c] += x; } T[c] += vl[c]; }
+      for (const c of live) { if (sh[c]) { const x = sh[c] * p * X.short; vl[c] -= x; shortCost[c] += x; } T[c] += vl[c]; if (X.group === 'energy') TE[c] += vl[c]; }
     }
     // goods by contract: what is paid for them, up to what they are worth on the market, is trade like any other
     for (const r of (G.dip && G.dip.rep) || []) { const v = r.deal ? Deal.goodsPay(r) : 0; if (v && r.f < n && r.t < n) { T[r.f] -= v / (G.ec[r.f].cal || 1); T[r.t] += v / (G.ec[r.t].cal || 1); } }
     // nobody finds a new seller or a new customer in a day. What came from one country until now and does not come any more hurts until everybody is used to it
     const H = G.hab; if (H) for (let e = 0; e < 2; e++) { const R = e ? V.habit.energy : V.habit.other, M1 = e ? E : O, p = e ? G.world.ePrice : 1; for (const k in H[e]) { const j = Math.min(n, k >> 8), i = Math.min(n, k & 255), x = H[e][k] * V.habit.free - M1[j * m + i]; if (x <= 0) continue; if (i < n && G.ec[i]) { pain[i] += x * p * R.buyer; } if (j < n && G.ec[j]) pain[j] += x * p * R.seller; } }
     // ships that must take another way, or wait, cost money too, until new ways are found
-    const q = { n, m, S: z.S, N: z.N, S0: z.S0, F, Q, E, O, cov: z.cov, short, lost: z.lost, T, tar, tarCost, shortCost, pain, toll, out: z.out, world: z.world, val, con: z.con, e: I.e, f: I.f, need: I.need }; if (H && H[2]) for (const k in H[2]) { const s = Strait.keys()[k >> 8], c = k & 255; if (c < n && G.ec[c] && Strait.state(s, c) === 2) pain[c] += H[2][k] * V.habit.strait; }
-    for (const c of live) { T[c] += toll[c] - pain[c]; shortCost[c] += pain[c]; } return q;
+    const q = { n, m, S: z.S, N: z.N, S0: z.S0, F, Q, E, O, cov: z.cov, short, lost: z.lost, T, TE, tar, tarCost, shortCost, pain, toll, out: z.out, world: z.world, val, con: z.con, e: I.e, f: I.f, need: I.need }; if (H && H[2]) for (const k in H[2]) { const s = Strait.keys()[k >> 8], c = k & 255; if (c < n && G.ec[c] && Strait.state(s, c) === 2) pain[c] += H[2][k] * V.habit.strait; }
+    for (const c of live) { T[c] -= pain[c]; shortCost[c] += pain[c]; } return q;
   },
   // what is usual: every month a part of the way to what really came. [others, energy]: { seller * 256 + buyer: $bn }, 255 = the world, and [2]: what goes through a strait, { strait * 256 + country: $bn }
   habits(first, q = this.now()) { const H = G.hab = first || !G.hab ? [{}, {}, {}] : G.hab, st = first ? 1 : TRADEV.habit.step, W = Strait.flows(q), T = H[2] || {}, w = {}; Strait.keys().forEach((s, i) => { for (let c = 0; c < q.n; c++) { const k = i * 256 + c, v = (T[k] || 0) + (W[s][c] - (T[k] || 0)) * st; if (G.ec[c] && v > G.ec[c].gdp * 0.003) w[k] = +v.toPrecision(3); } }); H[2] = w; [q.O, q.E].forEach((A, e) => { const old = H[e], x = {}; for (let j = 0; j <= q.n; j++) for (let i = 0; i <= q.n; i++) { const k = (j === q.n ? 255 : j) * 256 + (i === q.n ? 255 : i), was = first ? 0 : old[k] || 0, v = was + (A[j * q.m + i] - was) * st, g = Math.min(i < q.n && G.ec[i] ? G.ec[i].gdp : 1e9, j < q.n && G.ec[j] ? G.ec[j].gdp : 1e9); if (v > g * TRADEV.habit.see) x[k] = +v.toPrecision(3); } H[e] = x; }); this._c = this._q = null; },
@@ -173,7 +173,7 @@ const Trade = {
   // how much t listens to c because it needs its goods, in points
   lean(t, c) { const L = TRADEV.lean; return Math.min(L.most, this.energy(t, c) * L.energy + this.food(t, c) * L.food); },
   // what c loses, in percent of its output, when the world is as in q2 and not as in q
-  loss(c, q2, q = this.now()) { const e = G.ec[c]; return q && q2 && e ? 100 * (q.T[c] - q2.T[c]) * Econ.ABROAD * (e.cal || 1) / e.gdp : 0; },
+  loss(c, q2, q = this.now()) { const e = G.ec[c]; return q && q2 && e ? 100 * ((q.T[c] - q2.T[c]) * Econ.ABROAD + (q.TE[c] - q2.TE[c]) * (1 - Econ.ABROAD)) * (e.cal || 1) / e.gdp : 0; },
   partners(c, q = this.now()) { const l = []; for (let k = 0; k < NC(); k++) if (k !== c && G.ec[k]) { const v = this.between(c, k, q); if (v > 0) l.push([k, v]); } return l.sort((a, b) => b[1] - a[1]); },
   // what a trade deal of a and b is worth to c: the more goods go between them, the more
   dealPart(c, o) { const V = TRADEV.deal; return Math.min(V.most, V.flow * this.between(c, o) / G.ec[c].gdp); },

@@ -33,7 +33,7 @@ Optional parts can be left out. What then counts stands in `rules.json`, `countr
 | `colour`, `mapColour` | Bright colour for the Culture map; quiet colour on the map. Neighbours need different ones |
 | `population`, `soldiers`, `reserves` | On the first day. The map tool makes the brigades from the soldiers |
 | `culture`, `faith` | `culture` is a name from `cultures.json` |
-| `economy` | `gdp` in billion dollars. `debt`, `revenue`, `military`, `education`, `deficit`, `tourism` in percent of GDP. `growth`, `inflation`, `interest`, `unemployment` in percent. `ownEnergy`, `ownFood`: share of its need that it makes itself (1 = all) |
+| `economy` | `gdp` in billion dollars. `debt`, `revenue`, `military`, `education`, `deficit`, `tourism` in percent of GDP. `growth`, `inflation`, `interest`, `unemployment` in percent. `interest` is what new debt costs, `interestPaid` (optional) what the old debt costs on average. `ownEnergy`, `ownFood`: share of its need that it makes itself (1 = all) |
 | `government` | `type`: `dem`, `hyb` or `aut`. `election`: year and month, `none`, or `war` (after the war). `term`: years. Optional: `crown`, `monarchists` (0 to 1), `note`, `handover` |
 | `parties` | `family` is a key of `politics.families` in `rules.json`. `support` adds up to 100. One party `leads`, the governing ones have `governs`. An empty `leader` means: not known, the game shows no name. Without `leader`, the leading party gets the head of government. `radical`: `left` or `right` |
 | `society` | Optional: `stability`, `warSupport`, `conscription` (0 to 3) |
@@ -42,6 +42,8 @@ Optional parts can be left out. What then counts stands in `rules.json`, `countr
 | `brokeFrom` | The country it broke away from |
 | `ambition` | Optional. `kind`: `restore`, `dominate`, `kin`, `land`, `take`, `hold`, `free`, `bloc` or `economy`, with `countries` or `regions` |
 | `history` | Optional. Land that was its own in the past: `[[country, region, fact], ...]`. It can claim it for that reason. The fact is one true sentence with a date: historians find it in the archives |
+| `sovietGear` | Optional. This army still uses Soviet gear, which is cheaper |
+| `armedBy` | Optional. The code of the country that keeps this army's gear for nothing |
 | `natoGear` | Optional. The share of its army's gear that came with NATO and is missing on the first day |
 | `is` | What is true for it: `exEU`, `exNATO`, `euSeat` (it had offices of the EU), `euro`, `euFunds`, `earthquake`, `flood`, `wildfire`, `drought`, `mediterranean`, `tourism`, `farming`, `cars`, `pensions`, `workersAbroad`, `energySeller`, `nuclear`, `blackSea`, `straits` |
 | `flag` | Shapes on a field of 30 by 20: `["r", x, y, width, height, colour]`, `["p", path, colour]`, `["l", path, colour, width]` |
@@ -81,7 +83,7 @@ Saved games fit only the list of countries and the hexes they began with.
 ## Short words in rules.json
 
 `n` name, `d` text, `g` what the eight groups think of it (order: `society.groups`), `fx` effects of a technology (words: `techEffects`).
-Brigades: `atk` attack, `def` defence, `spd` speed, `org` organisation, `sup` supply, `upk` upkeep, `s` short name.
+Brigades: `atk` attack, `def` defence, `spd` speed, `org` organisation, `sup` supply, `gear` price of its gear in billion dollars, `pay` extra pay of its men, `s` short name.
 `terrain` keeps its order, because the hexes name it by number.
 
 ## Still in the code

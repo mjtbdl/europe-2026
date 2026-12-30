@@ -23,7 +23,7 @@ function techFx(c, key) {
 const Learn = {
   /* ------------------------------------------------ what a country has */
   used: e => (e.lic ? [...e.tech, ...Object.keys(e.lic).filter(k => !e.tech.includes(k))] : e.tech),
-  uses(c, id) { const e = G.ec[c]; return e.tech.includes(id) || !!(e.lic && e.lic[id]); },
+  uses(c, id) { const e = G.ec[c]; return !!e && (e.tech.includes(id) || !!(e.lic && e.lic[id])); },   // no e: the state is gone
   fit: (e, id) => (e.fit && e.fit[id] != null ? e.fit[id] : 1),
   // how much of its effect counts. Only one doctrine is used, and the old one fades while the new one comes in
   weight(e, id) { if (e.old && e.old.includes(id)) return 0; if (TECHI[id].doc && e.doc && id !== e.doc) return id === e.docWas ? 1 - this.fit(e, e.doc) : 0; return this.fit(e, id); },
@@ -119,7 +119,7 @@ const Learn = {
   // months until something new of this level is everywhere, when nothing else comes in at the same time
   span(c, t, e = G.ec[c]) {
     const V = LEARNV.reach, m = V[t.tree][t.lv - 1]; if (t.tree === 'eco') return m / within(e.sci || 1, 0.5, 1.5);
-    const L = e.last || {}, need = Math.max(0.001, L.upkeepNeed || 0.001), free = ((L.milSpend || 0) + (e.armsIn || 0) - V.need * need) / need; return m / within(free, ...V.pace);   // money that is left after the upkeep of the brigades
+    const L = e.last || {}; return m / within(V.money * (L.forces || 0) / Math.max(0.001, L.upkeepNeed || 0.001), ...V.pace);   // what the budget has for the brigades, against what they need
   },
   coming(e, tree) { return Object.keys(e.fit || {}).filter(id => TECHI[id].tree === tree && !(e.lic && e.lic[id] === 0)); },
   step(c, t, e = G.ec[c]) { return 1 / this.span(c, t, e) / Math.sqrt(Math.max(1, this.coming(e, t.tree).length)); },
@@ -149,7 +149,7 @@ const Learn = {
     const real = !!G.pol && isState(c), foes = enemiesOf(c), fear = real ? Causes.fear(c) : null, plan = c !== G.player && G.aiPlan && G.aiPlan[c] ? G.aiPlan[c].t : -1, part = k => (n ? (us[k] || 0) / n : 0), proud = real && Pol.fam(c) === 'nat' ? V.proud : 1, S = n ? proud * Math.min(1, n / 6) : 0;
     const A = (V.calm + (foes.length ? V.war : 0) + (plan >= 0 ? V.plan : 0)) * S, D = (V.calm + (foes.length ? V.war : 0) + (fear ? V.fear * Math.min(2, fear.v) : 0)) * S, war = foes.length ? 'We are at war' : '', afraid = fear ? `We fear ${cname(fear.k)}` : '', have = (k, w) => `${us[k] || 0} of our ${n} brigades ${(us[k] || 0) === 1 ? 'is' : 'are'} ${w}`;
     const inf = part('infantry') + part('sf') + part('mech') / 2, arm = part('armour') + part('mech') / 2, rivals = [...new Set([...foes, ...(fear ? [fear.k] : []), ...(plan >= 0 ? [plan] : [])])].filter(k => G.ec[k]); let dr = 0, who = -1; for (const k of rivals) { const v = techFx(k, 'dro'); if (v > dr) { dr = v; who = k; } }
-    const e100 = 100 * Econ.energyNeed(c, e) * 0.16 * G.world.ePrice * (e.cal || 1) / e.gdp, f100 = 100 * (e.fD || 0) * 0.25 * G.world.fPrice * (e.cal || 1) / e.gdp, L = e.last || {}, gap = Math.max(0, -(L.balance || 0) / e.gdp * 100), debt = e.debt / e.gdp, few = G.cs[c].mp < n * MEN * 0.3, en = e.eBal < 0, fo = e.fBal < 0;
+    const e100 = 100 * Econ.energyNeed(c, e) * Econ.ENERGY / Econ.ABROAD * G.world.ePrice * (e.cal || 1) / e.gdp, f100 = 100 * (e.fD || 0) * 0.25 * G.world.fPrice * (e.cal || 1) / e.gdp, L = e.last || {}, gap = Math.max(0, -(L.balance || 0) / e.gdp * 100), debt = e.debt / e.gdp, few = G.cs[c].mp < n * MEN * 0.3, en = e.eBal < 0, fo = e.fBal < 0;
     const energy = [e100 * (en ? V.lack : V.energy), en ? 'We buy energy abroad' : ''], money = V.tax * (1 + gap * V.short), r = {
       infA: [V.units * inf * A, have('infantry', 'infantry')], infD: [V.units * inf * D, afraid || have('infantry', 'infantry')], armA: [V.units * arm * A, have('armour', 'tanks')], armD: [V.units * arm * D, have('armour', 'tanks')], artA: [V.units * 1.6 * part('artillery') * A, have('artillery', 'artillery')],
       allA: [V.all * A, war], allD: [V.all * D, war || afraid], mobA: [V.units * arm * A, have('armour', 'tanks')], mobS: [V.speed * arm * A, ''], ent: [V.dig * D, afraid], dro: [V.drones * (A + D) / 2 * (rivals.some(k => techFx(k, 'cdr') > 0.4) ? 0.6 : 1), war || afraid], cdr: [V.defence * dr * 8 * (foes.length ? 1.5 : 1) * Math.max(0.3, S), who >= 0 ? `${cname(who)} has attack drones` : ''],

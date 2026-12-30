@@ -81,8 +81,8 @@ const Sea = {
     else if (none) out.why = this.shutTo(c, list[0].h, t) || 'No way by sea';
     return out;
   },
-  // what a trip costs: 1% of the brigade's yearly upkeep for every 100 km, at least 2%
-  fare(u, km) { const e = G.ec && G.ec[u.c]; return e ? e.upk * TYPES[u.t].upk * Math.max(0.02, km / 10000) * (this.port(u.h) ? 1 : SEAV.beach.cost) * (1 - techFx(u.c, 'sea')) : 0; },
+  // what a trip costs: ships have one price for everybody. For every 1,000 km, and at least a fifth of it
+  fare(u, km) { const e = G.ec && G.ec[u.c]; return e ? FORCEV.ship * Math.max(0.2, km / 1000) * (this.port(u.h) ? 1 : SEAV.beach.cost) * (1 - techFx(u.c, 'sea')) : 0; },
   // puts the brigades of a plan on their ships. The price goes on the debt, and whoever leaves a battle pays like on land
   send(plan) {
     for (const x of plan.go) {

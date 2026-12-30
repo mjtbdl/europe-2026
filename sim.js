@@ -213,7 +213,7 @@ function* dayParts() {
       // reinforcement
       if (!u.out && u.men < T.men && !nearFoe(u.c, u.h)) {
         const cs = G.cs[u.c]; const need = Math.min(T.men - u.men, 80 * T.men / MEN * (1 + (G.ec ? techFx(u.c, 'reinf') : 0))); const got = Math.max(0, Math.min(need, cs.mp));
-        if (got > 0) { u.exp = (u.exp * u.men + Math.max(0.05, G.ec ? techFx(u.c, 'exp') : 0) * got) / (u.men + got); u.men += got; cs.mp -= got; }
+        if (got > 0) { u.exp = (u.exp * u.men + Math.max(0.05, G.ec ? techFx(u.c, 'exp') : 0) * got) / (u.men + got); u.men += got; cs.mp -= got; if (G.ec && !u.merc) Force.refill(u.c, u.t, got); }
       }
     }
     // hunger counts like losses in battle
@@ -236,7 +236,7 @@ function* dayParts() {
       for (const q of done) {
         const h = trainHex(ci, q.at);
         if (h < 0) continue;
-        const u = addUnit(ci, q.t, h, { org: 0.5, exp: G.ec ? techFx(ci, 'exp') : 0, army: q.army || Army.near(ci, h) });
+        const u = addUnit(ci, q.t, h, { org: 0.5, exp: G.ec ? techFx(ci, 'exp') : 0, army: q.army || Army.near(ci, h) }); if (q.r) u.old = 1;
         if (ci === G.player) Drill.ready(q.t, u.h);
       }
     }

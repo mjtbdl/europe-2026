@@ -1,8 +1,8 @@
 {
   "goods": {
-    "gas":    { "n": "Gas", "group": "energy", "value": 0.16, "land": 1, "sea": 3.2, "price": 2.2, "short": 4, "base": 0.35 },
-    "oil":    { "n": "Oil", "group": "energy", "value": 0.16, "land": 1, "sea": 0.7, "price": 2.2, "short": 4, "base": 0.42 },
-    "coal":   { "n": "Coal", "group": "energy", "value": 0.16, "land": 1.5, "sea": 1.2, "price": 1.6, "short": 4, "base": 0.23 },
+    "gas":    { "n": "Gas", "group": "energy", "value": 0.065, "land": 1, "sea": 3.2, "price": 2.2, "short": 4, "base": 0.35 },
+    "oil":    { "n": "Oil", "group": "energy", "value": 0.065, "land": 1, "sea": 0.7, "price": 2.2, "short": 4, "base": 0.42 },
+    "coal":   { "n": "Coal", "group": "energy", "value": 0.065, "land": 1.5, "sea": 1.2, "price": 1.6, "short": 4, "base": 0.23 },
     "food":   { "n": "Food", "group": "food", "value": 0.25, "land": 1.2, "sea": 1, "price": 0, "mix": 0.12, "short": 3 },
     "iron":   { "n": "Iron ore", "group": "raw", "value": 1, "land": 1.5, "sea": 1.2, "price": 1.2, "short": 1, "mine": 0.12 },
     "metals": { "n": "Metals", "group": "raw", "value": 1, "land": 0.8, "sea": 0.7, "price": 1.2, "short": 1, "mine": 0.3 },
@@ -21,7 +21,7 @@
   "switch": { "from": "gas", "oil": 0.3, "coal": 0.2 },
   "inputs": { "start": 0.42, "cover": 0.24, "home": 0.13, "sanctions": 0.15, "dear": 0.12, "stop": 0.6 },
   "ways": {
-    "land": 0.07, "port": 0.03, "sea": 0.03, "strait": 0.005, "toll": 0.06, "busy": 0.5,
+    "land": 0.07, "port": 0.03, "across": 0.07, "sea": 0.03, "strait": 0.005, "toll": 0.01, "busy": 0.5,
     "world": { "atlantic": 0.1, "med": 0.08 }, "worldLand": { "RUS": 0.28, "TUR": 0.18, "ARM": 0.2, "AZE": 0.18 }, "caspian": 0.2,
     "seas": { "atlantic": "the Atlantic", "north": "the North Sea", "baltic": "the Baltic Sea", "med": "the Mediterranean", "black": "the Black Sea", "azov": "the Sea of Azov", "caspian": "the Caspian Sea", "world": "the world market" }
   },

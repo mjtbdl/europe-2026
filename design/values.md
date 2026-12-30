@@ -126,8 +126,7 @@ allies), `sea` (boarding, landing, places), `soldiers` (conscription). Measured 
 ## Aid and government actions (3.3)
 
 Until 3.2 aid was only money, and 200 days of it changed nothing on the front. Now aid to a country at war comes as weapons
-(`economy.warAid`): `most` is the equipment it can add, `scale` how much aid that takes, measured against the upkeep of the army. The first
-weapons count most.
+(`economy.warAid`, changed in 5.7): `weapons` is the part that comes as weapons, the rest is money. Weapons go into the army's gear, and what does not fit waits up to `months` months.
 
 | What | Target | Measured |
 |---|---|---|
@@ -276,3 +275,33 @@ Checked by `tests/r56_money.js`. Nothing may pay for itself without a risk or a 
 | `spies.most` | what a computer country spends on one operation at most, as a part of its output | small countries ruin themselves with spies |
 
 Prices for parties and spies follow the size of the other country: its price is that of a country of $300 bn times the root of (its output / 300).
+
+## The army pays real prices and wages (5.7)
+
+Checked by `tests/r57_army.js`. A price is what the thing costs in the world, not what the budget can bear.
+
+| Value | What it sets | Too far when |
+|---|---|---|
+| `army.money.wage`, `output`, `rich` | a year of one soldier: a fixed part and a part of the output per person, up to a rich country's | wages alone eat the whole army budget in peace |
+| `army.money.law`, `war` | conscripts cost less than volunteers, and pay in a war is higher | a call-up is free |
+| `army.types.*.gear`, `pay` | price of a brigade's gear in billion dollars, and extra pay | an armoured brigade costs the same as infantry |
+| `army.money.repair` | gear that wears out in a year, bought from the slider "Military gear" | no country in Europe can keep its army |
+| `army.money.soviet`, `sovietGear` (country) | Soviet gear is cheaper, for countries that still use it | everybody buys it |
+| `armedBy` (country) | the friend that keeps this army's gear for nothing | a tiny state can't exist for a month |
+| `army.money.most` | wages take at most this part of all income | a state with no money fights for ever |
+| `army.money.recruit` | how many brigades a country can train at once | an army of 100 brigades in one autumn |
+| `army.money.mercs`, `ship`, `dealer` | mercenaries, transport by sea, the arms dealer | they are cheaper than soldiers |
+
+## Real budgets and trade (5.8)
+
+Checked by `tests/r58_budgets.js`. Deficits, debts and interest of the first day are those of the IMF for 2026, military budgets those of NATO and SIPRI.
+
+| Value | What it sets | Too far when |
+|---|---|---|
+| `deficit` (country) | the balance on the first day; computer countries are used to it | half of Europe cuts welfare in the first year |
+| `interest`, `interestPaid` (country) | what new debt costs today, and what the old debt costs on average; old debt is renewed over 8 years | a rise in rates is paid at once, or never |
+| `energy.value` (trade) | the worth of all energy a country uses, as a part of its output; it is counted in full | an embargo on gas changes nothing |
+| `toll`, `ways.across` (trade) | what countries on the way earn from trade, and how much of a trade can go around a closed way | passing goods is worth more than making them |
+| fort and port `price` | in billion dollars, or as a part of a small country's output | a port costs more than the war |
+
+`deeds.aid.war` is 0.15% of the giver's output a year. Europe really gives a little more to Ukraine.

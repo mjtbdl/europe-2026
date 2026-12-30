@@ -12,11 +12,11 @@ Object.assign(UI, {
   p_economy() {
     const P = G.player, e = G.ec[P], L = Res.budget(P);
     let h = HomeUI.worries() + `<h3>Overview</h3><div class="row"><div class="grow"><b>GDP ${money(e.gdp)}</b><small>Output ${Math.abs(e.growth || 0).toFixed(1)}% ${(e.growth || 0) < 0 ? 'lower' : 'higher'} than a year ago · trend ${(e.trend ?? e.growth ?? 0).toFixed(1)}% a year · inflation ${e.infl.toFixed(1)}% · ${Econ.debtText(P)} · rating ${e.rating}</small>${/as at the start/.test(Rating.text(e)) ? '' : `<small>${Rating.text(e)}</small>`}</div></div>
-      <div class="row"><div class="grow">Budget ${(L.balance || 0) >= 0 ? 'surplus' : 'deficit'} ${money(Math.abs(L.balance || 0))} a year (${Math.abs((L.balance || 0) / e.gdp * 100).toFixed(1)}% of GDP)<small>Revenue ${money(L.revenue || 0)} · spending ${money(L.spend || 0)} · interest ${money(L.interest || 0)} at ${(L.rate || e.rate).toFixed(1)}%${L.aid ? ' · aid received ' + money(L.aid) : ''}${L.aidOut ? ' · aid paid ' + money(L.aidOut) : ''}</small></div></div>
-      <div class="row"><div class="grow">Army upkeep ${money(L.upkeepNeed || 0)} a year, military budget ${money(L.milSpend || 0)}<small>Equipment ${Math.round(e.equip * 100)}%${e.equip < 0.995 ? ': brigades fight worse' : ''}</small>${WhyUI.gear(P)}</div></div>`;
+      <div class="row"><div class="grow">Budget ${(L.balance || 0) >= 0 ? 'surplus' : 'deficit'} ${money(Math.abs(L.balance || 0))} a year (${Math.abs((L.balance || 0) / e.gdp * 100).toFixed(1)}% of GDP)<small>Revenue ${money(L.revenue || 0)} · spending ${money(L.spend || 0)} · interest ${money(L.interest || 0)} at ${(100 * (L.interest || 0) / Math.max(1e-6, e.debt)).toFixed(1)}%, new debt ${(L.rate || e.rate).toFixed(1)}%${L.aid ? ' · aid received ' + money(L.aid) : ''}${L.aidOut ? ' · aid paid ' + money(L.aidOut) : ''}</small></div></div>
+      <div class="row"><div class="grow">Army: wages ${money(L.wages || 0)}, gear ${money(L.milSpend || 0)} a year<small>${e.refill0 > 0.005 ? `Gear for replaced losses last month ${money(e.refill0)} · ` : ''}${L.gearSpend - FORCEV.part * L.milSpend > 0.005 ? `weapons from friends ${money(L.gearSpend - FORCEV.part * L.milSpend)} a year · ` : ''}Equipment ${Math.round(e.equip * 100)}%${e.equip < 0.995 ? ': brigades fight worse' : ''}</small>${WhyUI.gear(P)}</div></div>`;
     h += `<h3>Budget</h3>` +
       sliderRow('b_tax', 'Taxes together', Slide.at('b_tax'), Math.max(10, e.tax0 - 10), e.tax0 + 10, 0.5, '') + Slide.taxKeys('b_tax') + HomeUI.payers(P, e) +
-      sliderRow('b_mil', 'Military', e.mil, 0.3, Math.max(10, e.mil0 * 2), 0.1, 'Pays brigade upkeep and equipment') +
+      sliderRow('b_mil', 'Military gear', e.mil, 0.1, Math.max(10, e.mil0 * 2), 0.1, `Repair, new weapons, ships and aircraft. Wages come on top: ${money(L.wages || 0)}`) +
       sliderRow('b_wel', 'Welfare', e.wel, 3, e.wel0 + 10, 0.5, `Usual ${e.wel0.toFixed(1)}%. Less: angry workers, then poverty${e.poor > 0.3 ? `, now ${(e.poor * HOMEV.welfare.poor.stab).toFixed(1).replace('-', '−')} stability` : ''}`) +
       sliderRow('b_edu', 'Education', e.edu, 2, 8, 0.1, 'Scientists and growth, slowly') +
       sliderRow('b_rnd', 'Research', e.rnd, 0, LEARNV.money.most, 0.05, `${ResearchUI.pts(Learn.rate(P))} points a month. Companies add ${Learn.firms(P, e).toFixed(2)}% of output`) +
@@ -24,7 +24,7 @@ Object.assign(UI, {
       sliderRow('b_intel', 'Intelligence', e.intel, 0, 1, 0.05, `Spies: ${Pol.agents(P)} agents`);
     const mop = Ops.mine(o => o.k === 'merc'), mfull = yearNow() === e.mercYear && (e.mercN || 0) >= 3 ? `Three mercenary brigades were hired this year. The next in ${yearNow() + 1}` : '';
     const noPrint = (Union.of(P) || {}).lv >= 4 ? 'Our union has common money' : '';
-    h += (e.print ? `<div class="row"><div class="grow">We print money<small>${e.infl.toFixed(1)}% inflation</small></div><button data-act="print" class="pri">Stop</button></div>` : Cards.act('print', 'Print money', '', '', noPrint ? { off: noPrint, dead: 1 } : {})) + Cards.act('merc', 'Hire mercenaries', mfull ? `in ${yearNow() + 1}` : money(e.upk * 1.5), '', { off: mfull }) + mop.map(o => `<div class="row"><div class="grow">Mercenary brigade on its way<small>Arrives in ${daysTxt(Ops.left(o))}</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`).join('');
+    h += (e.print ? `<div class="row"><div class="grow">We print money<small>${e.infl.toFixed(1)}% inflation</small></div><button data-act="print" class="pri">Stop</button></div>` : Cards.act('print', 'Print money', '', '', noPrint ? { off: noPrint, dead: 1 } : {})) + Cards.act('merc', 'Hire mercenaries', mfull ? `in ${yearNow() + 1}` : money(FORCEV.mercs.hire), '', { off: mfull }) + mop.map(o => `<div class="row"><div class="grow">Mercenary brigade on its way<small>Arrives in ${daysTxt(Ops.left(o))}</small><div class="meter"><i style="width:${pct(Ops.frac(o))}"></i></div></div></div>`).join('');
     if (e.merc) h += `<div class="muted">${e.merc} mercenary brigade${e.merc > 1 ? 's get' : ' gets'} ${pct(Mercs.pay(P))} of the pay.${Mercs.chance(P) ? ' <span class="bad">Some will leave.</span>' : ''}</div>`;
     // trade
     h += TradeUI.page();
@@ -362,7 +362,7 @@ Object.assign(ACT, {
     const P = G.player, e = G.ec[P];
     if (yearNow() !== e.mercYear) { e.mercYear = yearNow(); e.mercN = 0; }
     if ((e.mercN || 0) >= 3) { UI.notify('You can hire at most 3 mercenary brigades a year', 'info'); return; }
-    e.debt += e.upk * 1.5; e.merc++; e.mercN = (e.mercN || 0) + 1;
+    e.debt += FORCEV.mercs.hire; e.merc++; e.mercN = (e.mercN || 0) + 1;
     const days = 18 + rnd() * 8; Ops.start({ k: 'merc', c: P, days });
     UI.render();
   },

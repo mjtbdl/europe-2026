@@ -14,7 +14,7 @@ const Nation = {
           const par = M.countries[c].dyn ? G.ec[M.countries[c].parent] : null; n++;
           if (!ok(e.gdp)) { e.gdp = Math.max(0.01, e.gdp0 || w.gdp * 0.05); e.fresh = par ? 1 : 0; }
           if (!ok(e.debt)) e.debt = e.gdp * w.debt / 100;
-          e.trade0 = null; if (!ok(e.trade)) e.trade = 0; if (!ok(e.equip)) e.equip = 0.9; if (!ok(e.upk)) e.upk = par ? par.upk : 0.01;
+          e.trade0 = null; if (!ok(e.trade)) e.trade = 0; if (!ok(e.equip)) e.equip = 0.9;
           if (par && !ok(e.cal)) e.cal = par.cal;
         }
         for (const [k, v] of [['prod', 1], ['infl', 3], ['growth', 0], ['unemp', 6], ['eBal', 0], ['fBal', 0], ['sanctioned', 0], ['aidIn', 0], ['tax', w.rev], ['rnd', 0.3], ['sci', 1], ['rpBank', 0], ['lineEq', 0]]) if (e[k] !== undefined && !ok(e[k])) { e[k] = v; n++; }

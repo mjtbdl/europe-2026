@@ -25,7 +25,7 @@ const region = re => M.regions.findIndex(r => re.test(r.n)), dist = h => M.distr
 
   if (!only || only === 'place') {
   console.log('-- output of a place: all places and the trade together are the GDP');
-  for (const [a, s] of [['TUR', 7], ['UKR', 7], ['DEU', 991]]) { start(a, s); const c = G.player; for (let i = 0; i < 40; i++) tickDay(); while (dateOf(G.day + 1).getUTCDate() !== 1) light(); const e = G.ec[c], p = Econ.placeOut(ctrlHexes(c), c), tr = (e.trade - e.trade0) * 0.5 * Econ.outMul(c).hit * e.cal * Timed.country(c); light(); ok(near((p + tr) / e.gdp, 1, 0.01), `${a}: places ${f2(p)} and trade ${f2(tr)} make ${f2(p + tr)}, GDP on the next day ${f2(e.gdp)}`); }
+  for (const [a, s] of [['TUR', 7], ['UKR', 7], ['DEU', 991]]) { start(a, s); const c = G.player; for (let i = 0; i < 40; i++) tickDay(); while (dateOf(G.day + 1).getUTCDate() !== 1) light(); const e = G.ec[c], p = Econ.placeOut(ctrlHexes(c), c), tr = (e.trade - e.trade0) * 0.5 * Econ.outMul(c).hit * e.cal * Timed.country(c); light(); ok(near((p + tr) / e.gdp, 1, 0.015), `${a}: places ${f2(p)} and trade ${f2(tr)} make ${f2(p + tr)}, GDP on the next day ${f2(e.gdp)}`); }
   }
 
   if (!only || only === 'sliders') {

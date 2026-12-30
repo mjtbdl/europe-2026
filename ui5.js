@@ -360,7 +360,7 @@ const armySpec = a => { const was = orders(a); return { t: `${a.name}`, key: 'ar
 
 /* ---------------------------------------------------------------- sliders: the forecast follows the finger */
 const Slide = {
-  KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_rnd: ['rnd', 'Research'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'], b_tx0: ['tx', 'Taxes on workers'], b_tx1: ['tx', 'Taxes on companies'], b_tx2: ['tx', 'Taxes on farmers'], b_tx3: ['tx', 'Taxes on the rich'] },
+  KEY: { b_tax: ['tax', 'Taxes'], b_mil: ['mil', 'Military gear'], b_wel: ['wel', 'Welfare'], b_edu: ['edu', 'Education'], b_rnd: ['rnd', 'Research'], b_infra: ['infra', 'Infrastructure'], b_intel: ['intel', 'Intelligence'], b_tx0: ['tx', 'Taxes on workers'], b_tx1: ['tx', 'Taxes on companies'], b_tx2: ['tx', 'Taxes on farmers'], b_tx3: ['tx', 'Taxes on the rich'] },
   // what the card of a slider shows: always these rows in this order, so that nothing jumps under the finger; a number that stays the same is grey.
   // Chosen by measuring what each slider moves in 12 countries. The first list counts from the 1st, the second in a year
   ROWS: { ln: ['', 'growth unemp infl equip stab g2 g6'], b_tax: ['budget', 'growth stab g1 g2 g3 g6'], b_tx0: ['budget', 'g2 g1 growth stab'], b_tx1: ['budget', 'g1 g2 growth unemp stab'], b_tx2: ['budget', 'g3 growth stab'], b_tx3: ['budget', 'g1 g6 g2 growth'], b_mil: ['budget', 'equip g0'], b_wel: ['budget', 'g2 g3 g6 g7 growth stab'], b_edu: ['budget', 'g6 growth research'], b_rnd: ['budget research', ''], b_infra: ['budget', 'growth'], b_intel: ['budget t', ''] },
@@ -411,7 +411,7 @@ const Slide = {
     for (const [k, q] of [['growth', 'trend'], ['stab'], ['equip'], ['infl'], ['unemp']]) l.push({ k, from: A[q || k], to: B[q || k] });
     const so = G.so[P], day = k => (k === 'growth' ? a.t0 : k === 'stab' ? so.stab : k[0] === 'g' ? so.grp[+k[1]] : e[k]); for (const x of l) { const d = x.to - x.from; x.from = x.k === 'research' ? a.research : day(x.k); x.to = x.from + d; }
     const nm = c.line ? 'Industry' : this.KEY[c.id][1], rows = Res.sort(l.slice()).slice(0, 3); let note = null;
-    if (c.id === 'b_mil') { const y = Res.budget(P), pays = y.milSpend * c.v / e.mil; if (pays < y.upkeepNeed) note = `Upkeep needs ${money(y.upkeepNeed)}, this pays ${money(pays)}.`; }
+    if (c.id === 'b_mil') { const y = Res.budget(P, { ...e, mil: c.v }), aim = Econ.equipTarget(y); if (aim < 0.95) note = `Too little for our brigades: equipment falls to about ${Math.round(aim * 100)}%.`; }
     const same = c.line ? w.join() === c.v.join() : Math.abs(w - c.v) < 1e-6, p = v => this.pct(c.id, v), date = `from ${dateStr(nextMonth())}`, year = 'in a year, about';
     // the card: the fixed list. Rows made by T() (agents) have the key t
     const [r1, r2] = this.ROWS[c.id].map(q => q.split(' ').filter(Boolean)), all = (ks, from) => ks.map(k => { const x = from.find(y => y.k === k); return !x ? null : { ...x, ...(k === 'budget' ? { n: 'Budget' } : {}), ...(same || x.same || !Res.shows(x) ? { to: x.from, same: 1 } : {}) }; }).filter(Boolean);

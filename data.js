@@ -23,7 +23,7 @@ function worldOf(a3, needs, cul) {
   const d = DATA.countries[a3], std = DATA.rules.countryDefaults, e = { ...std.economy, ...d.economy }, g = d.government, h = g.handover;
   const pol = { leader: [g.title, g.leader, Math.max(0, d.parties.findIndex(p => p.leads))], next: g.election, parties: d.parties.map(p => ({ n: p.name, f: p.family, s: p.support, g: p.governs ? 1 : 0 })), note: g.note || '' };
   if (h) pol.hand = { on: h.on, lead: h.to, gov: h.parties, title: h.title };
-  return { a3, gdp: e.gdp, debt: e.debt, rev: e.revenue, mil: e.military, edu: e.education, deficit: e.deficit, inf: e.inflation, gro: e.growth, rate: e.interest, gov: g.type, term: g.term || std.term, pol, cul, meta: needs,
+  return { a3, gdp: e.gdp, debt: e.debt, rev: e.revenue, mil: e.military, edu: e.education, deficit: e.deficit, inf: e.inflation, gro: e.growth, rate: e.interest, paid: e.interestPaid ?? e.interest, gov: g.type, term: g.term || std.term, pol, cul, meta: needs,
     leaders: Object.fromEntries(d.parties.filter(p => p.leader != null).map(p => [p.name, p.leader])) };
 }
 // what the data say about country c. Empty for a country that was born in the game

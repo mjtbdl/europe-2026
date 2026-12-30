@@ -249,7 +249,7 @@ const EVENTS = [
         options: [{ label: 'Send aid', effect: `${money(Econ.aid(c, k))} a year; relations with ${cname(k)} +12, with ${cname(foe)} −8.`, fn: () => { G.dip.aid.push({ f: c, t: k, amt: Econ.aid(c, k) }); Pol.addRel(c, k, 12); for (const e of enemiesOf(k)) Pol.addRel(c, e, -8); Pol.recompute(); } },
           { label: 'Stay out of it', effect: `Relations with ${cname(k)} −6.`, fn: () => Pol.addRel(c, k, -6) }] }; } },
   { id: 'arms', kind: 'war', playerOnly: true, w: c => G.ec[c].equip < 1.25 ? (enemiesOf(c).length ? 0.6 : 0.15) : 0, cd: 365,
-    make: c => { const cost = G.ec[c].gdp * 0.0004; return { title: 'An arms dealer calls', text: 'A trading company offers surplus shells and armoured vehicles from an army that is shrinking.',
+    make: c => { const cost = Econ.armyCost(c).gear * FORCEV.dealer; return { title: 'An arms dealer calls', text: 'A trading company offers surplus shells and armoured vehicles from an army that is shrinking.',
       options: [{ label: `Buy (${money(cost)})`, effect: 'Equipment +6%. It wears off by one point a month.', fn: () => { const e = G.ec[c]; e.debt += cost; e.arms = Math.min(ARMS.max, (e.arms || 0) + 0.06); e.equip = Math.min(Econ.equipMax(e), e.equip + 0.06); } },
         { label: 'Decline', effect: 'No cost.', fn: () => { } }] }; } },
   { id: 'summit', kind: 'diplomacy', playerOnly: true, w: c => nbs(c).length >= 2 ? 0.25 : 0, cd: 365,

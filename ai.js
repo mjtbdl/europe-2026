@@ -45,6 +45,8 @@ const AI = {
   interest(c) { const L = G.ec[c].last; return L && L.revenue ? L.interest / L.revenue : 0; },
   // for how many years c can go on spending like this until nobody lends it any more (Econ.default)
   years(c) { const e = G.ec[c], b = e.last.balance; return b == null || b >= 0 ? 99 : Math.max(0, 2.4 * e.gdp - e.debt) / -b * Math.max(0.1, 1 - this.interest(c) / 0.36); },
+  // the upkeep of the brigades that are still in training
+  coming(c) { return G.cs[c].queue.reduce((s, q) => s + Force.year(c, q.t).all, 0); },
   // who fights at home counts only the next year, who attacked looks further, and in peace a government wants to pay for its army for long
   YEARS: { home: 1, war: 3, fear: 8 },
   recruit(c, why = Will.wars(c).some(w => Will.role(w, c).k === 'home') ? 'home' : 'war') {
@@ -54,8 +56,13 @@ const AI = {
     if (e && (this.years(c) < this.YEARS[why] || e.equip < Math.min(0.95, 0.95 - (e.gap || 0)))) return;
     if (e && why !== 'home' && Soc.families(c).anger > SOLDV.stop) return;   // too many are away already, and nobody attacks the country
     const r = rnd();
-    const t = r < 0.55 ? 'infantry' : r < 0.8 ? 'mech' : r < 0.92 ? 'artillery' : 'armour';
-    if (e) e.debt += trainCost(c, t);
+    let t = r < 0.55 ? 'infantry' : r < 0.8 ? 'mech' : r < 0.92 ? 'artillery' : 'armour';
+    if (e) {
+      // no brigade that it can't keep: with it the army has to fit into the military budget
+      const V = FORCEV.recruit, big = k => trainCost(c, k) > e.gdp * V.big + (e.store || 0); if (big(t)) t = 'infantry';
+      if (Force.need(c).all + this.coming(c) + Force.year(c, t).all > (why === 'home' ? V.home : V.usual) * e.gdp * Force.share(c, e) / 100 + (e.drawn || 0)) return;
+      Force.buy(c, trainCost(c, t));
+    }
     cs.mp -= TYPES[t].men; cs.queue.push({ t, left: TYPES[t].days, total: TYPES[t].days });
   },
   playerArmies() {

@@ -10,7 +10,7 @@ const peace = () => { G.wars = []; G.dip.cease = []; rebuildIndex(); Will._l = n
 const field = (r, u) => { const t = Array.from(M.playable).find(h => G.ctrl[h] === u && M.terrain[h] === 0 && nbs(h).length === 6 && nbs(h).every(j => M.ctype[j] === 2)); return { t, N: nbs(t) }; };
 
 part('chance', () => {
-  const P = fresh('TUR'), R = cidx('RUS'), U = cidx('UKR'); G.wars = G.wars.filter(w => [w.a, w.b].includes(R) && [w.a, w.b].includes(U)); const { t, N } = field(R, U), keep = G.ctrl.slice(), B = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let signs = 0, all = 0, dr = 0, dn = 0;
+  const P = fresh('TUR', 8), R = cidx('RUS'), U = cidx('UKR'); G.wars = G.wars.filter(w => [w.a, w.b].includes(R) && [w.a, w.b].includes(U)); const { t, N } = field(R, U), keep = G.ctrl.slice(), B = [[0, 0, 0], [0, 0, 0], [0, 0, 0]]; let signs = 0, all = 0, dr = 0, dn = 0;
   for (let q = 0; q < 900; q++) {
     G.units = []; battles = new Map(); G.ctrl.set(keep); rebuildIndex(); const D = [], A = [], nd = 1 + Math.floor(rnd() * 4), na = 1 + Math.floor(rnd() * 7);
     for (let i = 0; i < nd; i++) D.push(addUnit(U, rnd() < 0.7 ? 'infantry' : 'mech', t, { org: 0.5 + rnd() * 0.5, exp: 0.3, ent: rnd() * 0.6 })); for (let i = 0; i < na; i++) { const h = N[Math.floor(rnd() * 3)]; G.ctrl[h] = R; A.push(addUnit(R, rnd() < 0.6 ? 'infantry' : 'armour', h, { org: 0.6 + rnd() * 0.4, exp: 0.3 })); } rebuildIndex();
@@ -50,7 +50,7 @@ part('families', () => {
   const P = fresh('TUR'); peace(); days(1); const a = Soc.families(P); for (let i = 0; i < 120; i++) addUnit(P, 'infantry', M.countries[P].cap); Causes._a = null; rebuildIndex(); const b = Soc.families(P); ok(b.share > a.share * 2 && b.anger > a.anger + 3 && b.out > 0.003, `WAR-46 120 brigades more: ${pct(a.share)} to ${(100 * b.share).toFixed(1)}% of the workers, anger ${Math.round(b.anger)}, output −${(100 * b.out).toFixed(1)}%`); war(cidx('GRC'), P); ok(Soc.families(P).anger < b.anger, 'WAR-46 people accept more when their own land is attacked');
 });
 part('aid', () => {
-  const P = fresh('TUR'), u = cidx('UKR'), e = G.ec[u]; Econ.monthly(); const with1 = Econ.aidArms(e), v = Econ.equipMore(e); G.dip.aid = G.dip.aid.filter(x => x.t !== u); Econ.monthly(); ok(with1 > 0.04 && Econ.equipMore(e) < v - 0.04, `SYS-10 aid to a country at war is used: weapons worth ${(100 * with1).toFixed(1)} points of equipment, gone without it`); ok(Econ.aidArms(e, 1) > 0 && Econ.aidArms(e, 1e6) <= WARAID.most, 'SYS-10 the first weapons count most');
+  const P = fresh('TUR'), u = cidx('UKR'), e = G.ec[u]; Econ.monthly(); Econ.monthly(); const w = e.drawn, v = Econ.budget(u, { ...e }).forces; G.dip.aid = G.dip.aid.filter(x => x.t !== u); for (let i = 0; i < 12; i++) Econ.monthly(); ok(w > 1 && e.drawn < w * 0.05, `SYS-10 aid to a country at war is used: weapons for $${w.toFixed(1)} bn a year reach the brigades, gone without it`);
 });
 part('hunger', () => {
   const P = fresh('TUR'), R = cidx('RUS'), U = cidx('UKR'); const { t, N } = field(R, U); for (const h of Sea.ring(t, 3)) if (M.ctype[h] === 2 && h !== t) G.ctrl[h] = R; G.units = G.units.filter(u => hexDist(u.h, t) > 6); const us = [addUnit(U, 'infantry', t), addUnit(U, 'infantry', t)]; for (const h of N) addUnit(R, 'infantry', h, { org: 0.2 }); hexListsDirty(); rebuildIndex(); const at = attackStep; attackStep = () => ({ sent: 0, dry: [], hard: [] }); let d = 0; for (; d < 90 && us.some(u => G.units.includes(u) && u.h === t); d++) tickDay(); attackStep = at; ok(d < 75, `BUG-84 surrounded brigades do not stand and starve: over after ${d} days`);

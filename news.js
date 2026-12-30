@@ -94,7 +94,7 @@ const Drill = {
     const P = G.player, cs = G.cs[P], q = cs.queue.length, x = Res.find('train'), l = this.today.splice(0); if (q || !x || !x.part) this.say(l); if (!q && !x) return; const n = () => G.units.filter(u => u.c === P).length;
     if (!x) { const b = n(); Res.open('train', 'Training', { main: 'brigades', from: b, exp: b + q, end: 'Training is done', got: {} }); return; }
     x.exp = x.from + x.part + q; if (q) return; if (!x.part) { G.res.run = G.res.run.filter(y => y !== x); return; }
-    let upk = 0; for (const t in x.got) upk += TYPES[t].upk * x.got[t] * G.ec[P].upk;
+    let upk = 0; for (const t in x.got) upk += x.got[t] * Force.year(P, t).all;
     const kinds = Object.entries(x.got).map(([t, k]) => `${k} ${TYPES[t].n.toLowerCase()}`).join(', ');
     Res.close('train', { to: n(), l: [repRow('New', '', kinds.length < 24 ? kinds : `${x.part}, ${Object.keys(x.got).length} kinds`, 1), repRow('Upkeep a year', '', '+' + money(upk))] });
   },

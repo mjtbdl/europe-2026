@@ -192,8 +192,8 @@ const Pol = {
   },
   recompute() {
     let t = 0; for (let c = 0; c < NC(); c++) t += G.ec[c] ? G.ec[c].gdp : 0; this.europeGDP = t;
-    for (const e of G.ec) if (e) e.aidIn = 0;
-    for (const a of G.dip.aid) if (G.ec[a.t]) G.ec[a.t].aidIn += a.amt;
+    for (const e of G.ec) if (e) e.aidIn = e.armsIn = 0;
+    for (const a of G.dip.aid) if (G.ec[a.t]) Econ.aidGot(G.ec[a.t], a);
   },
   power(c) { let p = 0; for (const u of G.units) if (u.c === c) p += unitPower(u); return p * (G.ec[c] ? G.ec[c].equip : 1); },
   // how strong by thinks t is. Everybody can count brigades: 8 for each. The real strength only for itself, for allies, and for 120 days

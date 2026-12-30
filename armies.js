@@ -78,8 +78,10 @@ const Army = {
   homeSum(us) {
     const c = us[0].c, V = ARMYV.home, men = Math.round(us.reduce((s, u) => s + u.men, 0) * V.men), e = G.ec[c], all = Causes.power(c), gone = us.reduce((s, u) => s + unitPower(u), 0) * e.equip, left = Math.max(1, all - gone), calm = [], dare = [];
     for (const k of Pol.neighbours(c)) { if (!isState(k) || atWar(c, k)) continue; const p = Causes.seen(c, k); if (Pol.allied(c, k)) continue; if (p < all * 1.2 && Pol.rel(c, k) < 60) calm.push(k); if (p / left > 0.8 && Pol.rel(c, k) < 20) dare.push([k, p / Math.max(1, all), p / left]); }
-    return { n: us.length, men, money: us.reduce((s, u) => s + trainCost(c, u.t) * u.men / typeOf(u).men, 0) * V.back, upkeep: us.reduce((s, u) => s + typeOf(u).upk, 0) * e.upk * (1 - 0.15 * planRamp(c, 'military')), calm, share: gone / Math.max(1, all), dare: dare.sort((a, b) => b[2] - a[2]) };
+    return { n: us.length, men, money: us.reduce((s, u) => s + (u.merc || u.old ? 0 : trainCost(c, u.t) * u.men / typeOf(u).men), 0) * V.back * Math.min(1, e.equip), ...this.upkeep(us), calm, share: gone / Math.max(1, all), dare: dare.sort((a, b) => b[2] - a[2]) };
   },
+  // what these brigades cost a year: { wages, repair, upkeep }
+  upkeep(us) { const s = { men: 0, gear: 0, mercs: 0 }, c = us[0].c; for (const u of us) if (u.merc) s.mercs++; else { s.men += Force.paid(u.t, u.men); s.gear += Force.gear(c, u.t); } const n = Force.need(c, s); return { wages: n.wages, repair: n.gear, upkeep: n.all }; },
   homeNo(us) { return !us.length ? 'No brigades' : us.some(u => u.sail) ? 'They are at sea' : us.some(u => isEngagedDefender(u) || (u.ord && u.ord.k === 'attack' && battles.has(u.ord.h))) ? 'They are in a battle' : us.some(u => G.ctrl[u.h] !== u.c) ? 'They are not on our own land' : ''; },
   goHome(us) {
     if (this.homeNo(us)) return null; const c = us[0].c, s = this.homeSum(us), S = new Set(us); G.units = G.units.filter(u => !S.has(u)); G.cs[c].mp += s.men; G.ec[c].debt -= s.money; rebuildIndex(); Causes._a = null; dirtyMap = true;

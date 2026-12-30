@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '5.6';                          // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '5.8';                          // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -11,15 +11,40 @@ let STACK;                                     // brigades per hex
 let STEP = 1;
 const ringsOf = n => Math.max(1, Math.round(n / STEP)), hexesOf = n => Math.max(1, Math.round(n / (STEP * STEP)));   // n steps in rings of hexes; land of n old hexes in hexes of this map
 const landSize = c => M.countries[c].hexes * STEP * STEP;   // the size of a country, in hexes of one step
-// kinds of brigades. men: soldiers in a full one; cost: price against the average; upk: yearly upkeep against the average
+// kinds of brigades. men: soldiers in a full one; gear: what its weapons and vehicles cost, $bn; pay: wages against the usual ones
 let TYPES, TYPE_KEYS;
 const fullMen = u => TYPES[u.t].men;
-// what a new brigade costs, and what the whole army costs a year in shares of an average brigade
-const trainCost = (c, t) => G.ec[c].upk * 0.5 * TYPES[t].cost;
-function upkWeight(c) { let w = 0; for (const u of G.units) if (u.c === c) w += TYPES[u.t].upk; return w; }
+// What an army costs. Weapons have one price for all countries; those who make and repair Soviet types pay half. Wages follow the output per person,
+// the law on conscription and war, and they are always paid. The military budget pays for the rest: repair, new gear, ships and aircraft
+let FORCEV;
+const Force = {
+  soviet(c) { for (let k = c, n = 0; M.countries[k] && n < 5; n++) { if (defOf(k).sovietGear) return true; if (!M.countries[k].dyn) return false; k = M.countries[k].parent; } return false; },
+  // a friend that repairs and replaces the gear of c for nothing, like Russia in Abkhazia, or -1
+  patron(c) { const a = defOf(c).armedBy, k = a ? cidx(a) : -1; return k >= 0 && isState(k) && G.ec[k] && !atWar(c, k) && !(G.dip && Pol.rel(c, k) < 0) ? k : -1; },
+  gear(c, t) { return TYPES[t].gear * (this.soviet(c) ? FORCEV.soviet : 1); },
+  // $ a year for one soldier
+  wage(c, e = G.ec[c], war = enemiesOf(c).length > 0) {
+    const V = FORCEV, n = G.popTotal && G.popTotal[c] > 0 ? G.popTotal[c] : M.countries[c].pop, so = G.so && G.so[c], law = so ? so.law : { ...DATA.rules.countryDefaults.society, ...defOf(c).society }.conscription;
+    return (V.wage + V.output * Math.min(V.rich, e.gdp * 1e9 / Math.max(1, n))) * V.law[law] * (war ? V.war : 1);
+  },
+  // everybody who gets wages because of these men: the brigades, and those behind them
+  paid: (t, men) => men * TYPES[t].pay * FORCEV.people,
+  // a full brigade of this kind for a year, $bn: { wages, gear, all }
+  year(c, t, e = G.ec[c]) { const cut = 1 - 0.15 * planRamp(c, 'military'), wages = this.paid(t, TYPES[t].men) * this.wage(c, e) / 1e9 * cut, gear = this.gear(c, t) * FORCEV.repair * cut; return { wages, gear, all: wages + gear }; },
+  // what brigades like these cost a year. army: from Econ.armyCost
+  need(c, army = Econ.armyCost(c), e = G.ec[c]) { const cut = 1 - 0.15 * planRamp(c, 'military'), wages = army.men * this.wage(c, e) / 1e9 * cut + army.mercs * FORCEV.mercs.year, gear = this.patron(c) >= 0 ? 0 : army.gear * FORCEV.repair * cut; return { wages, gear, all: wages + gear }; },
+  // the whole military budget in % of output: the slider, and the wages of the first day (twice in a war)
+  share: (c, e = G.ec[c]) => e.mil + (e.pay0 || 0) * (enemiesOf(c).length ? FORCEV.war : 1),
+  // weapons are paid from what friends sent, then with money. Returns the money
+  buy(c, v) { const e = G.ec[c], got = Math.min(v, e.store || 0); if (got) e.store -= got; e.debt += v - got; return v - got; },
+  // men who replace the lost ones need weapons too: their share of a part of the gear
+  refill(c, t, men) { const v = this.gear(c, t) * FORCEV.refill * men / TYPES[t].men, e = G.ec[c], k = this.patron(c); if (k >= 0) { G.ec[k].debt += v; return; } this.buy(c, v); e.refill = (e.refill || 0) + v; },
+};
+// what a new brigade costs
+const trainCost = (c, t) => Force.gear(c, t);
 let TERRAIN;
 let DIFF;
-fromData(({ rules: R, start }) => { START = start.date; ({ men: MEN, types: TYPES } = R.army); TYPE_KEYS = Object.keys(TYPES); TERRAIN = R.terrain; DIFF = R.difficulty; });
+fromData(({ rules: R, start }) => { START = start.date; ({ men: MEN, types: TYPES, money: FORCEV } = R.army); TYPE_KEYS = Object.keys(TYPES); TERRAIN = R.terrain; DIFF = R.difficulty; });
 const SPEEDS = [0, 6.6, 3.3, 1.6, 0.8, 0.3];   // real seconds per in-game day
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
@@ -456,7 +481,7 @@ const steps = l => l.map((h, i) => i ? h - l[i - 1] : h), unsteps = l => { let s
 function serialize() {
   const o = Object.assign({}, G);
   o.units = G.units.map(u => [u.id, u.c, TYPE_KEYS.indexOf(u.t), u.h, Math.round(u.men), +u.org.toFixed(2), +u.exp.toFixed(3), +u.ent.toFixed(3),
-    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null, u.back ?? null, u.res || 0, u.gd || 0]);
+    +u.sup.toFixed(1), u.out, u.ord, u.path, +u.prog.toFixed(3), u.army, u.sail, u.land, u.merc || 0, u.tx || 0, u.ret ?? null, u.dis ?? null, u.landing ? 1 : 0, u.rest || 0, u.goal ?? null, u.back ?? null, u.res || 0, u.gd || 0, u.old || 0]);
   o.bat = [...battles];
   o.tk = {}; for (const h in G.tk) if (G.day - G.tk[h] < ROADS[1]) o.tk[h] = G.tk[h];   // land whose roads are whole again needs no day
   o.ec = G.ec.map(e => e && e.progs && e.progs.length ? Object.assign({}, e, { progs: e.progs.map(p => p.hexes ? Object.assign({}, p, { hexes: undefined, hx: steps(p.hexes) }) : p) }) : e);
@@ -473,7 +498,7 @@ function deserialize(s) {
   if (o.pk) { const un = a => { const out = new Float32Array(M.N); for (let k = 0; k < M.playable.length; k++) out[M.playable[k]] = a[k]; return out; }; if (o.hm) o.hm = un(o.hm); if (o.pop) o.pop = un(o.pop); delete o.pk; }
   for (const e of o.ec || []) for (const p of (e && e.progs) || []) if (p.hx) { p.hexes = unsteps(p.hx); delete p.hx; }
   o.units = o.units.map(a => ({ id: a[0], c: a[1], t: TYPE_KEYS[a[2]], h: a[3], men: a[4], org: a[5], exp: a[6], ent: a[7], sup: a[8], out: a[9],
-    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined, back: a[23] ?? null, res: a[24] || 0, gd: a[25] || 0 }));
+    ord: a[10], path: a[11], prog: a[12], army: a[13], sail: a[14], land: a[15], merc: a[16] || 0, tx: a[17] || null, ret: a[18] ?? null, dis: a[19] ?? null, landing: !!a[20], rest: a[21] || 0, goal: a[22] ?? undefined, back: a[23] ?? null, res: a[24] || 0, gd: a[25] || 0, ...(a[26] ? { old: 1 } : {}) }));
   return o;
 }
 // One-time changes to saves from older versions. Each is a step with a name, written in the file it belongs to:
@@ -503,8 +528,8 @@ function afterLoad() {
   // ports built and reserves called up in this game
   for (const p of G.projects || []) if (p.kind === 'port') M.flags[p.h] |= 2;
   for (const c in G.resUsed || {}) if (M.countries[+c]) M.countries[+c].res = Math.max(0, M.countries[+c].res0 - G.resUsed[c]);
-  // older saves: every brigade had 4,000 men and cost the same
-  if (!G.tv) { G.tv = 1; const n = {}, w = {}; for (const u of G.units) { u.men = Math.min(fullMen(u), u.men * fullMen(u) / MEN); n[u.c] = (n[u.c] || 0) + 1; w[u.c] = (w[u.c] || 0) + TYPES[u.t].upk; } for (const c in n) if (G.ec[c]) G.ec[c].upk *= n[c] / w[c]; }
+  // older saves: every brigade had 4,000 men
+  if (!G.tv) { G.tv = 1; for (const u of G.units) u.men = Math.min(fullMen(u), u.men * fullMen(u) / MEN); }
   if (typeof Nation !== 'undefined') Nation.heal();
   if (typeof Pass !== 'undefined') { Pass.dirty(); Pass.guests = new Set(); Pass.list(); }
   if (G.bat) { battles = new Map(G.bat); delete G.bat; }
