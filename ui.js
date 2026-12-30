@@ -161,7 +161,7 @@ const UI = {
   // the open and the waiting decisions go into the save (cards.js). null: one of them has a button that a save cannot hold (only the end of our
   // country). While that one waits, the last save is not written over (Save.save below)
   desk() {
-    const v = PeaceUI.view && PeaceUI.view.offer, l = [this.cardOpen ? this.cur : null, ...this.cards].filter(Boolean).map(ev => Desk.pack(ev)); if (v) l.unshift({ day: G.day, title: '', remake: v });   // an offer that is being looked at on the map
+    const v = this.deal && this.deal.from ? ['offer', ...this.deal.from] : PeaceUI.view && PeaceUI.view.offer, l = [this.cardOpen ? this.cur : null, ...this.cards].filter(Boolean).map(ev => Desk.pack(ev)); if (v) l.unshift({ day: G.day, title: '', remake: v });   // an offer that is being looked at on the map
     return l.includes(null) ? null : l;
   },
   // after loading: the same cards in the same order, and the clock stands still
@@ -179,7 +179,7 @@ const UI = {
   // The clock stops at once, but the card waits until the screen is free. So an order goes where the finger is, and the map does not jump
   // under it
   cardSoon() {
-    clearTimeout(this.cardT); if (this.cardOpen || PeaceUI.view || $('modal').classList.contains('show')) return;
+    clearTimeout(this.cardT); if (this.cardOpen || PeaceUI.view || (this.deal && this.deal.from) || $('modal').classList.contains('show')) return;
     const w = this.cards.length ? Tap.wait() : 0;
     if (w) this.cardT = setTimeout(() => this.cardSoon(), w); else this.nextCard();
   },
@@ -221,7 +221,7 @@ const UI = {
   reset() {
     this.cdTab = null; this.cdC = -1; WarEnd.day = -1; PeaceUI.view = PeaceUI.eye = null; PeaceUI.resume = 0; Aside.off(); Glide.stop(); Twice.last = Twice.wait = null; Look.was = null; Look.hex = -1; $('modal').classList.remove('place'); Slip.clear(); Slide.forget(); clearTimeout(this.cardT); clearTimeout(PeaceUI.late); PeaceUI.held = 0; this.pops(null); this.cards.length = 0; this.held.length = 0; this.later.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null;
     $('modal').classList.remove('show'); $('toasts').innerHTML = '';
-    if (this.boxSel) setBoxSel(false); if (this.deal) PeaceUI.closeDeal();
+    if (this.boxSel) setBoxSel(false); if (this.deal) { this.deal.from = null; PeaceUI.closeDeal(); }
     $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
     Wanted.was = Wanted.at = null; R.want = R.lit = R.preview = R.chg = R.hi = R.dmzv = R.path = R.arrow = R.fline = R.box = null;
   },
