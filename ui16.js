@@ -65,3 +65,21 @@ const Border = {
   },
   show(e) { const h = this.at(e); if (h < 0) return; UI.close(); hideCard(); Wanted.was = Wanted.at = null; Look.was = Look.at = null; centerOn(h, Math.max(View.s, 22 * STEP * View.dpr / M.HEX)); Front.t = -1e9; dirtyMap = true; },
 };
+
+/* ---------------------------------------------------------------- a drawing on the cards: places, no real persons. Made by tools/draw.py, kept in data/art.
+   Only a card that has room for it gets one: the answers never leave the screen for a picture */
+const Art = {
+  // the first that fits the title of the card. A card that fits none has no drawing: better none than a wrong one
+  KEY: [
+    ['fire', /^wildfires? /i], ['flood', /^floods? /i], ['ruins', /earthquake|civil war|revolution|breaks away|insurgen|failed coup|is lost|^the end of/i], ['field', /drought|heatwave|harvest/i],
+    ['night', /grid is failing|energy|oil price|pipeline|sabotage/i], ['bank', /bank|debt|loan|does not pay|dealer|money from abroad/i], ['factory', /strike|job|factory|investment|car makers|war profits/i],
+    ['vote', /election|referendum|new party|another vote/i], ['road', /refugee|are leaving/i], ['peace', /ceasefire|wants to end the war|gives up|prisoners|make peace/i],
+    ['border', /declares war|with war|calls? (us|for help)|asks for help|counts on us|is attacked|arming|provokes|generals|deserting|defects|forms against us/i],
+    ['square', /protest|scandal|leaders want|regime|constitution|coalition crisis|king|pension|rally|pushes again|cannot go on/i],
+    ['table', /alliance|deal|offers|sanctions|summit|apology|passage|trade|pact|reward|has a wish|stand with it|land back|refuses|does not give in|^talks on|claim/i]],
+  of(ev) { if (ev.page || ev.html || ev.moment || ev.list) return ''; for (const [n, r] of this.KEY) if (r.test(ev.title)) return n; return ''; },
+  put(box, ev) {
+    const n = this.of(ev); if (!n) return; const a = document.createElement('div'); a.className = 'art'; a.style.backgroundImage = `url(data/art/${n}.svg)`; box.prepend(a);
+    if (box.scrollHeight > box.clientHeight + 1) { a.classList.add('low'); if (box.scrollHeight > box.clientHeight + 1) a.remove(); }
+  },
+};
