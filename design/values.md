@@ -305,3 +305,29 @@ Checked by `tests/r58_budgets.js`. Deficits, debts and interest of the first day
 | fort and port `price` | in billion dollars, or as a part of a small country's output | a port costs more than the war |
 
 `deeds.aid.war` is 0.15% of the giver's output a year. Europe really gives a little more to Ukraine.
+
+## Starting armies and battles (5.11)
+
+One rule for every country: brigades = soldiers x share / 4,000, share = 0.48 x (military money for each soldier / $131,000) ^ 0.25, at most 0.8 and never under
+one brigade. Russia 145 (115 usual, 30 raised for the war), Ukraine 80 (24 usual, 56 raised), Türkiye 43, Germany 33, France 32. Nobody is favoured: the check of
+these values is variety. In 64 games of two years without orders (`trial.js` of the design folder) Ukraine gains more than a tenth of its land in 13, Russia in 10, and in
+41 both stay within a tenth; the war ends in the first year in 14, in the second in 25 and goes on in 25.
+
+| Value | What it does | When it is too high |
+|---|---|---|
+| `army.size` | the rule above. `money` and `share` go together | every soldier stands in a brigade |
+| `army.start.volunteers` | years of volunteers that wait on the first day, in a country without conscription | a rich country grows to 140 brigades in two years |
+| `army.money.people` | people for each soldier in a brigade: they get wages, and since 5.11 a new brigade takes them all from those who may be called up | nobody can train |
+| `battle.again` | what a brigade loses that is beaten again while it regroups | the same as destroyed |
+| `battle.broken` | under this part of its men a beaten brigade is destroyed | armies melt in a month |
+| `battle.org`, `battle.men` | what a day of battle costs. The last number: how much better odds spare the attackers | a strong attacker pays nothing |
+| `battle.dig` | how fast and how far a brigade digs in | no front ever moves |
+| `armies.enough.times` | how much stronger than its enemies a computer country wants to be | everybody arms without end |
+| `armies.enough.friends` | what the armies of its friends count for | allies feel safe with no army |
+| `armies.enough.part`, `most` | how fast a frightened country closes the gap in a month | an army overnight |
+| `armies.enough.spare` | how far above its need an army is before brigades go home | nobody ever goes home |
+| `armies.home.fresh` | how much a government dislikes sending home what it has just trained, for two years | armies only grow |
+
+Long check (`balance.js`, 22 games of three years) against 5.8: wars by computer countries 4.9 on average (4.4), stability of all countries after three years 54.3 (56.2), hexes in
+protest 724 (512). The war in Ukraine lasts longer, so the countries at war and next to one lose 3 to 15 points; those far away do not change. Limits not reached: average of all countries
+within 3 points of release 1 in 20 games (13 in 5.8), protests over 800 hexes in 9 (3).

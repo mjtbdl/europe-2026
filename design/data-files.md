@@ -31,13 +31,14 @@ Optional parts can be left out. What then counts stands in `rules.json`, `countr
 |---|---|
 | `name`, `story` | Its name, and the sentence on the start screen |
 | `colour`, `mapColour` | Bright colour for the Culture map; quiet colour on the map. Neighbours need different ones |
-| `population`, `soldiers`, `reserves` | On the first day. The map tool makes the brigades from the soldiers |
+| `population`, `soldiers`, `reserves` | On the first day. The map tool makes the brigades from the soldiers, by one rule for all (`army.size` in `rules.json`) |
+| `militaryMoney` | Optional. Real military spending in billion dollars, for that rule only, when `economy.military` leaves a part out |
 | `culture`, `faith` | `culture` is a name from `cultures.json` |
 | `economy` | `gdp` in billion dollars. `debt`, `revenue`, `military`, `education`, `deficit`, `tourism` in percent of GDP. `growth`, `inflation`, `interest`, `unemployment` in percent. `interest` is what new debt costs, `interestPaid` (optional) what the old debt costs on average. `ownEnergy`, `ownFood`: share of its need that it makes itself (1 = all) |
 | `government` | `type`: `dem`, `hyb` or `aut`. `election`: year and month, `none`, or `war` (after the war). `term`: years. Optional: `crown`, `monarchists` (0 to 1), `note`, `handover` |
 | `parties` | `family` is a key of `politics.families` in `rules.json`. `support` adds up to 100. One party `leads`, the governing ones have `governs`. An empty `leader` means: not known, the game shows no name. Without `leader`, the leading party gets the head of government. `radical`: `left` or `right` |
 | `society` | Optional: `stability`, `warSupport`, `conscription` (0 to 3) |
-| `atWar` | Only for a country at war on the first day: `will`, `exhaustion`, `strength` of its brigades |
+| `atWar` | Only for a country at war on the first day: `will`, `exhaustion`, `strength` of its brigades, `soldiersBefore` the war: what of its army is usual |
 | `caution` | Optional. A higher number attacks only with better odds |
 | `brokeFrom` | The country it broke away from |
 | `ambition` | Optional. `kind`: `restore`, `dominate`, `kin`, `land`, `take`, `hold`, `free`, `bloc` or `economy`, with `countries` or `regions` |

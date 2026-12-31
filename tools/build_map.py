@@ -214,6 +214,7 @@ if ins.sum():
 print('regions', len(regions))
 
 # ---------------------------------------------------------------- places
+SPELL = {'Corum': 'Çorum', 'Komatini': 'Komotini'}   # wrong in the source
 places = []
 for f in load('ne_10m_populated_places_simple'):
     p = f['properties']
@@ -237,7 +238,7 @@ for f in load('ne_10m_populated_places_simple'):
         nb = [j for j in neighbours(hi) if ctype[j] == 2]
         if not nb: continue
         hi = nb[0]
-    places.append({'n': p['name'], 'i': int(hi), 'p': int(p['pop_max'] or 0), 'cap': p['featurecla'] == 'Admin-0 capital',
+    places.append({'n': SPELL.get(p['name'], p['name']), 'i': int(hi), 'p': int(p['pop_max'] or 0), 'cap': p['featurecla'] == 'Admin-0 capital',
                    'a3': MERGE.get(p['adm0_a3'], p['adm0_a3']), 'x': ex - X0, 'y': wyy, 'sr': p.get('scalerank', 10)})
 print('places', len(places))
 
