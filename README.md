@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.18.1 | 31 December 2026 | a drawing only on cards it fits in every part, none on the others; the grid in the snow only in winter; a town hall instead of a church in the flood |
 | 5.18 | 31 December 2026 | thirteen drawings on the cards, one for each kind of trouble. A card without room for one stays as it was |
 | 5.17 | 31 December 2026 | nothing for free: gifts wear off, help warms month by month, no country is for sale, more export goods are missing at home, a growing debt is felt early; votes and friends are won: rivals and tired voters answer campaigns, a paid vote makes a friend only where we have influence, aid holds influence |
 | 5.16 | 31 December 2026 | a war that moves: empty land is taken first and fast, armies go on with the stores they carry; armies keep their orders; the enemy brings terms in a ceasefire; special forces need experienced soldiers; the card before a war tells the real price |

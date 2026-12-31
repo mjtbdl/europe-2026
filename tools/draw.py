@@ -68,7 +68,7 @@ def border():
     s=R(0,0,W,H,'url(#a)')+C(212,56,24,'#ffd894',opacity=.25)+C(212,56,13,'#ffe3a8',opacity=.95)
     s+=cloud(20,20,130,'#8d8591',.5)+cloud(170,30,140,'#e0a079',.45)+cloud(110,12,90,'#5a6474',.6)
     s+=ridge(56,5,'#7d6f74',3)+ridge(63,4,'#5e6163',7)+R(0,50,W,20,'url(#m)')
-    # a village with its church on the other side, smoke
+    # a village with its tower on the other side, smoke
     for x,w,h in [(178,8,6),(187,7,5),(236,9,6),(249,8,5)]: s+=house(x,68,w,h,'#4a4a4c','#393a3d',r,.6,False)
     s+=R(195,52,5,16,'#4a4a4c')+P('M194 52l3.5-10 3.5 10z','#393a3d')
     s+=P('M288 66q-4-14 4-22t0-20q12 8 8 20t4 22z','#2d3138',opacity=.6)+P('M306 66q-2-9 3-15t0-14q8 6 5 14t2 15z','#2d3138',opacity=.45)
@@ -103,9 +103,9 @@ def flood():
     T=[(6,20,24),(27,16,19),(44,22,28),(150,18,24),(169,24,32),(194,17,21),(212,21,27),(254,22,20),(298,24,28)]
     for x,w,h in T:
         c=r.choice(['#b0765d','#c2a57c','#8d9a8c','#a88668']); s+=house(x,66,w,h-6,c,'#6b4238',r,.12)+refl(x,w,66,13,c)
-    # the church, water at its door
-    s+=R(92,34,17,32,'#cfc0a0')+R(104,34,5,32,'#1d1f22',opacity=.16)+P('M90 34L100.500 10 111 34z','#5d8475')+L('M100.500 10V3M98 5.500H103','#e9dcbc',1.2)+C(100.5,42,3.4,'#f1e8d2')+L('M100.500 42V39.600M100.500 42H102.400','#2b2d2f',.8)+R(109,47,30,19,'#c0b08f')+P('M107 47L113 39H136L141 47z','#6b4238')
-    for i in range(3): s+=P(f'M{114+i*8} 61v-6q2-3.500 4 0v6z','#3b4247')
+    # the town hall with its clock, water at its door: no sign of a religion, it stands for towns everywhere
+    s+=R(92,34,17,32,'#cfc0a0')+R(104,34,5,32,'#1d1f22',opacity=.16)+R(89.5,32,22,3,'#8b7758')+P('M91 32L95 24H106L110 32z','#5d8475')+L('M100.500 24V18','#2c2d2f',1)+C(100.5,42,3.4,'#f1e8d2')+L('M100.500 42V39.600M100.500 42H102.400','#2b2d2f',.8)+R(109,47,30,19,'#c0b08f')+P('M107 47L113 39H136L141 47z','#6b4238')
+    for i in range(3): s+=R(114+i*8,53,4,7,'#3b4247')
     s+=refl(92,17,66,20,'#cfc0a0')+R(0,66,W,34,'url(#w)',opacity=.86)
     for i in range(70):
         y=68+r.random()**1.4*30; k=(y-62)/14; x=r.uniform(-10,W); s+=L(f'M{x:.0f} {y:.1f}q{4*k:.1f} {-1.1*k:.1f} {9*k:.1f} 0',r.choice(['#b9c8c3','#8fa5a4','#d5ddd4']),.4+.25*k,opacity=round(r.uniform(.25,.6),2))
