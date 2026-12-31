@@ -159,7 +159,7 @@ const Signs = {
   KEY: [['fort', 'Fort'], ['port', 'Port'], ['mine', 'Mine'], ['factory', 'Factory'], ['univ', 'University'], ['train', 'Training place'], ['u1', 'Protests'], ['u2', 'Strikes'], ['u3', 'Riots'], ['u4', 'Insurgency'], ['dam', 'Light damage'], ['dam2', 'Heavy damage'], ['ruin', 'Destroyed']],
   // for the list "What do the signs mean?": one small picture and a name for each sign
   key(box) {
-    box.innerHTML = '<h4>Signs</h4><div>' + this.KEY.map(([k, t]) => `<span><canvas width="44" height="40" data-k="${k}"></canvas>${t}</span>`).join('') + '</div>';
+    box.innerHTML = '<h4>Signs</h4><div><span class="wide"><i class="duelk"></i>Our battle: light is ours</span>' + this.KEY.map(([k, t]) => `<span><canvas width="44" height="40" data-k="${k}"></canvas>${t}</span>`).join('') + '</div>';
     box.querySelectorAll('canvas').forEach(c => { const x = c.getContext('2d'), k = c.dataset.k; this.one(x, k, 22, 20, 30); });
   },
   // the same signs in words for the hex card: [[kind, text]]
