@@ -25,7 +25,12 @@ const GoalLine = {
     if (['part', 'third', 'half', 'all'].includes(k)) { if (['kin', 'take', 'land'].includes(a.k)) return claim(); if (['restore', 'dominate'].includes(a.k)) return friend(open); if (a.k === 'bloc') return ['page|diplomacy|Blocs', 'Blocs']; if (a.k === 'economy' || a.k === 'top') return ['page|economy|Investment', 'Investment programmes']; if (enemiesOf(P).length) return ['page|diplomacy|Your wars', 'Our wars']; }
     return null;
   },
-  row(k) { const w = this.way(k); return w ? Go.row(...w) : ''; },
+  row(k) { const w = this.way(k); return w ? Go.row(w[0], w[1], this.why(k, w)) : ''; },
+  // why this place, in one line: a step that is about a country names it and says what it takes
+  why(k, w) {
+    const P = G.player, m = /^country\|(\d+)/.exec(w[0]), c = m ? +m[1] : -1, S = GOALV.steps; if (c < 0) return '';
+    const r = Math.round(Pol.rel(P, c)); if (k === 'ties') return `Closest to ${S.ties.from}: relations ${sgn(r)}`; if (k === 'friends') return `Our best friend: relations ${sgn(r)}`; if (w[1] === 'Open a claim') return `Our people live in ${cname(c)}`; return `Part of our ambition: relations ${sgn(r)}`;
+  },
   // where we stand, in two or three words
   state(x) {
     const P = G.player, a = G.amb[P], S = x.S, C = Path.CHECK[x.k], w = d => dateStr(G.day + Math.ceil(d)), aut = G.pol[P].gov === 'aut';
@@ -42,7 +47,7 @@ const GoalLine = {
     const e = $('goal'), t = performance.now(), key = G.day + '|' + G.player; if (key === this._k && t - this._t < 400) return; this._k = key; this._t = t; let h = ''; try { const x = this.step(); if (x) h = `${sign('goal')}<b>${esc(x.S.name)}</b><span>${esc(this.state(x))}</span>${OPENS}`; } catch (er) { console.error(er); }
     if (h !== this._h) { this._h = h; e.innerHTML = h; }
   },
-  tap() { const x = this.step(); if (!x) return; const w = this.way(x.k); if (w) Go.to(w[0]); else GoalUI.path(); },
+  tap() { const x = this.step(); if (!x) return; const w = this.way(x.k); if (!w) return GoalUI.path(); Go.to(w[0]); const y = this.why(x.k, w); if (y) UI.notify(`${x.S.name}. ${y}`, 'info'); },
 };
 
 const GoalUI = {
@@ -60,10 +65,10 @@ const GoalUI = {
   },
   /* -------- the path */
   path() {
-    const P = G.player, a = G.amb[P], at = Path.at(P), share = Backing.share(P, a), off = Backing.canSpeak(a), rift = Backing.rift(P, a);
-    Win.open(`<h2>Our national ambition</h2><p>${esc(a.text)}</p>${Win.meter(Ambition.progress(P))}<h3 class="dh">The way there</h3>${Path.list(P).map(x => { const on = x.k === at, ok = x.day != null; return `<div class="row"><div class="grow"><b class="${ok ? 'good' : ''}">${ok ? '✓ ' : ''}${esc(x.S.name)}</b> <span class="muted">${x.S.where === 'home' ? 'at home' : 'abroad'}</span><small>${esc(x.text)}${ok ? (x.day > 0 ? ` Reached on ${dateStr(x.day)}.` : x.day === -2 ? ' We did not need it.' : ' True from the start.') : ` ${esc(x.now)}`}</small>${on ? Win.meter(x.p) : ''}${ok ? '' : `<small>Brings: ${esc(lowFirst(Gift.text(x.S.gives)))}</small>`}</div>${ok || on ? '' : '<span class="tag">later</span>'}</div>${on ? GoalLine.row(x.k) : ''}`; }).join('')}
+    const P = G.player, a = G.amb[P], at = Path.at(P), share = Backing.share(P, a), off = Backing.canSpeak(a), rift = Backing.rift(P, a), speech = Win.opt('speech', 'Make the case for it', `Speeches for ${GOALV.speech.days} days: every party +${GOALV.speech.adds} points, fading slowly. Legitimacy −${GOALV.speech.legit}.`, { off });
+    Win.open(`<h2>Our national ambition</h2><p>${esc(a.text)}</p>${Win.meter(Ambition.progress(P))}${!at || a.done ? '' : at === 'people' ? speech : GoalLine.row(at)}<h3 class="dh">The way there</h3>${Path.list(P).map(x => { const on = x.k === at, ok = x.day != null; return `<div class="row"><div class="grow"><b class="${ok ? 'good' : ''}">${ok ? '✓ ' : ''}${esc(x.S.name)}</b> <span class="muted">${x.S.where === 'home' ? 'at home' : 'abroad'}</span><small>${esc(x.text)}${ok ? (x.day > 0 ? ` Reached on ${dateStr(x.day)}.` : x.day === -2 ? ' We did not need it.' : ' True from the start.') : ` ${esc(x.now)}`}</small>${on ? Win.meter(x.p) : ''}${ok ? '' : `<small>Brings: ${esc(lowFirst(Gift.text(x.S.gives)))}</small>`}</div>${ok || on ? '' : '<span class="tag">later</span>'}</div>`; }).join('')}
       ${a.done ? '' : `<h3 class="dh">What the parties say: ${pct(share)} of the votes behind it</h3>${PartyRows(P, a)}<p class="muted">${this.backText(P, a)}</p>${rift.length ? `<p class="bad">${esc(listTxt(rift.map(x => x.x.n)))} governs with us and is against it: legitimacy −${GOALV.backing.rift} a month.</p>` : ''}
-      ${Win.opt('speech', 'Make the case for it', `Speeches for ${GOALV.speech.days} days: every party +${GOALV.speech.adds} points, fading slowly. Legitimacy −${GOALV.speech.legit}.`, { off })}`}
+      ${at === 'people' ? '' : speech}`}
       ${this.sides(P)}<h3 class="dh">Another ambition</h3>${Win.opt('ambs', a.done ? 'Choose the next ambition' : 'Choose another ambition', a.done ? 'A bigger one can begin now.' : this.priceText('Giving this one up'), { cls: a.done ? 'pri' : '' })}`);
   },
   backText(P, a) { return Backing.LAND.includes(a.k) ? `With this support our claims climb ${pct(Math.abs(1 + GOALV.backing.claims * (Backing.share(P, a) - 0.5) - 1))} ${Backing.share(P, a) >= 0.5 ? 'faster' : 'slower'}, and a war for it begins with war support ${signed1(Math.round(GOALV.backing.war * (Backing.share(P, a) - 0.5)))}.` : 'When it is reached, the parties behind it win votes. When we give it up, the government loses some.'; },

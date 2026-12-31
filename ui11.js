@@ -6,6 +6,8 @@ const TradeUI = {
   who: c => (c < 0 ? 'the world market' : cname(c)), cap: s => s[0].toUpperCase() + s.slice(1),
   part: v => (v >= 0.995 ? 'all' : v < 0.01 ? 'less than 1%' : pct(v)),
   change(g, months = 12) { const h = (G.world.ph || []), i = GK.indexOf(g), a = h[Math.max(0, h.length - 1 - months)]; return a ? Trade.price(g) / a[i] - 1 : 0; },
+  // the same loss in dollars a year, so that both sides of a choice can be compared
+  loss: (c, v) => { const m = Math.abs(v) / 100 * G.ec[c].gdp; return m < 0.005 ? 'nothing' : `${v > 0 ? '−' : '+'}${money(m)} a year`; },
   lost: v => (Math.abs(v) < 0.005 ? 'nothing' : `${v > 0 ? '−' : '+'}${Math.abs(v).toFixed(Math.abs(v) < 1 ? 2 : 1)}%`),
   hurts: (us, them) => `Output: ours ${TradeUI.lost(us)}, theirs ${TradeUI.lost(them)}`,
   row: (act, data, title, sub, right = '') => `<div class="row" data-act="${act}" ${data}><div class="grow"><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}</div>${right ? `<span class="muted">${right}</span>` : ''}${OPENS}</div>`,

@@ -110,7 +110,7 @@ const PeaceUI = {
     const allies = Peace.coBelligerents(P, c), rels = Peace.releasable(c, Peace.build(P, c, Object.assign({}, sp, { rel: null })).land);
     const giveP = Math.max(0, Math.round(ev.give)), askP = Math.max(0, Math.round(ev.ask)), top = Math.max(giveP, askP, 1);
     let h = '';
-    if (D.cap) h += `<div class="dv ok"><b>They gave up: they accept these terms, but only our share is ours to take</b></div>`;
+    if (D.cap) h += `<div class="dv ok cap"><b>They gave up: they accept these terms, but only our share is ours to take</b></div>`;
     else h += `<div class="dv ${ev.ok ? 'ok' : 'no'}"><b>${ev.ok ? 'They would accept' : ev.veto ? 'Our own side says no' : 'They would refuse'}</b><small>You ask ${askP} · they would give ${giveP}.${ev.ok ? '' : ' ' + this.whyNot(c, ev)}</small>
       <div class="dbar"><i class="g" style="width:${Math.round(100 * giveP / top)}%"></i><i class="a" style="width:${Math.round(100 * askP / top)}%"></i></div></div>`;
     h += `<div class="dsum">${s.html}${this.infoLine(info)}${this.aimLine(deal)}</div>`;
@@ -124,8 +124,8 @@ const PeaceUI = {
     if (allies.length) h += `<h3>Allies in this war</h3><div class="chips">${chip('allies', 1, `Peace for ${esc(allies.map(cname).join(', '))} too`, !!sp.allies)}${chip('allies', 0, 'Separate peace', !sp.allies)}</div><p class="hint">${sp.allies ? 'Everybody who fought them sits at one table.' : 'They fight on alone and resent it: relations −20.'}</p>` + TableUI.seats(chip, sp, c, deal);
     h += `<h3>Terms</h3><ul class="terms">${Peace.terms(deal).map(t => `<li>${esc(t)}</li>`).join('')}</ul>`;
     h += `<div class="btns dgo"><button class="pri" data-g="go" ${no(D.cap && ev.veto ? `${cname(ev.veto.k)} says no` : '')}>${D.cap ? 'Sign these terms' : ev.ok ? 'Propose' : 'Propose anyway'}</button><button data-g="cancel">${D.from ? 'Back to their offer' : 'Cancel'}</button></div>`;
-    const body = $('dealb'), st = body.scrollTop; body.innerHTML = h; Tap.scroll(body, st);
-    body.querySelectorAll('[data-g]').forEach(b => b.onclick = e => {
+    const body = $('dealb'), st = body.scrollTop; $('dealy').innerHTML = DealTop.html(c, ev, deal, D.cap); { const i = h.lastIndexOf('<div class="btns dgo">'); $('dealf').innerHTML = h.slice(i); h = h.slice(0, i); } body.innerHTML = h; Tap.scroll(body, st);
+    $('deal').querySelectorAll('[data-g]').forEach(b => b.onclick = e => {
       e.stopPropagation(); const g = b.dataset.g, v = b.dataset.v;
       if (g === 'go') { const spec = Object.assign({}, sp), cap = D.cap; this.closeDeal(true); this.choose(c, spec, cap, D.from); return; }
       if (g === 'cancel') { this.closeDeal(); return; }

@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.13 | 31 December 2026 | pages that begin with what we can do: the sliders of the Budget before its reports, news in three sizes, who says yes and the keys always in sight at the peace table, the country and the battle first on the card of a hex, what a country wants and fears, the map at the border after a declaration of war, losses in dollars a year; and less on the screen: Under way, Results and Places are one page, Spies and Research as maps open from their own pages, short help, ports of other countries only near, on the map Supply and when brigades are chosen |
 | 5.12 | 31 December 2026 | starting armies by one rule for every country, beaten brigades fall back, attacks always cost, more luck, the attack card says what would work, computer countries know when their army is big enough, new brigades need more people |
 | 5.11 | 31 December 2026 | danger that nobody can miss: the clock of an ultimatum at the top right with its land on the map and a last question, a warning before a civil war and before a bankruptcy, stability shows where it goes, a card for each reached step |
 | 5.10.2 | 31 December 2026 | repairs of the screen: notes and slips keep their place, a card with a choice shows the choice, the numbers and both keys together, land that is asked for has a white edge, the strait and "Ask them to join" ask first |

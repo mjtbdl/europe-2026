@@ -326,7 +326,7 @@ const Forecast = {
   words(x) { const [a, b] = Res.words(x); return `${a === '' ? '' : a + ' to '}${typeof x.to === 'number' ? 'about ' : ''}${b}`; },
   line(f, n = 1) {
     const l = f ? f.rows.filter(x => Res.shows(x)).slice(0, n) : []; if (!l.length) return '';
-    return `<small class="fl">${esc(l.map(x => `${Res.name(x)} ${this.words(x)}`).join(', '))} by ${dateStr(f.day)}${f.without && l.some(x => x.k === 'unrest') && Math.abs(f.without.unrest - f.then.unrest) >= 1 ? `, without it ${signed(f.without.unrest)}` : ''}</small>`;
+    return `<small class="fl">${esc(l.map(x => `${Res.name(x)} ${this.words(x)}`).join(', '))} by ${dateStr(f.day)}${f.without && l.some(x => x.k === 'unrest') && Math.abs(f.without.unrest - f.then.unrest) >= 3 ? `, without it ${signed(f.without.unrest)}` : ''}</small>`;
   },
   // The programmes: up to 15 forecasts of 5 to 80 ms. They are worked out one after another when the page is open, and kept for a month
   kept: new Map(), last: new Map(), queue: [],
