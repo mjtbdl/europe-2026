@@ -59,7 +59,7 @@ const ArmyUI = {
   mode(a) {
     if (a.push) return `${Push.text(a)}${enemiesOf(G.player).some(e => fights(G.player, e)) ? '' : '. Waits while the ceasefire holds'}`;
     if (a.mode === 'offensive') { const x = a.sea && Landing.list().find(y => y.id === a.sea); return `Goal: ${placeOf(a.target)}${x ? `. ${Landing.text(x)}` : !fights(G.player, a.enemy) && atWar(G.player, a.enemy) ? '. Waits while the ceasefire holds' : ''}`; }
-    if (a.mode === 'front') return a.pz != null ? `Stands at the border with ${cname(a.pz)}` : `Holds ${a.zone ? 'a part of the front' : 'the front'} against ${Army.against(a)}`; return a.mode === 'reserve' ? 'In reserve: it fills gaps in the front by itself' : 'No orders';
+    if (a.mode === 'front') return a.pz != null ? `Stands at the border with ${cname(a.pz)}` : a.past ? 'Waits at its line: the front has moved on' : `Holds ${a.zone ? 'a part of the front' : 'the front'} against ${Army.against(a)}`; return a.mode === 'reserve' ? 'In reserve: it fills gaps in the front by itself' : 'No orders';
   },
   row(a) {
     const l = Army.units(a), n = l.length, wait = AI.waitText(a), avg = g => (n ? l.reduce((s, u) => s + g(u), 0) / n : 0), g = a.gen, res = l.filter(u => u.res).length;

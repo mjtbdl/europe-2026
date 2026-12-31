@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.16 | 31 December 2026 | a war that moves: empty land is taken first and fast, armies go on with the stores they carry; armies keep their orders; the enemy brings terms in a ceasefire; special forces need experienced soldiers; the card before a war tells the real price |
 | 5.15 | 31 December 2026 | call-ups for every country: a fifth of the trained reserves at a time, arriving over one to three months, seen by everybody, paid with money, workers and stability, dearer each time and three times as dear for who attacked; computer countries call up for the same reasons; trenches protect less, so fronts move |
 | 5.14 | 31 December 2026 | wars you can watch: a battle of ours has a ring on the map and a bar on its card with the strength that is left on both sides, and sparks that move from day to day |
 | 5.13 | 31 December 2026 | pages that begin with what we can do: the sliders of the Budget before its reports, news in three sizes, who says yes and the keys always in sight at the peace table, the country and the battle first on the card of a hex, what a country wants and fears, the map at the border after a declaration of war, losses in dollars a year; and less on the screen: Under way, Results and Places are one page, Spies and Research as maps open from their own pages, short help, ports of other countries only near, on the map Supply and when brigades are chosen |

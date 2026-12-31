@@ -135,9 +135,18 @@ const Causes = {
   },
 
   /* ------------------------------------------------ before the player's war: the same sum that the computer uses */
+  // Our output in this war, in percent, by the same rules as the monthly round: guests stay away, the sanctions of the first days, and no goods between us, our enemies and those who
+  // punish us. later: when the others whom they will ask have joined. { now, later, n: how many punish us in the end }
+  outLoss(a, b, cb, help) {
+    const J = JOINTV, first = [], more = [], foes = [b, ...help.filter(x => x.p >= 0.4).map(x => x.k)], tot = Pol.europeGDP || 1, nb = Pol.neighbours(a), part = l => l.reduce((s, k) => s + G.ec[k].gdp / tot * (nb.includes(k) ? 4 : 1.5), 0), w0 = Pol.sanctionWeight(a);
+    const worse = (cb ? 8 : 25) * J.foe + Math.max(0, Math.min(30, ((G.dip.aggr[a] || 0) + (cb ? 18 : 35)) * J.aggressor) - Math.min(30, (G.dip.aggr[a] || 0) * J.aggressor)); let p1 = 0;
+    for (let k = 0; k < NC(); k++) { if (k === a || !isState(k) || !G.ec[k] || foes.includes(k) || Pol.sanctions(k, a)) continue; const p = this.sanctionChance(k, a, b, cb); p1 += p * G.ec[k].gdp / tot * (nb.includes(k) ? 4 : 1.5); if (p >= 0.5) first.push(k); if (p >= 0.5 || this.sum(Joint.why(k, b, a)) + worse > 0) more.push(k); }
+    const own = ownHexes(a), tour = enemiesOf(a).length ? 0 : 50 * Econ.placeOut(own, a, undefined, 0) / Math.max(0.001, G.ec[a].gdp), q = Trade.ready() ? Trade.now() : null, goods = l => (q ? Math.max(0, Trade.loss(a, Trade.whatIf(d => { for (const k of [...foes, ...l]) d.sanc.push([k, a, 0]); d.trade = d.trade.filter(x => !(x.includes(a) && l.concat(foes).some(k => x.includes(k)))); }), q)) : 0);
+    const sum = (w, l) => tour + Pol.sanctionLoss(a, w0, Math.min(0.8, w)) + goods(l), now = sum(w0 + p1, first); return { now, later: Math.max(now, sum(w0 + Math.max(p1, part(more)), more)), n: more.length };
+  },
   forecast(a, b) {
     const cb = Pol.hasCB(a, b), o = this.odds(a, b), s = this.sanctionsAfter(a, b, cb), mates = enemiesOf(b).filter(k => k !== a);
-    return { cb, ...o, help: o.help.filter(x => x.p >= 0.12), mates, sanc: s, nap: !!Pol.nap(a, b), truce: truceOn(a, b), text: o.ratio >= 2 ? 'We are much stronger' : o.ratio >= 1.25 ? 'We are stronger' : o.ratio >= 0.8 ? 'Both sides are about as strong' : o.ratio >= 0.5 ? 'They are stronger' : 'They are much stronger' };
+    return { cb, ...o, help: o.help.filter(x => x.p >= 0.12), mates, sanc: s, out: this.outLoss(a, b, cb, o.help), room: facing(a, [b]).length * STACK, nap: !!Pol.nap(a, b), truce: truceOn(a, b), text: o.ratio >= 2 ? 'We are much stronger' : o.ratio >= 1.25 ? 'We are stronger' : o.ratio >= 0.8 ? 'Both sides are about as strong' : o.ratio >= 0.5 ? 'They are stronger' : 'They are much stronger' };
   },
 
   /* ------------------------------------------------ once a month */
