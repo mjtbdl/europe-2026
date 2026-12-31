@@ -184,6 +184,84 @@
         "options": [
           { "id": "host", "label": "Be the host of Europe", "does": { "debt": 0.2, "tension": -5, "rel": [["exEU", 5]], "legit": 4 } },
           { "id": "no", "label": "Now sell the building", "does": { "debt": -0.3 } } ] }
+    ] },
+    { "id": "atwar", "name": "Life beside the front", "who": "frontStory", "cards": [
+      {"id": "names", "title": "The wall of names", "kind": "war", "from": 40,
+        "text": "Families hang photographs of the fallen on a wall in {capital}. They want the state to print every name.",
+        "needs": [["war"]], "why": [["The war goes on", 30], ["People doubt the government", 15, ["<", "legitimacy", 50]]],
+        "options": [
+          {"id": "print", "label": "Print every name", "does": {"legit": 5, "warSup": -5}},
+          {"id": "later", "label": "After the war", "does": {"legit": -3, "warSup": 2, "groups": {"army": -3}}} ] },
+      {"id": "tunnel", "title": "School under the ground", "kind": "society", "from": 70,
+        "text": "Children learn in the metro stations, between the tracks. The teachers ask for real classrooms down there.",
+        "needs": [["war"]], "why": [["Schools are not safe", 35]],
+        "options": [
+          {"id": "dig", "label": "Dig classrooms", "does": {"debt": 0.2, "budget": {"edu": 0.2}, "stab": 3}},
+          {"id": "screen", "label": "Teach by screen", "does": {"stab": -2, "groups": {"urban": -4}, "research": 60}} ] },
+      {"id": "kitchen", "title": "Drones from the kitchen", "kind": "war", "from": 110,
+        "text": "A thousand small workshops build drones on kitchen tables. The generals would rather have one big factory with one plan.",
+        "needs": [["war"]], "why": [["The army needs drones", 30], ["Many look for work", 10, [">", "unemployment", 9]]],
+        "options": [
+          {"id": "many", "label": "Pay the thousand workshops", "does": {"debt": 0.2, "equipment": 3, "jobless": -0.3, "groups": {"army": -3, "business": 4}}},
+          {"id": "one", "label": "Build the big factory", "does": {"debt": 0.5, "equipment": 7, "groups": {"army": 4, "business": -3}}} ] },
+      {"id": "hall", "title": "Music in the tunnel", "kind": "society", "after": 200,
+        "text": "Last night an orchestra played in the classrooms under the ground. Now everybody wants the rooms: teachers, musicians, and the army as a store.",
+        "needs": [["did", "tunnel", "dig"]], "why": [["We dug the classrooms", 40]],
+        "options": [
+          {"id": "music", "label": "School by day, music by night", "does": {"stab": 2, "warSup": 4}},
+          {"id": "store", "label": "The army needs a store", "does": {"equipment": 2, "groups": {"urban": -4, "army": 4}}} ] },
+      {"id": "trains", "title": "Trains full of suitcases", "kind": "society", "from": 60,
+        "text": "The guns are silent, and people who fled ask what waits for them at home: a job, a roof, or only the old street name.",
+        "needs": [["peace"], ["done", "names"]], "why": [["The war is over", 40], ["Work is hard to find", 10, [">", "unemployment", 10]]],
+        "options": [
+          {"id": "home", "label": "Pay for the way home", "does": {"debt": 0.6, "output": 0.6, "jobless": 0.5, "stab": 2}},
+          {"id": "abroad", "label": "Let them send money home", "does": {"debt": -0.2, "groups": {"nationalists": -5, "workers": -3}}} ] },
+      {"id": "mines", "title": "Mines in the black soil", "kind": "economy", "from": 60,
+        "text": "Every fourth field has a red sign with a skull. The farmers want to sow in spring. The towns want light and water first.",
+        "needs": [["peace"], ["done", "names"]], "why": [["The war is over", 40]],
+        "options": [
+          {"id": "fields", "label": "Clear the fields first", "does": {"debt": 0.4, "output": 0.3, "groups": {"farmers": 10, "urban": -4}}},
+          {"id": "towns", "label": "Light and water first", "does": {"debt": 0.4, "stab": 4, "groups": {"farmers": -8, "urban": 5}}} ] }
+    ] },
+    { "id": "roof", "name": "The roof and the road", "who": "roofStory", "cards": [
+      {"id": "papers", "title": "Sixteen minutes of silence", "kind": "politics", "from": 30,
+        "text": "Students still stop the traffic for the sixteen people who died under the station roof in Novi Sad. They want to see who signed the building papers.",
+        "why": [["Nobody has answered them", 35], ["People doubt the government", 15, ["<", "legitimacy", 55]]],
+        "options": [
+          {"id": "open", "label": "Open the papers", "does": {"legit": 6, "groups": {"urban": 9, "business": -6, "nationalists": -3}}},
+          {"id": "closed", "label": "The papers are complete", "does": {"legit": -5, "groups": {"urban": -9, "nationalists": 4}}} ] },
+      {"id": "walk", "title": "They walk from town to town", "kind": "politics", "after": 70,
+        "text": "The students walk through the villages now. Farmers bring soup, bikers ride in front, and grandmothers cry at the roadside.",
+        "needs": [["did", "papers", "closed"]], "why": [["We kept the papers closed", 40], ["Trouble at home", 10, ["<", "stability", 50]]],
+        "options": [
+          {"id": "vote", "label": "Promise an election", "does": {"stab": 6, "legit": 4, "groups": {"nationalists": -6, "urban": 6}}},
+          {"id": "wait", "label": "They will get tired", "does": {"stab": -4, "groups": {"urban": -5, "farmers": -3}}},
+          {"id": "police", "label": "Stop them at the bridge", "does": {"stab": -2, "legit": -8, "groups": {"nationalists": 5, "urban": -10}, "rel": [["exEU", -4]]}} ] },
+      {"id": "court", "title": "The minister in the dock", "kind": "politics", "after": 90,
+        "text": "The opened papers lead to a minister. He says that he only signed what others put on his desk, and he has kept copies.",
+        "needs": [["did", "papers", "open"]], "why": [["We opened the papers", 40]],
+        "options": [
+          {"id": "trial", "label": "A trial in public", "does": {"legit": 7, "stab": -3, "groups": {"business": -4}}},
+          {"id": "quiet", "label": "He retires for his health", "does": {"legit": -6, "stab": 2}} ] },
+      {"id": "valley", "title": "White metal in the valley", "kind": "economy", "from": 120,
+        "text": "Under the plum trees of the Jadar valley lies lithium for a million cars a year. The company has the machines ready. The valley has put its tractors across the road.",
+        "why": [["Car makers look for lithium", 35], ["We need the money", 10, [">", "debt", 55]]],
+        "options": [
+          {"id": "dig", "label": "Open the mine", "does": {"output": 0.8, "jobless": -0.3, "stab": -3, "groups": {"farmers": -12, "business": 8, "urban": -5}}},
+          {"id": "trees", "label": "The valley stays green", "does": {"groups": {"farmers": 8, "urban": 5, "business": -6}}} ] },
+      {"id": "trucks", "title": "Brown water", "kind": "society", "after": 240,
+        "text": "The trucks run day and night, and a stream in the valley has turned brown. The company says that it was brown before.",
+        "needs": [["did", "valley", "dig"]], "why": [["We opened the mine", 40], ["Farmers are angry", 10, ["<", "farmers", 0]]],
+        "options": [
+          {"id": "buy", "label": "Buy the farms along the stream", "does": {"debt": 0.3, "groups": {"farmers": 7}}},
+          {"id": "stop", "label": "Close the mine", "does": {"output": -0.6, "debt": 0.2, "trust": -4, "groups": {"farmers": 12, "business": -9, "workers": -5}}},
+          {"id": "brown", "label": "It was brown before", "does": {"legit": -4, "groups": {"farmers": -8, "urban": -6}}} ] },
+      {"id": "gas", "title": "The pipe from {who}", "kind": "diplomacy", "from": 80, "partner": "energySeller",
+        "text": "{who} offers gas for ten years at a friend's price. Our neighbours in the west ask how good a friend that is.",
+        "needs": [["partner"]], "why": [["Our old contract ends", 40], ["Prices are high", 15, [">", "inflation", 4]]],
+        "options": [
+          {"id": "sign", "label": "Sign for ten years", "does": {"inflation": -1, "rel": [["who", 10], ["exEU", -5]]}},
+          {"id": "others", "label": "Buy it elsewhere", "does": {"inflation": 0.6, "debt": 0.2, "rel": [["who", -8], ["exEU", 5]]}} ] }
     ] }
   ]
 }

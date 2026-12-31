@@ -397,8 +397,9 @@ const Pol = {
     const s = G.dip.spy[c]; const A = SPY_ACTS[kind]; const e = G.ec[c];
     const net = A.self ? 100 : (s.net[t] || 0);
     const tci = A.self ? 0 : (G.dip.spy[t] ? G.dip.spy[t].ci : 0.3);
-    const ch = A.self ? 1 : Math.max(0.05, Math.min(0.95, 0.45 + net / 200 - tci * 0.3));
-    const risk = A.self ? 0 : Math.max(0.03, Math.min(0.9, (1 - net / 100) * 0.4 + tci * 0.35));
+    const hits = A.self || !Clue.KIND[kind] ? 0 : Clue.hits(t);
+    let ch = A.self ? 1 : Math.max(0.05, Math.min(0.95, 0.45 + net / 200 - tci * 0.3 - hits * SPYV.watch.chance)); if (kind === 'coup') ch *= this.coupChance(t);
+    const risk = A.self ? 0 : Math.max(0.03, Math.min(0.9, (1 - net / 100) * 0.4 + tci * 0.35 + hits * SPYV.watch.risk));
     const cost = Math.max(0.01, (A.self ? e.gdp : Econ.abroad(t)) * A.cost);
     const busy = Ops.find(o => o.k === 'spy' && o.c === c && o.t === t);
     let why = '';
@@ -408,6 +409,10 @@ const Pol = {
     return { ok: !why, why, ch, risk, cost, days: SPY_DAYS[kind], net };
   },
   loot(c, t) { return G.ec[t].tech.filter(x => Learn.open(c, TECHI[x])).sort((a, b) => Learn.worth(c, TECHI[b]).v - Learn.worth(c, TECHI[a]).v); },   // technologies of t that c could learn now, the most useful first
+  // would the army win? An angry army and a country in trouble help the plotters
+  coupChance(t) { const V = SPYV.coup, s = G.so[t]; return s ? within(V.base + (-20 - s.grp[0]) * V.army + (50 - s.stab) * V.calm, V.least, V.most) : V.least; },
+  // what sabotage in region r costs t there: one works, not the whole region. A share of the output of the region
+  sabotage(t, r) { const V = SPYV.sabotage; return Math.min(V.most, V.output * G.ec[t].gdp / Math.max(1e-9, Econ.placeOut(ownHexes(t).filter(h => M.region[h] === r), t))); },
   plotters: t => !!G.so && G.so[t].grp[0] < -20,   // is the army of t unhappy enough for a coup?
   // why an operation of ours would bring nothing there today, or ''
   spyVain(c, t, kind) {
@@ -431,15 +436,15 @@ const Pol = {
     if (success) {
       if (kind === 'intel') { if (c === P) (G.intel = G.intel || {})[t] = G.day + 120; else (G.dip.intel = G.dip.intel || {})[c * 128 + t] = G.day + 120; msg = `Intelligence on ${cname(t)}: ${this.intentOf(t)}. Their army is visible for four months.`; }
       if (kind === 'tech') { const theirs = this.loot(c, t); if (theirs.length) { const id = theirs.includes(arg) ? arg : theirs[0]; e.at = e.at || {}; e.at[id] = Math.min(1, (e.at[id] || 0) + LEARNV.steal); if (c === P) Learn.add(c, id); msg = `Agents stole half the research for ${TECHI[id].n} from ${cname(t)}`; } else { vain = true; msg = `${cname(t)} had no technology worth stealing`; } }
-      if (kind === 'sabotage') { const r = arg ?? M.region[M.countries[t].cap]; hex = M.playable.find(h => M.region[h] === r) ?? -1; Timed.add('sabotage', t, -0.15, 182, { r }); msg = `Sabotage in ${M.regions[r].n} (${cname(t)}): factories and rail yards burned, output there −15% until ${dateStr(G.day + 182)}`; }
+      if (kind === 'sabotage') { const r = arg ?? M.region[M.countries[t].cap]; hex = M.playable.find(h => M.region[h] === r) ?? -1; const v = this.sabotage(t, r); Timed.add('sabotage', t, -v, 182, { r }); msg = `Sabotage in ${M.regions[r].n} (${cname(t)}): factories and rail yards burned, output there −${Math.max(1, Math.round(v * 100))}% until ${dateStr(G.day + 182)}`; }
       // the same trick again within a year works half as well: people and police know it
       if (kind === 'opp') { const p = G.pol[t], so = G.so && G.so[t], k = so ? 0.5 ** ((so.opps = (so.opps || []).filter(d => G.day - d < 365)).length) : 1; for (const x of p.parties) x.s += (x.g ? -2.5 : 1.5) * k; this.normalise(t); if (so) { stab(t, -5 * k); so.opps.push(G.day); } msg = `${cname(t)}'s opposition gains ground and its stability falls`; }
       if (kind === 'rebels') { const r = arg ?? M.region[M.countries[t].cap]; if (G.so[t]) (G.so[t].funded = G.so[t].funded || {})[r] = { by: c, until: G.day + 540 }; for (const h of M.playable) if (M.region[h] === r && G.unrest) { G.unrest[h] = Math.min(100, G.unrest[h] + 25); if (hex < 0) hex = h; } msg = `Armed groups we fund are active in ${M.regions[r].n} (${cname(t)}): unrest rises sharply`; }
       if (kind === 'vote') { const p = G.pol[t]; const k = arg ?? 0; if (p.parties[k]) { Parties.lift(p, p.parties[k], DEEDV.party.secret); if (!caught) this.secretHelp(c, t, p.parties[k].n); } msg = `Votes in ${cname(t)} shift toward ${p.parties[k] ? p.parties[k].n : 'your choice'} (+5 points)`; }
       if (kind === 'frame') { const m = G.dip.mystery; m.framed.push({ by: c, t, d: G.day }); this.allAddRel(t, -20, k => k !== c); G.dip.cb.push({ c, t, region: -1, until: G.day + 365 }); msg = `The fake evidence worked: Europe now suspects ${cname(t)} of the 2025 sabotage, and you have a reason for war on them for a year`; }
-      if (kind === 'coup') { if (this.plotters(t)) { const was = G.pol[t].leader; Soc.coup(t, true); vain = G.pol[t].leader === was; msg = vain ? `The coup in ${cname(t)} was put down` : `The army takes power in ${cname(t)}`; } else { vain = true; msg = `The army of ${cname(t)} stayed loyal; the coup never started`; } }
+      if (kind === 'coup') { if (this.plotters(t)) { const was = G.pol[t].leader; Soc.coup(t, true, true); vain = G.pol[t].leader === was; msg = vain ? `The coup in ${cname(t)} was put down` : `The army takes power in ${cname(t)}`; } else { vain = true; msg = `The army of ${cname(t)} stayed loyal; the coup never started`; } }
       if (kind === 'probe') { const m = G.dip.mystery; m.prog[c] = (m.prog[c] || 0) + this.probeGain(c); msg = `Investigation of the 2025 sabotage: ${Math.min(100, Math.round(m.prog[c]))}%`; if (m.prog[c] >= 100) this.reveal(c); }
-    } else msg = kind === 'probe' ? 'The investigation found nothing new this time' : `${A.n} in ${cname(t)} failed`;
+    } else if (kind === 'coup' && this.plotters(t)) { Soc.coup(t, true, false); msg = `The coup in ${cname(t)} was put down`; } else msg = kind === 'probe' ? 'The investigation found nothing new this time' : `${A.n} in ${cname(t)} failed`;
     if (caught) {
       this.addRel(c, t, -15, 0, 'Spies exposed'); G.dip.tension = Math.min(100, G.dip.tension + (c === G.player || t === G.player ? 3 : 0.3));
       if (kind === 'frame') { this.allAddRel(c, -25); this.addRel(c, t, 20); }

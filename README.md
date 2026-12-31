@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.19 | 1 January 2027 | Europe answers: friends of the victim hold an attacker back, a stronger country warns first; elections, lost wars, deals and talks change what a country wants; sabotage costs a fair part and the police look for the culprit, a coup shows its real chance; causes make cards and no clock does, cards remember our last answer, 20 of them reworked, four filler cards gone; stories for Ukraine and Serbia, own ambitions for 19 countries |
 | 5.18 | 31 December 2026 | thirteen drawings on the cards, one for each kind of trouble. A card without room for one stays as it was |
 | 5.17 | 31 December 2026 | nothing for free: gifts wear off, help warms month by month, no country is for sale, more export goods are missing at home, a growing debt is felt early; votes and friends are won: rivals and tired voters answer campaigns, a paid vote makes a friend only where we have influence, aid holds influence |
 | 5.16 | 31 December 2026 | a war that moves: empty land is taken first and fast, armies go on with the stores they carry; armies keep their orders; the enemy brings terms in a ceasefire; special forces need experienced soldiers; the card before a war tells the real price |

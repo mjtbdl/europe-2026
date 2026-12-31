@@ -154,13 +154,14 @@
       ["TUR", "AZE", 80],
       ["TUR", "GEO", 30],
       ["CYP", "CYN", -50],
-      ["ARM", "AZE", -70],
+      ["ARM", "AZE", -55],
       ["ARM", "GEO", 20],
       ["AZE", "GEO", 25],
       ["GEO", "ABK", -85],
       ["GEO", "SOS", -85]
     ]
   },
+  "disputeSpread": 35,
   "disputes": [
     {
       "between": ["SRB", "KOS"],
@@ -175,7 +176,7 @@
     },
     {
       "between": ["AZE", "ARM"],
-      "heat": 55,
+      "heat": 42,
       "place": "the Armenian border",
       "news": ["Azerbaijani posts fire across the border near Syunik", "Azerbaijan demands the Zangezur corridor again", "Azerbaijani drones fly over Armenian border villages"],
       "by": ["AZE", "AZE", "AZE"]

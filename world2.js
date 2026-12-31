@@ -24,7 +24,7 @@ const World2 = {
     if (!d.aggr) d.aggr = {};
     if (!d.fp) {
       d.fp = [];
-      for (const { between: [a, b], heat, place, news: lines, by } of DATA.start.disputes) { const x = cidx(a), y = cidx(b); if (x >= 0 && y >= 0) d.fp.push({ a: x, b: y, heat: heat + Math.round(rnd() * 10), base: heat * 0.7, place, lines, by: by.map(cidx), last: -999 }); }
+      for (const { between: [a, b], heat, place, news: lines, by } of DATA.start.disputes) { const x = cidx(a), y = cidx(b); if (x >= 0 && y >= 0) d.fp.push({ a: x, b: y, ...((h) => ({ heat: h, base: h * 0.7 }))(within(heat + Math.round(DATA.start.disputeSpread * (rnd() - 0.4)), 5, 95)), place, lines, by: by.map(cidx), last: -999 }); }
     }
     if (!G.rank) G.rank = {};
     Ambition.ensure();
@@ -174,7 +174,7 @@ function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
 const Ambition = {
   setup(c) {
     const def = defOf(c).ambition;
-    if (def) return { k: def.kind, t: (def.countries || []).map(cidx).filter(x => x >= 0), rr: (def.regions || []).map(([a3, n]) => M.regions.findIndex(r => r.n === n && M.countries[r.c] && M.countries[r.c].a3 === a3)).filter(x => x >= 0), text: def.text, gdp0: G.ec[c] ? G.ec[c].gdp : 1, n0: M.playable.filter(h => G.owner[h] === c).length };
+    if (def) return { k: def.kind, t: (def.countries || []).map(cidx).filter(x => x >= 0), rr: (def.regions || []).map(([a3, n]) => M.regions.findIndex(r => r.n === n && M.countries[r.c] && M.countries[r.c].a3 === a3)).filter(x => x >= 0), text: def.text, ...(def.size ? { n: def.size } : {}), gdp0: G.ec[c] ? G.ec[c].gdp : 1, n0: M.playable.filter(h => G.owner[h] === c).length };
     // others: our people next door, or simply a richer country
     const kin = Pol.neighbours(c).filter(t => t < NC() && Pol.kinRegions(c, t).some(k => k.share >= 45 && k.hexes >= 3));
     if (kin.length && !M.countries[c].dyn) return { k: 'kin', t: kin, rr: [], text: `Bring our people in ${kin.map(cname).join(' and ')} home.`, gdp0: G.ec[c].gdp, n0: 0 };
