@@ -123,7 +123,7 @@ const TradeUI = {
   const proj = ACT.proj; ACT.proj = d => { if (d.k === 'fac') UI.closeDialog(); proj(d); };
 }
 Object.assign(ACT, {
-  good: d => TradeUI.goodWin(d.g), facs: () => TradeUI.facs(), facPick: d => Act.tap('proj', { ...d, k: 'fac', sure: 1 }), tradeWith: d => { UI.cdTab = 'Trade'; countryDialog(+d.c); }, strait: d => TradeUI.straitWin(d.s), straitFor: d => ACT.straitSet(d),
+  good: d => TradeUI.goodWin(d.g), facs: () => TradeUI.facs(), facPick: d => Act.tap('proj', { ...d, k: 'fac', sure: 1 }), tradeWith: d => { UI.cdTab = 'Trade'; countryDialog(+d.c); }, strait: d => TradeUI.straitWin(d.s), straitFor: d => Cards.show(ASK.straitSet, { c: d.c, s: d.s }, x => ACT.straitSet({ ...x })),
   goHexClose: d => { UI.closeDialog(); UI.close(); ACT.goHex(d); },
   straitAsk: d => { const P = G.player, h = Strait.who(d.s, P)[0]; if (h == null) return; if (atWar(P, h)) return UI.notify('We are at war with them. It opens with the peace', 'info'); Terms.open('deal', h, { D: { a: P, b: h, A: [], B: [{ k: 'strait', s: d.s, y: 5 }] } }); },
   straitSet: d => { const P = G.player, c = +d.c, v = +d.v; UI.closeDialog(); if (atWar(P, c)) return; Act.run({ t: `${TradeUI.cap(Strait.name(d.s))}: ${Strait.text(v)} for ${cname(c)}`, c, at: { c }, main: 'rel:' + c, bad: v === 2, go: ['economy', 'Straits'], h: Strait.at(d.s)[0] }, () => Strait.set(P, d.s, c, v)); UI.render(); updateTop(); },

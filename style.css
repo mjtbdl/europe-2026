@@ -67,9 +67,11 @@ html.portrait :is(#pbody,#mbox,#card,#dealb,#sbody){touch-action:none}
 #plate.alarm::before{content:"!";position:absolute;right:1px;top:1px;width:14px;height:14px;border-radius:7px;background:var(--war);color:#fff;font-size:13px;line-height:14px;text-align:center;z-index:1}
 #pflag{display:flex}
 /* the line of our long goal, under the left end of the reading line */
-#goal{position:absolute;left:var(--sl);top:calc(var(--st) + 37px);height:32px;max-width:min(420px,calc(100% - var(--sl) - var(--sr)));padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:var(--r);white-space:nowrap;font-size:13px;z-index:4}
-#goal::after{content:"";position:absolute;left:0;right:0;top:-6px;height:44px}#goal svg{width:16px;height:16px;flex:none}#goal b{font-weight:500;overflow:hidden;text-overflow:ellipsis}#goal span:not(.tag){font-weight:600;font-variant-numeric:tabular-nums}#goal .tag{padding:0;margin:0;background:none}#goal .tag svg{width:14px;height:14px;color:var(--mute)}
-#goal:empty,body:has(#panel.open) #goal,body:has(#modal.show:not(.fold)) #goal,body:has(#guide.on) #goal,html.pv #goal,html.draw #goal,html.start #goal{display:none}
+#goal{position:absolute;left:var(--sl);top:calc(var(--st) + 37px);height:32px;max-width:min(420px,calc(100% - var(--sl) - var(--sr)));padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:var(--r);white-space:nowrap;font-size:13px;z-index:6}
+#goal::after{content:"";position:absolute;left:0;right:0;top:0;height:44px}#goal svg{width:16px;height:16px;flex:none}#goal b{font-weight:500;overflow:hidden;text-overflow:ellipsis}#goal span:not(.tag){font-weight:600;font-variant-numeric:tabular-nums}#goal .tag{padding:0;margin:0;background:none}#goal .tag svg{width:14px;height:14px;color:var(--mute)}
+#goal:empty,body:has(#panel.open) #goal,body:has(#modal.show:not(.fold)) #goal,body:has(#guide.on) #goal,html.pv #goal,html.draw #goal,html.start #goal,body:has(#card.show [data-v=no]) #goal{display:none}
+/* an army is edited: brigades to tap may stand anywhere, so the keys of the map make room */
+body:has(#card.show [data-v=no]) :is(#selt,#mode,#front){visibility:hidden}
 #war{position:absolute;right:0;top:var(--st);padding:0 var(--sr) 0 12px;gap:9px;border-bottom-left-radius:var(--r);z-index:4}
 #war:empty{display:none}#war span:not(.flag){display:flex;gap:5px;align-items:baseline}
 body:has(#panel.open) #war,body:has(#card.show) #war,html.pv #war{display:none}
@@ -215,10 +217,11 @@ body:has(#panel.open) :is(#mkey,#key),body:has(#card.show) #mkey,body:has(#key.o
 .rr.same .rn,.rr.same .rv i{color:#9b9a96}.rr.same .mk{opacity:.6}
 /* words: the name gives way first, then the old word, the new word never */
 .tx .rv{flex:0 0 auto;max-width:calc(100% - 58px)}.tx .rv b{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}.tx .rv i{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}.tx .rv u{flex:none}
-.rt{display:flex;align-items:center;gap:8px;height:22px;color:var(--mute);font-size:13px}.rt svg{width:16px;height:16px;flex:none}.rt span{flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rt::after{content:"";flex:1;border-top:1px solid var(--line)}
+.rt{display:flex;align-items:center;gap:8px;min-height:22px;color:var(--mute);font-size:13px}.rt svg{width:16px;height:16px;flex:none}.rt span{flex:0 1 auto;line-height:16px}.rt::after{content:"";flex:1;border-top:1px solid var(--line)}
 .rx{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;margin-top:3px;font-size:13px;line-height:17px;color:var(--mute)}.rm{font-size:13px;line-height:18px;color:var(--mute)}
 .rb{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--light);transform-origin:0 50%}
 .rc.fold{padding:4px 12px;height:30px;display:flex}.rc.fold .rh{flex:1;min-width:0}.rc.fold .rh>b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rc.fold .rv b{font-size:13px}.rc.live{box-shadow:inset 0 0 0 1px #ffffff66;animation:none;pointer-events:none}
+.rh .mo{flex:none;font-size:13px;line-height:18px;color:var(--mute);background:var(--key);border-radius:var(--r);padding:1px 7px}
 .jr .rh{min-height:20px}.jr .rh>b{font-weight:500}
 .rs.save{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer;background:var(--war);color:#fff}.rs.save svg{width:20px;height:20px;flex:none}
 html.draw .rs,html.draw .toast{pointer-events:none!important}html.draw .rs{opacity:.6}
@@ -226,7 +229,7 @@ html.draw .rs,html.draw .toast{pointer-events:none!important}html.draw .rs{opaci
 html:not(.pv):not(.draw):not(.start) body:not(:has(#panel.open)):not(:has(#modal.show:not(.fold))):not(:has(#guide.on)):has(#goal:not(:empty)) #res{top:calc(var(--st) + 75px)}
 
 /* 6. One line of news, right of its key */
-#toasts{position:absolute;left:calc(var(--sl) + 212px);bottom:var(--sb);width:max-content;max-width:min(250px,calc(100% - var(--pw) - var(--sl) - 220px));z-index:5;pointer-events:none}
+#toasts{position:absolute;left:calc(var(--sl) + 212px);bottom:var(--sb);width:max-content;max-width:min(290px,calc(100% - var(--pw) - var(--sl) - 212px));z-index:5;pointer-events:none}
 .toast{display:none;min-height:48px;padding:7px 12px 7px 8px;background:var(--slate);border-radius:0 var(--r) var(--r) 0;font-size:13px;line-height:17px;align-items:center;animation:rin .18s ease;transition:opacity .3s}
 .toast:first-child{display:flex}
 .toast::before{content:"";flex:none;align-self:stretch;width:3px;margin-right:9px;border-radius:2px;background:#ffffff40}
@@ -266,8 +269,9 @@ p.muted,div.muted{font-size:13px;line-height:17px}
 .evart.k-war>svg,.evart.k-bad>svg,.evart.k-disaster>svg{background:var(--war);color:#fff}
 #mbox .evart h2{min-height:0;padding:0}
 .evhead{font-size:13px;line-height:17px;color:var(--mute)}
-.ctabs{position:sticky;top:0;z-index:2;height:44px;margin:0 -8px;padding-right:44px;background:var(--slate);border-bottom:1px solid var(--line)}
-.ctabs button{padding:0 3px}#pnav.many button,.ctabs.many button{font-size:12px;padding:0 2px;min-width:0}#mbox .ctabs+p{padding-top:8px}
+.ctabs{position:sticky;top:0;z-index:2;height:44px;margin:0 -8px;background:var(--slate);border-bottom:1px solid var(--line)}
+#mbox.down .ctabs{padding-right:44px}.ctabs button{padding:0 3px}#pnav.many button,.ctabs.many button{font-size:12px;padding:0 2px;min-width:0}#mbox .ctabs+p{padding-top:8px}
+.row:has(>[data-act=whyWar]) b .flag{margin-right:6px}.row:has(>[data-act=whyWar]){flex-wrap:wrap}.row:has(>[data-act=whyWar])>.grow{flex:1 0 100%}.row:has(>[data-act=whyWar])>button{flex:1}
 .relbox{padding:0 0 6px}.relbox .tags{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}.relbox .tags:empty{display:none}
 .why{font-size:13px;line-height:17px;margin:4px 0 8px;padding:6px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.why>div{display:flex;justify-content:space-between;gap:10px;padding:2px 0}.why>div>span{color:var(--mute)}.why .sum{border-top:1px solid var(--line);margin-top:3px;padding-top:4px}
 .flash{position:sticky;top:44px;z-index:1;border-radius:var(--r);padding:8px 12px;margin:8px 0 0;font-size:13px;line-height:17px;background:var(--light);color:var(--onlight)}
@@ -335,7 +339,7 @@ html.start :is(#top,#war,#plate,#news,#time,#mode,#front,#selt,#key,#mkey,#res,#
 #sbody .row{justify-content:space-between;min-height:25px;padding:0;border:0;white-space:nowrap}#sbody .row>span{color:var(--mute);overflow:hidden;text-overflow:ellipsis}
 .story{padding:2px 0 8px;min-height:50px}
 #sgo{flex:none}
-.go{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin:8px 0;border-radius:var(--r);background:var(--key);font-weight:600}
+.go:not(.toast){display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin:8px 0;border-radius:var(--r);background:var(--key);font-weight:600}
 .go.paper{background:var(--light);color:var(--onlight)}.go.two{height:52px;justify-content:flex-start;gap:12px;padding:0 14px}.go.two small{display:block;color:#4b4d4f}
 .act:active,.go:active{filter:brightness(1.25)}.go.paper:active{filter:brightness(.88)}
 .seg{display:flex;gap:8px}.seg button{flex:1;height:44px;border-radius:var(--r);background:var(--key);text-align:center}.seg button.on{background:var(--light);color:var(--onlight)}
@@ -353,11 +357,12 @@ html.start #toasts{left:var(--sl);bottom:calc(var(--sb) + 56px)}html.start .toas
 .chx{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);padding-bottom:4px}
 /* 5.5: a page has rows with a name, one fact and ›. A card asks before a deed: numbers, one sentence, two keys at the bottom */
 .ln{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 0;border-top:1px solid var(--line);text-align:left;font-weight:500}
-.ln .grow{flex:1;min-width:0}.ln i{font-style:normal;font-weight:400;font-size:13px;line-height:17px;color:var(--mute);text-align:right}.ln .gn,.row .gn{font-style:normal;font-weight:400;font-size:13px;color:var(--mute);margin-left:4px}.ln .c2{min-width:74px}.ln .why2{display:block;text-align:left}
+.ln .grow{flex:1;min-width:min-content}.ln i{font-style:normal;font-weight:400;font-size:13px;line-height:17px;color:var(--mute);text-align:right}.ln .gn,.row .gn{font-style:normal;font-weight:400;font-size:13px;color:var(--mute);margin-left:4px}.ln .c2{min-width:74px}.ln .why2{display:block;text-align:left}
 .ln:active{background:var(--key)}.ln.off{opacity:1;color:var(--mute)}.ln.off .flag{opacity:.5}.ln>svg{flex:none}
 .ln.pick{padding:6px 12px;border:0;margin-top:6px;border-radius:var(--r);background:var(--key)}.ln.pick.on{background:var(--light);color:var(--onlight)}.ln.pick.on :is(i,.good,.bad){color:#4b4d4f}.ln.pick.off{background:none;box-shadow:inset 0 0 0 1px var(--line)}
 .lh{display:flex;gap:10px;font-size:13px;line-height:16px;color:var(--mute);padding:10px 0 4px}.lh span{flex:1}.lh i{font-style:normal;text-align:right;min-width:74px}
 .cl>div{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:34px;padding:5px 0;border-bottom:1px solid var(--line)}.cl span{color:var(--mute)}.cl b{font-weight:600;text-align:right;white-space:nowrap}
+.ln.chs{margin:2px 0 6px;padding:6px 12px;border:0;border-radius:var(--r);background:var(--key)}.ln.chs i{color:var(--ink);font-weight:600}.ln.chs svg{width:16px;height:16px;flex:none;transform:rotate(90deg)}
 #mbox .cs{padding-top:10px;line-height:19px}#mbox .cl+.bad{padding-top:10px}
 /* The two keys stand on the panel (#root is turned and fixed, so they don't scroll) and the sheet leaves room for them. Not sticky: Safari puts
    a sticky bottom in the wrong place when the page is turned. --kh: their height, measured in ui15.js */
