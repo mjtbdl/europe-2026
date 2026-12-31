@@ -1,4 +1,4 @@
-// Version 5.13: call-ups of reserves, one rule for every country.   node tests/r513_callup.js [FOLDER]
+// Version 5.15: call-ups of reserves, one rule for every country.   node tests/r515_callup.js [FOLDER]
 const { boot, start, seen, badNumbers } = require('./lib.js'), dir = process.argv[2] || process.env.GAME_DIR || '.';
 const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t), near = (a, b, d = 1e-6) => Math.abs(a - b) <= d, n = c => Causes.brigades(c);
 (async () => {
