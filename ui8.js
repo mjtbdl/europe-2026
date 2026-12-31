@@ -5,16 +5,16 @@
 const placeOf = h => nearPlaceName(h).replace(/^near /, '');
 const Fight = {
   tone: p => (p >= 0.6 ? 'good' : p < 0.4 ? 'bad' : ''),
-  // the forecast in a window: chance, days, losses, reasons
-  html(f, t, us = true) {
+  // the forecast in a window: chance, days, losses, what would work better (tip), reasons
+  html(f, t, us = true, tip = '') {
     const men = n => menOf(Math.round(n)); return `<p><b class="${this.tone(us ? f.p : 1 - f.p)}">Chance to win: ${Battle.text(us ? f.p : 1 - f.p)}</b></p><div class="meter"><i style="width:${pct(us ? f.p : 1 - f.p)}"></i></div>
-      <p class="muted">About ${daysTxt(f.days)}. We lose about ${men(us ? f.casA : f.casD)} men, they lose about ${men(us ? f.casD : f.casA)}.</p>${WhyUI.list(Battle.why(f, t, us).slice(0, 8))}<p class="muted">Above zero speaks for ${us ? 'the attack' : 'them'}. Luck decides the rest.</p>`;
+      <p class="muted">About ${daysTxt(f.days)}. We lose about ${men(us ? f.casA : f.casD)} men, they lose about ${men(us ? f.casD : f.casA)}.</p>${tip}${WhyUI.list(Battle.why(f, t, us).slice(0, 8))}<p class="muted">Above zero speaks for ${us ? 'the attack' : 'them'}. Luck decides the rest.</p>`;
   },
   defs: t => uAt(t).filter(x => fights(G.player, x.c)),
   // the question before an attack. go: what "Attack" does. more: a line about armies that lose brigades
   ask(att, t, go, more = '') {
     const f = Battle.forecast(att, t, this.defs(t), { blind: !seesHex(t) }), n = att.length; R.path = null; UI.autoPause('event');
-    TableUI.ask(`Attack ${esc(atPlace(t))}?`, `<p>${n} brigade${n === 1 ? '' : 's'} of ours against ${this.defs(t).length}.${more ? ' ' + esc(more) : ''}</p>${this.html(f, t)}`, [['Attack', '', go, f.p >= 0.5 ? 'pri' : ''], ['Not now', '', null, f.p >= 0.5 ? '' : 'pri']]);
+    TableUI.ask(`Attack ${esc(atPlace(t))}?`, `<p>${n} brigade${n === 1 ? '' : 's'} of ours against ${this.defs(t).length}.${more ? ' ' + esc(more) : ''}</p>${this.html(f, t, true, f.p < 0.475 ? `<p>${Battle.evenText(G.player, t, this.defs(t))}</p>` : '')}`, [['Attack', '', go, f.p >= 0.5 ? 'pri' : ''], ['Not now', '', null, f.p >= 0.5 ? '' : 'pri']]);
   },
   // those who would go: as many of the strongest next to it as there is room for. The button and the question count the same brigades
   best(t) { return Battle.near(G.player, t).slice().sort((a, b) => attackPower(b, t) - attackPower(a, t)).slice(0, Math.round(BATTLE.width * STEP)); },

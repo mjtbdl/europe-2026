@@ -15,7 +15,7 @@ const Start = {
     for (const h of M.playable) for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && M.ctype[j] === 2 && G.ctrl[j] !== G.ctrl[h]) nb[G.ctrl[h]].add(G.ctrl[j]); }
     for (const u of G.units) brig[u.c]++;
     const at = i => G.wars.filter(w => w.a === i || w.b === i).map(w => (w.a === i ? w.b : w.a));
-    this.R = M.countries.map((c, i) => ({ gdp: G.ec[i].gdp, brig: brig[i], stab: Math.round(G.so[i].stab), rank: G.rank[i], war: at(i), cold: [...nb[i]].map(j => [j, Math.round(Pol.rel(i, j))]).filter(n => n[1] <= -30 && n[1] > -100).sort((a, b) => a[1] - b[1]).map(n => n[0]) }));
+    this.R = M.countries.map((c, i) => ({ gdp: G.ec[i].gdp, brig: brig[i], usual: Army.usual(i), stab: Math.round(G.so[i].stab), rank: G.rank[i], war: at(i), cold: [...nb[i]].map(j => [j, Math.round(Pol.rel(i, j))]).filter(n => n[1] <= -30 && n[1] > -100).sort((a, b) => a[1] - b[1]).map(n => n[0]) }));
     G = null; return this.R;
   },
 
@@ -35,9 +35,9 @@ const Start = {
         go: s ? `<button class="go paper two" data-a="continue" ${S.wait || S.broken ? 'disabled' : ''}>${s.flag}<span>${S.wait ? 'Loading' : S.broken ? 'The save could not be read' : `Continue${s.n ? ' as ' + esc(s.n) : ''}`}<small>${s.when}</small></span></button>` : '' };
     },
     country() {
-      const S = Start, i = S.pick, c = M.countries[i], r = S.day0()[i];
+      const S = Start, i = S.pick, c = M.countries[i], r = S.day0()[i], more = r.war.length ? r.brig - r.usual : 0;
       return { title: flag(i) + `<span>${esc(c.n)}</span>`, sub: `${S.people(c.pop)}, rank ${r.rank} of ${M.baseCount}`,
-        body: `<p class="story">${esc(c.def.story || '')}</p>` + S.row('Output a year', S.output(r.gdp)) + S.row('Brigades', r.brig || 'None') + S.row('Stability, out of 100', r.stab) + (r.war.length ? S.row('At war with', S.names(r.war)) : S.row('Cold with', S.names(r.cold))),
+        body: `<p class="story">${esc(c.def.story || '')}</p>` + S.row('Output a year', S.output(r.gdp)) + S.row('Brigades', r.brig || 'None') + (more > 0 ? `<p class="note">At war: ${r.usual} usual, ${more} raised for the war</p>` : '') + S.row('Stability, out of 100', r.stab) + (r.war.length ? S.row('At war with', S.names(r.war)) : S.row('Cold with', S.names(r.cold))),
         go: `<div class="seg" role="group" aria-label="Difficulty">${Object.entries(LEVEL).map(([k, t]) => `<button data-a="diff" data-v="${k}" class="${S.diff === k ? 'on' : ''}" aria-pressed="${S.diff === k}">${t}</button>`).join('')}</div><p class="note mid">Harder: smarter enemies, not stronger</p><button class="go paper" data-a="lead">Lead ${esc(c.n)}</button>` };
     },
     // a new game writes over the old one: said before it happens, and the key that does it is not where the finger was

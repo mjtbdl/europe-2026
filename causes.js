@@ -119,8 +119,18 @@ const Causes = {
     const own = this.power(c); for (const k of near) {
       if (k === c || !isState(k) || Pol.allied(c, k) || atWar(c, k)) continue; const r = Pol.rel(c, k), aim = Ambition.targets(k).includes(c), f = World2.flash(c, k); if (r > 0 && !Mass.find(k, c)) continue;
       const ill = Math.min(1, Math.max(0, -r) / 70) + (aim ? 0.35 : 0) + (f ? f.heat / 200 : 0) + (Mass.find(k, c) ? 0.6 : 0) + (G.dip.aggr[k] || 0) / 150; if (ill < 0.3) continue;
-      let us = own; for (const x of Pol.defenders(c)) if (x !== k) us += this.power(x) * 0.5; const v = Math.min(4, this.seen(c, k) * (1 - this.tied(k) * 0.5) / Math.max(1, us)) * ill; if (v > 0.3 && (!b || v > b.v)) b = { k, v };
+      const v = Math.min(4, this.seen(c, k) * (1 - this.tied(k) * 0.5) / Math.max(1, own + this.friends(c, k))) * ill; if (v > 0.3 && (!b || v > b.v)) b = { k, v };
     }
+    return b;
+  },
+
+  // what those who would defend c against k can send
+  friends(c, k) { let s = 0; for (const x of Pol.defenders(c)) if (x !== k) s += this.power(x) * ARMYV.enough.friends; return s; },
+  // the same as fear, and a country that c does not like and that threatens an ally of c counts too
+  danger(c) {
+    let b = this.fear(c); const near = new Set(Pol.neighbours(c)), far = new Set();
+    for (const a of Pol.defenders(c)) if (Pol.allied(a, c)) for (const k of Pol.neighbours(a)) if (!near.has(k) && k !== c && isState(k) && !Pol.allied(c, k) && !atWar(c, k) && Pol.rel(c, k) < 0) far.add(k);
+    for (const k of far) { const ill = Math.min(1, -Pol.rel(c, k) / 70) + (G.dip.aggr[k] || 0) / 150; if (ill < 0.3) continue; const v = Math.min(4, this.seen(c, k) * (1 - this.tied(k) * 0.5) / Math.max(1, this.power(c) + this.friends(c, k))) * ill; if (v > 0.3 && (!b || v > b.v)) b = { k, v }; }
     return b;
   },
 

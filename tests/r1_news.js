@@ -43,7 +43,7 @@ part('war text', () => {
 
 part('A recruiting', () => {
   const P = fresh('PRT', 7), u = cidx('UKR'), r = cidx('RUS'); run(3);
-  const tries = (c, years) => { G.ec[c].equip = 1; const y = AI.years; AI.years = () => years; let n = 0; for (let i = 0; i < 200; i++) { G.cs[c].queue = []; G.cs[c].mp = 1e6; AI.recruit(c); n += G.cs[c].queue.length; } AI.years = y; return n; }; const a = tries(u, 2), b = tries(u, 0.5), c = tries(r, 2), d = tries(r, 4);
+  const tries = (c, years) => { G.ec[c].equip = 1; const y = AI.years, w = AI.enough; AI.years = () => years; AI.enough = () => Infinity; let n = 0; for (let i = 0; i < 200; i++) { G.cs[c].queue = []; G.cs[c].mp = 1e6; AI.recruit(c); n += G.cs[c].queue.length; } AI.years = y; AI.enough = w; return n; }; const a = tries(u, 2), b = tries(u, 0.5), c = tries(r, 2), d = tries(r, 4);
   ok(a === 200 && !b && !c && d === 200, `A money for two more years: the attacked Ukraine recruits (${a} of 200), Russia, which attacked, does not (${c}). Half a year: Ukraine stops too (${b}). Four years: Russia recruits (${d})`);
 });
 part('B sanctions end', () => {

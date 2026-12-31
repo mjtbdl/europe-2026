@@ -480,7 +480,7 @@ const USTATE = {
   defend:  ['Defending', '#ff6b57', 'In a battle: the enemy attacks its hex.'],
   attack:  ['Attacking', '#ff6b57', 'In a battle: it attacks the next hex.'],
   advance: ['Advancing to attack', '#ff9f43', 'On its way to attack; the battle starts on contact.'],
-  retreat: ['Retreating', '#ff9f43', 'Driven out of its hex in the last days. Beaten again in the next days it is often destroyed: 15% against an equal enemy, 50% against one twice as strong, up to 85%.'],
+  retreat: ['Retreating', '#ff9f43', 'Driven out of its hex in the last days. Beaten again in the next days it may be overrun and lose a third of its men more: 15% against an equal enemy, 50% against one twice as strong, up to 85%.'],
   pullback:['Pulling back', '#ff9f43', 'Leaving contact with the enemy: slow, and the rearguard takes losses.'],
   resupply:['Going back to supply', '#ff9f43', 'Out of supply: marching to the nearest hex that has it.'],
   cutoff:  ['Cut off', '#ff6b57', 'Out of supply: losing strength until supply comes back.'],
@@ -512,8 +512,8 @@ function nearFoe(c, h) {
   for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j < 0) continue; for (const x of uAt(j)) if (x.c !== c && fights(c, x.c)) return true; }
   return false;
 }
-// a brigade wiped out: overrun, caught, surrendered or fallen apart
-const LOSTHOW = { overrun: 'overrun while regrouping', caught: 'caught by pursuing tanks', pocket: 'surrounded and surrendered', hungry: 'cut off without food and surrendered', shattered: 'shattered in the retreat', trapped: 'surrounded and surrendered' };
+// a brigade wiped out: surrendered or fallen apart
+const LOSTHOW = { pocket: 'surrounded and surrendered', hungry: 'cut off without food and surrendered', shattered: 'shattered in the retreat', trapped: 'surrounded and surrendered' };
 function brigadeLost(u, from, att, how) {
   const men = u.men; u._dead = true; unindexUnit(u); G.cs[u.c].cas += men;
   const foe = att[0] ? att[0].c : -1;
@@ -523,9 +523,9 @@ function brigadeLost(u, from, att, how) {
   if (u.c === G.player) Gone.add('lost', `${/^[aeiou]/.test(T) ? 'An' : 'A'} ${T} brigade was ${txt}`, from, how === 'pocket' || how === 'trapped' || how === 'hungry', u);
   return men;
 }
-// a brigade beaten again within four days is destroyed with this chance. R: the odds of the attack
+// a brigade beaten again within four days is overrun with this chance: it loses BATTLE.again of its men more. R: the odds of the attack
 function overrunChance(R) { return Math.min(0.85, Math.max(0.1, 0.15 + 0.35 * (R - 1))); }
-// for the brigade card: the chance that it is destroyed if it is beaten now, or null when it is not regrouping
+// for the brigade card: the chance that it is overrun if it is beaten now, or null when it is not regrouping
 function overrunRisk(u) {
   if (u.ret == null || G.day - u.ret > 4) return null;
   const b = battles.get(u.h); if (b && b.def.includes(u.id)) return overrunChance(b.R);
@@ -547,8 +547,8 @@ function retreatOrSurrender(u, from, att, R = 1) {
     s -= there.length * 0.3;
     if (s > bs) { bs = s; best = j; }
   }
-  // overrun: broken again while still regrouping from the last retreat
-  if (att.length && u.ret != null && G.day - u.ret <= 4 * STEP && rnd() < overrunChance(R)) return brigadeLost(u, from, att, 'overrun');
+  // overrun: broken again while still regrouping from the last retreat. It falls back all the same, with far fewer men
+  const over = att.length > 0 && u.ret != null && G.day - u.ret <= 4 * STEP && rnd() < overrunChance(R);
   // pocket: cut off from supply with no supplied hex to fall back to; a few fight their way out
   if (att.length && u.out && !(best >= 0 && inSupply(u.c, best))) {
     const out = breakout(u, from, true);
@@ -560,16 +560,16 @@ function retreatOrSurrender(u, from, att, R = 1) {
     // worse when tanks pursue, when it runs into a crowded or cut-off hex
     const mobile = att.filter(a => a.t === 'armour' || a.t === 'mech').length;
     let share = 0.035 + Math.min(0.06, mobile * 0.02) + (u.t === 'artillery' ? 0.03 : 0) + (room(u.c, best) <= 0 ? 0.03 : 0) + (inSupply(u.c, best) ? 0 : 0.03);
-    share *= 0.85 + 0.3 * rnd();
+    share = (share + (over ? BATTLE.again : 0)) * (0.85 + 0.3 * rnd());
+    if (over && typeof Pow !== 'undefined') Pow.caught(u, att[0].c, 'overrun', u.men * BATTLE.again);
     // pursuit: tanks can catch brigades slower than themselves
     const caught = mobile > 0 && TYPES[u.t].spd < 1.5 && rnd() < Math.min(0.35, mobile * 0.07) * (R >= 1 ? 1 : 0.5);
     if (caught) share += 0.25 + 0.15 * rnd();
     const lost = u.men * share; u.men -= lost; G.cs[u.c].cas += lost;
     if (att.length) { const w = findWar(u.c, att[0].c); if (w) { if (w.a === u.c) w.routA = (w.routA || 0) + 1; else w.routB = (w.routB || 0) + 1; } }
-    if (caught && u.men < fullMen(u) * 0.45) return lost + brigadeLost(u, from, att, 'caught');
-    // weak brigades fall apart: the weaker, the likelier
-    if (u.men < fullMen(u) * 0.12 || (u.men < fullMen(u) * 0.5 && rnd() < (0.5 - u.men / fullMen(u)) * 1.6)) return lost + brigadeLost(u, from, att, 'shattered');
-    if (u.c === G.player || (att[0] && att[0].c === G.player)) logMsg(`${cname(u.c)} ${TYPES[u.t].n.toLowerCase()} brigade ${caught ? 'caught by tanks while retreating ' + atPlace(from) : 'retreats ' + atPlace(from).replace(/^in /, 'from ')}, losing ${Math.round(lost).toLocaleString("en")} men`, u.c === G.player ? 'bad' : 'good', best);
+    // too few men are left to go on as a brigade
+    if (u.men < fullMen(u) * BATTLE.broken) return lost + brigadeLost(u, from, att, 'shattered');
+    if (u.c === G.player || (att[0] && att[0].c === G.player)) logMsg(`${cname(u.c)} ${TYPES[u.t].n.toLowerCase()} brigade ${over ? 'overrun while regrouping ' + atPlace(from) : caught ? 'caught by tanks while retreating ' + atPlace(from) : 'retreats ' + atPlace(from).replace(/^in /, 'from ')}, losing ${Math.round(lost).toLocaleString("en")} men`, u.c === G.player ? 'bad' : 'good', best);
     moveUnit(u, best); u.org = Math.max(u.org, 1); u.ord = null; u.path = null; u.ent = 0; u.landing = false; u.ret = G.day;
     return lost;
   } else {
