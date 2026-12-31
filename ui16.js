@@ -78,7 +78,6 @@ const Art = {
     ['vote', /^(Election results|Election on .+|The promised elections|Scotland wants another vote)$| demands a referendum$/],
     ['square', /^(Mass protests|Opposition rally|Families of soldiers protest|Veterans demand pensions|Revolution in the streets)$/],
     ['border', / (declares war|threatens us with war|calls us to war|is attacked)$|^The coalition is arming$/],
-    ['peace', / offers to exchange prisoners$/],
     ['table', /^(Summit in |Talks on |Peace conference: |A new trade union in Europe$)| (asks for an alliance|proposes an alliance|proposes a trade agreement|offers a non-aggression pact|offers a deal|offers a ceasefire|asks for peace|offers peace|offers to make peace|wants to end the war)$/]],
   of(ev) { if (ev.page || ev.html || ev.moment || ev.list) return ''; for (const [n, r, when] of this.KEY) if (r.test(ev.title) && (!when || when())) return n; return ''; },
   put(box, ev) {

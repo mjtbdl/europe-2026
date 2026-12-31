@@ -265,6 +265,6 @@ def fire():
     for i in range(50): s+=C(r.uniform(0,W),r.uniform(6,80),r.uniform(.4,1),'#ffc766',opacity=.8)
     return svg(d,s)
 OUT=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),'data','art'); os.makedirs(OUT,exist_ok=True)
-ALL=dict(square=square,border=border,flood=flood,table=table,field=field,bank=bank,factory=factory,night=night,ruins=ruins,vote=vote,road=road,peace=peace,fire=fire)
+ALL=dict(square=square,border=border,flood=flood,table=table,field=field,bank=bank,factory=factory,night=night,ruins=ruins,vote=vote,road=road,fire=fire) # peace() waits for a card that says the war is over
 for n,f in ALL.items():
     t=f(); open(os.path.join(OUT,n+'.svg'),'w').write(t)
