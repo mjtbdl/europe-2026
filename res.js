@@ -91,7 +91,7 @@ const Res = {
     s.unrest = u / (own.length || 1); s.hexes = own.length; s.pop = pop;
     // names begin with _: not a number of its own, diff() reads them
     s._r = R; s._n = own.length; s._rel = Array.from({ length: NC() }, (_, c) => (c === P || !G.ec[c] ? 0 : Pol.rel(P, c)));
-    s._t = { aim: AIMS[G.aim && G.aim.k] ? AIMS[G.aim.k].n : 'none', law: LAWS[so.law].n.split(' ')[0], regime: REGIMES[Regime.of(P)].n };
+    s._t = { law: LAWS[so.law].n.split(' ')[0], regime: REGIMES[Regime.of(P)].n };
     if (at.c != null && at.c !== P) {
       const sp = G.dip.spy[P] || { net: {}, as: {} }; s['rel:' + at.c] = Pol.rel(P, at.c); s.net = sp.net[at.c] || 0; s.agents = (sp.as || {})[at.c] || 0;
       s.free = Pol.agents(P) - Object.values(sp.as || {}).reduce((a, b) => a + b, 0); s.infl2 = Pol.influence(P, at.c);
@@ -119,7 +119,7 @@ const Res = {
       if (u && Math.abs(u.to - u.from) >= 1 && Math.abs(b.unrest - a.unrest) < 1) l.push(u); if (d && Math.abs(d.to - d.from) > 1e-9) l.push(d);
       if (o && part(o) >= 0.01 && part(o) > 3 * Math.abs(b._all / a._all - 1)) l.push(o);   // what changes everywhere is the output of the country, see Act.sum
     }
-    if (a._t && b._t) for (const [k, n] of [['aim', 'Our aim'], ['law', 'Conscription'], ['regime', 'Regime']]) if (a._t[k] !== b._t[k]) l.push({ k: 't:' + k, n, from: a._t[k] === 'none' ? '' : a._t[k], to: b._t[k] });
+    if (a._t && b._t) for (const [k, n] of [['law', 'Conscription'], ['regime', 'Regime']]) if (a._t[k] !== b._t[k]) l.push({ k: 't:' + k, n, from: a._t[k] === 'none' ? '' : a._t[k], to: b._t[k] });
     return l;
   },
   // Is the change worth a row? The shown number differs, and at least half of its smallest step is real

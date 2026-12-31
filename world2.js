@@ -1,29 +1,19 @@
 /* Europe 2026 — a livelier world: grudges, coalitions against aggressors (disputes and reasons for war: causes.js), AI spy operations, stirring trouble between
-   others, public opinion, reasons behind relations, national ambitions, a power ranking and the
-   player's aim for the game. Loaded after claims.js. */
+   others, public opinion, reasons behind relations, national ambitions, and a power ranking. Loaded after claims.js. */
 'use strict';
 
 /* ---------------------------------------------------------------- flashpoints */
 
 /* ---------------------------------------------------------------- national ambitions */
 // k: kind of ambition; t: target countries; r: [country, region] pairs; text for the player
-// An aim asks for more than a country has on the first day. The start comes from the map data, so older saves know it too.
+// Some ambitions ask for more than a country has on the first day. The start comes from the map data, so older saves know it too.
 const First = {
   share(c) { let n = 0; for (const h of M.playable) if (M.controller0[h] === c) n++; return n / M.playable.length; },   // land held on the first day
-  land(c) { const s = this.share(c); return s > 0.15 ? s + 0.1 : 0.25; },                                                 // land to hold for the aim: whoever began big needs 10 points more
+  land(c) { const s = this.share(c); return s > 0.15 ? s + 0.1 : 0.25; },                                                 // land to hold for ‘Conquer’: whoever began big needs 10 points more
   top(c) { const g = k => (M.countries[k].w || { gdp: 0 }).gdp; if (c >= M.baseCount) return false; for (let k = 0; k < M.baseCount; k++) if (k !== c && g(k) >= g(c)) return false; return true; },   // the largest economy of the first day
   lead(c) { let b = 0; for (let k = 0; k < NC(); k++) if (k !== c && G.ec[k]) b = Math.max(b, G.ec[k].gdp); return G.ec[c] && b ? G.ec[c].gdp / b : 0; },   // our economy against the largest other one
 };
 const blocSize = c => Math.max(0, ...G.dip.blocs.filter(b => b.members[0] === c || b.founder === c).map(b => b.members.length));
-// d: what it asks, prog: 0 to 1, now: where we stand, in words
-const AIMS = {
-  conquest: { n: 'Conquer', get d() { return `Hold ${Math.round(First.land(G.player) * 100)}% of all land on the map.`; }, prog: c => ctrlHexes(c).length / Math.max(1, M.playable.length) / First.land(c), now: c => `Now ${Math.round(100 * ctrlHexes(c).length / M.playable.length)}%.` },
-  bloc: { n: 'Lead a bloc', d: 'Found or lead a bloc with 8 or more members.', prog: c => blocSize(c) / 8, now: c => `Now ${blocSize(c)}.` },
-  economy: { n: 'Top economy', get d() { return First.top(G.player) ? 'Have an economy 1.5 times as large as the second for two years in a row.' : 'Have Europe\'s largest economy for two years in a row.'; }, prog: c => Math.min(1, (G.aim.topDays || 0) / 730), now: c => (First.top(c) ? `Now ${First.lead(c).toFixed(2)} times.` : `Now ${Math.round(Math.min(1, First.lead(c)) * 100)}% of the largest.`) + (G.aim.topDays ? ` ${G.aim.topDays} of 730 days done.` : '') },
-  ambition: { n: 'National ambition', d: 'Fulfil your national ambition.', prog: c => Ambition.progress(c), now: c => `Now ${Math.floor(100 * Ambition.progress(c))}%.` },
-  sandbox: { n: 'No aim', d: 'Play freely without a win condition.', prog: () => 0, now: () => '' },
-};
-
 const World2 = {
   ensure() {
     const d = G.dip;
@@ -37,7 +27,6 @@ const World2 = {
       for (const { between: [a, b], heat, place, news: lines, by } of DATA.start.disputes) { const x = cidx(a), y = cidx(b); if (x >= 0 && y >= 0) d.fp.push({ a: x, b: y, heat: heat + Math.round(rnd() * 10), base: heat * 0.7, place, lines, by: by.map(cidx), last: -999 }); }
     }
     if (!G.rank) G.rank = {};
-    if (!G.aim) G.aim = { k: null, topDays: 0 };
     Ambition.ensure();
   },
   grudge(a, b) { return G.dip.gr ? G.dip.gr[a * 128 + b] : 0; },
@@ -67,7 +56,6 @@ const World2 = {
     this.aiSpies();
     this.ranking();
     Ambition.monthly();
-    this.aimTick();
   },
   relNudge(a, b, v) { const d = G.dip; for (const i of [a * 128 + b, b * 128 + a]) d.rel[i] = Math.max(-100, Math.min(100, d.rel[i] + v)); },
 
@@ -174,29 +162,13 @@ const World2 = {
       Res.done(up ? `We are a ${RANKN[rankTier(nw)]} now` : `We fell to ${RANKN[rankTier(nw)]}`, a, Res.snap(), 't', { bad: !up, l: [{ k: 't', n: 'Rank in power', from: String(old), to: `${nw} of ${G.rankN}`, g: up ? 1 : -1 }] });
       UI.eventCard({ kind: up ? 'good' : 'bad', title: up ? `We are now a ${RANKN[rankTier(nw)]}` : `We have fallen to ${RANKN[rankTier(nw)]}`, text: `${cname(P)} ranks ${nw} of ${G.rankN} in power. ${up ? 'Other governments listen more closely, and our people are proud.' : 'Our voice abroad carries less weight.'} ${RANKB[rankTier(nw)]}`, options: [{ label: 'Understood', effect: up ? 'Stability +4, nationalists +8, legitimacy +4.' : 'Stability −3, nationalists −8.', fn: () => { } }] });
     }
-    // top economy streak for the aim
-    if (sc.length) G.aim.topDays = First.lead(P) >= (First.top(P) ? 1.5 : 1) ? (G.aim.topDays || 0) + 30 : 0;
-  },
-
-  /* ------------------------------------------------ the player's aim */
-  aimTick() {
-    const P = G.player;
-    if (!G.aim.k) { if (G.day >= 3 && !G.aim.asked) { G.aim.asked = true; aimCard(); } return; }
-    if (G.aim.won || G.aim.k === 'sandbox') return;
-    if (AIMS[G.aim.k].prog(P) >= 1) {
-      G.aim.won = G.day; Snd.play('goal');
-      UI.eventCard({ kind: 'good', title: 'Victory', text: `${cname(P)} has done it: ${AIMS[G.aim.k].d.toLowerCase()} History will remember ${G.pol[P].leader.n}'s government. You can keep playing.`, options: [{ label: 'Keep playing', effect: 'Pick a new aim under News, Goals, if you like.', fn: () => { } }] });
-    }
+    // the ambition to have the largest economy: months in a row
+    const a = G.amb && G.amb[P]; if (sc.length && a && a.k === 'top' && !a.done) a.days = First.lead(P) >= a.x ? (a.days || 0) + 30 : 0;
   },
 };
 const truceOn = (a, b) => typeof Peace !== 'undefined' && !!Peace.truce(a, b);
 let RANKN, RANKB, COALV; fromData(({ rules: R }) => { ({ ranks: RANKN, rankBonus: RANKB, coalition: COALV } = R.diplomacy); });
 function rankTier(r) { return r <= 4 ? 0 : r <= 12 ? 1 : r <= 25 ? 2 : 3; }
-function aimCard() {
-  const P = G.player;
-  UI.eventCard({ kind: 'story', title: 'What is our aim?', text: `Every government needs a goal for the long run. Our national ambition: ${Ambition.text(P)} You can change this later under News, Goals.`,
-    options: Object.keys(AIMS).map(k => { const A = AIMS[k], done = A.prog(P) >= 1; return { label: A.n, effect: done ? 'Already true. Choose another aim.' : `${A.d} ${A.now(P)}`.trim(), off: done, fn: deed('aim', k) }; }) });
-}
 
 /* ---------------------------------------------------------------- ambitions */
 const Ambition = {
@@ -218,7 +190,7 @@ const Ambition = {
   calc(c) {
     const a = G.amb && G.amb[c]; if (!a || !G.ec[c]) return 0;
     switch (a.k) {
-      case 'bloc': return Math.min(1, AIMS.bloc.prog(c));
+      case 'bloc': return Math.min(1, blocSize(c) / (a.n || 8));
       case 'economy': return Math.max(0, Math.min(1, (G.ec[c].gdp / Math.max(0.1, a.gdp0) - 1) / 0.25));
       case 'hold': return Math.min(1, (a.days || 0) / 1825);
       case 'land': { let n = 0, have = 0; for (const h of M.playable) if (a.rr.includes(M.region[h])) { n++; if (G.owner[h] === c) have++; } return n ? have / n : 0; }

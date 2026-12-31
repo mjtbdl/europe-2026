@@ -349,11 +349,10 @@ const UI = {
     if (prog.length) h += Go.row('page|economy|Investment', `${prog.length} investment programme${prog.length > 1 ? 's' : ''}`);
     if (q.length) h += `<div class="row"><div class="grow">${q.length} brigade${q.length > 1 ? 's' : ''} in training<small>Next ready in ${daysTxt(Math.min(...q.filter(x => x.r).map(x => x.left), ...q.filter(x => !x.r).slice(0, trainingSlots(P)).map(x => x.left / trainSpeed(P))))}</small></div></div>`;
     h += Journal.running(); Goals.ensure(); World2.ensure();
-    { const aim = G.aim || {}; const A = AIMS[aim.k]; const rk = G.rank[P];
+    { const rk = G.rank[P];
       h += `<h3>Our place in the world</h3>`;
       h += `<div class="row"><div class="grow"><b>${rk ? `Rank ${rk} of ${G.rankN}: ${RANKN[rankTier(rk)]}` : 'Ranking after the first month'}</b><small>${rk ? esc(RANKB[rankTier(rk)]) : 'Power counts the economy, the army, land and allies.'}</small></div></div>`;
-h += GoalUI.ambition() + GoalUI.bigger();
-      h += `<div class="row"><div class="grow"><b>Aim: ${A ? esc(A.n) : 'not chosen'}${aim.won ? ' · achieved' : ''}</b><small>${A ? esc(`${A.d} ${A.now(P)}`.trim()) : 'Choose what winning means for you.'}</small>${A && aim.k !== 'sandbox' ? `<div class="meter"><i style="width:${pct(Math.min(1, A.prog(P)))}"></i></div>` : ''}</div><button data-act="aim">${A ? 'Change' : 'Choose'}</button></div>`;
+      h += GoalUI.ambition() + GoalUI.bigger();
       const fps = (G.dip.fp || []).filter(f => (f.a === P || f.b === P) && f.heat >= 15).sort((x, y) => y.heat - x.heat);
       for (const f of fps) { const o = f.a === P ? f.b : f.a; h += `<div class="row" data-act="country" data-c="${o}"><div class="grow"><b>Tension over ${esc(f.place)}</b><small>With ${esc(cname(o))}: ${Math.round(f.heat)} of 100${f.heat >= 75 ? ' · troops on alert' : ''}<br>${esc(WhyUI.top(Dispute.why(f.a, f.b, f)))}</small><div class="meter"><i style="width:${Math.round(f.heat)}%"></i></div></div>${OPENS}</div>`; }
       for (const B of G.dip.blocs.filter(b => b.vs === P)) h += `<div class="row"><div class="grow"><b>${esc(B.name)}</b><small>${B.members.map(cname).map(esc).join(', ')}. It falls apart after calm years.</small></div></div>`;
@@ -429,7 +428,6 @@ const ACT = {
   trainCap() { G.rally = null; UI.render(); },
   untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) { cs.mp += TYPES[q.t].men; if (q.cost && q.left === q.total) G.ec[G.player].debt -= q.cost; } UI.render(); },
   goStack(d) { const h = +d.h; UI.close(); R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); dirtyMap = true; showSel(); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); },
-  aim() { aimCard(); },
   legend() { UI.showLegend = !UI.showLegend; UI.render(); },
   spymap() { setMode(7); UI.close(); },
   goHex(d) { centerOn(+d.h, Math.max(View.s, 1.2 * View.dpr)); R.selHex = +d.h; dirtyMap = true; },
@@ -956,7 +954,7 @@ function updateTop() {
   const P = G.player, cs = G.cs[P];
   const e = G.ec && G.ec[P], so = G.so && G.so[P], wars = enemiesOf(P).length, bal = e ? Res.budget(P).balance : 0;
   topStats({ brig: G.units.filter(u => u.c === P).length, men: cs.mp >= 1e6 ? (cs.mp / 1e6).toFixed(1) + 'M' : fmt(cs.mp), stab: so ? Math.round(so.stab) : '', money: e ? moneyTop(bal) : '' });
-  $('front').style.display = wars ? '' : 'none'; warLine();
+  $('front').style.display = wars ? '' : 'none'; warLine(); GoalLine.draw();
   const n = G.news ? G.news.n || 0 : 0, num = $('news').querySelector('.n'), wait = UI.cards.length > 0; if (num.textContent !== String(Math.min(99, n))) num.textContent = Math.min(99, n); num.className = 'n' + (wait ? ' wait' : n ? '' : ' none');
   if (UI._pl !== P) { UI._pl = P; $('pflag').innerHTML = flag(P); $('plate').setAttribute('aria-label', cname(P) + ' and the game'); }
 }
@@ -1042,6 +1040,7 @@ function setupGame() {
   for (const [id, s] of [['k1', 'army'], ['k2', 'dipl'], ['k3', 'econ'], ['k4', 'poli'], ['mode', 'map'], ['front', 'front'], ['selt', 'sel']]) $(id).querySelector('.sg').innerHTML = sign(s);
   $('pclose').innerHTML = $('dealx').innerHTML = sign('x');
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => UI.open(b.dataset.tab, b.dataset.tab === 'diplomacy' && enemiesOf(G.player).length ? 'Your wars' : ''));
+  $('goal').onclick = () => GoalLine.tap();
   $('war').onclick = () => { if (UI.tab === 'diplomacy') UI.close(); UI.open('diplomacy', 'Your wars'); };
   // names on the map keep clear of the plates: draw it anew when one opens or closes
   { const o = new MutationObserver(() => { R.ovDirty = true; wake(); }); for (const id of ['panel', 'card', 'deal', 'modal', 'pvbar', 'guide', 'key', 'mkey']) o.observe($(id), { attributes: true, attributeFilter: ['class'] }); }

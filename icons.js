@@ -9,6 +9,7 @@ const SIGN = {
   poli: '<path d="M11 1.8 20 6.6v1.9H2V6.6zM3.9 10h2.7v6H3.9zM9.65 10h2.7v6h-2.7zM15.4 10h2.7v6h-2.7zM2 17.3h18v2.4H2z" fill="currentColor"/>',
   map: '<path d="M11 2.2 20.4 7 11 11.8 1.6 7z" fill="currentColor"/><path d="M1.6 11 11 15.8 20.4 11M1.6 15 11 19.8 20.4 15" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
   front: '<path d="M2.6 2.6 5.6 3.2 14.6 12.2 12.2 14.6 3.2 5.6zM19.4 2.6 16.4 3.2 7.4 12.2 9.8 14.6 18.8 5.6z" fill="currentColor"/><path d="M10.9 16.6 16.6 10.9M11.1 16.6 5.4 10.9M14.6 14.6 18.6 18.6M7.4 14.6 3.4 18.6" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/>',
+  goal: '<path d="M5 19.5V3.5M5 4.5h11.5l-2.6 3.8 2.6 3.7H5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
   pause: '<path d="M5.5 3.5h4v15h-4zM12.5 3.5h4v15h-4z" fill="currentColor"/>',
   play: '<path d="M5.5 2.8 18.6 11 5.5 19.2z" fill="currentColor"/>',
   pen: '<path d="M4 18l1-4.2L14.6 4.2a1.6 1.6 0 0 1 2.3 0l.9.9a1.6 1.6 0 0 1 0 2.3L8.2 17z M12.8 6l3.2 3.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>',

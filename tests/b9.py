@@ -20,7 +20,7 @@ async def main():
         for i in range(8):
             await pg.evaluate("for(let i=0;i<20;i++) tickDay()"); await pg.wait_for_timeout(100)
             await closeAll(pg)
-        print('day', await pg.evaluate("G.day"), 'aim', await pg.evaluate("JSON.stringify(G.aim)"))
+        print('day', await pg.evaluate("G.day"), 'ambition', await pg.evaluate("JSON.stringify(G.amb[G.player])"))
         for tab in ["military","diplomacy","economy","society","events"]:
             await pg.evaluate(f"document.querySelector('#tabs button[data-tab=\"{tab}\"]').click()"); await pg.wait_for_timeout(250)
             await pg.screenshot(path=SHOTS+f't_{tab}.png')

@@ -20,7 +20,9 @@
     "economy": ["budget", "science", "third", "all"],
     "hold": ["people", "friends", "strong", "third", "all"],
     "free": ["people", "friends", "strong", "part", "all"],
-    "union": ["people", "ties", "part", "half", "all"]
+    "union": ["people", "ties", "part", "half", "all"],
+    "conquest": ["people", "strong", "part", "half", "all"],
+    "top": ["budget", "science", "first", "half", "all"]
   },
   "steps": {
     "people":  { "name": "Win the country for it", "where": "home", "need": 50, "gives": { "legit": 4, "warSup": 4 } },
@@ -32,11 +34,12 @@
     "claim":   { "name": "Tell the world what is ours", "where": "abroad", "need": 3, "gives": { "groups": { "nationalists": 5 }, "warSup": 5 } },
     "found":   { "name": "Found a bloc", "where": "abroad", "need": 2, "gives": { "legit": 4, "stab": 2 } },
     "part":    { "name": "The first success", "where": "abroad", "need": 0.2, "gives": { "legit": 5, "groups": { "nationalists": 6 } } },
+    "first":   { "name": "The largest economy", "where": "home", "need": 1, "gives": { "legit": 5, "groups": { "business": 6 } } },
     "third":   { "name": "A third of the way", "where": "home", "need": 0.34, "gives": { "legit": 4, "stab": 2 } },
     "half":    { "name": "Half of it", "where": "abroad", "need": 0.5, "gives": { "stab": 3, "legit": 5, "warSup": 5 } },
     "all":     { "name": "The whole ambition", "where": "abroad", "need": 1, "gives": { "stab": 8, "legit": 10, "groups": { "nationalists": 20 } } }
   },
-  "change": { "legit": 2, "more": 8, "backers": 8 },
+  "change": { "free": 7, "legit": 2, "more": 8, "backers": 8 },
   "wish": { "parties": 60, "kin": 0.35, "history": 10, "stronger": 25, "strongerMost": 70, "weaker": 12, "aggr": 0.6, "autocrat": 8, "threat": 45, "debts": 90, "bloc": 0.35, "begun": 30, "calm": 6, "again": 25, "friend": 0.4, "ally": 40 },
 
   "lands": {

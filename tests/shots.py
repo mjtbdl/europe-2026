@@ -28,7 +28,7 @@ async def main():
         await pg.evaluate("UI.closeDialog(); tap(M.countries[G.player].cap)"); await shot('21_sel')
         await pg.evaluate("R.sel.clear(); hideCard(); R.selHex=M.countries[G.player].cap; showHex(R.selHex)"); await shot('22_hex')
         await pg.evaluate("localDialog(M.countries[G.player].cap)"); await shot('23_local')
-        await pg.evaluate("UI.closeDialog(); hideCard(); aimCard; UI.eventCard=window.__ec; UI.cardOpen=false; aimCard()"); await shot('24_aim')
+        await pg.evaluate("UI.closeDialog(); hideCard(); UI.eventCard=window.__ec; UI.cardOpen=false; G.ambAsk=null; Path.ask()"); await shot('24_aim')
         await pg.evaluate("UI.notify('A test message that arrives while a dialog is open','bad')"); await pg.evaluate(clear+"UI.cardOpen=false; ACT.war({c:cidx('GRC')}); UI.notify('A message that arrives while a dialog is open','bad'); UI.notify('Another message','good')"); await shot('25_toastdialog')
         await pg.evaluate(clear+"document.getElementById('mode').click()"); await shot('26_modes')
         await pg.evaluate("document.getElementById('modes').classList.remove('show'); setBoxSel(true)"); await shot('27_select')

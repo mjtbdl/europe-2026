@@ -134,7 +134,7 @@ async def play(p):
         # BUG-47, BUG-49
         await new('TUR',40); r=await E('''()=>{G.goals=[]; const P=G.player,k=Object.keys(GOALS).filter(k=>GOALS[k].hold); const d=GOALS.taxes?.set?.(P); return k}'''); t=await E('''(ks)=>{const out=[]; for(const k of ks){const D=GOALS[k]; const g={k,s:G.day,e:G.day+300,d:{t:20,from:18,v:20,to:20,since:null}}; try{D.text(g.d)}catch(e){out.push([k,'text '+e.message]);continue} G.goals=[g]; UI.close(); UI.open('events'); const a=__ptext(); g.d.since=G.day-42; UI.render(); const b=__ptext(); const m=[...document.querySelectorAll('#pbody .row')].find(x=>/Held for/.test(x.innerText)); out.push([k,/Reach it by .*then hold it for six months/.test(a),/Held for 42 of 180 days\\. Hold it until/.test(b)||b.slice(0,0),m&&m.querySelector('.meter i').style.width])} return out}'''.replace('\\\\','\\'),r)
         ok(len(t)>=3 and all(x[1] is True and x[2] is True and x[3]=='23%' for x in t),'goals that must be held show how long: '+str(t)); await E("document.querySelectorAll('#pbody h3')[2]?.scrollIntoView()"); await shot('goals')
-        await E("G.aim={k:'conquest',since:G.day}; UI.render()"); t=await text('pbody'); ok(re.search(r'Hold \d+% of all land on the map\. Now \d+%\.',t) is not None,'the aim says where we stand'); await E("G.goals=[];UI.close()")
+        await E("G.goals=[];UI.close()")
 
     if want('cards'):
         # BUG-61: an open decision is still open after closing the game

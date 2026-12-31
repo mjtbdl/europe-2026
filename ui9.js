@@ -13,6 +13,38 @@ const Win = {
 // "party of the government" and the others: who is for it, who is against it
 const PartyRows = (P, a) => G.pol[P].gov === 'aut' ? `<div class="muted">Nobody votes here. What counts is our legitimacy: ${Math.round(G.pol[P].legit)}.</div>` : Backing.parties(P, a).map(p => `<div class="row"><div class="grow"><b>${esc(p.x.n)}</b> ${p.x.s.toFixed(0)}%${p.x.g ? ' <span class="muted">governs</span>' : ''}<small>${esc((p.side < 0 ? worst(p.L) : best1(p.L)))}</small></div><b class="${p.side > 0 ? 'good' : p.side < 0 ? 'bad' : ''}">${p.side > 0 ? 'for it' : p.side < 0 ? 'against' : 'undecided'} ${WhyUI.num(p.s)}</b></div>`).join('');
 
+/* the one line under the top bar: the open step of our ambition, and a tap goes to the place where we can act */
+const GoalLine = {
+  // where a step is done: the same places as the rows with › (Go)
+  way(k) {
+    const P = G.player, a = G.amb[P], ts = Ambition.targets(P).filter(t => isState(t) && t !== P), cl = G.dip.claims.filter(x => x.c === P && ts.includes(x.t)).sort((x, y) => y.step - x.step)[0], open = ts.filter(t => !Ambition.inCamp(P, t)).sort((x, y) => Pol.rel(P, y) - Pol.rel(P, x));
+    const claim = () => (cl ? ['claim|' + cl.id, `Our claim: ${claimName(cl)}`] : ts.length ? [`country|${(ts.find(t => Pol.kinRegions(P, t).length) ?? ts[0])}|Claims`, 'Open a claim'] : null), friend = l => (l.length ? [`country|${l[0]}|Diplomacy`, `${cname(l[0])}: Relations`] : ['page|diplomacy|Countries', 'Choose a country']);
+    const near = l => (l || Array.from({ length: NC() }, (_, t) => t)).filter(t => t !== P && isState(t) && G.ec[t]).sort((x, y) => Pol.rel(P, y) - Pol.rel(P, x));   // our best friends first
+    if (k === 'strong') return ['page|military|Training', 'Train brigades']; if (k === 'budget') return ['page|economy|Budget', 'Budget']; if (k === 'science') return ['page|economy|Research', 'Research']; if (k === 'first') return ['page|economy|Investment', 'Investment programmes'];
+    if (k === 'ties') return friend(near(a.k === 'union' ? a.t : null).filter(t => Pol.rel(P, t) < GOALV.steps.ties.from)); if (k === 'friends') return friend(near()); if (k === 'claim') return claim(); if (k === 'found') return ['page|diplomacy|Blocs', 'Blocs']; if (k === 'people') return null;
+    if (['part', 'third', 'half', 'all'].includes(k)) { if (['kin', 'take', 'land'].includes(a.k)) return claim(); if (['restore', 'dominate'].includes(a.k)) return friend(open); if (a.k === 'bloc') return ['page|diplomacy|Blocs', 'Blocs']; if (a.k === 'economy' || a.k === 'top') return ['page|economy|Investment', 'Investment programmes']; if (enemiesOf(P).length) return ['page|diplomacy|Your wars', 'Our wars']; }
+    return null;
+  },
+  row(k) { const w = this.way(k); return w ? Go.row(...w) : ''; },
+  // where we stand, in two or three words
+  state(x) {
+    const P = G.player, a = G.amb[P], S = x.S, C = Path.CHECK[x.k], w = d => dateStr(G.day + Math.ceil(d)), aut = G.pol[P].gov === 'aut';
+    switch (x.k) {
+      case 'people': return aut ? `legitimacy ${Math.round(G.pol[P].legit)}, goal ${S.need}` : `votes ${Math.round(100 * Backing.share(P, a))}%, goal ${S.need}%`; case 'strong': case 'first': return `${Math.floor(100 * x.p)}%`;
+      case 'budget': return `deficit ${deficitNow(P).toFixed(1)}%, goal ${S.need}%`; case 'science': return `${C.n(P, a)} of ${S.need}`; case 'ties': return `${C.n(P, a, S)} of ${C.need(a, S)}`; case 'found': return `${blocSize(P)} of ${S.need} members`; case 'friends': return 'no ally yet';
+      case 'claim': { const cl = G.dip.claims.filter(c => c.c === P && Ambition.targets(P).includes(c.t)).sort((p, q) => q.step + q.prog - p.step - p.prog)[0]; if (!cl) return 'no claim yet'; let d = 0; for (let i = cl.step; i < S.need - 1; i++) d += LADDER[i].days * (i === cl.step ? 1 - (cl.prog || 0) : 1); const v = Pol.claimSpeed(P, cl); return `step ${claimStep(cl)} of ${S.need}${v > 0 && d > 0 ? ` · ${w(d / v)}` : ''}`; }
+    }
+    const left = a.k === 'hold' ? S.need * 1825 - (a.days || 0) : a.k === 'top' && a.days ? S.need * 730 - a.days : 0;
+    if (left > 0 && (a.k !== 'hold' || G.so[P].stab >= 60)) return w(left); if (a.k === 'hold') return `stability ${Math.round(G.so[P].stab)}, goal 60`; return `${Math.floor(100 * Ambition.progress(P))}%${S.need < 1 ? `, goal ${Math.round(100 * S.need)}%` : ''}`;
+  },
+  step() { const P = G.player, k = G.amb && G.amb[P] && G.ec[P] && G.ambAsk != null ? Path.at(P) : null; return k ? Path.one(P, k) : null; },
+  draw() {
+    const e = $('goal'), t = performance.now(), key = G.day + '|' + G.player; if (key === this._k && t - this._t < 400) return; this._k = key; this._t = t; let h = ''; try { const x = this.step(); if (x) h = `${sign('goal')}<b>${esc(x.S.name)}</b><span>${esc(this.state(x))}</span>${OPENS}`; } catch (er) { console.error(er); }
+    if (h !== this._h) { this._h = h; e.innerHTML = h; }
+  },
+  tap() { const x = this.step(); if (!x) return; const w = this.way(x.k); if (w) Go.to(w[0]); else GoalUI.path(); },
+};
+
 const GoalUI = {
   /* -------- the page Goals */
   ambition() {
@@ -24,24 +56,25 @@ const GoalUI = {
   },
   bigger() { const P = G.player, l = Found.open(P), r = l.find(u => Found.ready(P, u)); return `<div class="row" data-act="found"><div class="grow"><b>${r ? `We can found ${esc(r.name)}` : 'Found a bigger country'}</b><small>${r ? 'All its land is ours and at home with us.' : l.length ? `${esc(l[0].name)}: ${pct(Found.share(P, l[0]))} of it is done` : 'Unite lands, then give them one name.'}</small></div>${OPENS}</div>`; },
   goal(g, i) {
-    const D = GOALS[g.k]; return `<div class="row"><div class="grow"><b>${esc(D.n)}</b><small>${esc(D.text(g.d))}</small><small>${g.src ? `Asked for by ${esc(Goals.from(g))} · ` : ''}${esc(Goals.due(g))}${D.hint ? ' · ' + esc(D.hint) : ''}</small><small>Reward: ${esc(D.reward)}</small>${Win.meter(Goals.progress(g))}</div><button data-act="refuse" data-k="${g.k}">Refuse</button></div>${GoalWay.html(g)}`;
+    const D = GOALS[g.k]; return `<div class="row"><div class="grow"><b>${esc(D.n)}</b><small>${esc(D.text(g.d))}</small><small>${g.src ? `Asked for by ${esc(Goals.from(g))} · ` : ''}${esc(Goals.due(g))}${D.hint ? ' · ' + esc(D.hint) : ''}</small><small>Reward: ${esc(D.reward)}</small><small>If we miss it: ${esc(lowFirst(Goals.miss(g)))}</small>${Win.meter(Goals.progress(g))}</div><button data-act="refuse" data-k="${g.k}">Refuse</button></div>${GoalWay.html(g)}`;
   },
   /* -------- the path */
   path() {
     const P = G.player, a = G.amb[P], at = Path.at(P), share = Backing.share(P, a), off = Backing.canSpeak(a), rift = Backing.rift(P, a);
-    Win.open(`<h2>Our national ambition</h2><p>${esc(a.text)}</p>${Win.meter(Ambition.progress(P))}<h3 class="dh">The way there</h3>${Path.list(P).map(x => { const on = x.k === at, ok = x.day != null; return `<div class="row"><div class="grow"><b class="${ok ? 'good' : ''}">${ok ? '✓ ' : ''}${esc(x.S.name)}</b> <span class="muted">${x.S.where === 'home' ? 'at home' : 'abroad'}</span><small>${esc(x.text)}${ok ? (x.day > 0 ? ` Reached on ${dateStr(x.day)}.` : x.day === -2 ? ' We did not need it.' : ' True from the start.') : ` ${esc(x.now)}`}</small>${on ? Win.meter(x.p) : ''}${ok ? '' : `<small>Brings: ${esc(lowFirst(Gift.text(x.S.gives)))}</small>`}</div>${ok || on ? '' : '<span class="tag">later</span>'}</div>`; }).join('')}
+    Win.open(`<h2>Our national ambition</h2><p>${esc(a.text)}</p>${Win.meter(Ambition.progress(P))}<h3 class="dh">The way there</h3>${Path.list(P).map(x => { const on = x.k === at, ok = x.day != null; return `<div class="row"><div class="grow"><b class="${ok ? 'good' : ''}">${ok ? '✓ ' : ''}${esc(x.S.name)}</b> <span class="muted">${x.S.where === 'home' ? 'at home' : 'abroad'}</span><small>${esc(x.text)}${ok ? (x.day > 0 ? ` Reached on ${dateStr(x.day)}.` : x.day === -2 ? ' We did not need it.' : ' True from the start.') : ` ${esc(x.now)}`}</small>${on ? Win.meter(x.p) : ''}${ok ? '' : `<small>Brings: ${esc(lowFirst(Gift.text(x.S.gives)))}</small>`}</div>${ok || on ? '' : '<span class="tag">later</span>'}</div>${on ? GoalLine.row(x.k) : ''}`; }).join('')}
       ${a.done ? '' : `<h3 class="dh">What the parties say: ${pct(share)} of the votes behind it</h3>${PartyRows(P, a)}<p class="muted">${this.backText(P, a)}</p>${rift.length ? `<p class="bad">${esc(listTxt(rift.map(x => x.x.n)))} governs with us and is against it: legitimacy −${GOALV.backing.rift} a month.</p>` : ''}
       ${Win.opt('speech', 'Make the case for it', `Speeches for ${GOALV.speech.days} days: every party +${GOALV.speech.adds} points, fading slowly. Legitimacy −${GOALV.speech.legit}.`, { off })}`}
-      ${this.sides(P)}<h3 class="dh">Another ambition</h3>${Win.opt('ambs', a.done ? 'Choose the next ambition' : 'Choose another ambition', a.done ? 'A bigger one can begin now.' : `Giving this one up: ${esc(lowFirst(Gift.text(Next.price(P))))}.`, { cls: a.done ? 'pri' : '' })}`);
+      ${this.sides(P)}<h3 class="dh">Another ambition</h3>${Win.opt('ambs', a.done ? 'Choose the next ambition' : 'Choose another ambition', a.done ? 'A bigger one can begin now.' : this.priceText('Giving this one up'), { cls: a.done ? 'pri' : '' })}`);
   },
   backText(P, a) { return Backing.LAND.includes(a.k) ? `With this support our claims climb ${pct(Math.abs(1 + GOALV.backing.claims * (Backing.share(P, a) - 0.5) - 1))} ${Backing.share(P, a) >= 0.5 ? 'faster' : 'slower'}, and a war for it begins with war support ${signed1(Math.round(GOALV.backing.war * (Backing.share(P, a) - 0.5)))}.` : 'When it is reached, the parties behind it win votes. When we give it up, the government loses some.'; },
   sides(c, head = true) { const l = Side.list(c); return l.length ? `${head ? '<h3 class="dh">Who takes a side</h3>' : ''}${l.map(([k, v]) => `<div class="row">${flag(k)}<div class="grow"><b class="${v > 0 ? 'good' : 'bad'}">${k === G.player ? 'We' : esc(cname(k))} ${v > 0 ? (k === G.player ? 'help' : 'helps') : (k === G.player ? 'stand in the way' : 'stands in the way')}</b><small>${esc(v > 0 ? best1(Side.why(k, c, 1)) : best1(Side.why(k, c, -1)))}</small></div></div>`).join('')}` : ''; },
+  priceText: t => (Next.free(G.player) ? 'Another one costs nothing now.' : `${t}: ${esc(lowFirst(Gift.text(Next.price(G.player))))}.`),
   ambitions() {
-    const P = G.player, l = Next.list(P); this.l = l; Win.open(`<h2>What should our country want?</h2>${G.amb[P].done ? '' : `<p class="muted">Giving up what we want now: ${esc(lowFirst(Gift.text(Next.price(P))))}.</p>`}${l.map((o, i) => `<button class="opt" data-act="amb1" data-i="${i}"><b>${esc(o.name)}</b><span>${esc(o.a.text)}<br>${o.share != null ? `${pct(o.share)} of the votes · ` : ''}for it: ${esc(lowFirst(best1(o.L)))} · against: ${esc(lowFirst(worst(o.L)))}</span></button>`).join('')}`, () => this.path());
+    const P = G.player, l = Next.list(P); this.l = l; Win.open(`<h2>What should our country want?</h2>${G.amb[P].done ? '' : `<p class="muted">Now: ${esc(G.amb[P].text)} ${this.priceText('Giving it up')}</p>`}${l.map((o, i) => `<button class="opt" data-act="amb1" data-i="${i}"><b>${esc(o.name)}</b><span>${esc(o.a.text)}<br>${o.share != null ? `${pct(o.share)} of the votes · ` : ''}for it: ${esc(lowFirst(best1(o.L)))} · against: ${esc(lowFirst(worst(o.L)))}</span></button>`).join('')}`, () => this.path());
   },
   one(i) {
     const P = G.player, o = this.l[i], a = o.a, was = G.amb[P], b = { ...a, gdp0: G.ec[P].gdp, n0: ownHexes(P).length, tech0: G.ec[P].tech.length, st: {} }; let steps; G.amb[P] = b; Ambition._m = null; try { steps = Path.list(P); } finally { G.amb[P] = was; Ambition._m = null; }
-    Win.open(`<h2>${esc(o.name)}</h2><p>${esc(a.text)}</p>${WhyUI.list(o.L)}<h3 class="dh">The way there</h3>${steps.map(x => `<div class="row"><div class="grow"><b>${esc(x.S.name)}</b><small>${esc(x.text)} ${esc(x.now)}</small></div></div>`).join('')}<h3 class="dh">What the parties say</h3>${PartyRows(P, a)}${Win.opt('ambGo', 'This is what we want', was.done ? 'It begins today.' : `The old ambition ends: ${esc(lowFirst(Gift.text(Next.price(P))))}.`, { cls: 'pri', data: `data-i="${i}"` })}`, () => this.ambitions());
+    Win.open(`<h2>${esc(o.name)}</h2><p>${esc(a.text)}</p>${WhyUI.list(o.L)}<h3 class="dh">The way there</h3>${steps.map(x => `<div class="row"><div class="grow"><b>${esc(x.S.name)}</b><small>${esc(x.text)} ${esc(x.now)}</small></div></div>`).join('')}<h3 class="dh">What the parties say</h3>${PartyRows(P, a)}${Win.opt('ambGo', 'This is what we want', was.done || Next.free(P) ? 'It begins today.' : this.priceText('The old ambition ends'), { cls: 'pri', data: `data-i="${i}"` })}`, () => this.ambitions());
   },
   /* -------- goals on land */
   landWin(id) {

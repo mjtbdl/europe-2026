@@ -97,7 +97,7 @@ const DEED = {
   calmDown: o => { heat(o, -15); Pol.addRel(G.player, o, 3); grp(G.player, 5, -4); },
   // goals and the guide
   ambition: a => Next.take(G.player, a), tale: (s, id, i, who) => Tale.choose(G.player, s, id, i, who), react: (k, it) => React.run(k, it),
-  aim: k => { if (AIMS[k].prog(G.player) >= 1) return UI.notify('This is already true. Choose another one', 'info'); G.aim.k = k; G.aim.since = G.day; },
+  want: yes => { if (!yes && typeof GoalUI !== 'undefined') setTimeout(() => GoalUI.ambitions(), 60); },
   guide: () => setTimeout(() => Guide.start(0), 250),
   noGuide: () => Guide.mem('done'),
   // prisoners, ceasefire and the peace table

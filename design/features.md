@@ -74,7 +74,7 @@ DIP-6 | Live | 0 | Referendums, breakaway areas, frozen conflicts
 DIP-7 | Live | 0 | Spies: networks, actions, getting caught
 DIP-8 | Live | 0 | Flashpoints and world tension
 DIP-9 | Live | 0 | Grudges, coalitions, opportunists
-DIP-10 | Live | 0 | National ambitions, power ranking, the player's aim
+DIP-10 | Live | 0 | National ambitions, power ranking
 DIP-11 | Live | 0 | Türkiye can close its straits to a country (only hurts trade so far)
 DIP-12 | Live | 3 | Asking allies for help at a cost in favours
 DIP-13 | Agreed | later | New unions built step by step

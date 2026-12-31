@@ -293,11 +293,12 @@ let GOALSRC, GROUPBONUS;   // where a goal can come from; what a content group g
   Goals.add = function (silent) {
     const P = G.player, so = G.so[P];
     const have = s => G.goals.filter(g => g.src === s).length;
-    let g = null;
-    if (!have('party')) g = this.pick('party');
+    // one goal at a time: the government, a group and the situation take turns
+    let g = null; const turn = G.goalTurn = ((G.goalTurn ?? -1) + 1) % 3;
+    if (turn === 2) g = this.pick('sit'); if (turn !== 1 && !g && !have('party')) g = this.pick('party');
     if (!g && have('group') < (G.goals.length >= 2 ? 1 : 2)) { const order = [0, 1, 2, 3, 4, 5, 6, 7].filter(k => !G.goals.some(x => x.grp === k)).sort((a, b) => so.grp[a] - so.grp[b] + (rnd() - 0.5) * 30); for (const k of order) { g = this.pick('group', k); if (g) break; } }
     if (!g && !have('sit')) g = this.pick('sit');
-    if (!g) g = this.pick('sit');
+    if (!g) g = this.pick('sit') || this.pick('party');
     if (!g) return null;
     G.goals.push(g);
     if (!silent) { UI.notify(`New goal from ${Goals.from(g)}: ${GOALS[g.k].n}`, 'info'); Snd.play('start'); }
@@ -309,6 +310,8 @@ let GOALSRC, GROUPBONUS;   // where a goal can come from; what a content group g
     add(this.pick('party')); for (const k of [0, 1, 2, 3, 4, 5, 6, 7].sort((a, b) => so.grp[a] - so.grp[b]).slice(0, 4)) add(this.pick('group', k)); add(this.pick('sit')); add(this.pick('sit')); G.goalOffers = { d: G.day, l }; return l;
   };
   Goals.take = function (k) { const g = this.offers().find(x => x.k === k); if (!g) return null; G.goalOffers.l = G.goalOffers.l.filter(x => x !== g); const D = GOALS[k]; let d = null; try { d = D.setup(G.player); } catch (e) { } if (!d) return null; const n = { ...g, d, s: G.day, e: d.end || G.day + D.days }; G.goals.push(n); return n; };
+  // what a missed goal costs, as Goals.end takes it
+  Goals.miss = g => Gift.text({ legit: -1, ...(g.src === 'group' ? { groups: { [GRPKEY[g.grp]]: -6 } } : {}) }) + (g.src === 'party' ? `, our leading party −${LETDOWN} points at the next vote` : '');
   // to say no costs less than to promise and fail: half of it
   Goals.price = g => (g.src === 'party' ? { legit: -1 } : g.src === 'group' ? { groups: { [GRPKEY[g.grp]]: -3 } } : {});
   Goals.refuse = function (g) { G.goals = G.goals.filter(x => x !== g); G.goalCd[g.k] = G.day + 180; G.goalNext = Math.max(G.goalNext, G.day + 10); Gift.run(G.player, this.price(g)); if (g.src === 'party') { const p = G.pol[G.player]; p.letdown = (p.letdown || 0) + 0.5; } logMsg(`We refuse a goal: ${GOALS[g.k].n}`, 'info'); };

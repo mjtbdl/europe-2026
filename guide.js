@@ -12,7 +12,7 @@ const Guide = {
     { k: 'home', t: 'Money and people', x: 'Economy sets taxes, spending and the national plan. Politics shows your parties, groups and stability.', go: 'Open Economy or Politics.', el: '[data-tab=economy],[data-tab=society]' },
     { k: '', t: 'Going to war', x: 'Find a reason first, or everyone turns on you. A claim gives you one, and so does an ally at war. Before every attack you see the chance to win, and why.' },
     { k: 'time', t: 'Time', x: 'Nothing happens while the game is paused. Press Play to start and to pause. A tap on the date shows five speeds. Decisions pause it for you.', go: 'Start the clock.', el: '#sp0' },
-    { k: 'journal', t: 'Goals and news', x: 'After two days you get your first goals. The key News keeps them, with their rewards, the news and the results of what you did.', go: 'Open News.', el: '[data-tab=events]' },
+    { k: 'journal', t: 'Goals and news', x: 'The line under the top bar is the next step of what our country wants. Tap it to go there. The key News keeps the goals, the news and the results of what you did.', go: 'Open News.', el: '[data-tab=events]' },
   ],
   mem(v) { try { if (v === undefined) return localStorage.getItem(this.KEY); localStorage.setItem(this.KEY, v); } catch (e) { return this._m = v ?? this._m ?? null; } },
   get on() { return this.i >= 0; },
