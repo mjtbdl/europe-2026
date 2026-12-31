@@ -216,7 +216,7 @@ function brigades() {
 }
 function scene() {
   if (Start.on) return Start.scene();
-  const z = View.s / View.dpr, at = new Map(), fights = []; if (z >= 0.35) for (const [h, b] of battles) { const p = fights.find(o => Math.hypot(hx(o.h) - hx(h), hy(o.h) - hy(h)) * z < 34); if (!p) fights.push({ h }); }
+  const z = View.s / View.dpr, at = new Map(), fights = []; if (z >= 0.35) for (const [h, b] of [...battles].sort((p, q) => Duel.ours(q[1]) - Duel.ours(p[1]))) { const p = fights.find(o => Math.hypot(hx(o.h) - hx(h), hy(o.h) - hy(h)) * z < 34); if (!p) fights.push({ h, me: Duel.share(b), beat: Duel.beat() }); }
   const L = Signs.list(); for (const [h, k] of L.caps) at.set(h, k);
   return { army: R.preview ? null : ArmyUI.on() || ArmyUI.kin(), groups: R.preview || (z < ZOOM.mid && !R.sel.size && !ArmyUI.on()) ? [] : z < 1 ? R.farGroups : R.groups, merge: z < 1 ? [58, 34] : null, minCells: z < ZOOM.mid ? 14 : 5, levels: !R.preview, noTowns: [], geo: View.mode < 2 && !R.preview && Friends.c < 0, noFlags: !!R.preview, fights: R.preview ? [] : fights, caps: at, under, mid, after,
     signs: (c, d, boxes) => { drawWarnings(c, boxes); Signs.draw(c, M.HEX * View.s, boxes); } };
