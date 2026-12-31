@@ -386,6 +386,18 @@ function sweepPockets() {
 }
 
 /* ---------------------------------------------------------------- battles */
+// a running battle to look at: the strength that is left on both sides, with what tiredness and losses took away
+const Duel = {
+  ours: b => +(b.ac === G.player || b.dc === G.player || b.att.some(id => Duel.unit(id, G.player))),
+  unit: (id, c) => Duel.units().get(id) === c,
+  units() { if (this._d !== G.day || this._g !== G || this._n !== G.units.length) { this._d = G.day; this._g = G; this._n = G.units.length; this._m = new Map(G.units.map(u => [u.id, u.c])); } return this._m; },
+  power(ids) { const S = new Set(ids); let p = 0; for (const u of G.units) if (S.has(u.id)) p += unitPower(u); return p; },
+  // our part of the strength from 0 to 1, for a battle that is ours. We defend when none of the attackers is on our side
+  share(b) { if (!this.ours(b)) return null; const a = this.power(b.att), d = this.power(b.def), s = a + d > 0 ? a / (a + d) : 0.5; return fights(G.player, b.dc) ? s : 1 - s; },
+  beat() { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches ? null : G.day; },
+  // the same as the ring on the map, on the card of the hex: both flags with the strength between them
+  bar(b) { const a = this.power(b.att), d = this.power(b.def), s = a + d > 0 ? a / (a + d) : 0.5, l = this.share(b), me = l == null ? s : l, us = l == null || l === s ? b.ac : b.dc, them = us === b.ac ? b.dc : b.ac; return `<div class="duel">${flag(us)}<div><i style="width:${Math.round(100 * within(me, 0.03, 0.97))}%"></i></div>${flag(them)}</div>`; },
+};
 function resolveBattles() {
   const now = new Map();
   for (const u of G.units) {

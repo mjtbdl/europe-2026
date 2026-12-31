@@ -170,6 +170,7 @@ const UI = {
   cards: [], cardOpen: false, openedAt: -1e9,
   eventCard(ev) {
     G.lastCard = G.day;   // news about others gives no card for some days after another one
+    { const k = ev.remake && JSON.stringify(ev.remake.filter((_, i) => i !== 1)), t = ev.remake && ev.remake[0] === 'offer' && ev.title + ev.text; if (t && [...this.cards, ...(this.cardOpen ? [this.cur] : [])].some(o => o && o.remake && JSON.stringify(o.remake.filter((_, i) => i !== 1)) === k && o.title + o.text === t)) return; }   // the same offer twice is one card
     this.cards.push(ev); this.autoPause(ev.kind === 'war' && /declares war/.test(ev.title) ? 'war' : 'event');
     this.cardSoon();
   },
@@ -228,7 +229,7 @@ const UI = {
     diplomacy: [['Countries', /^Countries/], ['Wars', /^(Your wars|Other wars|Treaties)/], ['Claims', /^Your claims/], ['Deals', /^(Crises|Deals|Favours|Secret|Loans)/], ['Blocs', /^Blocs/], ['Spies', /^Espionage/]],
     economy: [['Budget', /^(Our biggest|Overview|Budget)/], ['Industry', /^Industry/], ['Trade', /^(Trade|Prices|Contracts|Factories|Straits|Shipping)/], ['Plan', /^National plan/], ['Build', /^(Investment|Railways|Projects|Under construction)/], ['Research', /^(Research|Under way|Good for us|Coming into use|All fields)/]],
     society: [['Government', /^(Government|Regime)/], ['Parties', /^Parties/], ['People', /^(Stability|Interest|Our people|Most restless)/], ['Draft', /^Conscription/]],
-    events: [['News', /^News/], ['Results', /^Results/], ['Under way', /^Under way/], ['Places', /^Places/], ['Goals', /^(Goals|Our place)/]],
+    events: [['News', /^News/], ['Our work', /^(Under way|Results|Places)/], ['Goals', /^(Goals|Our place)/]],
     menu: [['Game', /^(Saving|Save|Difficulty|Game)/], ['Settings', /^(Sound|Map)/], ['Help', /^(Controls|Data)/]],
   },
   page: 0,
@@ -359,10 +360,9 @@ const UI = {
       for (const x of Mass.warnings()) h += `<div class="row" data-act="country" data-c="${x.c}">${warnMark(x)}<div class="grow"><b class="bad">${esc(cname(x.c))} gathers brigades at our border</b><small>${esc(x.signs.join(', '))}</small></div>${OPENS}</div>`;
     }
     h += `<h3>Goals · ${G.goalsWon || 0} achieved so far</h3>${GoalUI.land()}${G.goals.map(GoalUI.goal).join('')}<div class="btns"><button data-act="offers">Choose a goal</button></div><div class="muted">For a goal on land, tap a hex of another country: Make it our goal.</div>`;
-    h += `<h3>News${UI.fresh ? ` · ${UI.fresh} new` : ''}</h3>`; let head = null;
+    h += `<h3>News${UI.fresh ? ` · ${UI.fresh} new` : ''}</h3>`;
     { const z = Gazette.load(); h += `<div class="btns"><button data-act="gazette" class="${z.l.length && !z.seen ? 'pri' : ''}">${GOALV.gazette.name}${z.n ? `, issue ${z.n}` : ''}</button><button data-act="film">Our history</button></div>`; }
-    if (!G.log.length) return h + '<div class="muted">Nothing yet.</div>';
-    return h + G.log.slice(0, 120).map(e => { const d = e.d === head ? '' : `<small>${dateStr(head = e.d)}</small>`; return `<div class="row news ${e.k}" ${e.h >= 0 ? `data-act="goHex" data-h="${e.h}"` : ''}><div class="grow">${d}${esc(e.t)}</div>${e.h >= 0 ? OPENS : ''}</div>`; }).join('');
+    return h + NewsUI.html();
   },
   p_menu() {
     const cl = Save.cloudState;
@@ -372,9 +372,7 @@ const UI = {
       <h3>Map</h3><div class="btns"><button data-act="signs" class="${Signs.show ? 'pri' : ''}">${Signs.show ? 'Signs on' : 'Signs off'}</button><button data-act="signKey">What do the signs mean?</button></div>
       <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
       <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button data-act="guide">Start</button></div><div class="row"><div class="grow note">
-      Drag to move the map, pinch to zoom.<br>Tap your brigades to select them, then tap a hex to move or attack. You can also drag from selected brigades to the target.<br>
-      Make an army from selected brigades under Army, then order it to hold a front, take a place or push to a line. In a war the key Front takes you to the fighting.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
-      Economy: budget sliders, trade and prices, national plan, programmes, research. Tariffs, embargoes and contracts are on the page Trade of each country.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Every action shows what it changed at the upper left: tap a number to go where it lives, swipe it to the left to put it away.<br>News: what happened, the results of your actions, what is under way, and your goals with their rewards.<br>Politics: parties, elections, interest groups, conscription and the state of emergency.<br>The flag at the upper left opens this page. The key Map shows supply, unrest, relations and more.</div></div>
+      <b>Map</b>: drag to move, pinch to zoom, tap a place to see it.<br><b>Brigades</b>: tap them, then tap where they should go or attack.<br><b>Armies</b>: choose brigades, then make an army under Army. It holds a front, takes a place or pushes to a line.<br><b>Results</b>: every action shows at the upper left what it changed. Tap a number to go there, swipe it to the left to put it away.<br><b>This page</b>: tap the flag at the upper left.</div></div>
       <h3>Data</h3><div class="row"><div class="grow note">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
       <h3>Game</h3><div class="muted">Version ${VERSION}</div><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
   },
@@ -459,7 +457,7 @@ const ACT = {
     const c = +d.c, P = G.player;
     UI.dialog(`<h2>War with ${esc(cname(c))}?</h2>${WhyUI.forecast(P, c)}
       <button class="opt" id="no"><b>Not now</b></button><button class="opt warn" id="yes"><b>Declare war</b></button>`, Object.assign(box => {
-      box.querySelector('#yes').onclick = () => { UI.closeDialog(); Act.run({ t: `War on ${cname(c)}`, at: { c }, c, main: 'wars', bad: true, keep: true, go: ['diplomacy', 'Your wars'] }, () => Pol.declare(P, c)); UI.render(); };
+      box.querySelector('#yes').onclick = () => { Wanted.was = Wanted.at = null; UI.closeDialog(); Act.run({ t: `War on ${cname(c)}`, at: { c }, c, main: 'wars', bad: true, keep: true, go: ['diplomacy', 'Your wars'] }, () => Pol.declare(P, c)); if (atWar(P, c)) Border.show(c); else UI.render(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();
     }, { land: 1 })); Wanted.country(c);
   },
@@ -593,11 +591,22 @@ function showHex(h) {
   const reg = M.regions[M.region[h]], dis = M.districts[M.district[h]];
   const name = M.placeAt.get(h) ? M.placeAt.get(h).n : (dis ? dis.n + ' district' : 'Hex');
   const P = G.player;
-  let h2 = `<h4>${flag(ctl)}<span class="t">${esc(name)}</span><button class="x" data-c="close" aria-label="Close">${sign('x')}</button></h4><div class="sub">${esc([M.placeAt.has(h) && M.placeAt.get(h).n0 && `before: ${M.placeAt.get(h).n0}`, dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div><div class="kv">
+  let h2 = `<h4>${flag(ctl)}<span class="t">${esc(name)}</span><button class="x" data-c="close" aria-label="Close">${sign('x')}</button></h4><div class="sub">${esc([M.placeAt.has(h) && M.placeAt.get(h).n0 && `before: ${M.placeAt.get(h).n0}`, dis && dis.n, reg && reg.n, cname(own)].filter(Boolean).join(' · '))}</div>`;
+  { const c = ctl !== P ? ctl : own; if (c !== P && isState(c)) h2 += `<button class="fwd" data-c="country"><span class="grow"><b>${esc(cname(c))}</b>${Aims.text(c) ? `<small>${esc(Aims.text(c))}</small>` : ''}</span>${OPENS}</button>`; }
+  const b = battles.get(h), known = seesHex(h);
+  if (b && !known) h2 += `<div class="sub"><b>Battle, day ${b.days}</b> · ${esc(cname(b.ac))} attacks ${esc(cname(b.dc))}. Their strength is not known.</div>`;
+  else if (b) {
+    const A = b.att.map(id => G.units.find(u => u.id === id)).filter(Boolean), D = b.def.map(id => G.units.find(u => u.id === id)).filter(Boolean);
+    const gname = us => { for (const u of us) { const a = u.army && u.c === G.player ? G.armies.find(x => x.id === u.army) : null; const g = a ? a.gen : G.chief && G.chief[u.c]; if (g) return `General ${g.n} (${g.t})`; } return 'no general'; };
+    const sup = us => us.length ? (us.every(u => inSupply(u.c, u.h)) ? 'supplied' : 'short of supply') : '';
+    h2 += `<div class="sub"><b>Battle, day ${b.days}</b> · ${Fight.running(h, b)} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div>${Duel.bar(b)}
+      <div class="kv"><span>Attacking</span><span>${esc([b.ac, ...new Set(A.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${A.length} brigade${A.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc([b.dc, ...new Set(D.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${D.length} brigade${D.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
+  }
+  h2 += `<div class="kv">
     <span>Terrain</span><span>${TERRAIN[M.terrain[h]].n}${(M.flags[h] & 2) ? ' · port' : (M.flags[h] & 1) ? ' · coast' : ''}${(M.flags[h] & 4) ? ' · capital' : ''}</span>
     <span>Population</span><span>${fmt(G.pop ? G.pop[h] : M.pop[h])}${PlaceUI.since(h)}</span>
-    <span>Owner</span><span>${esc(cname(own))}</span>
-    <span>Held by</span><span>${esc(cname(ctl))}${ctl !== own ? ' (occupied)' : ''}</span>
+    ${own === P ? `<span>Owner</span><span>${esc(cname(own))}</span>` : ''}
+    ${ctl !== own ? `<span>Held by</span><span>${esc(cname(ctl))} (occupied)</span>` : ''}
     ${ctl !== P && friendly(P, ctl) ? `<span>Our brigades</span><span>May cross here (${esc(Pass.term(P, ctl))})</span>` : ''}
     <span>Integration</span><span>${G.integ[h]}%</span>
     <span>People</span><span>${esc(M.csh[h] >= 99 || M.cul1[h] === M.cul2[h] ? culName(M.cul1[h]) : `${M.csh[h]}% ${culName(M.cul1[h])}, ${100 - M.csh[h]}% ${culName(M.cul2[h])}`)}</span>
@@ -612,16 +621,6 @@ function showHex(h) {
   h2 += `</div>`;
   if (own !== P) h2 += Friends.html(own);
   h2 += Signs.words(h).map(([k, t]) => `<div class="sgw">${Signs.icon(k)}<span>${esc(t)}</span></div>`).join('');
-  const b = battles.get(h), known = seesHex(h);
-  if (b && !known) h2 += `<div class="sub"><b>Battle, day ${b.days}</b> · ${esc(cname(b.ac))} attacks ${esc(cname(b.dc))}. Their strength is not known.</div>`;
-  else if (b) {
-    const A = b.att.map(id => G.units.find(u => u.id === id)).filter(Boolean), D = b.def.map(id => G.units.find(u => u.id === id)).filter(Boolean);
-    const gname = us => { for (const u of us) { const a = u.army && u.c === G.player ? G.armies.find(x => x.id === u.army) : null; const g = a ? a.gen : G.chief && G.chief[u.c]; if (g) return `General ${g.n} (${g.t})`; } return 'no general'; };
-    const sup = us => us.length ? (us.every(u => inSupply(u.c, u.h)) ? 'supplied' : 'short of supply') : '';
-    const pr = Math.max(0, Math.min(1, 1 - avgOrg(D) / Math.max(0.05, avgOrg(D) + avgOrg(A))));
-    h2 += `<div class="sub"><b>Battle, day ${b.days}</b> · ${Fight.running(h, b)} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div><div class="meter"><i style="width:${pct(pr)};background:var(--war)"></i></div>
-      <div class="kv"><span>Attacking</span><span>${esc([b.ac, ...new Set(A.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${A.length} brigade${A.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc([b.dc, ...new Set(D.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${D.length} brigade${D.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
-  }
   // the same rule as the map. In fog the text is the same with and without brigades
   const us = seenUnits(h);
   if (!known && !us.length && !spiesIn(ctl)) h2 += `<div class="sub">Brigades: not known. Spies or our brigades nearby would show them.</div>`;
@@ -639,6 +638,7 @@ function showHex(h) {
   const wb = card.querySelector('[data-c=follow]'); if (wb) wb.onclick = () => PlaceUI.tap(h);
   const nb = card.querySelector('[data-c=name]'); if (nb) nb.onclick = () => cityDialog(h);
   const lb = card.querySelector('[data-c=local]'); if (lb) lb.onclick = () => localDialog(h);
+  const cb = card.querySelector('[data-c=country]'); if (cb) cb.onclick = () => countryDialog(ctl !== P ? ctl : own);
   card.querySelector('[data-c=close]').onclick = () => { R.selHex = -1; dirtyMap = true; hideCard(); };
 }
 // the kind of map. All but the first have a key for their colours at the lower right
@@ -1072,8 +1072,9 @@ function setupGame() {
   $('date').onclick = () => UI.pops('speeds');
   for (let i = 1; i <= 5; i++) $('sp' + i).onclick = () => { UI.pops(null); setSpeed(i); };
   const modes = $('modes');
+  // Spies and Research are opened from their pages, and stand in the list only while they are on
   const drawModes = () => {
-    modes.innerHTML = MODES.map((m, i) => `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`).join('') + `<button id="home">${sign('home')}Capital</button><button data-sg="europe">Europe</button><button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button>${Aside.open() ? '' : '<button data-sg="key">Their meaning</button>'}`;
+    modes.innerHTML = MODES.map((m, i) => (i > 6 && View.mode !== i ? '' : `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`)).join('') + `<button id="home">${sign('home')}Capital</button><button data-sg="europe">Europe</button><button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button>${Aside.open() ? '' : '<button data-sg="key">Their meaning</button>'}`;
     const D = { show() { Signs.set(!Signs.show); drawModes(); }, key() { UI.pops(null); showKey(); }, europe() { UI.pops(null); View.s = View.minS; centerOn(M.countries[G.player].cap); } };
     modes.querySelectorAll('[data-sg]').forEach(b => b.onclick = D[b.dataset.sg]);
     modes.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { ResearchUI.map = null; setMode(+b.dataset.m); UI.pops(null); });

@@ -39,7 +39,16 @@ const Marks2 = (() => {
 
   // fighting now: crossed swords, white on red (drawing of the UI/UX Designer, the same as on the Front key)
   const SW = new Path2D('M2.6 2.6 5.6 3.2 14.6 12.2 12.2 14.6 3.2 5.6zM19.4 2.6 16.4 3.2 7.4 12.2 9.8 14.6 18.8 5.6z'), SW2 = new Path2D('M10.9 16.6 16.6 10.9M11.1 16.6 5.4 10.9M14.6 14.6 18.6 18.6M7.4 14.6 3.4 18.6');
-  function fight(x, y) { const r = 9.2 * d; c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = RED; c.fill(); c.strokeStyle = WHITE; c.lineWidth = 1.6 * d; c.stroke(); c.save(); c.translate(x, y); c.scale(d * .7, d * .7); c.translate(-11, -11); c.fillStyle = c.strokeStyle = '#fff'; c.lineCap = c.lineJoin = 'round'; c.fill(SW); c.lineWidth = 2.3; c.stroke(SW2); c.restore(); }
+  function swords(x, y, k) { c.save(); c.translate(x, y); c.scale(d * k, d * k); c.translate(-11, -11); c.fillStyle = c.strokeStyle = '#fff'; c.lineCap = c.lineJoin = 'round'; c.fill(SW); c.lineWidth = 2.3; c.stroke(SW2); c.restore(); }
+  function duel(x, y, f) {
+    const r = 12.4 * d, a = -Math.PI / 2, m = a - Math.max(0.06, Math.min(0.94, f.me)) * 2 * Math.PI; c.lineCap = 'butt';
+    if (f.beat != null) for (const k of [0, 1]) { const w = f.beat * 2.4 + k * 2.6, q = [x + 18.5 * d * Math.cos(w), y + 18.5 * d * Math.sin(w)]; for (const p of [[LINE, 3.4], [k ? '#ffd76a' : WHITE, 1.7]]) { c.beginPath(); for (let i = 0; i < 4; i++) { const v = w + i * Math.PI / 4; c.moveTo(q[0] - 3.2 * d * Math.cos(v), q[1] - 3.2 * d * Math.sin(v)); c.lineTo(q[0] + 3.2 * d * Math.cos(v), q[1] + 3.2 * d * Math.sin(v)); } c.strokeStyle = p[0]; c.lineWidth = p[1] * d; c.stroke(); } }
+    c.beginPath(); c.arc(x, y, r + 2.6 * d, 0, 7); c.fillStyle = LINE; c.fill();
+    c.lineWidth = 4 * d; c.beginPath(); c.arc(x, y, r, m, a, false); c.strokeStyle = WHITE; c.stroke(); c.beginPath(); c.arc(x, y, r, a, m, false); c.strokeStyle = RED; c.stroke(); swords(x, y, .68);
+  }
+  // me: a battle of ours and our part of the strength that is left, from 0 to 1. The light part of the ring is ours, the red one theirs.
+  // Two sparks change their place from day to day: the map is drawn every day anyway, so this costs nothing and stops when time stops
+  function fight(x, y, f = {}) { if (f.me != null) return duel(x, y, f); const r = 9.2 * d; c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = RED; c.fill(); c.strokeStyle = WHITE; c.lineWidth = 1.6 * d; c.stroke(); swords(x, y, .7); }
 
   /* ---------------- brigades: a plate with flag and number. Ours light, all others dark */
   const PW = 35, PH = 20;
@@ -238,7 +247,7 @@ const Marks2 = (() => {
     fronts();
     for (const f of sc.fights || []) { const [x, y] = at(f.h), n = near(x, y); f.p = n && n.d < 60 * d ? [n.x, n.y] : [x, y]; O.fg = (O.fg || []).concat([f.p]); }
     const bn = O.bn = banners(); const st = stacks(moving); O.stacks = st; for (const s of st) add(s.x - PW / 2 * d, s.y - PH / 2 * d, PW * d, PH * d, 'plate');
-    for (const f of sc.fights || []) { add(f.p[0] - 11 * d, f.p[1] - 11 * d, 22 * d, 22 * d, 'fight'); }
+    for (const f of sc.fights || []) { { const q = f.me != null ? 15 : 11; add(f.p[0] - q * d, f.p[1] - q * d, 2 * q * d, 2 * q * d, 'fight'); } }
     for (const b of bn) add(b.x - 3 * d, b.y - (POLE + 2) * d, (FW + 6) * d, (POLE + 2 - 5) * d, 'flag');
     const T = towns(); for (const t of T) { t.free = !hit(t.x - 3 * d, t.y - 3 * d, 6 * d, 6 * d); t.under = !t.free && (t.cap || t.p.p > 1e6) && st.some(s => Math.abs(s.x - t.x) < 24 * d && Math.abs(s.y - t.y) < 17 * d); if (t.free) add(t.x - 5 * d, t.y - 5 * d, 10 * d, 10 * d, 'dot' + t.p.n); }
     const cc = countryCells().filter(q => q[1].length >= (sc.minCells || 5) && !(sc.noName || []).includes(L.M.countries[q[0]].a3)), big = [], small = [];
@@ -248,7 +257,7 @@ const Marks2 = (() => {
       // back to the top level under a moving finger: the names come at once, a few in each picture
       if (!b) { if (O.top || L.s > ZOOM.mid * 1.1 || !fresh || O.tried.has(q[0])) return; O.tried.add(q[0]); fresh--; b = placeName(...q); if (!b) return; b.q0 = b.q; b.x0 = b.cx; b.y0 = b.cy; b.mx = b.cx / (L.s * d) + L.x; b.my = b.cy / (L.s * d) + L.y; } if (b.fs > nameMax() * 1.15) { old.delete(q[0]); return; } const [X, Y] = P(b.mx, b.my), ox = X - b.x0, oy = Y - b.y0, f = b.q0; b.cx = X; b.cy = Y; b.q = u => { const r = f(u); return [r[0] + ox, r[1] + oy, r[2]]; }; const under = [...Array(11).keys()].some(i => { const [x, y] = b.q((i / 5 - 1) * b.g.len / 2), h = b.fs * .5 * d; return O.boxes.some(q => (q[4] === 'front' || q[4] === 'plate' || q[4] === 'flag' || q[4] === 'fight') && x - h < q[0] + q[2] && x + h > q[0] && y - h < q[1] + q[3] && y + h > q[1]); }); if (under || L.who(b.mx, b.my, 0) !== L.who(b.mx, b.my, 1)) { b = placeName(...q0); if (!b) { old.delete(q0[0]); return; } b.q0 = b.q; b.x0 = b.cx; b.y0 = b.cy; b.mx = b.cx / (L.s * d) + L.x; b.my = b.cy / (L.s * d) + L.y; } O.names.set(q0[0], b); } else { b = placeName(...q); if (!b) return; b.q0 = b.q; b.x0 = b.cx; b.y0 = b.cy; b.mx = b.cx / (L.s * d) + L.x; b.my = b.cy / (L.s * d) + L.y; O.names.set(q[0], b); } c.globalAlpha = a; drawName(b); c.globalAlpha = 1; }, town = t => { if (!t.free && !t.under) return; c.globalAlpha = t.a; t.ok = townName(t); if (t.ok && t.free) townDot(t); c.globalAlpha = 1; };
     big.forEach(name); T.filter(t => t.cap).forEach(town); small.forEach(name); T.filter(t => !t.cap).forEach(town); seas(); riverNames(moving); geoNames(moving); if (sc.signs) sc.signs(c, d, O.boxes); for (const b of bn) banner(b);
-    if (sc.mid) sc.mid(c, d); for (const s of st) stem(s); for (const s of st) plate(s); for (const f of sc.fights || []) fight(...f.p);
+    if (sc.mid) sc.mid(c, d); for (const s of st) stem(s); for (const s of st) plate(s); for (const f of sc.fights || []) fight(...f.p, f);
     if (sc.after) sc.after(c, d); O.ms = performance.now() - t0;
   }
   return Object.assign(O, { draw, landRGB });
