@@ -314,7 +314,7 @@ function countLost(c, foe, hunger) {
 // too few men left: the brigade is gone, by hunger or worn away in battle
 function fadedOut(u) {
   const foe = foeAround(u), hunger = u.out > 14, t = `${TYPES[u.t].n} brigade ${hunger ? 'starved' : 'destroyed'} ${atPlace(u.h)}`; countLost(u.c, foe, hunger);
-  if (u.c === G.player) Gone.add('lost', t, u.h);
+  if (u.c === G.player) Gone.add('lost', t, u.h, false, u);
   if (u.c === G.player || (hunger && foe === G.player)) logMsg(u.c === G.player ? t : `${cname(u.c)} ${t[0].toLowerCase()}${t.slice(1)}`, u.c === G.player ? 'bad' : 'good', u.h);
 }
 // a city is surrounded, or its stores run low: for our cities and for those we surround. was: [days, surrounded] before today
@@ -520,7 +520,7 @@ function brigadeLost(u, from, att, how) {
   countLost(u.c, foe, how === 'hungry'); if (typeof Pow !== 'undefined') Pow.caught(u, foe, how, men);
   const T = TYPES[u.t].n.toLowerCase(), txt = LOSTHOW[how];
   if (u.c === G.player || foe === G.player || (Pol.allied(G.player, u.c) && enemiesOf(u.c).some(e => atWar(G.player, e)))) logMsg(`${cname(u.c)} ${T} brigade ${txt} ${atPlace(from)}`, u.c === G.player ? 'bad' : (foe === G.player ? 'good' : 'info'), from);
-  if (u.c === G.player) Gone.add('lost', `${/^[aeiou]/.test(T) ? 'An' : 'A'} ${T} brigade was ${txt}`, from, how === 'pocket' || how === 'trapped' || how === 'hungry');
+  if (u.c === G.player) Gone.add('lost', `${/^[aeiou]/.test(T) ? 'An' : 'A'} ${T} brigade was ${txt}`, from, how === 'pocket' || how === 'trapped' || how === 'hungry', u);
   return men;
 }
 // a brigade beaten again within four days is destroyed with this chance. R: the odds of the attack

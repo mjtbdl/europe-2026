@@ -20,6 +20,9 @@ const Glide = {
   aside(d) { if (calm()) { View.x += d / View.s; clampView(); R.dirty = true; return wake(); } this.start({ d, u: 0 }); },
   // to = [x, y, scale] of the view: a short way there. Gives back the place where it will end
   to(v) { const o = [View.x, View.y, View.s]; [View.x, View.y, View.s] = v; clampView(); v = [View.x, View.y, View.s]; R.dirty = R.jump = true; if (calm()) { this.stop(); wake(); return v; } [View.x, View.y, View.s] = o; this.start({ to: v, from: o, u: 0 }); return v; },
+  // the view as it is, or where a glide is about to end, and whether nobody has moved the map since it went to a
+  view() { return this.on && this.m.to ? [...this.m.to] : [View.x, View.y, View.s]; },
+  stayed(a) { return (this.on && this.m.to === a) || [View.x, View.y, View.s].every((v, i) => Math.abs(v - a[i]) < 1e-6); },
   start(m) { this.m = m; this.on = true; this.t = performance.now(); this.keep(); wake(); },
   keep() { this.at = [View.x, View.y, View.s]; },
   stop() { const was = this.on; this.on = false; this.trail = []; return was; },

@@ -75,8 +75,7 @@ const Tap = {
   addEventListener('click', e => Tap.click(e), true);
 }
 
-// A decision card with a place. The map goes there only when the place is ours or part of our war, and shows it beside the card, not under it.
-// With the answer the old view comes back
+// A decision card with a place, here or abroad. The map glides there when the place can't be seen beside the card. With the answer the old view comes back, if no finger has moved the map
 const Look = {
   hex: -1, was: null, at: null,
   place(ev) {
@@ -84,19 +83,17 @@ const Look = {
     if (G.owner[h] === P || G.ctrl[h] === P) return h;
     // trouble with a neighbour is shown on our side of the border, not in their capital
     if (/^Trouble over|makes demands$|threatens us|coalition/.test(ev.title)) return borderHex(P, G.owner[h]);
-    return atWar(P, G.ctrl[h]) && G.units.some(u => u.c === P && !u.sail && hexDist(u.h, h) * STEP <= 8) ? h : -1;
+    return h;
   },
   show(h, box) {
     this.hex = h; $('modal').classList.toggle('place', h >= 0); R.ovDirty = true; if (h < 0) return;
     const d = View.dpr, x0 = $('sp0').offsetLeft, x1 = box.offsetLeft - 6, y0 = 36, y1 = View.h / d - 64, [x, y] = w2s(hx(h), hy(h)).map(v => v / d); if (x1 - x0 < 80) return;
     const s = Math.max(View.s, 14 * STEP * d / M.HEX); if (s === View.s && x > x0 + 24 && x < x1 - 24 && y > y0 + 24 && y < y1 - 24) return;   // it can be seen already
-    this.was = this.was || [View.x, View.y, View.s]; this.centre(h, (x0 + x1) / 2, (y0 + y1) / 2, s); this.at = [View.x, View.y, View.s];
+    this.was = this.was || Glide.view(); this.at = Glide.to([hx(h) - (x0 + x1) / 2 * d / s, hy(h) - (y0 + y1) / 2 * d / s, s]);
   },
-  // the hex h at this place of the screen (CSS px)
-  centre(h, x, y, s) { View.s = Math.max(View.minS, Math.min(View.maxS, s)); View.x = hx(h) - x * View.dpr / View.s; View.y = hy(h) - y * View.dpr / View.s; clampView(); R.dirty = true; wake(); },
   back() {
     this.hex = -1; $('modal').classList.remove('place'); R.ovDirty = true; const w = this.was, a = this.at; this.was = this.at = null;
-    if (w && a[0] === View.x && a[1] === View.y && a[2] === View.s) { [View.x, View.y, View.s] = w; clampView(); R.dirty = true; wake(); }   // the answer itself did not move the map
+    if (w && Glide.stayed(a)) Glide.to(w);   // the answer itself did not move the map
   },
 };
 
@@ -212,18 +209,18 @@ const UI = {
       setTimeout(() => this.cardSoon(), this.cards.length && Slip.open && Slip.open.own ? Slip.OWN : 180);   // first the result, then the next card
     });
     $('modal').classList.add('show'); box.scrollTop = 0; more(box); if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
-    Look.show(Look.place(ev), box); Wanted.card(ev);
+    Look.show(Wanted.card(ev) ? -1 : Look.place(ev), box);
   },
-  dialog(html, bind) { Aside.off(); if (!(bind && bind.land)) Wanted.off(); if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; Look.back(); } $('mbox').classList.remove('big');   // a decision card that was open comes back after the dialog
+  dialog(html, bind) { Aside.off(); if (!(bind && bind.land)) Wanted.clear(); if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; Look.back(); } $('mbox').classList.remove('big');   // a decision card that was open comes back after the dialog
     const box = $('mbox'); const same = $('modal').classList.contains('show'); if (!same) this.openedAt = performance.now(); const st = box.scrollTop; box.innerHTML = `<button class="mx" aria-label="Close">${sign('x')}</button>` + html; box.querySelector('.mx').onclick = () => UI.closeDialog(); $('modal').classList.add('show'); if (same && ((bind && bind.keep) || Tap.stays(box))) Tap.scroll(box, st); else box.scrollTop = 0; more(box); bind && bind(box); },
   closeDialog() { Aside.off(); Wanted.off(); $('modal').classList.remove('show'); setTimeout(() => this.cardSoon(), 150); },
   // a clean desk for another game
   reset() {
-    this.cdTab = null; this.cdC = -1; WarEnd.day = -1; PeaceUI.view = PeaceUI.eye = null; PeaceUI.resume = 0; Aside.off(); Glide.stop(); Twice.last = Twice.wait = null; Look.was = null; Look.hex = -1; $('modal').classList.remove('place'); Slip.clear(); Slide.forget(); clearTimeout(this.cardT); clearTimeout(PeaceUI.late); PeaceUI.held = 0; this.pops(null); this.cards.length = 0; this.held.length = 0; this.later.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null;
+    this.cdTab = null; this.cdC = -1; WarEnd.day = -1; PeaceUI.view = PeaceUI.eye = null; PeaceUI.resume = 0; Aside.off(); Glide.stop(); Twice.last = Twice.wait = null; Look.was = Look.at = null; Look.hex = -1; $('modal').classList.remove('place'); Slip.clear(); Slide.forget(); clearTimeout(this.cardT); clearTimeout(PeaceUI.late); PeaceUI.held = 0; this.pops(null); this.cards.length = 0; this.held.length = 0; this.later.length = 0; this.cardOpen = false; this.resumeTo = 0; this.pickTrain = false; this.seaMode = false; this.arrowArmy = 0; this.frontArmy = 0; this.showWhy = -1; this._pl = null;
     $('modal').classList.remove('show'); $('toasts').innerHTML = '';
     if (this.boxSel) setBoxSel(false); if (this.deal) { this.deal.from = null; PeaceUI.closeDeal(); }
     $('pvbar').classList.remove('on'); document.documentElement.classList.remove('pv');
-    Wanted.was = Wanted.at = null; R.want = R.lit = R.preview = R.chg = R.hi = R.dmzv = R.path = R.arrow = R.fline = R.box = null;
+    Wanted.was = Wanted.at = null; Wanted.c = -1; R.want = R.lit = R.preview = R.chg = R.hi = R.dmzv = R.path = R.arrow = R.fline = R.box = null;
   },
   // the pages of a panel, all to be seen at once. Each has the parts whose heading fits
   PAGES: {
@@ -377,7 +374,7 @@ h += GoalUI.ambition() + GoalUI.bigger();
       <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
       <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button data-act="guide">Start</button></div><div class="row"><div class="grow note">
       Drag to move the map, pinch to zoom.<br>Tap your brigades to select them, then tap a hex to move or attack. You can also drag from selected brigades to the target.<br>
-      Make an army from selected brigades under Army, then order it to hold a front or draw an offensive arrow. In a war the key Front takes you to the fighting.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
+      Make an army from selected brigades under Army, then order it to hold a front, take a place or push to a line. In a war the key Front takes you to the fighting.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
       Economy: budget sliders, trade and prices, national plan, programmes, research. Tariffs, embargoes and contracts are on the page Trade of each country.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Every action shows what it changed at the upper left: tap a number to go where it lives, swipe it to the left to put it away.<br>News: what happened, the results of your actions, what is under way, and your goals with their rewards.<br>Politics: parties, elections, interest groups, conscription and the state of emergency.<br>The flag at the upper left opens this page. The key Map shows supply, unrest, relations and more.</div></div>
       <h3>Data</h3><div class="row"><div class="grow note">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
       <h3>Game</h3><div class="muted">Version ${VERSION}</div><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
@@ -463,10 +460,10 @@ const ACT = {
   war(d) {
     const c = +d.c, P = G.player;
     UI.dialog(`<h2>War with ${esc(cname(c))}?</h2>${WhyUI.forecast(P, c)}
-      <button class="opt" id="no"><b>Not now</b></button><button class="opt warn" id="yes"><b>Declare war</b></button>`, box => {
+      <button class="opt" id="no"><b>Not now</b></button><button class="opt warn" id="yes"><b>Declare war</b></button>`, Object.assign(box => {
       box.querySelector('#yes').onclick = () => { UI.closeDialog(); Act.run({ t: `War on ${cname(c)}`, at: { c }, c, main: 'wars', bad: true, keep: true, go: ['diplomacy', 'Your wars'] }, () => Pol.declare(P, c)); UI.render(); };
       box.querySelector('#no').onclick = () => UI.closeDialog();
-    });
+    }, { land: 1 })); Wanted.country(c);
   },
   peace(d) {
     const c = +d.c, P = G.player, w = findWar(P, c);
@@ -624,7 +621,7 @@ function showHex(h) {
     const gname = us => { for (const u of us) { const a = u.army && u.c === G.player ? G.armies.find(x => x.id === u.army) : null; const g = a ? a.gen : G.chief && G.chief[u.c]; if (g) return `General ${g.n} (${g.t})`; } return 'no general'; };
     const sup = us => us.length ? (us.every(u => inSupply(u.c, u.h)) ? 'supplied' : 'short of supply') : '';
     const pr = Math.max(0, Math.min(1, 1 - avgOrg(D) / Math.max(0.05, avgOrg(D) + avgOrg(A))));
-    h2 += `<div class="sub"><b>Battle, day ${b.days}</b> · ${Fight.running(h, b)} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div><div class="meter"><i style="width:${pct(pr)};background:var(--bad)"></i></div>
+    h2 += `<div class="sub"><b>Battle, day ${b.days}</b> · ${Fight.running(h, b)} · ${TERRAIN[M.terrain[h]].n.toLowerCase()} (defence ×${TERRAIN[M.terrain[h]].def})</div><div class="meter"><i style="width:${pct(pr)};background:var(--war)"></i></div>
       <div class="kv"><span>Attacking</span><span>${esc([b.ac, ...new Set(A.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${A.length} brigade${A.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(A))}, ${sup(A)}, losses ${fmt(Math.round(b.casA || 0))}; ${esc(gname(A))}</span><span>Defending</span><span>${esc([b.dc, ...new Set(D.map(u => u.c))].filter((c, i, l) => l.indexOf(c) === i).map(cname).join(' and '))}: ${D.length} brigade${D.length === 1 ? '' : 's'}, organisation ${pct(avgOrg(D))}, ${sup(D)}, losses ${fmt(Math.round(b.casD || 0))}; ${esc(gname(D))}</span></div>`;
   }
   // the same rule as the map. In fog the text is the same with and without brigades
@@ -1002,7 +999,7 @@ function loop(t) {
   if (Day.it && (ptrs.size || Glide.on)) { Glide.step(); draw(); }   // the map follows the finger all the same
   if (loopRaf) return;                              // something woke the loop meanwhile
   if (document.hidden) return;                      // waking up again is handled when the game comes back to the front
-  if (ptrs.size || Glide.on || t - lastActive < 350 || Day.it || R.dirty || R.ovDirty || dirtyMap || (mapDue && mapTurn(t))) { loopRaf = requestAnimationFrame(loop); return; }
+  if (ptrs.size || Glide.on || Look2.k < 1 || t - lastActive < 350 || Day.it || R.dirty || R.ovDirty || dirtyMap || (mapDue && mapTurn(t))) { loopRaf = requestAnimationFrame(loop); return; }
   Here.keep();
   sleepMs = running ? Math.max(16, Math.min(1000, ((SPEEDS[G.speed] || 3.3) - acc) * 1000)) : 500;
   loopTimer = setTimeout(() => { loopTimer = 0; loopRaf = requestAnimationFrame(loop); }, sleepMs);

@@ -332,7 +332,7 @@ const Seek = {
     const d = G.dip, P = G.player; for (let c = 0; c < NC(); c++) {
       if (c === P || !isState(c) || !Causes.brigades(c)) continue; const f = Causes.fear(c); if (!f || f.v < 0.6 || rnd() > Math.min(0.35, f.v * 0.12)) continue; const k = this.friend(c, f.k); if (k == null) continue;
       if (k === P) { Ops.setCool('askally:' + c, 400); Ops.setCool('askally', 60); this.card(c, f.k); continue; }
-      d.allies.push([c, k]); Pol.addRel(c, k, 5, 0, 'Alliance signed'); Pass.dirty(); News.tell('pact', [c, k], `${cname(c)} and ${cname(k)} form an alliance. Reason: ${Pol.rel(k, f.k) < -15 ? 'both fear' : `${cname(c)} fears`} ${cname(f.k)}`, M.countries[c].cap, { to: Math.min(M.countries[c].hexes, M.countries[k].hexes) < 8 ? 'log' : undefined });
+      d.allies.push([c, k]); Pol.addRel(c, k, 5, 0, 'Alliance signed'); Pass.dirty(); News.tell('pact', [c, k], `${cname(c)} and ${cname(k)} form an alliance. Reason: ${cname(c)} fears ${cname(f.k)}${Pol.rel(k, f.k) < -15 ? `, and ${cname(k)} dislikes it` : ''}`, M.countries[c].cap, { to: Math.min(M.countries[c].hexes, M.countries[k].hexes) < 8 ? 'log' : undefined });
     }
   },
   card(c, foe) {

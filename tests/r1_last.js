@@ -30,7 +30,7 @@ part('halt', () => {
 });
 part('gone', () => {
   const P = fresh('EST'), h = homeCap(P); let stops = []; const ap = UI.autoPause; UI.autoPause = (r, t) => { stops.push(t); }; UI.paused = false; const one = (k, t, r) => Gone.add(k, t, h, r), n = () => { const a = seen.notes.length; Gone.daily(); return seen.notes.slice(a).map(x => x[1]); };
-  one('lost', 'An infantry brigade was shattered in the retreat'); ok(n()[0] === 'An infantry brigade was shattered in the retreat' && !stops.length, 'one brigade: its own sentence, the clock goes on'); one('lost', 'a'); one('lost', 'b'); one('cut', 'c', true); const m = n(); ok(!m.length && stops.length === 1 && /^2 brigades destroyed, 1 cut off/.test(stops[0]), `three on one day: one message, "${stops[0]}"`);
+  one('lost', 'An infantry brigade was shattered in the retreat'); ok(!n().length && !stops.length, 'one lost brigade waits for the line of the week'); G.day += 7; const wk = n(); ok(wk.length === 1 && /^1 brigade lost in a week/.test(wk[0]), `after a week one line: "${wk[0]}"`); one('lost', 'a'); one('lost', 'b'); one('lost', 'd'); one('cut', 'c', true); const m = n(); ok(!m.length && stops.length === 1 && /^3 brigades destroyed, 1 cut off/.test(stops[0]), `many on one day: one message at once, "${stops[0]}"`);
   G.day += 5; one('cut', 'd', true); ok(n().length === 1 && stops.length === 1, 'five days later the clock does not stop again'); G.day += 6; one('cut', 'e', true); n(); ok(stops.length === 2, 'eleven days later it does'); UI.autoPause = ap; delete UI.paused;
 });
 part('guar', () => {

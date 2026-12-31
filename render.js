@@ -96,7 +96,7 @@ const Friends = {
   },
   // the country that is looked at now, or -1
   now() {
-    if (!G || Start.on || R.preview || PeaceUI.view) return -1; if ($('modal').classList.contains('show') && !Aside.on()) return $('mbox').querySelector('.ctabs') ? UI.cdC : -1;
+    if (!G || Start.on || R.preview || PeaceUI.view) return -1; if ($('modal').classList.contains('show') && !Aside.on()) return $('mbox').querySelector('.ctabs') ? UI.cdC : UI.cardOpen && Look.hex >= 0 && G.owner[Look.hex] !== G.player ? G.owner[Look.hex] : -1;
     const h = R.selHex; return h >= 0 && !R.sel.size && View.mode === 0 && View.s / View.dpr < 1.1 && $('card').classList.contains('show') && !battles.has(h) && G.owner[h] !== G.player ? G.owner[h] : -1;
   },
   step() {
@@ -138,18 +138,20 @@ function syncMap() {
   const gone = new Set(); let tk = G.tk; if (!R.preview && (R.want || R.lit)) { tk = { ...G.tk }; for (const [l, t] of [[R.lit, G.day], [R.want, null]]) if (l) for (const [h, o] of l) { ctrl[h] = o; tk[h] = t; gone.add(owner[h] * 256 + o); } }
   const m = View.mode, kind = m + '|' + (m >= 2 ? G.day : 0) + '|' + G.player + '|' + M.countries.length + '|' + (m === 2 || m === 5 ? R.kindN || 0 : 0) + (m === 8 ? ResearchUI.map || '' : '');
   if (kind !== R.kind) { R.kind = kind; const byHex = m === 1 || m === 2 || m === 3 || m === 4 || m === 6; Look2.palette(landColours()); Look2.setTint(byHex ? hexKind(m) : null); drawKey(); }
-  Look2.setState({ owner, ctrl, wars: R.preview ? [] : G.wars.filter(w => !gone.has(w.a * 256 + w.b) && !gone.has(w.b * 256 + w.a)).map(w => ({ a: w.a, b: w.b, att: w.a })), player: G.player, day: G.day, tk: R.preview ? null : tk });
+  Look2.setState({ owner, ctrl, wars: R.preview ? [] : G.wars.filter(w => !gone.has(w.a * 256 + w.b) && !gone.has(w.b * 256 + w.a)).map(w => ({ a: w.a, b: w.b, att: w.a })), player: G.player, day: G.day, tk: R.preview ? null : tk, move: landMoves() }); R.still = !!(R.preview || R.want || R.lit); R.was = G;
   R.groups = brigades();
 }
+// the picture of land that changes hands goes on, also while the clock runs. Not at the highest speed, and not for the stripes of a window
+const landMoves = () => !R.preview && !R.want && !R.lit && !R.still && R.was === G && G.speed < 5 && !calm();
 function draw() {
   if (!R.ready || R.lost) { dirtyMap = R.dirty = R.ovDirty = false; return; }
   if (dirtyMap) { syncMap(); dirtyMap = false; R.dirty = true; }
-  if (!R.dirty && !R.ovDirty) return;
+  const turns = Look2.flip(); if (turns) R.dirty = true; if (!R.dirty && !R.ovDirty) return;
   Look2.view({ x: View.x, y: View.y, s: View.s / View.dpr });
   // while a finger moves the map the names keep their place on the land. They find the best places anew when it rests
   const v = View.x + '|' + View.y + '|' + View.s, moving = v !== R.view && !R.jump; R.view = v; R.jump = false; if (R.dirty) Look2.drawLand();
   if (moving) { pace(); clearTimeout(R.restT); R.restT = setTimeout(() => { R.ovDirty = true; wake(); }, 130); } else Look2.free = plates();
-  Marks2.scene = scene(); Marks2.draw(moving); hits(); R.dirty = R.ovDirty = false; if (!moving && View.mode === 3 && G) drawKey();
+  Marks2.scene = scene(); Marks2.draw(moving || (turns && Look2.k < 1)); hits(); R.dirty = R.ovDirty = false; if (!moving && View.mode === 3 && G) drawKey();
 }
 // a slow phone gets a coarser land, the names stay sharp
 function pace() { const t = performance.now(), d = t - (R.pt || 0); R.pt = t; if (d > 200) { R.pn = R.ps = 0; return; } R.pn++; R.ps += d; if (R.pn < 24) return; if (R.ps / R.pn > 27 && R.glk > 0.5) { R.glk = R.glk > 0.67 ? 0.66 : 0.5; Look2.size(View.w / View.dpr, View.h / View.dpr, View.dpr, R.glk); } R.pn = R.ps = 0; }

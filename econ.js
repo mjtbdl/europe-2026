@@ -214,7 +214,7 @@ const Econ = {
     const so = G.so[c], d = k => less[k] || 0, e = { ...G.ec[c], ...change }, gr = (e.growth ?? t0) - d('gr'); let grp = so.grp.map((v, k) => v - d('g' + k)), st = so.stab - d('stab'), out = 1 - d('gdp'); const poor0 = e.poor || 0, calm0 = unrest ?? Soc.unrestNow(c), mod = grp.map((_, k) => -d('m' + k)); for (const k of ['equip', 'infl', 'unemp']) e[k] -= d(k); e.trend = this.trend(c, e); Object.assign(e, Econ2.goods(e));
     for (let m = 1; m <= n; m++) {
       e.growth = gr + (e.trend - t0) * m / 12; out *= 1 + e.trend / 1200;
-      const L = this.budget(c, e, army); e.equip = this.equipNext(e, L); e.poor = Welfare.next(e); e.infl += this.inflStep(c, e); e.debt -= L.balance / 12; e.sci = Learn.sciNext(c, e);
+      const L = this.budget(c, e, army); if (e.gap) e.gap = Math.max(0, e.gap - this.gapStep(e)); e.equip = this.equipNext(e, L); e.poor = Welfare.next(e); e.infl += this.inflStep(c, e); e.debt -= L.balance / 12; e.sci = Learn.sciNext(c, e);
       const tg = Soc.groupTarget(c, e, minor); grp = grp.map((v, k) => v + (Math.max(-100, Math.min(100, tg[k] + mod[k])) - v) * GRPSTEP); mod.forEach((v, k) => { mod[k] = v * MODSTEP; }); st += (Soc.stabTarget(c, e, grp, calm0 + ((e.poor || 0) - poor0) * HOMEV.welfare.poor.unrest) - st) * STABSTEP;
       const [w, u] = Econ2.goodsMood(e.consX, grp), say = (k, v) => { grp[k] += v; mod[k] += v; }; say(2, w); say(6, u); e.infl -= Econ2.goodsPrice(e.consX);
       e.unemp += (Econ2.jobsTarget(c, e) - e.unemp) * JOBSTEP; const [a, s] = Econ2.jobsMood(e.unemp); say(2, a); st += s;
