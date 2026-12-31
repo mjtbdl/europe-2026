@@ -421,10 +421,10 @@ function timeAgo(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'just n
 
 /* ---------------------------------------------------------------- actions */
 const ACT = {
-  train(d) { const P = G.player, cs = G.cs[P], T = TYPES[d.t], men = Force.men(d.t); if (cs.mp < men || Force.no(P, d.t)) return; cs.mp -= men; const cost = Force.buy(P, trainCost(P, d.t)); const q = { t: d.t, left: T.days, total: T.days, cost }; if (G.rally != null && !canTrainAt(P, G.rally)) q.at = G.rally; cs.queue.push(q); UI.render(); },
+  train(d) { const P = G.player, cs = G.cs[P], T = TYPES[d.t], men = Force.men(d.t); if (cs.mp < men || Force.no(P, d.t)) return; cs.mp -= men; const all = trainCost(P, d.t), cost = Force.buy(P, all); const q = { t: d.t, left: T.days, total: T.days, cost, arms: all - cost }; if (G.rally != null && !canTrainAt(P, G.rally)) q.at = G.rally; cs.queue.push(q); UI.render(); },
   trainPick() { UI.pickTrain = true; UI.close(); R.sel.clear(); hideCard(); UI.notify('Tap one of our hexes: new brigades will be trained there', 'info'); dirtyMap = true; },
   trainCap() { G.rally = null; UI.render(); },
-  untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) { cs.mp += Force.men(q.t); if (q.cost && q.left === q.total) G.ec[G.player].debt -= q.cost; } UI.render(); },
+  untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) { cs.mp += Force.men(q.t); if (q.left === q.total) { const e = G.ec[G.player]; e.debt -= q.cost || 0; e.store = (e.store || 0) + (q.arms || 0); } } UI.render(); },
   goStack(d) { const h = +d.h; UI.close(); R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); dirtyMap = true; showSel(); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); },
   legend() { UI.showLegend = !UI.showLegend; UI.render(); },
   spymap() { setMode(7); UI.close(); },

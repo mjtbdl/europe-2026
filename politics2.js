@@ -6,22 +6,22 @@
 
 // which groups vote for each family: army, business, workers, farmers, religious, nationalists, urban, minorities
 let VOTERS, TRAITS, FAMTRAITS, NEWRAD;
-fromData(({ rules: { politics: P } }) => { ({ voters: VOTERS, traits: TRAITS, familyTraits: FAMTRAITS, newRadicals: NEWRAD, goals: GOALSRC, groupBonus: GROUPBONUS, letdown: LETDOWN } = P); });
+fromData(({ rules: { politics: P } }) => { ({ voters: VOTERS, traits: TRAITS, familyTraits: FAMTRAITS, newRadicals: NEWRAD, goals: GOALSRC, groupBonus: GROUPBONUS, letdown: LETDOWN, campaigning: CAMPV, newGovernment: NEWGOVV } = P); });
 
 
 // bonus actions of each ruling family
 const FAMACT = {
   rally:   { f: 'nat', n: 'Patriotic rally', d: 'Stability +4, nationalists +8, war support +10; minorities −4.', cool: 240, fn(c, m) { stab(c, 4 * m); grp(c, 5, 8 * m); G.so[c].warSup = Math.min(100, G.so[c].warSup + 10); grp(c, 7, -4); } },
   defence: { f: 'nat', n: 'Defence drive', d: 'Armed forces +12, military budget +0.5 points, brigades train 25% faster for a year.', cool: 365, fn(c, m) { grp(c, 0, 12 * m); Tell.bud(c, 'mil', 0.5); Boost.add(c, 'train', 365 * m); } },
-  deal:    { f: 'cr', n: 'Business deal', d: 'Business +12, output +0.8%; workers −3.', cool: 300, fn(c, m) { grp(c, 1, 12 * m); G.ec[c].prod *= 1 + 0.008 * m; grp(c, 2, -3); } },
-  order:   { f: 'cr', n: 'Law and order', d: 'Unrest −15 everywhere now, fading within two months; religious conservatives +6; urban professionals −3.', cool: 300, fn(c, m) { for (const h of M.playable) if (G.owner[h] === c) G.unrest[h] = Math.max(0, G.unrest[h] - 15 * m); grp(c, 4, 6); grp(c, 6, -3); } },
+  deal:    { f: 'cr', n: 'Business deal', d: 'Business +12, output +0.8% for a year; workers −3.', cool: 300, fn(c, m) { grp(c, 1, 12 * m); Timed.up('dealup', c, 0.008 * m); grp(c, 2, -3); } },
+  order:   { f: 'cr', n: 'Law and order', d: 'Unrest −8 everywhere now, fading within two months; religious conservatives +6; urban professionals −3.', cool: 300, fn(c, m) { for (const h of M.playable) if (G.owner[h] === c) G.unrest[h] = Math.max(0, G.unrest[h] - 8 * m); grp(c, 4, 6); grp(c, 6, -3); } },
   summit:  { f: 'lib', n: 'Trade summit', d: 'Relations +10 with every trade partner and +5 with neighbours; business +6.', cool: 300, fn(c, m) { for (const t of G.dip.trade) { const o = t[0] === c ? t[1] : t[1] === c ? t[0] : -1; if (o >= 0) Pol.addRel(c, o, Math.round(10 * m)); } for (const n of Pol.neighbours(c)) Pol.addRel(c, n, 5); grp(c, 1, 6); } },
   open:    { f: 'lib', n: 'Open doors', d: 'Urban professionals +12 and research 20% faster for a year; nationalists −4.', cool: 365, fn(c, m) { grp(c, 6, 12 * m); Boost.add(c, 'res', 365 * m); grp(c, 5, -4); } },
   pact:    { f: 'cl', n: 'Social pact', d: 'Workers +10, business +3, inflation −0.5 points.', cool: 365, fn(c, m) { grp(c, 2, 10 * m); grp(c, 1, 3); G.ec[c].infl = Math.max(0, G.ec[c].infl - 0.5 * m); } },
-  works:   { f: 'cl', n: 'Public works', d: 'Costs 0.5% of GDP; output +1%, workers +7.', cool: 300, fn(c, m) { spend(c, 0.005); G.ec[c].prod *= 1 + 0.01 * m; grp(c, 2, 7); } },
+  works:   { f: 'cl', n: 'Public works', d: 'Costs 0.5% of GDP; output +1% for a year, workers +7.', cool: 300, fn(c, m) { spend(c, 0.005); Timed.up('worksup', c, 0.01 * m); grp(c, 2, 7); } },
   nation:  { f: 'left', n: 'Nationalise a sector', d: 'Debt −2% of GDP from state profits, workers +12; business −15, output −0.5%.', cool: 540, fn(c, m) { earn(c, 0.02 * m); grp(c, 2, 12 * m); grp(c, 1, -15); G.ec[c].prod *= 0.995; } },
   prices:  { f: 'left', n: 'Price controls', d: 'Inflation −2 points, workers +4; business −6, farmers −3.', cool: 365, fn(c, m) { G.ec[c].infl = Math.max(0, G.ec[c].infl - 2 * m); grp(c, 2, 4); grp(c, 1, -6); grp(c, 3, -3); } },
-  greenx:  { f: 'green', n: 'Green transition', d: 'Costs 0.5% of GDP; domestic energy +8% of demand for good, urban professionals +8; business −4.', cool: 540, fn(c, m) { spend(c, 0.005); G.ec[c].eBoost = (G.ec[c].eBoost || 0) + 0.08 * m; Tell.say(c, [Tell.row('Own energy', '', `+${Math.round(8 * m)}% of our need`, 1)]); grp(c, 6, 8); grp(c, 1, -4); } },
+  greenx:  { f: 'green', n: 'Green transition', d: 'Costs 0.5% of GDP; own energy +2% of demand for good, less each time, urban professionals +8; business −4.', cool: 540, fn(c, m) { spend(c, 0.005); const v = 0.02 * m / (1 + 10 * (G.ec[c].eBoost || 0)); G.ec[c].eBoost = (G.ec[c].eBoost || 0) + v; Tell.say(c, [Tell.row('Own energy', '', `+${(100 * v).toFixed(1)}% of our need`, 1)]); grp(c, 6, 8); grp(c, 1, -4); } },
   devo:    { f: 'reg', n: 'Devolution', d: 'Unrest −15 where minorities live, fading within two months; minorities +14; nationalists −6.', cool: 540, fn(c, m) { const nat = natCul(c); for (const h of M.playable) if (G.owner[h] === c && M.cul1[h] !== nat) G.unrest[h] = Math.max(0, G.unrest[h] - 15 * m); grp(c, 7, 14 * m); grp(c, 5, -6); } },
 };
 
@@ -86,8 +86,9 @@ const Parties = {
           if (x.rad) { const cr = this.crisis(c); x.s += cr > 0.4 ? cr * 0.3 : -0.04; }
         }
         Pol.normalise(c);
+        for (const x of p.parties) if (x.tired) { x.tired = x.tired * CAMPV.fades; if (x.tired < 0.1) delete x.tired; }
         // backing from abroad, as long as it is paid
-        for (const b of G.backing) if (b.t === c && b.until >= G.day) { const x = p.parties.find(y => y.n === b.p), v = this.help(b.c, c); if (x) { this.lift(p, x, v); if (b.c === P) Res.give('back:' + c, v); } }
+        for (const b of G.backing) if (b.t === c && b.until >= G.day) { const x = p.parties.find(y => y.n === b.p), v = x ? this.win(p, x, this.help(b.c, c)) : 0; if (x) { if (b.c === P) Res.give('back:' + c, v); } }
         if (!p.parties.some(x => x.rad) || rnd() < 0.002) this.maybeNewRadical(c);
       }
       // leader traits
@@ -130,6 +131,15 @@ const Parties = {
   },
   // v points more for one party, the others give them. Adding v and sharing out again would bring less than the text says: 1 point only 0.6 for a party with 35%
   lift(p, x, v) { const sum = p.parties.reduce((a, y) => a + y.s, 0) || 1, s = x.s * 100 / sum, to = Math.max(0.5, Math.min(95, s + v)), f = (100 - to) / Math.max(1e-6, 100 - s); for (const y of p.parties) y.s = y === x ? to : y.s * 100 / sum * f; },
+  /* What a month of campaigning really wins. Votes come from people who think alike, so the more of them a party has already, the fewer are left; voters get tired
+     of the same faces on every wall (x.tired, a point a month of campaigning, it fades); and from some months on the strongest rival answers with a campaign of its own */
+  near(p, x) { let s = 0; for (const y of p.parties) if (y !== x) s += y.s * (y.n === 'Others' ? CAMPV.others : y.f === x.f || (ADJ[x.f] || []).includes(y.f) ? 1 : CAMPV.far); return s; },
+  gain(p, x, v, tired = x.tired || 0) { const n = this.near(p, x); return v * n / (n + x.s * CAMPV.own) / (1 + tired / CAMPV.tired); },
+  rival(p, x) { return p.parties.filter(y => y !== x && y.n !== 'Others' && !(x.g && y.g)).sort((a, b) => b.s - a.s)[0]; },
+  answered(x, tired = x.tired || 0) { return within((tired - CAMPV.quiet) / CAMPV.wakes, 0, 1); },
+  win(p, x, v) { const s0 = x.s, g = this.gain(p, x, v), r = this.rival(p, x), a = this.answered(x); this.lift(p, x, g); if (r && a > 0) this.lift(p, r, g * a * CAMPV.answer); x.tired = (x.tired || 0) + 1; return x.s - s0; },
+  // what n months would bring, for the cards: the same steps on a copy
+  plan(t, n0, v, n) { const q = { parties: G.pol[t].parties.map(y => ({ ...y })) }, x = q.parties.find(y => y.n === n0); if (!x) return 0; const s = x.s; for (let i = 0; i < n; i++) this.win(q, x, v); return x.s - s; },
   DAY: 21, get PAY() { return DEEDV.party.months; },   // the day of the month on which all this happens; payments to a party abroad
   payDay(n) { const t = dateOf(G.day); return Math.round((Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + n - (t.getUTCDate() < this.DAY ? 1 : 0), this.DAY) - Date.UTC(START.y, START.m, START.d)) / 864e5); },   // the n-th one from today
   help(c, t) { return 1.1 * (1 + Pol.influence(c, t) / 100); },   // points a month that our money brings a party there
@@ -142,14 +152,14 @@ const Parties = {
   CAMP: 1,
   watchCampaign(c) {
     const p = G.pol[c], k = p && p.campaign, x = Res.find('camp'), y = k && p.parties[k.p]; if (x && (!y || y.n !== x.p)) { if (!k) this.campaignEnd(c, x); else Slow.drop('camp'); } if (!y || (x && y.n === x.p)) return;
-    Slow.open('camp', `Campaign for ${y.n}`, { sh: 'Our campaign', p: y.n, main: 'party', n: y.n, from: y.s, exp: Math.min(95, y.s + this.CAMP * k.left), until: Econ.first(k.left), st: { s: G.so[c].stab }, go: ['society', 'Parties'] });
+    Slow.open('camp', `Campaign for ${y.n}`, { sh: 'Our campaign', p: y.n, main: 'party', n: y.n, from: y.s, exp: y.s + this.plan(c, y.n, this.CAMP, k.left), until: Econ.first(k.left), st: { s: G.so[c].stab }, go: ['society', 'Parties'] });
   },
   campaignEnd(c, x) { const y = G.pol[c].parties.find(z => z.n === x.p); if (!y) return Slow.drop('camp'); const d = G.so[c].stab - x.st.s, last = G.pol[c].last; Slow.close('camp', { to: y.s, first: x.pre ? '' : 'After six months.', why: rest => (last && last.d > x.s ? 'the vote' : y.g && d * rest > 0 && Math.abs(d) >= 3 ? `${d > 0 ? 'more' : 'less'} stability` : 'the mood of the groups') }); },
   price: t => Econ.abroad(t) * DEEDV.party.cost,   // of a party in t, a month
   back(c, t, party) {
     if (G.backing.some(b => b.c === c && b.t === t)) return false;
     const until = this.payDay(this.PAY); G.backing.push({ c, t, p: party, until });
-    const x = G.pol[t].parties.find(y => y.n === party); if (x && c === G.player) Slow.open('back:' + t, `Money for ${party}`, { sh: `${party}, ${cname(t)}`, main: 'party', n: party, from: x.s, exp: Math.min(95, x.s + this.PAY * this.help(c, t)), g: x.g, c: t, h: M.countries[t].cap, until });
+    const x = G.pol[t].parties.find(y => y.n === party); if (x && c === G.player) Slow.open('back:' + t, `Money for ${party}`, { sh: `${party}, ${cname(t)}`, main: 'party', n: party, from: x.s, exp: x.s + this.plan(t, party, this.help(c, t), this.PAY), g: x.g, c: t, h: M.countries[t].cap, until });
     if (x && !x.g) Pol.addRel(c, t, DEEDV.party.relations);
     if (c !== G.player && (t === G.player || Pol.neighbours(G.player).includes(t))) logMsg(`${cname(c)} openly funds ${party} in ${cname(t)}`, t === G.player ? 'bad' : 'info');
     if (t === G.player) UI.notify(`${cname(c)} openly funds ${party} in our country`, 'bad');
@@ -199,6 +209,7 @@ const Parties = {
   },
 };
 
+let CAMPV, NEWGOVV;   // what campaigns win; what a new government changes in our budget
 let LETDOWN;   // points that a party loses at the vote for each of its goals that the government missed
 /* ---------------------------------------------------------------- elections with consequences */
 (function () {
@@ -218,24 +229,27 @@ let LETDOWN;   // points that a party loses at the vote for each of its goals th
     for (const b of G.backing) if (b.t === c) {
       const us = b.c === G.player, r = p.last && p.last.res.find(x => x.n === b.p), v = r ? r.v + '%' : 'no votes', tell = (t, k) => logMsg(t, k, M.countries[c].cap);
       if (after.n === b.p && changed) {
-        G.client[c] = b.c; Pol.addRel(b.c, c, 25, 15); if (!us) logMsg(`${b.p}, backed by ${cname(b.c)}, now leads ${cname(c)}: a friendly government`, c === G.player ? 'good' : 'info');
+        if (!Sway.thank(b.c, c, b.p)) { if (us) tell(`${b.p} won in ${cname(c)} with ${v} and governs with our help. It is grateful, but not ours: ${lowFirst(worst(Sway.friendWhy(b.c, c, true).filter(q => q[1] > -INFV.friend.start)))}`, 'good'); }
+        else if (!us) logMsg(`${b.p}, backed by ${cname(b.c)}, now leads ${cname(c)}: a friendly government`, c === G.player ? 'good' : 'info');
         else tell(`${b.p} won in ${cname(c)} with ${v} and governs with our help. Their government is friendly to us now`, 'good');
       } else if (after.n === b.p) { Pol.addRel(b.c, c, 5); if (us) tell(`${b.p} stays in power in ${cname(c)} with ${v}. It governed before our help: relations +5, no friendly government`, 'info'); }
       else if (us) tell(`${b.p} got ${v} in ${cname(c)} and does not lead the government. Our help did not decide the vote`, 'info');
-      if (us && r) { const y = p.parties.find(z => z.n === b.p), won = after.n === b.p; Slow.put({ d: G.day, t: `Vote in ${cname(c)}`, main: 'party', l: [{ k: 'party', n: b.p, from: polls.get(b.p), to: r.v }, { k: 't', n: 'Friendly government', from: '', to: won && changed ? 'yes' : 'no', g: won && changed ? 1 : 0 }, { k: 'rel:' + c, from: rels[0], to: Pol.rel(b.c, c) }], note: won ? changed ? 'Our help brought it to power.' : 'It governed before our help, so it owes us less.' : y && y.g ? 'It is in the government, but does not lead it.' : 'It is not in the government.', c, h: M.countries[c].cap }, `Vote in ${cname(c)}`); }
+      if (us && r) { const y = p.parties.find(z => z.n === b.p), won = after.n === b.p; Slow.put({ d: G.day, t: `Vote in ${cname(c)}`, main: 'party', l: [{ k: 'party', n: b.p, from: polls.get(b.p), to: r.v }, { k: 't', n: 'Friendly government', from: '', to: Sway.friend(b.c, c) ? 'yes' : 'no', g: Sway.friend(b.c, c) ? 1 : 0 }, { k: 'rel:' + c, from: rels[0], to: Pol.rel(b.c, c) }], note: won ? changed ? 'Our help brought it to power.' : 'It governed before our help, so it owes us less.' : y && y.g ? 'It is in the government, but does not lead it.' : 'It is not in the government.', c, h: M.countries[c].cap }, `Vote in ${cname(c)}`); }
     }
-    if (changed && G.client[c] != null && !G.backing.some(b => b.t === c && b.c === G.client[c] && b.p === after.n) && !(G.puppet && G.puppet[c])) { const was = G.client[c]; delete G.client[c]; logMsg(`${cname(c)} is no longer a friendly government of ${cname(was)}`, 'info'); }
+    if (changed && G.client[c] != null && !G.backing.some(b => b.t === c && b.c === G.client[c] && b.p === after.n) && !(G.puppet && G.puppet[c])) { const was = G.client[c]; delete G.client[c]; logMsg(`${cname(c)} is no longer a friendly government of ${cname(was)}`, 'info'); Sway.part(was, c); }
     if (us) {
       const now = Res.snap(), v = p.last && p.last.res.find(r => r.n === before.n), l = [{ k: 'party', n: before.n, from: polls.get(before.n), to: v ? v.v : 0, g: Math.sign((v ? v.v : 0) - polls.get(before.n)) }, { k: 'legit', from: us.legit, to: now.legit }, { k: 'stab', from: us.stab, to: now.stab }].filter((x, i) => !i || Res.shows(x));
       Slow.put({ d: G.day, t: changed ? `Vote: ${after.n} takes over` : `Vote: ${after.n} stays`, main: 'party', l, note: [broken ? `${broken} missed goal${broken > 1 ? 's' : ''} of our party cost ${LETDOWN * broken} points.` : 'No promise of our party was broken.', rigged ? us.legit - now.legit > 20 ? 'The rigging came out.' : 'The rigging did not come out.' : ''].filter(Boolean).join(' '), bad: changed || undefined, go: ['society', 'Parties'] }, 'Our vote');
     }
     if (c === G.player) {
       const res = p.last ? p.last.res.slice(0, 4).map(r => `${r.n} ${r.v}%`).join(', ') : '';
-      if (changed) Goals.partyGoalSwap();
-      Parties.govCard(c, actsB, { title: changed ? `A new government: ${after.n}` : `${after.n} stays in power`, effect: changed ? 'The new government brings its own goal.' : 'Policies continue.',
+      if (changed) Goals.partyGoalSwap(); const turn = changed && before && FAM[before.f] !== FAM[after.f] ? this.turn(c, after.f) : '';
+      Parties.govCard(c, actsB, { title: changed ? `A new government: ${after.n}` : `${after.n} stays in power`, effect: changed ? `${turn || 'The new government brings its own goal.'}` : 'Policies continue.',
         text: `Results: ${res}. ${changed ? `${p.leader.n} takes over with a ${FAM[after.f]} government${Parties.majority(c) ? ' and a majority of its own' : ''}.` : `${p.leader.n} carries on${Parties.majority(c) ? ' with a majority of its own' : ''}.`}` });
     }
   };
+  // a lost vote has a price: the winners change our budget as they promised, and their voters watch it for a year (Word)
+  Pol.turn = function (c, f) { const l = []; for (const [k, v] of Object.entries(NEWGOVV[f] || {})) { Tell.bud(c, k, v); l.push(`${lowFirst(Tell.BUD[k])} ${v > 0 ? '+' : '−'}${Math.abs(v)} points`); } return l.length ? `It promised its voters ${listTxt(l)}, and does it now.` : ''; };
   // clients and puppets stand with their patron
   const defs = Pol.defenders.bind(Pol);
   Pol.defenders = function (t) {
@@ -264,18 +278,36 @@ let LETDOWN;   // points that a party loses at the vote for each of its goals th
   const pm = Pol.monthlyPolitics.bind(Pol);
   Pol.monthlyPolitics = function (c) {
     const p = G.pol[c], k = p && p.campaign; pm(c); if (!k || !G.pol[c]) return;
-    const x = p.parties[k.p]; if (x && k.left > 0) { Parties.lift(p, x, Parties.CAMP); if (c === G.player) Res.give('camp', Parties.CAMP); } p.campaign = --k.left > 0 ? k : null;
+    const x = p.parties[k.p]; if (x && k.left > 0) { const v = Parties.win(p, x, Parties.CAMP); if (c === G.player) Res.give('camp', v); } p.campaign = --k.left > 0 ? k : null;
   };
   onDay(Parties.DAY, () => { if (G.pol) Parties.monthly(); });
 })();
 
 /* ---------------------------------------------------------------- goals from the government, the groups and the situation */
 const pc = v => v.toFixed(1) + '%', slack = c => deficitNow(c) <= Math.max(3, (G.ec[c].def0 ?? 0) + 0.5) || null;   // no more than a country is used to
+// what a country is used to: the average of the last year or so. A goal and a promise start from here, so moving a slider for a day wins nothing
+const Used = {
+  K: ['tax', 'wel', 'mil'], of: (c, k) => { const e = G.ec[c]; return (e.used && e.used[k]) ?? e[k]; },
+  monthly() { const e = G.ec[G.player]; if (!e) return; const u = e.used || (e.used = {}); for (const k of this.K) u[k] = u[k] == null ? e[k] : u[k] + (e[k] - u[k]) / 12; Word.monthly(); },
+};
+/* A promise made on a card, G.word: { k: slider, to, dir, until, g: group, n: points }. Whoever takes it back within a year loses the group again, and more */
+const Word = {
+  G: { wel: [2, 15], mil: [0, 12], edu: [6, 8], tax: [1, 8] },
+  give(k, was, to) { const w = this.G[k], dir = Math.sign(to - was); if (!w || !dir || k === 'tax' && dir > 0) return; const l = G.word || (G.word = []), x = l.find(y => y.k === k && y.dir === dir); if (x) { x.to = to; x.until = G.day + 365; } else l.push({ k, to, dir, until: G.day + 365, g: w[0], n: w[1] }); },
+  broken: (k, v) => (G.word || []).find(x => x.k === k && x.until > G.day && (v - x.to) * x.dir < -0.049),
+  monthly() {
+    for (const x of [...(G.word || [])]) {
+      if (x.until <= G.day) { G.word = G.word.filter(y => y !== x); continue; } if (!this.broken(x.k, G.ec[G.player][x.k])) continue;
+      G.word = G.word.filter(y => y !== x); Gift.run(G.player, { legit: -2, groups: { [GRPKEY[x.g]]: -Math.round(x.n * 1.3) } }); UI.notify(`We broke our promise: ${lowFirst(Tell.BUD[x.k])}. ${GROUPS[x.g]} −${Math.round(x.n * 1.3)}, legitimacy −2`, 'bad');
+    }
+  },
+};
+onDay(3, () => { if (G.ec && G.ec[G.player]) Used.monthly(); });
 Object.assign(GOALS, {
   // three sliders: the target must be held for six months, and nobody asks for them while the deficit is over 3% of GDP
-  taxcut: { n: 'Cut taxes', days: 365, hold: 180, setup: c => slack(c) && { from: G.ec[c].tax }, val: (d, back) => back ? `taxes are back at ${pc(G.ec[G.player].tax)}` : `taxes ${pc(d.from)} to ${pc(G.ec[G.player].tax)}`, text: d => `Lower taxes to ${pc(d.from - 1)} and hold them there for six months (now ${pc(G.ec[G.player].tax)})`, prog: (c, d) => (d.from - G.ec[c].tax) / 1, reward: 'Business +6, output +0.3%', win(c) { grp(c, 1, 6); G.ec[c].prod *= 1.003; } },
-  welfare: { n: 'Raise welfare', days: 365, hold: 180, setup: c => slack(c) && { from: G.ec[c].wel }, val: (d, back) => back ? `welfare is back at ${pc(G.ec[G.player].wel)} of GDP` : `welfare ${pc(d.from)} to ${pc(G.ec[G.player].wel)} of GDP`, text: d => `Raise welfare to ${pc(d.from + 1)} of GDP and hold it there for six months (now ${pc(G.ec[G.player].wel)})`, prog: (c, d) => (G.ec[c].wel - d.from) / 1, reward: 'Workers +6, stability +2', win(c) { grp(c, 2, 6); stab(c, 2); } },
-  milspend: { n: 'Spend more on defence', days: 365, hold: 180, setup: c => slack(c) && { from: G.ec[c].mil }, val: (d, back) => back ? `money for military gear is back at ${pc(G.ec[G.player].mil)} of GDP` : `money for military gear ${pc(d.from)} to ${pc(G.ec[G.player].mil)} of GDP`, text: d => `Raise the money for military gear to ${pc(d.from + 0.5)} of GDP and hold it there for six months (now ${pc(G.ec[G.player].mil)})`, prog: (c, d) => (G.ec[c].mil - d.from) / 0.5, reward: 'Armed forces +6', win(c) { grp(c, 0, 6); } },
+  taxcut: { n: 'Cut taxes', days: 365, hold: 180, setup: c => slack(c) && { from: Math.min(G.ec[c].tax, Used.of(c, 'tax')) }, val: (d, back) => back ? `taxes are back at ${pc(G.ec[G.player].tax)}` : `taxes ${pc(d.from)} to ${pc(G.ec[G.player].tax)}`, text: d => `Lower taxes to ${pc(d.from - 1)} and hold them there for six months (now ${pc(G.ec[G.player].tax)})`, prog: (c, d) => (d.from - G.ec[c].tax) / 1, reward: 'Business +6, output +0.3%', win(c) { grp(c, 1, 6); G.ec[c].prod *= 1.003; } },
+  welfare: { n: 'Raise welfare', days: 365, hold: 180, setup: c => slack(c) && { from: Math.max(G.ec[c].wel, Used.of(c, 'wel')) }, val: (d, back) => back ? `welfare is back at ${pc(G.ec[G.player].wel)} of GDP` : `welfare ${pc(d.from)} to ${pc(G.ec[G.player].wel)} of GDP`, text: d => `Raise welfare to ${pc(d.from + 1)} of GDP and hold it there for six months (now ${pc(G.ec[G.player].wel)})`, prog: (c, d) => (G.ec[c].wel - d.from) / 1, reward: 'Workers +6, stability +2', win(c) { grp(c, 2, 6); stab(c, 2); } },
+  milspend: { n: 'Spend more on defence', days: 365, hold: 180, setup: c => slack(c) && { from: Math.max(G.ec[c].mil, Used.of(c, 'mil')) }, val: (d, back) => back ? `money for military gear is back at ${pc(G.ec[G.player].mil)} of GDP` : `money for military gear ${pc(d.from)} to ${pc(G.ec[G.player].mil)} of GDP`, text: d => `Raise the money for military gear to ${pc(d.from + 0.5)} of GDP and hold it there for six months (now ${pc(G.ec[G.player].mil)})`, prog: (c, d) => (G.ec[c].mil - d.from) / 0.5, reward: 'Armed forces +6', win(c) { grp(c, 0, 6); } },
   claim: { n: 'Stand up for our people', days: 365, setup(c) { const ok = Pol.neighbours(c).some(t => t < NC() && Pol.kinRegions(c, t).length); if (!ok) return null; const top = G.dip.claims.filter(x => x.c === c).reduce((m, x) => Math.max(m, x.step), 0); return top >= 3 ? null : { to: top + 2 }; }, text: d => `Take a claim on our kin abroad to step ${Math.min(5, d.to + 1)} (now ${G.dip.claims.filter(x => x.c === G.player).reduce((m, x) => Math.max(m, x.step), 0)})`, prog: (c, d) => G.dip.claims.filter(x => x.c === c).reduce((m, x) => Math.max(m, x.step), 0) / d.to, reward: 'Nationalists +8, legitimacy +3', win(c) { grp(c, 5, 8); G.pol[c].legit += 3; } },
   rights: { n: 'Rights for minorities', days: 300, setup(c) { const r = minorityRegion(c); return r >= 0 ? { r } : null; }, text: d => `Start minority-language schools or grant autonomy in ${M.regions[d.r].n}`, hint: 'Tap a hex there: Local measures', prog: (c, d) => G.local.some(m => m.c === c && m.a === d.r && (m.k === 'schools' || m.k === 'autonomy')) ? 1 : 0, reward: 'Minorities +8, unrest falls there', win(c, d) { grp(c, 7, 8); regionUnrestAdd(c, d.r, -10); } },
 });

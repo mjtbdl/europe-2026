@@ -15,9 +15,10 @@ function progFit(type, h) { return Math.min(1, PROG[type].fit(h)); }
 let WARAID;        // aid to a country at war
 const OLDDEBT = 96;   // months until most of the debt of the first day has run out
 let EQUIP;         // the most equipment that money alone buys, see equipMax()
+let WORRYV;   // when people begin to worry about the debt, and who is angry
 let BUSTV;   // a bankrupt state: what others still lend it a year, and how fast prices can rise because of the rest
 let PROGS, UNIS;   // programmes at the same time; universities in a country
-fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, warAid: WARAID, bankrupt: BUSTV, programmes: PROGS, universities: UNIS } = R.economy); });
+fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, warAid: WARAID, bankrupt: BUSTV, programmes: PROGS, universities: UNIS, worry: WORRYV } = R.economy); });
 function resAt(h, k) { return M.res[h * M.resNames.length + k] / 10 / STEP ** 2; }
 function hasPlan(c, k) { const e = G.ec[c]; return e && e.plans.some(p => p.t === k); }
 function planRamp(c, k) { const e = G.ec[c]; const p = e && e.plans.find(p => p.t === k); if (!p) return 0; return Math.min(1, (G.day - p.start) / 720); }
@@ -100,9 +101,11 @@ const Econ = {
   owes: (c, e = G.ec[c]) => e.debt + (G.dip ? Loan.all(c) : 0),
   // What new debt costs, in percent a year: more with a worse credit rating, a debt over 90% of output (or over that of the first day, if it was higher), in war and after a bankruptcy. The part for the debt ends at 10 points,
   // or a state that has lost its land would owe without end
-  rate(c, e = G.ec[c]) { return Math.max(0.5, e.rate + Rating.interest(e) + techFx(c, 'rate') - planRamp(c, 'fiscal') + Math.min(10, Math.max(0, this.owes(c, e) / e.gdp - Math.max(0.9, e.share0 || 0)) * 5) + (e.bankrupt > 0 ? 6 : 0) + (enemiesOf(c).length ? 1.5 : 0)); },
+  rate(c, e = G.ec[c]) { return Math.max(0.5, e.rate + Rating.interest(e) + techFx(c, 'rate') - planRamp(c, 'fiscal') + Math.min(10, Math.max(0, this.owes(c, e) / e.gdp - Math.max(0.9, e.share0 || 0)) * 3) + (e.bankrupt > 0 ? 6 : 0) + (enemiesOf(c).length ? 1.5 : 0)); },
   // what c pays its lenders, $bn a year. debt0: the debt of the first day, at the old and lower rate (paid) until it runs out
   interest(c, e = G.ec[c], rate = this.rate(c, e)) { const all = Math.max(0, e.debt), old = Math.min(all, e.debt0 || 0); return (old * (e.paid ?? rate) + (all - old) * rate) / 100; },   // debt below zero is the state reserve: no interest
+  // How much the debt has grown above what the country is used to, in points of a year's output: people read it in the papers long before the state is bankrupt. After some years people are used to it (e.debtU), so only a debt that keeps growing hurts. Not while it defends itself
+  worry(c, e = G.ec[c]) { const V = WORRYV; return (e.wait || 0) > G.day ? 0 : within((this.owes(c, e) / e.gdp - (e.debtU ?? Math.max(V.from, e.share0 || 0)) - V.free) * 100, 0, 100); },
   // Aid of c to t, $bn a year. To a country at war 0.1% of what the giver makes; in peace a part of what the receiver makes: small, usual or big (size 0 to 2)
   aid(c, t, size = 1) { const V = DEEDV.aid, y = G.ec[c].gdp; return +(enemiesOf(t).length ? y * V.war : Math.min(y * V.most, G.ec[t].gdp * V.sizes[size])).toPrecision(4); },
   // how much aid is felt there, 0 to 1: the first money counts most
@@ -217,7 +220,8 @@ const Econ = {
       const L = this.budget(c, e, army); if (e.gap) e.gap = Math.max(0, e.gap - this.gapStep(e)); e.equip = this.equipNext(e, L); e.poor = Welfare.next(e); e.infl += this.inflStep(c, e); e.debt -= L.balance / 12; e.sci = Learn.sciNext(c, e);
       const tg = Soc.groupTarget(c, e, minor); grp = grp.map((v, k) => v + (Math.max(-100, Math.min(100, tg[k] + mod[k])) - v) * GRPSTEP); mod.forEach((v, k) => { mod[k] = v * MODSTEP; }); st += (Soc.stabTarget(c, e, grp, calm0 + ((e.poor || 0) - poor0) * HOMEV.welfare.poor.unrest) - st) * STABSTEP;
       const [w, u] = Econ2.goodsMood(e.consX, grp), say = (k, v) => { grp[k] += v; mod[k] += v; }; say(2, w); say(6, u); e.infl -= Econ2.goodsPrice(e.consX);
-      e.unemp += (Econ2.jobsTarget(c, e) - e.unemp) * JOBSTEP; const [a, s] = Econ2.jobsMood(e.unemp); say(2, a); st += s;
+      e.unemp += (Econ2.jobsTarget(c, e) - e.unemp) * JOBSTEP; const [a, s] = Econ2.jobsMood(e.unemp, c); say(2, a); st += s;
+      Econ2.getUsed(e); e.trend = this.trend(c, e);
     }
     return { stab: st, grp, trend: e.trend, equip: e.equip, infl: e.infl, unemp: e.unemp, research: Learn.rate(c, e), gr: e.growth, out, mod };
   },
@@ -337,6 +341,7 @@ const Econ = {
     e.progs = e.progs.filter(p => p.left > 0 || G.day - p.started < 30 * 48);
     // credit rating and bankruptcy
     const dr = this.owes(c, e) / Y, ir = L.interest / Math.max(0.001, L.revenue);
+    if (e.debtU == null) e.debtU = Math.max(WORRYV.from, e.share0 || 0); e.debtU = Math.max(WORRYV.from, e.debtU + (dr - e.debtU) * WORRYV.used);
     Rating.put(c, e, dr, ir);
     if (e.bankrupt > 0) e.bankrupt--;
     else if ((ir > 0.38 || dr > 2.6) && G.day > 60 && !Rating.waits(c)) this.default(c);

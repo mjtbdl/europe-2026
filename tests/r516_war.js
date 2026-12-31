@@ -36,8 +36,9 @@ const run = (n, f) => { for (let i = 0; i < n; i++) { tickDay(); if (f && f(i)) 
     ok(offers.length > 0 && offers[0][0] - d0 >= CEASEV.terms, `terms come in a ceasefire, ${offers.length ? offers[0][0] - d0 : '-'} days after it began (${JSON.stringify(offers[0])}, land taken ${Math.round(h0 * 100)}%)`); ok(offers.length <= 4, `and not every month: ${offers.length} in 150 days`);
   });
   part('empty', () => {
-    const { a } = war('DEU', 'CZE'); const own = Array.from(M.playable).filter(h => G.owner[h] === t), cap = M.countries[t].cap; Army.order(a, { mode: 'offensive', enemy: t, target: cap }); let most = 0, last = 0; const d = run(150, () => { const n = own.filter(h => G.ctrl[h] === P).length; most = Math.max(most, n - last); last = n; return G.ctrl[cap] === P; });
+    const { a } = war('DEU', 'CZE'); const own = Array.from(M.playable).filter(h => G.owner[h] === t), cap = M.countries[t].cap; Army.order(a, { mode: 'offensive', enemy: t, target: cap }); let most = 0, last = 0; const d = run(150, () => { const n = own.filter(h => G.ctrl[h] === P).length; if (findWar(P, t)) most = Math.max(most, n - last); last = n; return G.ctrl[cap] === P; });
     ok(d < 80, `Germany stands in Prague after ${d} days`); ok(d > 15 && most <= 8, `and not in a week: ${most} hexes on the best day`);
+    war('DEU', 'CZE');   // the first one may be over by now
     const far = own.find(h => G.ctrl[h] === t && !Sea.ring(h, 2).some(x => uAt(x).some(u => u.c === t))); if (far != null) { const j = nbs(far).find(x => M.ctype[x] === 2), i = addUnit(P, 'infantry', far), g0 = (startOcc(far, P), G.occ[far].d); delete G.occ[far]; i.t = 'mech'; startOcc(far, P); ok(G.occ[far].d <= g0, `empty land: infantry ${g0} days, mechanised ${G.occ[far].d}`); }
   });
   part('stores', () => {

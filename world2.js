@@ -317,6 +317,7 @@ saveStep('ambitions', () => { for (const k in G.amb || {}) { const a = G.amb[k],
 function relReasons(a, b) {
   const base = G.dip.base[a * 128 + b], out = [['History, culture and old disputes', base]]; let rest = Pol.rel(a, b) - base;
   for (const k of ties(a, b)) { out.push([k === 'pact' && G.dip.allies.some(x => x.includes(a) && x.includes(b)) ? 'Alliance' : k === 'pact' ? 'Common defence pact' : TIES[k][0], TIES[k][1]]); rest -= TIES[k][1]; }
+  for (const [x, y] of [[a, b], [b, a]]) { const s = (G.dip.side || {})[x * 256 + y], w = s && s.v > 0 ? Side.warm(s) : 0; if (w) { out.push(['Help for a goal', w]); rest -= w; } }
   const k = a === G.player ? b : b === G.player ? a : -1, L = ((G.dip.why || {})[k] || []).filter(x => G.day - x[0] < 365), num = v => (v < 0 ? '−' + -v : '+' + v);
   if (rest) out.push([L.length ? `Recent actions, fading (${L.map(x => `${x[1]} ${num(x[2])}`).join(', ')})` : 'Recent changes, still settling', rest]);
   return out;

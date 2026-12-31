@@ -5,10 +5,11 @@
 
 let LINES;
 
+let LINEV;   // what goods for export and for our own people do
 let JOBSTEP;   // the part of its way that unemployment goes in a month
-fromData(({ rules: { economy: E } }) => { LINES = E.lines; JOBSTEP = E.jobStep; });
+fromData(({ rules: { economy: E } }) => { LINES = E.lines; JOBSTEP = E.jobStep; LINEV = E.goods; });
 const Econ2 = {
-  ensure(c) { const e = G.ec[c]; if (!e) return null; if (!e.lines) e.lines = { mil: 0.15, cons: 0.55, exp: 0.3 }; if (e.unemp == null) e.unemp = (defOf(c).economy || NODEF).unemployment ?? DATA.rules.countryDefaults.economy.unemployment; return e; },
+  ensure(c) { const e = G.ec[c]; if (!e) return null; if (!e.lines) e.lines = { mil: 0.15, cons: 0.55, exp: 0.3 }; if (e.unemp == null) e.unemp = (defOf(c).economy || NODEF).unemployment ?? DATA.rules.countryDefaults.economy.unemployment; if (e.exp0 == null) e.exp0 = e.expU = (e.l1 || e.lines).exp; return e; },
   // how well each line's inputs are covered. The old rule below counts only before the first market of a game
   inputs(c, have, n) {
     if (Trade.ready()) { const out = {}; for (const k in LINES) out[k] = Math.max(0.3, Math.min(1, Trade.cover(c, k))); return out; }   // what came in this month (trade.js)
@@ -38,13 +39,14 @@ const Econ2 = {
   // equipment above what the budget buys, and how many consumer goods there are above (or below) what people need
   goods(e, L = e.lines, inp = e.inp || { mil: 0.7, cons: 0.7, exp: 0.7 }) { return { lineEq: Math.max(0, (L.mil - 0.1) * 0.6 * inp.mil), consX: (L.cons - 0.5) * inp.cons }; },
   // what consumer goods above (or below) the need do in a month: points for [workers, urban professionals], and prices
-  goodsMood(x, g) { return x > 0 ? [g[2] < 20 ? x * 2 : 0, g[6] < 20 ? x * 1.5 : 0] : x < -0.1 ? [x * 2, x * 1.5] : [0, 0]; },
-  goodsPrice: x => x * 0.15,
-  jobsMood: u => u > 8 ? [-(u - 8) * 0.12, -(u - 8) * 0.04] : [0, 0],   // what unemployment above 8% costs a month: points of the workers, and stability
+  goodsMood(x, g) { return x > 0 ? [g[2] < 20 ? x * 2 : 0, g[6] < 20 ? x * 1.5 : 0] : x < -LINEV.missed ? [(x + LINEV.missed) * LINEV.anger, (x + LINEV.missed) * LINEV.anger * 0.7] : [0, 0]; },
+  goodsPrice: x => x * (x < 0 ? LINEV.dear : 0.15),
+  usualJobs: c => (defOf(c).economy || NODEF).unemployment ?? DATA.rules.countryDefaults.economy.unemployment,   // people without work in this country in usual times
+  jobsMood(u, c) { const m = Math.max(8, c == null ? 0 : this.usualJobs(c) + 0.5); return u > m ? [-(u - m) * 0.12, -(u - m) * 0.04] : [0, 0]; },   // what unemployment above 8% costs a month: points of the workers, and stability
   // unemployment it moves toward: growth, sanctions, programmes, war and the lines
   jobsTarget(c, e = G.ec[c], L = e.lines) {
     const progs = e.progs.filter(p => p.left > 0).length + (G.lines ? G.lines.filter(x => x.c === c && Line.building(x)).length : 0), mob = enemiesOf(c).length ? 1.5 : 0, gr = felt(c, e);
-    return 6 + Math.max(0, -gr) * 1.2 - Math.max(0, gr - 2) * 0.5 + (e.bankrupt > 0 ? 6 : 0) + (e.sanctioned || 0) * 8 - progs * 0.3 - mob - (L.mil - 0.15) * 6 + Tax.jobs(c, e) + (e.inp && e.inp.exp < 0.6 ? 1 : 0);
+    return this.usualJobs(c) + Math.max(0, -gr) * 1.2 - Math.max(0, gr - 2) * 0.5 + (e.bankrupt > 0 ? 6 : 0) + (e.sanctioned || 0) * 8 - progs * 0.3 - mob - (L.mil - 0.15) * 6 + Tax.jobs(c, e) + (e.inp && e.inp.exp < 0.6 ? 1 : 0);
   },
   // a month of integration by a programme in these hexes
   join(c, p, hexes) { const n = part((p.scope === 'district' ? 2 : p.scope === 'region' ? 1.5 : 0.3) * (p.w ?? 1)); if (n) for (const h of hexes) if (G.owner[h] === c && G.integ[h] < 100) G.integ[h] = Math.min(100, G.integ[h] + n); },
@@ -54,13 +56,13 @@ const Econ2 = {
     for (const h of M.playable) { const c = G.ctrl[h]; if (c >= nC) continue; cnt[c]++; for (let k = 0; k < R; k++) if (M.res[h * R + k]) { const o = have[c]; o[M.resNames[k]] = (o[M.resNames[k]] || 0) + 1; } }
     for (let c = 0; c < nC; c++) {
       const e = this.ensure(c), so = G.so[c]; if (!e || !so) continue;
-      const inp = this.inputs(c, have[c], cnt[c]); e.inp = inp; const L = e.l1 || e.lines; delete e.l1;
+            const inp = this.inputs(c, have[c], cnt[c]); e.inp = inp; const L = e.l1 || e.lines; delete e.l1; this.getUsed(e, L);
       // military line: equipment above what the budget buys. Consumer line: content consumers, lower prices
       const { lineEq, consX: cons } = this.goods(e, L, inp); e.lineEq = lineEq;
       const [w, u] = this.goodsMood(cons, so.grp); if (w) grp(c, 2, w); if (u) grp(c, 6, u);
       e.infl = Math.max(-1, e.infl - this.goodsPrice(cons));
       e.unemp = Math.max(1.5, Math.min(35, e.unemp + (this.jobsTarget(c, e, L) - e.unemp) * JOBSTEP));
-      const [a, s] = this.jobsMood(e.unemp); if (a) { grp(c, 2, a); so.stab = Math.max(0, so.stab + s); }
+      const [a, s] = this.jobsMood(e.unemp, c); if (a) { grp(c, 2, a); so.stab = Math.max(0, so.stab + s); }
       // programmes speed up integration of the land they cover
       for (const p of e.progs) if (p.left > 0 && p.hexes) this.join(c, p, p.hexes);
       // AI: lines follow the situation
@@ -70,7 +72,12 @@ const Econ2 = {
     }
   },
   // export growth, read by the economy each month. Above half of industry each point brings less than a third
-  growthAdj(c, e = G.ec[c]) { if (!e || !e.lines) return 0; return (Math.min(e.lines.exp, 0.5) - 0.3 + Math.max(0, e.lines.exp - 0.5) * 0.3) * 4 * (e.inp ? e.inp.exp : 0.7) - (e.lines.mil - 0.15) * 1.5; },
+  getUsed(e, L = e.lines) { e.expU += (L.exp - e.expU) * LINEV.used; },
+  // The world buys more from us once, not every year anew: most of a change is only felt until everybody is used to it (e.expU follows the slider, e.exp0 is where the country began)
+  growthAdj(c, e = G.ec[c]) {
+    if (!e || !e.lines) return 0; const f = x => Math.min(x, 0.5) - 0.3 + Math.max(0, x - 0.5) * 0.3, x = e.lines.exp, V = LINEV, u = e.expU ?? x, s = e.exp0 ?? x;
+    return (V.stays * f(x) + (1 - V.stays) * (f(s) + f(x) - f(u))) * 4 * (e.inp ? e.inp.exp : 0.7) - (e.lines.mil - 0.15) * 1.5;
+  },
   /* ------------------------------------------------ redrawing districts */
   canRedraw(c, h) { return G.owner[h] === c && G.ctrl[h] === c && G.integ[h] >= 100 && M.country[h] !== c && !(G.distx && G.distx[h] != null && this.isOurs(c, G.distx[h])); },
   isOurs(c, d) { return M.playable.some(x => M.district[x] === d && M.country[x] === c) || (G.newDist || []).some(n => n.id === d && n.c === c); },
@@ -115,5 +122,5 @@ const Econ2 = {
   Local.reset = function () { rs(); Econ2.reset(); };
   // unemployment feeds radical parties
   const cr = Parties.crisis.bind(Parties);
-  Parties.crisis = function (c) { const e = G.ec[c]; return cr(c) + (e && e.unemp > 9 ? (e.unemp - 9) / 6 : 0); };
+  Parties.crisis = function (c) { const e = G.ec[c]; return cr(c) + (e && e.unemp > Math.max(9, Econ2.usualJobs(c) + 1) ? (e.unemp - Math.max(9, Econ2.usualJobs(c) + 1)) / 6 : 0); };
 })();

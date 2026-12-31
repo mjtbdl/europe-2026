@@ -267,7 +267,7 @@ const DO = {
   prog: d => ({ undo: takeBack(), t: `${PROG[d.t].n} programme${d.s === 'national' ? '' : ', ' + (d.s === 'region' ? M.regions[+d.a].n : M.districts[+d.a].n)}`, main: 'budget', go: ['economy', 'Investment programmes'], w: () => { const f = Forecast.prog(d.t, d.s, d.a); return f ? [by(`by ${dateStr(f.day)}, about`, f.rows)] : null; }, note: () => { const f = Forecast.prog(d.t, d.s, d.a); return f && f.few ? 'Few places there suit it.' : null; } }),
   proj: d => ({ t: `${d.g ? Works.name(d.g) : PNAME[d.k]} ${atPlace(+d.h)}`, main: 'cost', h: +d.h, ic: d.k }),
   autores: () => ({ t: 'Research', key: 'autores', go: ['economy', 'Research'], l: () => [T('Chosen by', G.autoResearch ? 'you' : 'the game', G.autoResearch ? 'the game' : 'you')] }),
-  campaign: d => { const x = G.pol[G.player].parties[+d.i]; return { t: `Campaign for ${x.n}`, main: 'cost', go: ['society', 'Parties'], w: () => { const k = G.pol[G.player].campaign; return k ? [by('in six months, about', { k: 'party', n: x.n, from: x.s, to: Math.min(95, x.s + Parties.CAMP * k.left), g: x.g ? 1 : 0 })] : null; } }; },
+  campaign: d => { const x = G.pol[G.player].parties[+d.i]; return { t: `Campaign for ${x.n}`, main: 'cost', go: ['society', 'Parties'], w: () => { const k = G.pol[G.player].campaign; return k ? [by('in six months, about', { k: 'party', n: x.n, from: x.s, to: x.s + Parties.plan(G.player, x.n, Parties.CAMP, k.left), g: x.g ? 1 : 0 })] : null; } }; },
   media: () => ({ t: 'Pressure on the media', main: 'govs', go: ['society', 'Parties'], note: 'Possible again in 120 days.' }),
   rig: () => ({ t: 'Vote will be rigged', go: ['society', 'Parties'], l: () => [T('Next election', 'fair', 'rigged', -1)], w: () => [G.pol[G.player].next > 0 ? by(`vote on ${dateStr(G.pol[G.player].next)}`) : null], note: 'It can come out. Then protests follow.' }),
   law: d => ({ undo: takeBack(), t: LAWS[+d.i].n, go: ['society', 'Conscription'], note: 'It can still fail if support drops.' }),
@@ -421,6 +421,7 @@ const Slide = {
     const so = G.so[P], day = k => (k === 'growth' ? a.t0 : k === 'stab' ? so.stab : k[0] === 'g' ? so.grp[+k[1]] : e[k]); for (const x of l) { const d = x.to - x.from; x.from = x.k === 'research' ? a.research : day(x.k); x.to = x.from + d; }
     const nm = c.line ? 'Industry' : this.KEY[c.id][1], rows = Res.sort(l.slice()).slice(0, 3); let note = null;
     if (c.id === 'b_mil') { const y = Res.budget(P, { ...e, mil: c.v }), aim = Econ.equipTarget(y); if (aim < 0.95) note = `Too little for our brigades: equipment falls to about ${Math.round(aim * 100)}%.`; }
+    { const x = !c.line && Word.broken(this.KEY[c.id][0], c.v); if (x) note = `We promised this on a card. ${GROUPS[x.g]} −${Math.round(x.n * 1.3)}, legitimacy −2.`; }
     const same = c.line ? w.join() === c.v.join() : Math.abs(w - c.v) < 1e-6, p = v => this.pct(c.id, v), date = `from ${dateStr(nextMonth())}`, year = 'in a year, about';
     // the card: the fixed list. Rows made by T() (agents) have the key t
     const [r1, r2] = this.ROWS[c.id].map(q => q.split(' ').filter(Boolean)), all = (ks, from) => ks.map(k => { const x = from.find(y => y.k === k); return !x ? null : { ...x, ...(k === 'budget' ? { n: 'Budget' } : {}), ...(same || x.same || !Res.shows(x) ? { to: x.from, same: 1 } : {}) }; }).filter(Boolean);
