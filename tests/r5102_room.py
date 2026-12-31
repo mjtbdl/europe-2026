@@ -45,6 +45,12 @@ async def main():
             # land that is asked for: its edge is white, on the picture itself
             r=await E("async()=>{off();const c=q('RUS'),P=G.player,cl={c:P,t:c,kind:'any',scope:'region',region:M.region[M.countries[c].cap]};Cards.show(()=>CCARD.claimOf(c,{kind:'any',scope:'region',region:cl.region},'x','y.'),{},()=>{});await nap(1200);const a=[!!R.want&&R.want.size,Look2.stake];UI.closeDialog();await nap(500);return [...a,!!R.want,Look2.stake]}"); ok(r[0]>0 and r[1] and not r[2] and not r[3],f'a claim shows its land with an edge before the decision, and it goes again {r}')
             ok(await E("(newGame('POL','normal',2026),dateStr(G.wars.find(w=>w.start<0).start))")=='24 Feb 2022','the war in Ukraine began on 24 February 2022')
+            # 5.11: the clock of an ultimatum and its land
+            await E("()=>{newGame('POL','normal',2026);enterGame(false);UI.eventCard=()=>{};for(let i=0;i<4;i++)tickDay();off();const P=G.player,x=Crisis.start(q('RUS'),P,[{k:'land',d:[M.district[ownHexes(P)[40]]]}]);off();updateTop();return nap(500)}")
+            r=await E("()=>{const w=$('war'),t=$('top').getBoundingClientRect(),b=w.getBoundingClientRect();return [w.classList.contains('hot'),/Ultimatum/.test(w.innerText)&&/days/.test(w.innerText),!!R.want&&Look2.stake,b.left>=t.left&&w.scrollWidth<=w.clientWidth+1]}"); ok(all(r),f'an ultimatum: a red line with its days, its land on the map {r}')
+            await E("()=>{window.__got=null;Crisis.card=x=>{window.__got=x.a}}"); await pg.locator('#war').tap(); await E("nap(100)"); ok(await E("__got===q('RUS')"),'a tap on the line opens the answer')
+            r=await E("()=>{G.dip.crisis=[];G.dip.threat=[];updateTop();return nap(300).then(()=>[!!R.want,$('war').innerText.trim(),$('war').classList.contains('hot')])}"); ok(r==[False,'',False],f'afterwards both are gone {r}')
+            r=await E("()=>{const P=G.player;G.so[P].stab=20;G.so[P].grp=G.so[P].grp.map(()=>-90);G.pol[P].legit=5;Danger._t=null;updateTop();const b=$('stats').querySelector('.stab b'),p=$('plate').getBoundingClientRect(),s=[...$('stats').children].filter(e=>e.offsetParent).map(e=>e.getBoundingClientRect());return [b.innerText,b.parentNode.classList.contains('dang'),$('stats').scrollWidth<=$('stats').clientWidth+1]}"); ok('→' in r[0] and r[1] and r[2],f'a falling stability is marked and fits {r}')
             ok(not errs,'no errors on the screen '+' | '.join(errs[:3])); await b.close()
     finally: srv.kill()
 asyncio.run(main()); print('errors',bad); sys.exit(bad>0)

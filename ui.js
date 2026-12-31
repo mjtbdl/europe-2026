@@ -193,11 +193,11 @@ const UI = {
     Aside.off(); this.cardOpen = true; this.cur = ev; this.openedAt = performance.now(); Snd.play(ev.sound || (ev.kind === 'war' ? 'war' : 'card'));
     // messages on the screen stay beside the card for the rest of their time. Each is shown once
     const box = $('mbox'); const kind = ICON['k_' + ev.kind] ? ev.kind : 'info';
-    const head = `<button class="mx look" aria-label="Put the card aside and look at the map">${sign('map')}</button><div class="evart k-${kind}">${ICON['k_' + kind]}<div><h2>${esc(ev.title)}</h2><div class="evhead">${dateStr(G.day)}${this.cards.length ? ` · ${this.cards.length} more waiting` : ''}</div></div></div>`;
-    const list = ev.list ? `<div class="evlist">${ev.list.map(r => `<div class="row"><div class="grow"><b>${esc(r[0])}</b><small>${esc(r[1])}</small><small>${esc(r[2] || '')}</small></div></div>`).join('')}</div>` : '';
+    const head = `<button class="mx look" aria-label="Put the card aside and look at the map">${sign('map')}</button><div class="evart k-${kind}${ev.moment ? ' mom' : ''}">${ICON['k_' + kind]}<div><h2>${esc(ev.title)}</h2><div class="evhead">${dateStr(G.day)}${this.cards.length ? ` · ${this.cards.length} more waiting` : ''}</div></div></div>`;
+    const list = ev.list ? `<div class="evlist">${ev.list.map(r => `<div class="row"><div class="grow"><b>${esc(r[0])}</b><small>${esc(r[1])}</small>${r[2] ? `<small>${esc(r[2])}</small>` : ''}</div></div>`).join('')}</div>` : '';
     box.classList.toggle('big', !!ev.page);   // page: a card as wide as the screen that draws its own head
     box.innerHTML = (ev.page || head + `<p>${esc(ev.text)}</p>` + list + (ev.html || '')) + ev.options.map((o, i) =>
-      `<button class="opt ${ev.options.length === 1 || o.pri ? 'pri' : ''}" data-i="${i}" ${o.off ? no(o.effect) : ''}><b>${esc(o.label)}</b><span>${esc(o.effect || '')}</span></button>`).join('');
+      `<button class="opt ${ev.options.length === 1 || o.pri ? 'pri' : ''}" data-i="${i}" ${o.off ? no(o.effect) : ''}><b>${esc(o.label)}</b>${o.effect ? `<span>${esc(o.effect)}</span>` : ''}</button>`).join('');
     { const b = box.querySelector('.look'); if (b) b.onclick = () => Aside.fold(); }
     box.querySelectorAll('.opt').forEach(b => b.onclick = () => {
       $('modal').classList.remove('show'); this.cardOpen = false;
@@ -934,15 +934,26 @@ function setSpeed(s) {
 const STATS = [['money', 'economy', 'Budget', 'Overview'], ['stab', 'society', 'Stability', 'Stability'], ['men', 'military', 'Men', 'Training'], ['brig', 'military', 'Brigades', 'Forces']];
 const moneyTop = v => { const a = Math.abs(v), t = a >= 995 ? (a / 1000).toFixed(1) + ' tn' : a >= 9.95 ? Math.round(a) + ' bn' : a >= 0.995 ? a.toFixed(1) + ' bn' : Math.round(a * 1000) + ' m'; return (v < 0 && !/^0 /.test(t) ? '−' : '+') + '$' + t; };
 function topStats(v) {
-  const box = $('stats'), s = STATS.map(x => v[x[0]]).join('|') + innerWidth; if (s === UI._stats) return; UI._stats = s;
+  const box = $('stats'), s = STATS.map(x => v[x[0]]).join('|') + v.bad + innerWidth; if (s === UI._stats) return; UI._stats = s;
   // the buttons stay, only their words change: a number that changes under the finger must not swallow the tap
   if (!box.children.length) { box.innerHTML = STATS.map(([k, , t], i) => `<button class="st ${k}" data-go="${i}">${ICON[k]}<i>${t}</i><b class="ask"></b></button>`).join(''); box.onclick = ev => { const b = ev.target.closest('[data-go]'); if (!b) return; const [, tab, , sec] = STATS[+b.dataset.go]; if (UI.tab !== tab) UI.open(tab, sec); else { UI.page = UI.pageOf(tab, sec); UI.render(); } $('pbody').scrollTop = 0; }; }
-  STATS.forEach(([k, , t], i) => { const b = box.children[i]; b.style.display = v[k] === '' ? 'none' : ''; b.lastChild.textContent = v[k]; b.setAttribute('aria-label', t + ' ' + v[k]); });
+  STATS.forEach(([k, , t], i) => { const b = box.children[i]; b.style.display = v[k] === '' ? 'none' : ''; b.lastChild.textContent = v[k]; b.setAttribute('aria-label', t + ' ' + v[k]); b.classList.toggle('dang', v.bad.includes(k)); });
   box.className = ''; for (const c of ['tight', 'signs', 'nomen']) if (box.scrollWidth > box.clientWidth + 1) box.classList.add(c);
 }
+// the clock of an ultimatum stands where the wars stand: who, what for, how many days. Theirs also during a war, ours only in peace
+const Alarm = {
+  find(war) {
+    if (!G.dip) return null; const P = G.player, T = G.dip.threat || [], left = d => daysTxt(Math.max(1, d - G.day)), l = Crisis.list(), a = l.filter(x => x.b === P).sort((x, y) => x.until - y.until)[0]; if (a) return { c: a.a, x: a, t: 'Ultimatum', w: this.land(a), n: left(a.until), hot: true, go: () => Crisis.card(a) };
+    if (war) return null; const b = T.find(x => x.b === P); if (b) return { c: b.a, t: 'Threatens war', w: '', n: '', hot: true, go: () => countryDialog(b.a) };
+    const c = l.find(x => x.a === P); if (c) return { c: c.b, x: c, t: 'Our ultimatum', w: this.land(c), n: left(c.until), go: () => countryDialog(c.b) }; const d = T.find(x => x.a === P); return d ? { c: d.b, t: 'Our threat ends in', w: '', n: left(d.until), go: () => { UI.cdTab = 'War'; countryDialog(d.b); } } : null;
+  },
+  land(x) { const i = x.B.find(i => i.k === 'land'); return i ? [...new Set(i.d.map(landName))].join(', ') : ''; },
+  html: a => `${flag(a.c)}<span><b>${a.t}</b></span>${a.w ? `<span class="al"><i>${esc(a.w)}</i></span>` : ''}${a.n ? `<span><b>${a.n}</b></span>` : ''}${a.hot ? OPENS : ''}`,
+};
 // the line of our wars at the upper right: the one with the most fighting, its day, and both wills
 function warLine() {
-  const e = $('war'), P = G.player, l = G.wars.filter(w => w.a === P || w.b === P); if (!l.length) { if (UI._war) { UI._war = ''; e.innerHTML = ''; } return; }
+  const e = $('war'), P = G.player, l = G.wars.filter(w => w.a === P || w.b === P), al = Alarm.find(l.length > 0); Wanted.hold(al && al.x && !l.length ? al.x : null); e.classList.toggle('hot', !!al && al.hot);
+  if (al) { const h = Alarm.html(al); if (h !== UI._war) { UI._war = h; e.innerHTML = h; e.setAttribute('aria-label', `${al.t} ${cname(al.c)}, ${al.n}`); } return; } if (!l.length) { if (UI._war) { UI._war = ''; e.innerHTML = ''; } return; }
   const near = w => { const c = w.a === P ? w.b : w.a; return facing(P, [c]).length + ((w.a === P ? w.kB : w.kA) || 0); }, w = l.length > 1 ? l.reduce((a, b) => (near(b) > near(a) ? b : a)) : l[0], c = w.a === P ? w.b : w.a, will = WillUI.on(P) && WillUI.on(c);
   const h = `${flag(c)}${l.length > 1 ? `<span><i>and ${l.length - 1} more</i></span>` : ''}${w.start >= 0 ? `<span><i>Day</i><b>${G.day - w.start}</b></span>` : ''}${will ? `<span><i>Our will</i><b class="ask">${WillUI.now(P)}</b></span><span><i>Theirs</i><b class="ask">${WillUI.now(c)}</b></span>` : `<span><i>War score</i><b class="ask">${signed(Math.round(wsFor(w, P) || 0))}</b></span>`}`;
   if (h !== UI._war) { UI._war = h; e.innerHTML = h; e.setAttribute('aria-label', 'War with ' + cname(c)); }
@@ -953,7 +964,7 @@ function updateTop() {
   const run = UI.paused ? 0 : G.speed, pace = run ? [1, 2, 3, 4, 5].map(i => `<i class="${i <= run ? 'on' : ''}"></i>`).join('') : 'Paused'; if (pace !== UI._pace) { UI._pace = pace; $('pace').innerHTML = pace; $('sp0').innerHTML = sign(run ? 'pause' : 'play'); $('sp0').setAttribute('aria-label', run ? 'Pause' : 'Play'); }
   const P = G.player, cs = G.cs[P];
   const e = G.ec && G.ec[P], so = G.so && G.so[P], wars = enemiesOf(P).length, bal = e ? Res.budget(P).balance : 0;
-  topStats({ brig: G.units.filter(u => u.c === P).length, men: cs.mp >= 1e6 ? (cs.mp / 1e6).toFixed(1) + 'M' : fmt(cs.mp), stab: so ? Math.round(so.stab) : '', money: e ? moneyTop(bal) : '' });
+  topStats({ brig: G.units.filter(u => u.c === P).length, men: cs.mp >= 1e6 ? (cs.mp / 1e6).toFixed(1) + 'M' : fmt(cs.mp), stab: so ? Danger.text(P)[0] : '', bad: so ? [Danger.text(P)[1] && 'stab', e && (Danger.bust(P).near || e.bankrupt > 0) && 'money'] : [], money: e ? moneyTop(bal) : '' });
   $('front').style.display = wars ? '' : 'none'; warLine(); GoalLine.draw();
   const n = G.news ? G.news.n || 0 : 0, num = $('news').querySelector('.n'), wait = UI.cards.length > 0; if (num.textContent !== String(Math.min(99, n))) num.textContent = Math.min(99, n); num.className = 'n' + (wait ? ' wait' : n ? '' : ' none');
   if (UI._pl !== P) { UI._pl = P; $('pflag').innerHTML = flag(P); $('plate').setAttribute('aria-label', cname(P) + ' and the game'); }
@@ -1041,7 +1052,7 @@ function setupGame() {
   $('pclose').innerHTML = $('dealx').innerHTML = sign('x');
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => UI.open(b.dataset.tab, b.dataset.tab === 'diplomacy' && enemiesOf(G.player).length ? 'Your wars' : ''));
   $('goal').onclick = () => GoalLine.tap();
-  $('war').onclick = () => { if (UI.tab === 'diplomacy') UI.close(); UI.open('diplomacy', 'Your wars'); };
+  $('war').onclick = () => { const a = Alarm.find(enemiesOf(G.player).length > 0); if (a) { UI.openedAt = 0; return a.go(); } if (UI.tab === 'diplomacy') UI.close(); UI.open('diplomacy', 'Your wars'); };
   // names on the map keep clear of the plates: draw it anew when one opens or closes
   { const o = new MutationObserver(() => { R.ovDirty = true; wake(); }); for (const id of ['panel', 'card', 'deal', 'modal', 'pvbar', 'guide', 'key', 'mkey']) o.observe($(id), { attributes: true, attributeFilter: ['class'] }); }
   $('modal').addEventListener('click', e => { if (Tap.opening(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
