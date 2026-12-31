@@ -60,6 +60,11 @@ const Wanted = {
     const k = View.s > s && View.s <= Math.min(all, near * 2) ? View.s : s, to = [(a + e) / 2 - (x0 + x1) / 2 * d / k, (b + f) / 2 - (y0 + y1) / 2 * d / k, k];
     if (this.at && !Glide.stayed(this.at)) this.was = null; this.was = this.was || Glide.view(); this.at = Glide.to(to);
   },
+  // an ultimatum that runs: its land stays striped, while no window shows something else
+  hold(x) {
+    if (!x) { if (this.held && R.want === this.held) this.clear(); this.held = null; return; } if (R.want || R.lit || R.preview || R.hi || $('modal').classList.contains('show') || $('deal').classList.contains('on') || [1, 2, 3, 4, 6].includes(View.mode)) return;
+    const land = new Map(); for (const it of x.B) if (it.k === 'land') for (const h of Deal.hexes(it, x.b)) land.set(h, x.a); if (land.size) { this.lay(land, [], -1); this.held = R.want; }
+  },
   // another window over it: no stripes, but the map stays where it is until everything is closed
   clear() { this.tab = null; if (R.want || R.lit || R.hi) { R.want = R.lit = R.hi = null; dirtyMap = true; } },
   // everything is closed. The view comes back if no finger has moved the map
