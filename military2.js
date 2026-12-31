@@ -97,8 +97,9 @@ function installPuppet(c, t) {
   demRel(c, -6); World2.addGrudge(t, c, 30);
   News.tell('coup', [c, t], `${cname(c)} installs a friendly government in ${cname(t)}. Reason: it won the war`, M.countries[t].cap, { k: t === G.player ? 'bad' : c === G.player ? 'good' : 'info', quiet: c === G.player });
 }
+const regimeFrom = c => { const r = Regime.of(c); return REGIMES[r].gov === 'dem' ? 'democracy' : r === 'theocracy' ? 'theocracy' : r === 'onepartyL' ? 'onepartyL' : 'hybrid'; };   // what c would impose
 function imposeRegime(c, t) {
-  const r = Regime.of(c); const to = REGIMES[r].gov === 'dem' ? 'democracy' : r === 'theocracy' ? 'theocracy' : r === 'onepartyL' ? 'onepartyL' : 'hybrid';
+  const to = regimeFrom(c);
   Regime.set(t, to, `imposed by ${cname(c)} after the war`); Pol.addRel(c, t, 10); World2.addGrudge(t, c, 20);
 }
 // the hexes of y that x held before their war began
@@ -137,7 +138,7 @@ function peaceSummary(P, m) {
   if (back) out.push(`You hand back ${back} hex${back > 1 ? 'es' : ''} you hold`);
   if (regain) out.push(`They hand back ${regain} of your hexes`);
   if (!out.length) out.push('No border changes');
-  return { html: out.join('<br>'), gain, lose };
+  return { html: out.join('<br>'), gain, gp, lose, lp, back, regain };
 }
 // the stretch of map a peace is about: occupied land and what changes hands, with some room around it
 function peaceArea(a, b, maps) {

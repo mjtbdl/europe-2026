@@ -360,3 +360,9 @@ html.start #toasts{left:var(--sl);bottom:calc(var(--sb) + 56px)}html.start .toas
 #mbox:has(>.keys){padding-bottom:var(--kh,calc(var(--sb) + 62px));scroll-padding-bottom:var(--kh,calc(var(--sb) + 62px));display:flex;flex-direction:column;-webkit-mask-image:none;mask-image:none}#mbox:has(>.keys)>*{flex:none}#mbox:has(>.keys)>.mx{display:none}#mbox:has(>.keys) h2{padding-right:0}
 .fcs{display:contents}.ln.run{border-top-color:var(--light)}.ln.run .gn{color:var(--ink)}#pbody .lh i{min-width:64px}#pbody .ln .c2{min-width:64px}
 .row+.ln{border-top:1px solid var(--line)}
+/* 5.8.1: the offers of peace. A row has the land under its name; the card has the map beside their answer, and three keys */
+.ln .grow small{display:block;font-weight:400;font-size:13px;line-height:17px;color:var(--mute)}
+.pa{display:flex;flex-direction:row-reverse;gap:12px;margin:8px 0 4px}.pa>div{flex:1;min-width:0}.pa b,.pa span{display:block}.pa>div>span{font-size:13px;line-height:17px;margin-top:4px}
+.pm{position:relative;flex:none;width:108px;height:72px}.pm .pvc{float:none;display:block;margin:0}.pm span{position:absolute;left:0;right:0;bottom:0;font-size:12px;line-height:18px;text-align:center;background:#17191cc0;color:var(--ink)}#mbox .pn{padding-top:6px;font-size:13px;line-height:17px}
+.keys.k3 button:nth-child(n){flex:1 1 30%}
+.cap:first-letter{text-transform:uppercase}.ln[data-k] i .good{color:var(--ink);font-weight:600}.ln[data-k] i .bad{color:var(--mute);font-weight:400}   /* here the yes is what we look for */
