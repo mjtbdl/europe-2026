@@ -9,9 +9,11 @@ let dirtyMap = true;       // hex data changed -> re-upload texture
 const FX = { flips: [] };
 
 function typeOf(u) { return TYPES[u.t]; }
+// a brigade beyond the reach of our supply lives on what it carries, and gets weaker as that runs out
+function fedMul(u) { return u.out > 0 ? BATTLE.cutOff : u.sup < BATTLE.low ? BATTLE.cutOff + (1 - BATTLE.cutOff) * (0.5 + 0.5 * Math.max(0, u.sup) / BATTLE.low) : 1; }
 function eff(u) {
   const T = typeOf(u);
-  return (u.men / T.men) * (BATTLE.base + (1 - BATTLE.base) * Math.max(0, u.org) / T.org) * (u.out > 0 ? BATTLE.cutOff : 1) * (1 + BATTLE.experience * u.exp) * Will.mul(u.c);
+  return (u.men / T.men) * (BATTLE.base + (1 - BATTLE.base) * Math.max(0, u.org) / T.org) * fedMul(u) * (1 + BATTLE.experience * u.exp) * Will.mul(u.c);
 }
 function homeBonus(c, h) { return 1 + 0.2 * M.tshare[c][M.terrain[h]] + (G.owner[h] === c ? 0.05 : 0); }
 function techAtk(u) {
@@ -348,11 +350,14 @@ function trainHex(ci, at) {
 function canTrainAt(c, h) { return h >= 0 && M.ctype[h] === 2 && G.owner[h] === c && G.ctrl[h] === c && inSupply(c, h) ? '' : 'Choose a hex of our own that is in supply'; }
 // an attack out of a friend's land, when that friend is not in the war
 function fromHost(u, foe) { const k = G.ctrl[u.h]; if (k !== u.c && foe !== k && atWar(u.c, foe) && friendly(u.c, k) && !atWar(k, foe)) Pass.used(k, u.c, foe); }
+// does the holder of this enemy hex have a brigade beside it that can still fight?
+function guarded(h) { const k = G.ctrl[h]; for (let d = 0; d < 6; d++) { const j = M.nb[h * 6 + d]; if (j >= 0) for (const u of uAt(j)) if ((u.c === k || friendly(u.c, k)) && !u.sail && u.t !== 'artillery' && u.org > typeOf(u).org * 0.25) return true; } return false; }
 function startOcc(h, c) {
   if (!atWar(c, G.ctrl[h]) && G.owner[h] !== c) return;   // guests on friendly land take nothing
   const o = G.occ[h]; if (o && (o.c === c || (!atWar(o.c, c) && uAt(h).some(u => u.c === o.c)))) return;
-  const city = M.terrain[h] === 5 ? 4 : 0;
-  const days = G.owner[h] === c ? 1 : Math.max(2, Math.round(STEP * ((G.owner[h] === G.ctrl[h] ? 4 : 2) + city + Math.min(4, M.pop[h] / (100000 * STEP * STEP)))));
+  // land with nobody near who could defend it falls much sooner, and motor brigades are through it before anybody comes back
+  const city = M.terrain[h] === 5 ? 4 : 0, O = ARMYV.open, empty = !guarded(h), quick = empty && uAt(h).some(u => u.c === c && typeOf(u).spd >= O.motor);
+  const days = G.owner[h] === c ? 1 : Math.max(quick ? 1 : 2, Math.round(STEP * ((empty ? O.days : G.owner[h] === G.ctrl[h] ? 4 : 2) + city + Math.min(4, M.pop[h] / (100000 * STEP * STEP))) * (quick ? O.quick : 1)));
   G.occ[h] = { c, d: days, d0: days };
 }
 function flipHex(h, c) {

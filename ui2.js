@@ -423,13 +423,15 @@ const WhyUI = {
   promise() { const P = G.player, n = G.dip.guar.filter(x => x[0] === P).length, t = Math.round(Trust.of(P)); return `Trust in our word: ${t}${t < TRUSTV.usual ? ` of ${TRUSTV.usual}` : ''}.${n ? ` We protect ${n} already: every further promise is believed less.` : ''}`; },
   // before we declare war: the sum that the computer uses too
   forecast(P, c) {
-    const f = Pol.warPrice(P, c), r = f.ratio, a = Causes.brigades(P), b = Causes.brigades(c), busy = [Causes.tied(P, c), Causes.tied(c, P)], S = { sure: 'surely', likely: 'likely', maybe: 'maybe' }, T = (n, to, g) => ({ k: 't', n, from: '', to, g }), n = f.sanc.n;
+    const f = Pol.warPrice(P, c), r = f.ratio, a = Causes.brigades(P), b = Causes.brigades(c), busy = [Causes.tied(P, c), Causes.tied(c, P)], S = { sure: 'surely', likely: 'likely', maybe: 'maybe' }, T = (n, to, g) => ({ k: 't', n, from: '', to, g }), n = f.sanc.n, o = f.out;
     const rows = [
       ...busy.map((x, i) => x > 0.05 && T(i ? 'Held by their other wars' : 'Held by our other wars', pct(x), i ? 1 : -1)),
       ...f.help.slice(0, 5).map(x => T(`${cname(x.k)} joins them: ${S[Causes.sure(x.p)] || 'maybe'}`, this.brig(Causes.brigades(x.k)), -1)), f.help.length > 5 && T('Others who may join them', String(f.help.length - 5), -1), !f.help.length && T('Joins them', 'nobody', 1),
       T('Will to fight', `we ${f.will[0]}, they ${f.will[1]}`, Math.sign(f.will[0] - f.will[1])),
-      T('Sanctions on us', n ? f.sanc.loss >= 0.1 ? `${n}, output −${f.sanc.loss.toFixed(1)}%` : `${n} countr${n === 1 ? 'y' : 'ies'}` : 'not likely', n ? -1 : 1),
-      T('Relations with all', signed(f.rel - (Crisis.fair(P, c) ? 0 : -CRISISV.surprise.relations)), -1), T(f.legit ? 'Legitimacy, tension' : 'World tension', `${f.legit ? `${signed(f.legit)}, ` : ''}+${f.tension}`, -1),
+      f.room < a && T('Room at the border', f.room ? `${f.room} of our ${a} brigades` : 'none, only by sea', -1),
+      T('Our output', o.now < 0.5 ? 'hardly changes' : `−${Math.round(o.now)}%${Math.round(o.later) > Math.round(o.now) ? `, later −${Math.round(o.later)}%` : ''}`, o.now < 0.5 ? 0 : -1),
+      T('Sanctions on us', n || o.n ? `${n} countr${n === 1 ? 'y' : 'ies'}${o.n > n ? `, later ${o.n}` : ''}` : 'not likely', n || o.n ? -1 : 1),
+      T(f.legit ? 'Relations, legitimacy' : 'Relations with all', signed(f.rel - (Crisis.fair(P, c) ? 0 : -CRISISV.surprise.relations)) + (f.legit ? `, ${signed(f.legit)}` : ''), -1),
     ].filter(Boolean);
     return `<p><b class="${r >= 1.25 ? 'good' : r < 0.8 ? 'bad' : ''}">${f.text}: ${r >= 1 ? r.toFixed(1) + ' to 1 for us' : (1 / Math.max(0.05, r)).toFixed(1) + ' to 1 for them'}</b>${f.help.length ? ', with everybody who may join them' : ''}.</p>
       <p class="muted">${f.cb ? `Reason for war: ${esc(cbText(f.cb))}.` : 'No reason that the world accepts.'}${f.nap ? ' We break our non-aggression pact, and others trust our word less.' : ''}${Crisis.fair(P, c) ? '' : ` A surprise attack: trust in our word −${CRISISV.surprise.trust}, more countries help them. An ultimatum avoids that.`}${f.truce ? ' We break the truce, and others trust our word less.' : ''}${f.mates.length ? ` They already fight ${esc(listTxt(f.mates.map(cname), 2))}.` : ''}</p>

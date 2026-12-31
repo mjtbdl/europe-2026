@@ -353,3 +353,24 @@ more than a tenth of its land in 5, Russia in 15, and in 12 both stay within a t
 
 Long check (`balance.js`, 22 games of three years) against 5.12: wars by computer countries 5.0 on average (4.9), stability of all countries after three years 54.8 (54.3), hexes in
 protest 623 (724). Limits not reached: average of all countries within 3 points of release 1 in 19 games (20), protests over 800 hexes in 5 (9).
+
+## A war that moves (5.16)
+
+Checked by `tests/r516_war.js`. Never tune these on Türkiye against Greece alone: that front is only a few hexes wide. Germany against Czechia stands in Prague after about a month and has the whole country after four (5.12: 50 to 75 days, and more than seven months).
+
+| Value | What it sets | Too far when |
+|---|---|---|
+| `armies.open.days` | days, times the size of a hex, to take land beside which no enemy brigade can fight | a country falls in a week |
+| `armies.open.motor`, `quick` | from which speed a brigade counts as quick, and how much sooner it has such land | nobody trains infantry |
+| `armies.open.stores` | beyond our supply a brigade goes on while it carries this much, of 10 | armies starve far ahead of their roads |
+| `battle.low` | under these stores it gets weaker, day by day, down to `cutOff` | an army without food fights as usual |
+| `armies.sides.come` | a side of an offensive is only guarded where an enemy brigade is this near | the side of an attack is open |
+| `army.money.elite` | soldiers with full experience for one brigade of special forces | an army of special forces only |
+| `armies.kinds` | which brigades a computer country trains: a base, more for open or rough land, more guns against tanks | all armies look the same |
+| `talks.cease.terms` | days of silence before the other side names its terms | a peace the day after a ceasefire |
+
+Measured on 16 games of two years against 5.15, without orders: wars between countries end after 120 days (median; 130), 17 of 62 go on at the end (30 of 79). Ukraine ends
+between -47% and +62% of its land (-31% to +32%).
+
+Long check (`balance.js`, 22 games of three years) against 5.15: wars by computer countries 4.3 on average (5.0), stability of all countries after three years 55.0 (54.8), hexes in
+protest 770 (623). Brigades starve in 4 games, 4 in the worst one: armies go further ahead of their supply.

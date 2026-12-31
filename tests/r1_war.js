@@ -21,7 +21,7 @@ part('BUG-15', () => {
     const h = ownHexes(t).find(x => M.terrain[x] === 0 && M.pop[x] < 50000 && G.ctrl[x] === t && nbs(x).length === 6 && nbs(x).every(j => G.owner[j] === t && G.ctrl[j] === t)); const n = nbs(h);
     hold(P, [n[3]]); fill(P, h, ours); fill(P, n[3], beside); fill(t, n[0], foes); G.occ = {}; startOcc(h, P); let d = 0; while (G.ctrl[h] !== P && d < 30) { tickDay(); d++; } const st = d >= 30 ? 'stopped' : d; for (const x of [h, n[3]]) flipHex(x, t); return st;
   };
-  const s = Resist.slower(ownHexes(t).find(x => M.terrain[x] === 0 && M.pop[x] < 50000 && nbs(x).length === 6 && nbs(x).every(j => G.owner[j] === t)), P), T1 = Math.round(4 * STEP * s), T2 = T1 * 2;   // since 3.2 a hostile people makes it longer
+  const s = Resist.slower(ownHexes(t).find(x => M.terrain[x] === 0 && M.pop[x] < 50000 && nbs(x).length === 6 && nbs(x).every(j => G.owner[j] === t)), P), T1 = Math.round(Math.max(2, Math.round(ARMYV.open.days * STEP)) * s), T2 = Math.round(4 * STEP * s) * 2;   // since 3.2 a hostile people makes it longer. Nobody near: the land is open
   const a = days(1, 0), b = days(1, 1), c = days(1, 2), d = days(1, 2, 1);
   ok(a === T1 && b === T2 && c === 'stopped' && d === T2, `BUG-15 taking a plains hex: ${T1} days alone (${a}), ${T2} with one enemy brigade next to it (${b}), stopped by two (${c}), ${T2} with two when a second brigade of ours stands beside it (${d})`);
 });
@@ -45,12 +45,12 @@ part('BUG-25', () => {
 // months and lost up to 24 of 43 brigades to hunger by the eighth. More games: node tests/r1_offensive.js
 part('BUG-25 offensive', () => {
   const held = []; let starved = 0; for (const seed of [2026, 7, 991]) { const o = require('./r1_offensive.js').offensive('GRC', seed, 120, 32, fresh); held.push(o.most); starved += o.starved; }
-  const least = 15 / STEP ** 2, mean = held.reduce((a, b) => a + b, 0) / held.length; ok(mean > least && starved === 0, `BUG-25 the Greek offensive after four months: ${held.join(', ')} hexes, more than ${least.toFixed(0)} on average (${mean.toFixed(0)}), men starved ${starved}`);
+  const least = 27 / STEP ** 2, mean = held.reduce((a, b) => a + b, 0) / held.length; ok(mean > least && starved === 0, `BUG-25 the Greek offensive after four months: ${held.join(', ')} hexes, more than ${least.toFixed(0)} on average (${mean.toFixed(0)}), men starved ${starved}`);
 });
 part('BUG-26', () => {
   const P = fresh(), t = cidx('GRC'); wipe(t); still(); G.wars = []; const c = inland(t, 3); declareWar(P, t);
   const ring = new Set([c]); for (const h of nbs(c)) { ring.add(h); for (const j of nbs(h)) ring.add(j); } ring.delete(c); hold(P, ring); G.ctrl[c] = P; hold(t, [c]); const us = fill(t, c, 6); G.cs[t].mp = 0; const cas = G.cs[t].cas; for (const h of nbs(c)) fill(P, h, 1);
-  run(130); const w = findWar(P, t), k = w.a === t ? [w.kA, w.hA, w.ca] : [w.kB, w.hB, w.cb];
+  const offer = Peace.offer; Peace.offer = () => { }; run(130); Peace.offer = offer; const w = findWar(P, t), k = w.a === t ? [w.kA, w.hA, w.ca] : [w.kB, w.hB, w.cb];
   ok(near(G.cs[t].cas - cas, 23000, 1500) && k[0] === 6 && k[1] === 6 && near(k[2], G.cs[t].cas - cas, 200), `BUG-26 six brigades starve or surrender in the open: 23,000 to 24,000 men counted (${Math.round(G.cs[t].cas - cas)}), 6 destroyed by hunger (${k[1]} of ${k[0]})`);
 });
 part('BUG-28', () => {
