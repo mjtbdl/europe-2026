@@ -58,7 +58,7 @@
   },
   "AUT": {
     "name": "Austria",
-    "story": "In the middle of everything, with an army of two brigades.",
+    "story": "In the middle of everything, with an army of three brigades.",
     "colour": "#e09a8e",
     "mapColour": "#907c92",
     "population": 9154514,
@@ -286,7 +286,7 @@
   },
   "DNK": {
     "name": "Denmark",
-    "story": "Rich and calm. One brigade guards the way into the Baltic.",
+    "story": "Rich and calm. Three brigades guard the way into the Baltic.",
     "colour": "#c9746a",
     "mapColour": "#749c88",
     "population": 6014000,
@@ -341,7 +341,7 @@
   },
   "FIN": {
     "name": "Finland",
-    "story": "A long border with Russia, three brigades, and good friends in the west.",
+    "story": "A long border with Russia, four brigades, and good friends in the west.",
     "colour": "#e8eef2",
     "mapColour": "#778d78",
     "population": 5599869,
@@ -400,7 +400,7 @@
   },
   "DEU": {
     "name": "Germany",
-    "story": "The largest economy in Europe, and only 20 brigades to guard it.",
+    "story": "The largest economy in Europe, with an army no bigger than that of France.",
     "colour": "#8b8f98",
     "mapColour": "#8c7c6c",
     "population": 83510950,
@@ -824,7 +824,7 @@
   },
   "NLD": {
     "name": "Netherlands",
-    "story": "Small and rich, with four brigades and no quarrel nearby.",
+    "story": "Small and rich, with seven brigades and no quarrel nearby.",
     "colour": "#e0904a",
     "mapColour": "#878693",
     "population": 18005142,
@@ -967,7 +967,7 @@
   },
   "ROU": {
     "name": "Romania",
-    "story": "Eight brigades beside the war. Moldova is close, Hungary is not.",
+    "story": "Nine brigades beside the war. Moldova is close, Hungary is not.",
     "colour": "#8a6fb8",
     "mapColour": "#997c66",
     "population": 19064409,
@@ -1001,7 +1001,8 @@
     "colour": "#6f8f62",
     "mapColour": "#868079",
     "population": 112000000,
-    "soldiers": 1264000,
+    "soldiers": 1134000,
+    "militaryMoney": 190,
     "sovietGear": true,
     "reserves": 1500000,
     "culture": "russian",
@@ -1017,7 +1018,7 @@
       { "name": "Others", "family": "cr", "support": 15 }
     ],
     "society": { "stability": 60, "warSupport": 60, "conscription": 2 },
-    "atWar": { "will": 57, "exhaustion": 35, "strength": 0.85 },
+    "atWar": { "will": 57, "exhaustion": 35, "strength": 0.85, "soldiersBefore": 900000 },
     "caution": 1.1,
     "ambition": {
       "kind": "restore",
@@ -1220,7 +1221,7 @@
   },
   "SWE": {
     "name": "Sweden",
-    "story": "Rich, with close friends all around and only two brigades.",
+    "story": "Rich, with close friends all around and only three brigades.",
     "colour": "#6aa3c9",
     "mapColour": "#a98f74",
     "population": 10576145,
@@ -1248,7 +1249,7 @@
   },
   "CHE": {
     "name": "Switzerland",
-    "story": "Rich, with two brigades and no quarrel.",
+    "story": "Rich, with three brigades and no quarrel.",
     "colour": "#c2585d",
     "mapColour": "#7a9a91",
     "population": 8931306,
@@ -1277,6 +1278,7 @@
     "mapColour": "#969573",
     "population": 36000000,
     "soldiers": 677000,
+    "militaryMoney": 84,
     "sovietGear": true,
     "reserves": 0,
     "culture": "ukrainian",
@@ -1302,7 +1304,7 @@
       { "name": "Others", "family": "cl", "support": 32 }
     ],
     "society": { "stability": 55, "warSupport": 70, "conscription": 2 },
-    "atWar": { "will": 82, "exhaustion": 55, "strength": 0.78 },
+    "atWar": { "will": 82, "exhaustion": 55, "strength": 0.78, "soldiersBefore": 200000 },
     "caution": 0.8,
     "ambition": { "kind": "free", "text": "Liberate every occupied town, Crimea included." },
     "history": [
@@ -1490,7 +1492,7 @@
   },
   "AZE": {
     "name": "Azerbaijan",
-    "story": "Eight brigades, no democracy, and an old enemy: Armenia.",
+    "story": "Seven brigades, no democracy, and an old enemy: Armenia.",
     "colour": "#5aa0a8",
     "mapColour": "#759291",
     "population": 10180800,

@@ -15,7 +15,7 @@ const Battle = {
   run(S, x) {
     const o = S.o.slice(), m = S.m.slice(), n = o.length, na = S.na, b = BATTLE.base; let days = 0, casA = 0, casD = 0;
     for (; days < BATTLE.days; days++) {
-      let A = S.gunsA, D = S.gunsD, left = 0, hold = 0;
+      const wear = Math.max(0, 1 - (1 - b) * days / TYPES.artillery.org); let A = S.gunsA * wear, D = S.gunsD * wear, left = 0, hold = 0;   // artillery that fires gets tired too
       for (let i = 0; i < na; i++) if (o[i] > S.T[i] * BATTLE.stop) { A += S.c[i] * m[i] * (b + (1 - b) * o[i] / S.T[i]); left++; }
       for (let i = na; i < n; i++) if (o[i] > 0) { D += S.c[i] * m[i] * (b + (1 - b) * o[i] / S.T[i]); hold++; }
       if (!hold) return { won: true, days, casA, casD }; if (!left) break;
@@ -58,6 +58,26 @@ const Battle = {
     // what is left is the number of brigades and what they are made of, and that every attack costs more than a defence
     add('Attacking is harder than defending', -BATTLE.even); rest -= 0; add(rest >= 0 ? `More strength: ${att.length} brigade${att.length > 1 ? 's' : ''} against ${defs.length}` : `Less strength: ${att.length} brigade${att.length > 1 ? 's' : ''} against ${defs.length}`, rest);
     return L.sort((x, y) => Math.abs(y[1]) - Math.abs(x[1]));
+  },
+  // The fewest fresh brigades of c that make an even fight of it, from the sides it holds, or if that is not enough from any side.
+  // { t: kind, n, sides, guns: artillery that fires, more: sides that must be taken first }, or null when nothing would do
+  even(c, t, defs) {
+    const land = [], held = []; for (let k = 0; k < 6; k++) { const j = M.nb[t * 6 + k]; if (j < 0 || M.ctype[j] !== 2) continue; land.push(j); if (G.ctrl[j] === c || friendly(c, G.ctrl[j])) held.push(j); }
+    const own = G.units.filter(u => u.c === c), exp = own.reduce((s, u) => s + u.exp, 0) / Math.max(1, own.length), fresh = k => ({ c, t: k, h: held[0] ?? land[0], men: TYPES[k].men, org: TYPES[k].org, exp, ent: 0, out: 0, land: 0 });
+    const gun = BATTLE.guns[0] * attackPower(fresh('artillery'), t), test = {}; for (const k of ['infantry', 'armour']) test[k] = this.sides([fresh(k)], t, defs);
+    const wins = (k, n, s, g) => { const S = test[k], rep = l => Array(n).fill(l[0]).concat(l.slice(1)); return this.run({ ...S, na: n, c: rep(S.c), o: rep(S.o), m: rep(S.m), T: rep(S.T), gunsA: g * gun, fa: S.da * (1 + BATTLE.sides * (s - 1) + BATTLE.thin * Math.max(0, s - S.defs.length)) }, 1).won; };
+    for (const most of new Set([held.length, land.length])) for (const k in test) {
+      let b = null; for (let s = 1; s <= most; s++) for (let g = 0; g <= 4; g++) {
+        const top = Math.min(Math.round(BATTLE.width * STEP), s * STACK - g, b ? b.n + 2 * (b.guns - g) - 1 : 99); if (top < s || !wins(k, top, s, g)) continue;   // artillery is rare: it counts twice
+        let lo = s, hi = top; while (lo < hi) { const n = (lo + hi) >> 1; if (wins(k, n, s, g)) hi = n; else lo = n + 1; } b = { t: k, n: hi, sides: s, guns: g, more: Math.max(0, s - held.length) };
+      }
+      if (b) return b;
+    }
+    return null;
+  },
+  evenText(c, t, defs) {
+    const e = this.even(c, t, defs); if (!e) return 'No even chance here now. Cut off their supply, or wait.'; const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+    return `${e.more ? `Too strong from here: ${n(e.more, 'more side')} must be ours first. ` : ''}About even: ${n(e.n, e.t === 'armour' ? 'fresh armour brigade' : 'fresh brigade')} from ${n(e.sides, 'side')}${e.guns ? `, with ${e.guns} artillery firing` : ''}.`;
   },
   // who would attack this hex: our brigades next to it that can
   near(c, t) { const l = []; for (let k = 0; k < 6; k++) { const j = M.nb[t * 6 + k]; if (j >= 0) for (const u of uAt(j)) if (u.c === c && !u.sail && u.t !== 'artillery' && u.org > typeOf(u).org * 0.3 && !isEngagedDefender(u)) l.push(u); } return l; },

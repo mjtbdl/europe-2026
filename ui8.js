@@ -14,7 +14,7 @@ const Fight = {
   // the question before an attack. go: what "Attack" does. more: a line about armies that lose brigades
   ask(att, t, go, more = '') {
     const f = Battle.forecast(att, t, this.defs(t), { blind: !seesHex(t) }), n = att.length; R.path = null; UI.autoPause('event');
-    TableUI.ask(`Attack ${esc(atPlace(t))}?`, `<p>${n} brigade${n === 1 ? '' : 's'} of ours against ${this.defs(t).length}.${more ? ' ' + esc(more) : ''}</p>${this.html(f, t)}`, [['Attack', '', go, f.p >= 0.5 ? 'pri' : ''], ['Not now', '', null, f.p >= 0.5 ? '' : 'pri']]);
+    TableUI.ask(`Attack ${esc(atPlace(t))}?`, `<p>${n} brigade${n === 1 ? '' : 's'} of ours against ${this.defs(t).length}.${more ? ' ' + esc(more) : ''}</p>${f.p < 0.475 ? `<p><b>${Battle.evenText(G.player, t, this.defs(t))}</b></p>` : ''}${this.html(f, t)}`, [['Attack', '', go, f.p >= 0.5 ? 'pri' : ''], ['Not now', '', null, f.p >= 0.5 ? '' : 'pri']]);
   },
   // the button on the card of an enemy hex: everybody who stands next to it
   now(t) {

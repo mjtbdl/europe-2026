@@ -76,7 +76,7 @@ const Army = {
   /* ------------------------------------------------ brigades go home (WAR-45) */
   // what it brings and what it costs: { n, men, money, upkeep a year, calm: countries that like it, dare: [[country, their strength for one of ours before, after]] }
   homeSum(us) {
-    const c = us[0].c, V = ARMYV.home, men = Math.round(us.reduce((s, u) => s + u.men, 0) * V.men), e = G.ec[c], all = Causes.power(c), gone = us.reduce((s, u) => s + unitPower(u), 0) * e.equip, left = Math.max(1, all - gone), calm = [], dare = [];
+    const c = us[0].c, V = ARMYV.home, men = Math.round(us.reduce((s, u) => s + u.men * (V.men + (u.old || u.merc ? 0 : FORCEV.people - 1)), 0)), e = G.ec[c], all = Causes.power(c), gone = us.reduce((s, u) => s + unitPower(u), 0) * e.equip, left = Math.max(1, all - gone), calm = [], dare = [];
     for (const k of Pol.neighbours(c)) { if (!isState(k) || atWar(c, k)) continue; const p = Causes.seen(c, k); if (Pol.allied(c, k)) continue; if (p < all * 1.2 && Pol.rel(c, k) < 60) calm.push(k); if (p / left > 0.8 && Pol.rel(c, k) < 20) dare.push([k, p / Math.max(1, all), p / left]); }
     return { n: us.length, men, money: us.reduce((s, u) => s + (u.merc || u.old ? 0 : trainCost(c, u.t) * u.men / typeOf(u).men), 0) * V.back * Math.min(1, e.equip), ...this.upkeep(us), calm, share: gone / Math.max(1, all), dare: dare.sort((a, b) => b[2] - a[2]) };
   },
@@ -87,18 +87,25 @@ const Army = {
     if (this.homeNo(us)) return null; const c = us[0].c, s = this.homeSum(us), S = new Set(us); G.units = G.units.filter(u => !S.has(u)); G.cs[c].mp += s.men; G.ec[c].debt -= s.money; rebuildIndex(); Causes._a = null; dirtyMap = true;
     for (const k of s.calm) Pol.addRel(k, c, Math.min(10, s.share * ARMYV.home.calm * 2), 0, 'Brigades sent home'); G.armies = G.armies.filter(a => c !== G.player || a.mode !== 'none' || G.units.some(u => u.army === a.id) || !us.some(u => u.army === a.id)); return s;
   },
+  // how many brigades c had before the war, or on the first day
+  usual: c => (G.army0 || {})[c] || Causes.brigades(c),
+  // how large the army is, and why: '80 brigades, at war: 24 usual, 56 raised for the war'
+  sizeText(c, n = Causes.brigades(c)) { const u = this.usual(c), t = `${n} brigade${n === 1 ? '' : 's'}`; return enemiesOf(c).length && n > u ? `${t}, at war: ${u} usual, ${n - u} raised for the war` : t; },
   // should a computer country send a brigade home? [[text, points]], above 0 yes
   homeWhy(c) {
-    const V = ARMYV.home, L = [], add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, usual = (G.army0 || {})[c] || Causes.brigades(c), n = Causes.brigades(c), y = AI.years(c), f = Causes.fear(c); add('No government does it lightly', -V.start); add('The army is larger than before the war', Math.max(0, n - usual) / (usual + 2) * V.more); if (y < V.years) add('It cannot pay for the army for long', (1 - y / V.years) * V.debts); if (n < usual) add('The army is smaller than it used to be', -(1 - n / usual) * V.more * 3);
-    if (f) add(`It fears ${cname(f.k)}`, -Math.min(1.5, f.v) * V.fear); for (const k of Pol.neighbours(c)) { const x = World2.flash(c, k); if (x) add(`The dispute over ${x.place}`, -x.heat * V.dispute); if (Mass.find(k, c)) add(`Brigades of ${cname(k)} at its border`, -V.fear); } if (G.aiPlan && G.aiPlan[c]) add('It has plans of its own', -100); if ((G.so[c] || {}).stab < 35) add('It needs the army at home', -V.trouble); const soldiers = Soc.families(c); add('Families want their sons back', Math.max(0, soldiers.anger) * 1.5); return L;
+    const V = ARMYV.home, L = [], add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, usual = this.usual(c), n = Causes.brigades(c), y = AI.years(c), f = Causes.danger(c), all = Math.max(1, Causes.power(c)), size = k => Math.min(1, 2 * Causes.seen(c, k) / all); add('No government does it lightly', -V.start); add('The army is larger than before the war', Math.max(0, n - usual) / (usual + 2) * V.more); if (y < V.years) add('It cannot pay for the army for long', (1 - y / V.years) * V.debts); if (n < usual) add('The army is smaller than it used to be', -(1 - n / usual) * V.more * 3);
+    if (f) add(`It fears ${cname(f.k)}`, -Math.min(1.5, f.v) * V.fear); for (const k of Pol.neighbours(c)) { const x = World2.flash(c, k); if (x) add(`The dispute over ${x.place}`, -x.heat * V.dispute * size(k)); if (Mass.find(k, c)) add(`Brigades of ${cname(k)} at its border`, -V.fear * size(k)); }
+    { const E = ARMYV.enough, t = G.cs[c].fresh; if (AI.have(c) - E.brigade < AI.enough(c, f) * E.spare) add('It needs them against its enemies', -100); if (t != null) add('It has only just trained new ones', -V.fresh * Math.max(0, 1 - (G.day - t) / 730)); }
+    if (G.aiPlan && G.aiPlan[c]) add('It has plans of its own', -100); if ((G.so[c] || {}).stab < 35) add('It needs the army at home', -V.trouble); const soldiers = Soc.families(c); add('Families want their sons back', Math.max(0, soldiers.anger) * 1.5); return L;
   },
   monthly() {
     const A = G.army0 || (G.army0 = {}); for (let c = 0; c < NC(); c++) {
       if (!isState(c) || !G.ec[c]) continue; const n = Causes.brigades(c); if (A[c] == null) A[c] = n; if (c === G.player || enemiesOf(c).length || n < 2) continue; const L = this.homeWhy(c), s = Causes.sum(L); if (s <= 0) continue; const held = Mass.held(c), l = G.units.filter(u => u.c === c && !u.sail && !held.has(u.id) && !Pass.isBase(u) && G.ctrl[u.h] === c && !this.homeNo([u])).sort((a, b) => a.men / fullMen(a) - b.men / fullMen(b) || a.id - b.id).slice(0, Math.max(1, Math.round(Math.min(40, s) / 400 * n)));
-      if (l.length) { G.cs[c].queue = G.cs[c].queue.filter(q => (q.r ? true : (G.cs[c].mp += TYPES[q.t].men, false))); this.goHome(l); if (l.length >= 3 || l.length > n * 0.1) News.tell('troops', [c], `${cname(c)} sends ${l.length} brigade${l.length > 1 ? 's' : ''} home. Reason: ${lowFirst(L.sort((a, b) => b[1] - a[1])[0][0])}`, M.countries[c].cap, { to: 'log' }); }
+      if (l.length) { G.cs[c].queue = G.cs[c].queue.filter(q => (q.r ? true : (G.cs[c].mp += Force.men(q.t), false))); this.goHome(l); if (l.length >= 3 || l.length > n * 0.1) News.tell('troops', [c], `${cname(c)} sends ${l.length} brigade${l.length > 1 ? 's' : ''} home. Reason: ${lowFirst(L.sort((a, b) => b[1] - a[1])[0][0])}`, M.countries[c].cap, { to: 'log' }); }
     }
   },
-  start() { const P = G.player, us = G.units.filter(u => u.c === P && G.ctrl[u.h] === P); if (us.length) this.group(us); G.army0 = {}; for (const u of G.units) G.army0[u.c] = (G.army0[u.c] || 0) + 1; },
+  start() { const P = G.player, us = G.units.filter(u => u.c === P && G.ctrl[u.h] === P); if (us.length) this.group(us); G.army0 = {}; for (const u of G.units) G.army0[u.c] = (G.army0[u.c] || 0) + 1;
+    for (const c in G.army0) { const d = defOf(+c); if (d.atWar) G.army0[c] = Math.max(1, Math.round(G.army0[c] * d.atWar.soldiersBefore / d.soldiers)); } },
 };
 
 /* ---------------------------------------------------------------- brigades without orders defend their place */

@@ -518,9 +518,9 @@ const Econ = {
     const e = G.ec[c];
     const at = enemiesOf(c).length > 0;
     const bal = e.last.balance || 0, Y = e.gdp;
-    // at war, and when a neighbour frightens it (Causes.fear), it spends more on its army, as long as it can pay
-    const fear = at ? null : Causes.fear(c), arm = fear && fear.v > 0.8 && AI.years(c) > AI.YEARS.fear;
-    if (at) e.mil = Math.min(e.mil0 * 1.5 + 1, e.mil + 0.1); else if (arm) { if (e.mil < e.mil0 * 1.3) e.mil += 0.05; if (e.equip >= 0.9 - (e.gap || 0) && rnd() < fear.v * 0.2) AI.recruit(c, 'fear'); }
+    // at war, and when a neighbour frightens it (Causes.danger), it spends more on its army, as long as it can pay
+    const fear = at ? null : Causes.danger(c), arm = fear && fear.v > 0.8 && AI.years(c) > AI.YEARS.fear;
+    if (at) e.mil = Math.min(e.mil0 * 1.5 + 1, e.mil + 0.1); else if (arm) { if (e.mil < e.mil0 * 1.3) e.mil += 0.05; const V = ARMYV.enough; for (let n = Math.min(V.most, Math.ceil((AI.enough(c, fear) - AI.have(c)) / V.brigade * V.part)); n > 0; n--) AI.recruit(c, 'fear'); }
     else {
       // in peace, with a big hole in the budget: what a war budget has above the needs of its brigades is cut month by month, and everybody gets used to it
       const L = e.last, need = Math.max(0.1, 100 * Math.max(1.25 * (L.upkeepNeed || 0) / FORCEV.part - (L.wages || 0), 1.25 * (L.gearNeed || 0) / FORCEV.part) / Y), cut = bal < -Math.max(5, (e.def0 ?? 2.5) + 1) / 100 * Y && need < e.mil; e.mil += cut ? (need - e.mil) * 0.18 : (e.mil0 - e.mil) * 0.05; if (cut && e.mil < e.mil0) e.mil0 += (e.mil - e.mil0) * 0.3;

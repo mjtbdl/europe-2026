@@ -49,9 +49,16 @@ const AI = {
   coming(c) { return G.cs[c].queue.reduce((s, q) => s + Force.year(c, q.t).all, 0); },
   // who fights at home counts only the next year, who attacked looks further, and in peace a government wants to pay for its army for long
   YEARS: { home: 1, war: 3, fear: 8 },
+  // How strong an army c needs: more than its enemies, the country it plans to attack, and the one it fears without what its friends would send
+  enough(c, f = Causes.danger(c)) {
+    const V = ARMYV.enough, foes = new Set(enemiesOf(c)), p = G.aiPlan && G.aiPlan[c]; if (p) foes.add(p.t); let s = 0; for (const k of foes) s += Causes.seen(c, k) * V.times;
+    return f ? Math.max(s, V.times * Causes.seen(c, f.k) * (1 - Causes.tied(f.k) * 0.5) - Causes.friends(c, f.k)) : s;
+  },
+  // its brigades, and those in training
+  have: c => Causes.power(c) + G.cs[c].queue.length * ARMYV.enough.brigade,
   recruit(c, why = Will.wars(c).some(w => Will.role(w, c).k === 'home') ? 'home' : 'war') {
     const cs = G.cs[c];
-    if (cs.queue.length >= trainingSlots(c) || cs.mp < MEN * 2) return;
+    if (cs.queue.length >= trainingSlots(c) || cs.mp < Force.men('infantry') || this.have(c) >= this.enough(c)) return;
     const e = G.ec && G.ec[c];
     if (e && (this.years(c) < this.YEARS[why] || e.equip < Math.min(0.95, 0.95 - (e.gap || 0)))) return;
     if (e && why !== 'home' && Soc.families(c).anger > SOLDV.stop) return;   // too many are away already, and nobody attacks the country
@@ -63,7 +70,7 @@ const AI = {
       if (Force.need(c).all + this.coming(c) + Force.year(c, t).all > (why === 'home' ? V.home : V.usual) * e.gdp * Force.share(c, e) / 100 + (e.drawn || 0)) return;
       Force.buy(c, trainCost(c, t));
     }
-    cs.mp -= TYPES[t].men; cs.queue.push({ t, left: TYPES[t].days, total: TYPES[t].days });
+    cs.mp -= Force.men(t); cs.fresh = G.day; cs.queue.push({ t, left: TYPES[t].days, total: TYPES[t].days });
   },
   playerArmies() {
     const P = G.player, at = enemiesOf(P).length > 0, held = Landing.held(P), all = new Map(); Ward.player(P, held);
