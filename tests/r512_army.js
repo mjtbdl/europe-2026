@@ -1,5 +1,5 @@
-// Version 5.11: starting armies by one rule, beaten brigades fall back, the advice on the attack card, armies that know when they are big enough.
-// node tests/r511_army.js [FOLDER]
+// Version 5.12: starting armies by one rule, beaten brigades fall back, the advice on the attack card, armies that know when they are big enough.
+// node tests/r512_army.js [FOLDER]
 const { boot, start, seen, badNumbers } = require('./lib.js'), dir = process.argv[2] || process.env.GAME_DIR || '.';
 const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t), n = c => Causes.brigades(c);
 (async () => {

@@ -73,6 +73,7 @@ html.portrait :is(#pbody,#mbox,#card,#dealb,#sbody){touch-action:none}
 /* an army is edited: brigades to tap may stand anywhere, so the keys of the map make room */
 body:has(#card.show [data-v=no]) :is(#selt,#mode,#front){visibility:hidden}
 #war{position:absolute;right:0;top:var(--st);padding:0 var(--sr) 0 12px;gap:9px;border-bottom-left-radius:var(--r);z-index:4}
+#war.hot{background:var(--war)}#war.hot i{color:#fff}#war.hot .tag{background:none;padding:0;margin:0}#war .al{max-width:120px}#war .al i{overflow:hidden;text-overflow:ellipsis}#stats .dang b{background:var(--war);border-radius:4px;padding:1px 5px;color:#fff}
 #war:empty{display:none}#war span:not(.flag){display:flex;gap:5px;align-items:baseline}
 body:has(#panel.open) #war,body:has(#card.show) #war,html.pv #war{display:none}
 
@@ -268,6 +269,8 @@ p.muted,div.muted{font-size:13px;line-height:17px}
 .evart>svg{box-sizing:content-box;padding:5px;border-radius:var(--r);background:var(--key)}
 .evart.k-war>svg,.evart.k-bad>svg,.evart.k-disaster>svg{background:var(--war);color:#fff}
 #mbox .evart h2{min-height:0;padding:0}
+/* a moment that is ours: a reached goal */
+#mbox .evart.mom{background:var(--light);color:var(--onlight);margin:0 calc(-1*var(--sr)) 8px -12px;padding:14px 12px;animation:rin .5s ease}.evart.mom>svg{background:var(--onlight);color:var(--light)}.evart.mom .evhead{color:#4b4d4f}#mbox:has(.mom)>.mx{position:absolute;right:var(--sr);margin:0;float:none;background:none;color:var(--onlight)}
 .evhead{font-size:13px;line-height:17px;color:var(--mute)}
 .ctabs{position:sticky;top:0;z-index:2;height:44px;margin:0 -8px;background:var(--slate);border-bottom:1px solid var(--line)}
 #mbox.down .ctabs{padding-right:44px}.ctabs button{padding:0 3px}#pnav.many button,.ctabs.many button{font-size:12px;padding:0 2px;min-width:0}#mbox .ctabs+p{padding-top:8px}

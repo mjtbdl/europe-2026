@@ -11,7 +11,8 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
-| 5.11 | 31 December 2026 | starting armies by one rule for every country, beaten brigades fall back, attacks always cost, more luck, the attack card says what would work, computer countries know when their army is big enough, new brigades need more people |
+| 5.12 | 31 December 2026 | starting armies by one rule for every country, beaten brigades fall back, attacks always cost, more luck, the attack card says what would work, computer countries know when their army is big enough, new brigades need more people |
+| 5.11 | 31 December 2026 | danger that nobody can miss: the clock of an ultimatum at the top right with its land on the map and a last question, a warning before a civil war and before a bankruptcy, stability shows where it goes, a card for each reached step |
 | 5.10.2 | 31 December 2026 | repairs of the screen: notes and slips keep their place, a card with a choice shows the choice, the numbers and both keys together, land that is asked for has a white edge, the strait and "Ask them to join" ask first |
 | 5.10.1 | 31 December 2026 | repair: a state born on the day the economy is counted no longer breaks the economy of every country |
 | 5.10 | 31 December 2026 | one goal in sight: the first card asks for the national ambition, a line under the top bar shows the open step and goes to the place to act, one cabinet goal at a time |

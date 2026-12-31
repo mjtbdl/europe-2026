@@ -34,7 +34,7 @@ const ok = (c, t) => console.log((c ? 'PASS ' : 'FAIL ') + t);
       // an incident that they caused, or that we caused
       const inc = (a0, v) => E(`Incident.make(${a0},${v},'border','a test',true).id`); if (a.includes('INC')) a = a.map(x => (x === 'INC' ? inc(GR, P) : x)); if (a.includes('OURS')) a = [inc(P, GR)];
       a = a.map(x => (crisis[x] ? E(`Crisis.start(${crisis[x]},[{k:'money',v:1,y:0}]).id`) : x));
-      const was = serialize(), x = JSON.parse(JSON.stringify(E('deed')(k, ...a).deed)); E('deed')(...x)(); if (serialize() === was && !['guide', 'noGuide', 'seeTerms', 'terms', 'crush', 'dealOpen', 'warAsk', 'crisisWait', 'want'].includes(k)) err = 'nothing changed'; if (L.badNumbers(E('G')).length) err = 'bad numbers';
+      const was = serialize(), x = JSON.parse(JSON.stringify(E('deed')(k, ...a).deed)); E('deed')(...x)(); if (serialize() === was && !['guide', 'noGuide', 'seeTerms', 'terms', 'crush', 'dealOpen', 'warAsk', 'crisisWait', 'want', 'dangerGo'].includes(k)) err = 'nothing changed'; if (L.badNumbers(E('G')).length) err = 'bad numbers';
     } catch (e) { err = e.stack.split('\n').slice(0, 3).join(' '); }
     ok(!err, `${k} ${err}`);
   }

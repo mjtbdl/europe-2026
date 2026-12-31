@@ -306,7 +306,7 @@ Checked by `tests/r58_budgets.js`. Deficits, debts and interest of the first day
 
 `deeds.aid.war` is 0.15% of the giver's output a year. Europe really gives a little more to Ukraine.
 
-## Starting armies and battles (5.11)
+## Starting armies and battles (5.12)
 
 One rule for every country: brigades = soldiers x share / 4,000, share = 0.48 x (military money for each soldier / $131,000) ^ 0.25, at most 0.8 and never under
 one brigade. Russia 145 (115 usual, 30 raised for the war), Ukraine 80 (24 usual, 56 raised), Türkiye 43, Germany 33, France 32. Nobody is favoured: the check of
@@ -317,7 +317,7 @@ these values is variety. In 64 games of two years without orders (`trial.js` of 
 |---|---|---|
 | `army.size` | the rule above. `money` and `share` go together | every soldier stands in a brigade |
 | `army.start.volunteers` | years of volunteers that wait on the first day, in a country without conscription | a rich country grows to 140 brigades in two years |
-| `army.money.people` | people for each soldier in a brigade: they get wages, and since 5.11 a new brigade takes them all from those who may be called up | nobody can train |
+| `army.money.people` | people for each soldier in a brigade: they get wages, and since 5.12 a new brigade takes them all from those who may be called up | nobody can train |
 | `battle.again` | what a brigade loses that is beaten again while it regroups | the same as destroyed |
 | `battle.broken` | under this part of its men a beaten brigade is destroyed | armies melt in a month |
 | `battle.org`, `battle.men` | what a day of battle costs. The last number: how much better odds spare the attackers | a strong attacker pays nothing |
