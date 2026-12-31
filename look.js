@@ -213,7 +213,7 @@ void main(){
   function repair(l) { let n = 0; for (const h of l) { const x = hx(h), y = hy(h), cx = Math.round((x - 1) / 2), cy = Math.round((y - 1) / 2), i0 = cy * M.w + cx; for (const [k, arr] of [[0, G.owner], [1, G.ctrl]]) { const v = code(arr[h]); let seen = false; for (let b = -3; b <= 3 && !seen; b++) for (let a = -3; a <= 3; a++) if (L.dyn[(i0 + b * M.w + a) * 4 + k] === v) { seen = true; break; } if (seen) continue; n++; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const i = (cy + b) * M.w + cx + a, r = Math.hypot(a, b) * 2, o = i * 4; if (r > 9.5 || i < 0 || i >= M.w * M.h) continue; const e = Math.abs(6.5 - r) * 12; if (L.dyn[o + k] === v) continue; if (r < 6.5) { L.dyn[o + k] = v; L.dyn[o + 2 + k] = e; } else L.dyn[o + 2 + k] = Math.min(L.dyn[o + 2 + k], e); } } } return n; }
   function setState(st) {
     const t0 = performance.now(), old = G; L.prev = old; L.oldFront = L.front || []; G = st;
-    const wars = G.wars.map(w => [w.a, w.b, w.att].join()).join(';'), same = old && L.wars === wars && M.playable.every(i => old.owner[i] === G.owner[i] && old.ctrl[i] === G.ctrl[i]); L.wars = wars; if (same) { L.changed = 0; hold(1); return L.stateMs = performance.now() - t0; }   // only brigades moved, or taken land came a step further
+    const wars = G.wars.map(w => [w.a, w.b, w.att].join()).join(';'), same = old && L.wars === wars && M.playable.every(i => old.owner[i] === G.owner[i] && old.ctrl[i] === G.ctrl[i]); L.wars = wars; if (same) { L.changed = 0; if (L.k < 1) { L.prev = L.was; L.oldFront = L.frontWas; } hold(L.k < 1 ? L.k : 1); return L.stateMs = performance.now() - t0; }   // only brigades moved, or taken land came a step further
     survey(); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, L.tDyn);
     if (!old || L.full) { fill(0, 0, M.w, M.h); L.fixed = repair(M.playable); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, M.w, M.h, 0, gl.RGBA, gl.UNSIGNED_BYTE, L.dyn); L.changed = M.playable.length; }
     else { // only patches round the hexes that changed
@@ -223,8 +223,11 @@ void main(){
       for (const b of box) { const x0 = Math.max(0, b[0] >> 1), y0 = Math.max(0, b[1] >> 1), x1 = Math.min(M.w, (b[2] >> 1) + 1), y1 = Math.min(M.h, (b[3] >> 1) + 1); fill(x0, y0, x1, y1); const hs = []; for (let r = Math.max(0, Math.ceil(y0 * 2 / M.DY)); r <= Math.min(M.rows - 1, y1 * 2 / M.DY); r++) for (let q = Math.max(0, Math.ceil(x0 * 2 / M.HEX)); q < Math.min(M.cols, x1 * 2 / M.HEX); q++) { const h = r * M.cols + q; if (M.ctype[h] === 2) hs.push(h); } repair(hs); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, x0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y0); gl.texSubImage2D(gl.TEXTURE_2D, 0, x0, y0, x1 - x0, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, L.dyn); }
       gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
     }
-    L.taken = M.playable.filter(h => G.ctrl[h] !== G.owner[h]); hold(1); fronts(); L.stateMs = performance.now() - t0; return L.stateMs;
+    L.taken = M.playable.filter(h => G.ctrl[h] !== G.owner[h]); const mv = old && !L.full && st.move && M.playable.some(i => old.ctrl[i] !== G.ctrl[i] && seen(i)); if (mv) { L.was = old; L.frontWas = L.oldFront; L.t0 = performance.now(); } hold(mv ? 0 : 1); fronts(); L.stateMs = performance.now() - t0; return L.stateMs;
   }
+  // land that changes hands: its stripes grow and the front fades over, for a moment. Called before each picture, true: one more is needed
+  const TURN = 650, seen = h => { const x = (hx(h) - L.x) * L.s, y = (hy(h) - L.y) * L.s; return x > 0 && y > 0 && x < L.vw && y < L.vh; };
+  function flip() { if (!(L.k < 1)) return false; const u = Math.min(1, (performance.now() - L.t0) / TURN); hold(u * u * (3 - 2 * u)); return true; }
   const atWar = (a, b) => G.wars.some(w => (w.a === a && w.b === b) || (w.a === b && w.b === a));
   const who = (x, y, k = 1) => { const i = Math.round((y - 1) / 2) * M.w + Math.round((x - 1) / 2); return i < 0 || i >= M.w * M.h || M.sea[i] ? 0 : L.dyn[i * 4 + k]; };
 
@@ -260,6 +263,6 @@ void main(){
   function size(w, h, dpr, glScale = 1) { L.vw = w; L.vh = h; L.dpr = dpr; L.glk = glScale; L.c2d.width = Math.round(w * dpr); L.c2d.height = Math.round(h * dpr); L.cgl.width = Math.round(w * dpr * glScale); L.cgl.height = Math.round(h * dpr * glScale); }
   function view(v) { if (v.cx != null) { L.s = v.s; L.x = v.cx - L.vw / 2 / v.s; L.y = v.cy - L.vh / 2 / v.s; } else { L.x = v.x; L.y = v.y; L.s = v.s; } }
   function drawLand() { const k = L.dpr * L.glk; gl.viewport(0, 0, L.cgl.width, L.cgl.height); gl.useProgram(prog); gl.uniform2f(u.uView, L.cgl.width, L.cgl.height); gl.uniform2f(u.uOff, L.x, L.y); gl.uniform1f(u.uS, L.s * k); gl.uniform1f(u.uPx, k); gl.uniform2i(u.uDim, M.w, M.h); gl.uniform1f(u.uCell, 2); gl.uniform1i(u.uTinted, L.tint ? 1 : 0); gl.uniform1i(u.uPick, L.pick); gl.uniform1f(u.uFade, L.fade); gl.uniform1f(u.uTies, L.ties); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  Object.assign(L, { M, load, start, palette, setTint: tint, code, cid, setState, hold, step, view, size, drawLand, hx, hy, nb, hexAt, who, atWar, sx: X, sy: Y });
+  Object.assign(L, { M, load, start, palette, setTint: tint, code, cid, setState, hold, flip, step, view, size, drawLand, hx, hy, nb, hexAt, who, atWar, sx: X, sy: Y });
   Object.defineProperties(L, { G: { get: () => G }, ctx: { get: () => ctx }, gl: { get: () => gl } }); return L;
 })();

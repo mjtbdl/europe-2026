@@ -9,6 +9,7 @@ const month = () => dateOf(G.day).getUTCMonth();
 const pickOf = arr => arr[Math.floor(rnd() * arr.length)];
 const realC = k => k >= 0 && k < NC() && G.ec[k] && M.countries[k].hexes > 0;
 const nbs = c => Pol.neighbours(c).filter(realC);
+const fled = c => (typeof Flight === 'undefined' ? [] : Flight.at(c)).find(x => enemiesOf(x[0]).length) || null;   // who fled to us from a war: [country, people]
 /* What a choice of the player does and the screen cannot see by itself (Res.snap does not have it) is told to Res here, from what to what.
    rows: as in res.js. later: [{ t: 'until 3 Jan 2028', l: rows }]. Everything else (groups, stability, relations, money ...) the screen finds */
 const Tell = {
@@ -204,8 +205,8 @@ const EVENTS = [
         { label: 'Refuse', effect: 'Unrest in Catalonia +15 for a year; minorities −8.', fn: () => { Local.answer(c, r, 15); grp(c, 7, -8); } }] }; } },
 
   /* ------------------------------------------------ neighbours and diplomacy */
-  { id: 'refugees', kind: 'diplomacy', w: c => nbs(c).some(n => enemiesOf(n).length) ? 0.6 : 0, cd: 365,
-    make: c => { const n = nbs(c).find(x => enemiesOf(x).length); return { title: `Refugees from ${cname(n)}`, text: `People fleeing the war in ${cname(n)} reach our border.`,
+  { id: 'refugees', kind: 'diplomacy', w: c => fled(c) ? 0.6 : 0, cd: 365,
+    make: c => { const [n, men] = fled(c); return { title: `Refugees from ${cname(n)}`, text: `${menTxt(men)} people from ${cname(n)} have fled to us from the war, and more are at the border.`,
       options: [{ label: 'Open the border', effect: `Relations with ${cname(n)} +10; costs 0.1% of GDP; nationalists −6, workers −3. Some refugees stay and settle near the border.`, fn: () => { Pol.addRel(c, n, 10); spend(c, 0.001); grp(c, 5, -6); grp(c, 2, -3); Local.refugees(c, n, 6); } },
         { label: 'Close the border', effect: `Relations with ${cname(n)} −10; nationalists +6.`, fn: () => { Pol.addRel(c, n, -10); grp(c, 5, 6); } }] }; } },
   { id: 'boats', kind: 'diplomacy', w: c => tagged(c, 'mediterranean') && month() >= 3 && month() <= 9 ? 0.35 : 0, cd: 365,

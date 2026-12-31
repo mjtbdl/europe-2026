@@ -12,6 +12,7 @@ Last checked with Python 3.13, numpy 2.5.3, shapely 2.2.0, pyproj 3.8.0 and Pill
 |---|---|---|
 | `build_map.py [out folder] [game folder]` | `tools/data/`, `data/countries.json` | `map.json` (hexes, countries, regions, cities, brigades) and two small preview pictures |
 | `build_world.py [map.json] [out folder] [game folder]` | a `map.json`, `data/countries.json`, `data/cultures.json` | `world.json` (what the hexes hold: cultures, resources, output, food, energy) |
+| `release.sh` | the game in this project | The new name of the offline copy in `sw.js` (`sw.py`), then all quick checks and Safari's engine. It ends with READY, or says why not |
 | `build_site.py WORKING_COPY [website folder]` | a working copy of the game | The website files, the phone app lines in `index.html`, and `sw.js` |
 
 `build_map.py` and `build_world.py` write to `tools/out/`. That folder is not saved in git. They never write into the game.

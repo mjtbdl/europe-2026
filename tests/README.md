@@ -14,7 +14,7 @@ They are not part of the game. The game never loads them.
     tests/check.sh quick [game folder]     after every change, about 4 minutes (8 with PLACE=1 or 2)
     tests/check.sh full  [game folder]     at the end of a package, about 25 minutes
 
-The default folder is `/home/claude/dev/game`, the source of the next version. The command ends with code 0 when all passes
+The default folder is this project. Before a version goes online: `tools/release.sh`, which also runs Safari's engine and renews `sw.js`. The command ends with code 0 when all passes
 and with code 1 when something fails. The full output of each part is in `tests/out/check/`.
 
 - **quick:** the ground (`base_t.js`), the data files (`data_t.js`), four saves (`saves_t.js`), the rule checks (76 older ones and all `r1_*.js` that say **checks** below), and opening the game in a browser (`open_t.py`). `r3_causes.js` holds the rules of 3.0: causes of wars, helpers, borders, incidents and claims. `r31_deals.js` holds those of 3.1: deals, favours, ultimatums, joint sanctions, Provoke, archives and the truth about 2025. `r32_peace.js` holds those of 3.2: ceasefire, prisoners, the peace table, new terms, occupied land and what a war leaves behind. `r33_fighting.js` holds those of 3.3: the chance to win and what battles really bring, armies and reserves, landings, plans with allies, brigades sent home, conscription, and aid as weapons. `r56_money.js` holds those of 5.6: no free money, loans, building, bankruptcy, and investing abroad. `r57_army.js` holds those of 5.7: wages, gear, recruiting, weapons from friends. `r58_budgets.js` holds those of 5.8: deficits, interest, energy, tolls and building prices. `r558_push.js` holds those of 5.5.8: armies that defend the land around them, the sides of an offensive, and the push to a line. `r34_goals.js` holds those of 3.4: the path of an ambition, parties behind a goal, goals on land, bigger countries, sides taken for the goals of others, stories, the Gazette and the history. `r40_influence.js` holds those of 4.0: influence, parties abroad, foreign money, loans, secret deals, unions and the place for spies. `r50_trade.js` holds those of 5.0: goods, factories, prices, the ways of trade, tariffs, embargoes, contracts, energy as a weapon, straits, ships, and coalitions that decide by reasons. `r51_home.js` holds those of 5.1: who pays the taxes, welfare and poverty, the credit rating, plans with a price, stopping early, unpaid mercenaries, railways and pipelines, births, deaths and moves, places we follow, and the list of our problems. `r52_research.js` holds those of 5.2: money and scientists, projects side by side, what countries know on the first day, how knowledge spreads and comes into use, licences, teaching, joint projects, practice, spies, drones and doctrines.
@@ -35,7 +35,7 @@ countries under sanctions. Without it they are in `out/balance_last.json`.
 **The values** (`values_t.js`) play games without orders and print every war with its causes, and averages against the targets of `design/values.md`. It is a report, not part of `check.sh`.
 **The offers of peace (5.8.1):** `r581_peace.py [upright] [shots FOLDER]`: rows, cards, Cancel, map, Adjust, Propose.
 
-**The windows of 3.0 to 5.2:** `r3_screen.py [upright]`, `r31_screen.py [upright]`, `r32_screen.py [upright]`, `r33_screen.py [upright]`, `r34_screen.py [upright] [part]`, `r40_screen.py [upright] [part]`, `r50_screen.py [upright] [part]`, `r51_screen.py [upright] [part]`, `r52_screen.py [upright] [part]`, `r5511_sliders.py [upright]` for the Industry bar and the fixed list of every slider, and `r54_go.py [upright]` for the forward buttons: every way finds a real page, Back brings the same place.
+**The windows of 3.0 to 5.2:** `r3_screen.py [upright]`, `r31_screen.py [upright]`, `r32_screen.py [upright]`, `r34_screen.py [upright] [part]`, `r50_screen.py [upright] [part]`, `r51_screen.py [upright] [part]`, `r52_screen.py [upright] [part]`, `r5511_sliders.py [upright]` for the Industry bar and the fixed list of every slider, and `r54_go.py [upright]` for the forward buttons: every way finds a real page, Back brings the same place.
 
 **A new check for a rule** is a script `tests/<name>_t.js` that prints lines `PASS text` or `FAIL text`. Start it with `require('./lib.js')`:
 it reads the list of game files from `index.html`, loads the game (`boot`), starts a game with a fixed number (`start('TUR', 2026)`)
@@ -150,18 +150,6 @@ Run the screen tests one after another. Some measure time, and a busy computer c
 | `b13.py` | Select brigades with a box and give an order | report |
 | `b16.py`, `b17.py` | Peace preview and peace deal on the map. Add any word for upright | report |
 | `b5.py`, `b8.py`, `b9.py`, `b14.py`, `b15.py`, `shots.py FOLDER` | Pictures of panels, maps, battles and routes | pictures |
-
-## `old/`
-
-These scripts no longer work, or were made to find one fault. They are kept only for reference.
-
-- Old file list, stop at the start: `simtest.js`, `dbg.js`, `dbg2.js`, `ruua.js`, `ua.js`, `perf_old.js`
-- The screen changed after they were written: `b3.py`, `b4.py`, `browser.py`, `browser2.py`, `quick.py`, `lab_t.py`, `day0_t.py`
-- Needs an old copy of the site in `/tmp/oldsite`: `b10.py`
-- Made for one search, still run: `nan_t.js`, `init_t.js`, `inp_t.js`, `rank_t.js`, `ru2_t.js`
-
-`day0_t.py` is worth repairing: it opens every page of every country on day one. It waits for a second button that is
-no longer there. With `#mbox .opt` in place of `#mbox .opt:nth-of-type(2)` it ran without a problem.
 
 ## Known gaps
 

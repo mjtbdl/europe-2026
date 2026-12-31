@@ -28,12 +28,15 @@ const News = {
       { G.news.n++; return how; }
     G.news.q.push({ s: (o.s ?? N.s) + (how === 'near' ? 0.5 : 0), lv, t: text, h: hex, k: col, card: o.card }); return how;
   },
-  card(c, text, hex, k) { UI.eventCard({ kind: k === 'info' ? 'war' : k, title: c.title, text: c.text || text, hex, options: [{ label: 'Continue', effect: c.effect || '', fn: () => { } }] }); },
+  // the first part of the line says who did what: it is the title, the rest stands under it
+  head(t) { const m = /^(.{8,70}?)(?:: |\. )(?=\S)/.exec(t); return m ? [m[1], t[m[0].length].toUpperCase() + t.slice(m[0].length + 1) + (/[.?!]$/.test(t) ? '' : '.')] : t.length <= 70 ? [t, ''] : ['', t]; },
+  card(c, text, hex, k) { UI.eventCard({ kind: k === 'info' ? 'war' : k, title: c.title, text: c.text ?? text, hex, options: [{ label: 'Continue', effect: c.effect || '', fn: () => { } }] }); },
+  own(x) { const [t, text] = this.head(x.t); return { title: t || (x.it && GOALV.gazette.kinds[x.it.kind]) || 'News', text }; },
   // once a day, after everything has happened
   daily() {
     const N = G.news; if (!N.q.length) return; const old = d => d > G.day - this.DAYS; N.m = N.m.filter(old); N.c = N.c.filter(old);
     for (const x of N.q.sort((a, b) => b.s - a.s)) {
-      if (x.lv === 'card' && N.c.length < this.CARDS && !(G.lastCard > G.day - this.REST)) { N.c.push(G.day); this.card(x.card || { title: 'News' }, x.t, x.h, x.k, x.it); }
+      if (x.lv === 'card' && N.c.length < this.CARDS && !(G.lastCard > G.day - this.REST)) { N.c.push(G.day); this.card(x.card || this.own(x), x.t, x.h, x.k, x.it); }
       else if (N.m.length < this.MSGS && x.s >= this.NEED[N.m.length]) { N.m.push(G.day); UI.notify(x.t, x.k, x.h); } else N.n++;
     }
     N.q = [];
@@ -70,9 +73,16 @@ const Fallen = {
 // at most once in ten days. Each has its own line in the Journal already
 const Gone = {
   REST: 10, today: [],   // [what: 'lost' | 'cut' | 'out', text, hex, surrounded, brigade]
-  add(k, t, h, round = false, u = null) { this.today.push([k, t, h, round, u]); },
+  add(k, t, h, round = false, u = null) { if (k === 'lost') this.lost(h, u); this.today.push([k, t, h, round, u]); },
+  // one or two lost brigades in a day wait for one line a week for each army. G.news.gone: { d: day of the first, a: { army: [brigades, last place] } }
+  WEEK: 7, MANY: 3,
+  lost(h, u) { const N = G.news, W = N.gone || (N.gone = { d: G.day, a: {} }), k = (u && u.army) || 0, x = W.a[k] || (W.a[k] = [0, h]); x[0]++; x[1] = h; },
+  weekly() {
+    const W = G.news.gone; if (!W || G.day - W.d < this.WEEK) return; G.news.gone = null;
+    for (const k in W.a) { const [n, h] = W.a[k], a = Army.get(+k), B = `${n} brigade${n > 1 ? 's' : ''}`; UI.notify(a ? `${a.name} lost ${B} in a week, the last one ${atPlace(h)}` : `${B} lost in a week, the last one ${atPlace(h)}`, 'bad', h); }
+  },
   daily() {
-    const l = this.today.splice(0), N = G.news; if (!l.length) return; const n = k => l.filter(x => x[0] === k).length, b = n('lost'), c = n('cut'), o = n('out');
+    this.weekly(); let l = this.today.splice(0); const N = G.news; if (l.filter(x => x[0] === 'lost').length < this.MANY) l = l.filter(x => x[0] !== 'lost'); else N.gone = null; if (!l.length) return; const n = k => l.filter(x => x[0] === k).length, b = n('lost'), c = n('cut'), o = n('out');
     const first = l.find(x => x[0] === 'cut') || l.find(x => x[3]) || l[0], h = first[2], B = v => `${v} brigade${v > 1 ? 's' : ''}`;   // the place to show: brigades that can still be saved
     const t = l.length === 1 ? first[1] : `${[b && `${B(b)} destroyed`, c && `${b ? c : B(c)} cut off`, o && `${b || c ? o : B(o)} broke out`].filter(Boolean).join(', ')} ${atPlace(h)}${l.some(x => hexDist(x[2], h) * STEP > 3) ? ' and elsewhere' : ''}`;
     if (l.some(x => x[3]) && !UI.paused && G.day - (N.stop ?? -99) >= this.REST) { N.stop = G.day; UI.autoPause('encircled', t, h); } else UI.notify(t, 'bad', h, null, { ok: () => l.some(x => x[0] !== 'cut') || l.some(x => G.units.includes(x[4]) && x[4].out) });
@@ -143,7 +153,7 @@ const Week = {
   },
   // what an army of ours does next, in words
   next(a) {
-    const wait = AI.waitText(a); if (wait) return wait[0].toLowerCase() + wait.slice(1); if (a.mode === 'front') return `holds the front with ${cname(a.enemy)}`; if (a.mode !== 'offensive') return 'has no orders';
+    const wait = AI.waitText(a); if (wait) return wait[0].toLowerCase() + wait.slice(1); if (a.mode === 'front') return a.enemy >= 0 && G.ec[a.enemy] ? `holds the front with ${cname(a.enemy)}` : 'holds the front'; if (a.mode !== 'offensive') return 'has no orders';
     if (a.push) return lowFirst(Push.text(a));
     // the quarter that is closest, a lone brigade on an island does not count
     const l = G.units.filter(u => u.army === a.id && !u.sail).sort((p, q) => hexDist(p.h, a.target) - hexDist(q.h, a.target)), u = l[l.length >> 2], to = nearPlaceName(a.target).replace(/^near /, '');

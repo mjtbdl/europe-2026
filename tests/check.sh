@@ -2,12 +2,12 @@
 # One command for all checks.
 #   tests/check.sh quick [GAME_FOLDER]   after every change
 #   tests/check.sh full  [GAME_FOLDER]   at the end of a package
-# Default folder: /home/claude/dev/game. Ends with code 0 when everything passes, 1 when something fails.
+# Default folder: this project. Ends with code 0 when everything passes, 1 when something fails.
 # Every part waits by itself for one of the two places for heavy work (slot.sh): do not put flock in front of it.
 # The full output of each part is kept in tests/out/check/<folder>/.
-T=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$T"); MODE=${1:-quick}; GAME=$(cd "${2:-/home/claude/dev/game}" 2>/dev/null && pwd)
+T=$(cd "$(dirname "$0")" && pwd); ROOT=$(dirname "$T"); MODE=${1:-quick}; GAME=$(cd "${2:-$ROOT}" 2>/dev/null && pwd)
 case $MODE in quick|full) ;; *) echo "usage: tests/check.sh quick|full [game folder]"; exit 2;; esac
-[ -f "$GAME/index.html" ] || { echo "no game in ${2:-/home/claude/dev/game}"; exit 2; }
+[ -f "$GAME/index.html" ] || { echo "no game in ${2:-$ROOT}"; exit 2; }
 export GAME_DIR=$GAME; OUT="$T/out/check/$(echo "${GAME#/}" | tr / _)"; rm -rf "$OUT"; mkdir -p "$OUT"; T0=$SECONDS
 # part NAME COMMAND...   runs in the background. It fails with a fail code, a line FAIL, CRASH or ERR, errors at the end, or no result at all
 part() {
@@ -54,13 +54,14 @@ part r57_army node "$T/r57_army.js" "$GAME"
 part r58_budgets node "$T/r58_budgets.js" "$GAME"
 part r52_research node "$T/r52_research.js" "$GAME"
 part open   python3 "$T/open_t.py"
+part r59_map python3 "$T/r59_map.py"
 all
 if [ $MODE = full ]; then
   # one after another: some of them measure time
   for p in "flow" "guide_t" "guide_t portrait" "port" "pui_t" "ui5_t" "ui5_t upright" "r1_screen" "r1_screen upright" "r1_screen2" "r1_screen2 upright" "r1_results_ui" "r1_results_ui upright" "finish_t" "finish_t upright"; do set -- $p; part "$(echo "$p" | tr ' ' _)" python3 "$T/$1.py" $2; all; done
   [ -f "$ROOT/test/index.html" ] && { part site python3 "$T/site_t.py"; all; }
   # speed: today's game against this one, alone on the machine (both places)
-  OLD=/tmp/europe-release-0; rm -rf $OLD; mkdir -p $OLD; git -C "$ROOT" archive release-0 | tar x -C $OLD
+  OLD=/tmp/europe-release-0; rm -rf $OLD; mkdir -p $OLD; git -C "$ROOT" archive 86624a1 | tar x -C $OLD
   n=speed; ( t=$SECONDS; flock /tmp/heavy.lock1 flock /tmp/heavy.lock2 node "$T/speed.js" "$GAME" $OLD "${SPEED_LIMIT:-1}" > "$OUT/$n.txt" 2>&1 && r=ok || r=FAILED; printf '%-7s %-10s %4ss  %s\n' $r $n $((SECONDS-t)) "$(tail -1 "$OUT/$n.txt")" | tee "$OUT/$n.result" )
   # the balance check starts its own games, two at a time, and waits for the places itself
   n=balance; ( t=$SECONDS; node "$T/balance.js" "$GAME" > "$OUT/$n.txt" 2>&1 && r=ok || r=FAILED; printf '%-7s %-10s %4ss  %s\n' $r $n $((SECONDS-t)) "$(tail -1 "$OUT/$n.txt")" | tee "$OUT/$n.result"; grep -E "^FAIL" "$OUT/$n.txt" | head -20 | cut -c1-200 | sed 's/^/        /' )

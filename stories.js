@@ -102,7 +102,7 @@ const Gazette = {
   Object.assign(NEWS, { union: { s: 3.5, near: 'card', far: 'msg' }, side: { s: 1.5, near: 'msg', far: 'log' }, ambition: { s: 2.2, near: 'msg', far: 'log' } }); NEWS.war.near = 'card'; NEWS.born.near = 'card';
   const tell = News.tell; News.tell = function (kind, cs, t, h = -1, o = {}) { Gazette.hear(kind, cs, t, h, o.s ?? (NEWS[kind] || { s: 1 }).s); const n = G.news.q.length, r = tell.call(this, kind, cs, t, h, o); if (G.news.q.length > n) G.news.q[n].it = { kind, cs: cs.slice(0, 2) }; return r; };
   // a card about others has our possible answers on it
-  const card = News.card; News.card = function (c, t, h, k, it) { const l = it ? React.options(it) : []; if (!l.length) return card.call(this, c, t, h, k); UI.eventCard({ kind: k === 'info' ? 'war' : k, title: c.title === 'News' ? GOALV.gazette.kinds[it.kind] || 'News' : c.title, text: c.text || t, hex: h, options: [...l, { label: 'Say nothing', effect: c.effect || 'Nobody expects us to speak.', fn: () => { } }] }); };
+  const card = News.card; News.card = function (c, t, h, k, it) { const l = it ? React.options(it) : []; if (!l.length) return card.call(this, c, t, h, k); UI.eventCard({ kind: k === 'info' ? 'war' : k, title: c.title, text: c.text ?? t, hex: h, options: [...l, { label: 'Say nothing', effect: c.effect || 'Nobody expects us to speak.', fn: () => { } }] }); };
   const st = Story.tick; Story.tick = function () { st.call(this); Tale.tick(); };
   onDay(1, () => { if (G.dip && G.news && G.so) Gazette.issue(); }); onDay(13, () => { if (G.so && G.dip) Tale.monthly(); });
   const lead = Nation.lead; Nation.lead = function (c) { lead.call(this, c); if (G.taleDay) G.taleDay = G.day; };

@@ -351,8 +351,8 @@ function countryDialog(c, flash) {
     };
     box.querySelectorAll('[data-a]').forEach(b => b.onclick = () => deed(b.dataset.a, b));
   };
-  bind.keep = true;
-  UI.dialog(h, bind);
+  bind.keep = bind.land = true;
+  UI.dialog(h, bind); Wanted.country(c);
 }
 
 /* ---------------------------------------------------------------- actions for the new panels */
@@ -427,13 +427,13 @@ const WhyUI = {
       ...busy.map((x, i) => x > 0.05 && T(i ? 'Held by their other wars' : 'Held by our other wars', pct(x), i ? 1 : -1)),
       ...f.help.slice(0, 5).map(x => T(`${cname(x.k)} joins them: ${S[Causes.sure(x.p)] || 'maybe'}`, this.brig(Causes.brigades(x.k)), -1)), f.help.length > 5 && T('Others who may join them', String(f.help.length - 5), -1), !f.help.length && T('Joins them', 'nobody', 1),
       T('Will to fight', `we ${f.will[0]}, they ${f.will[1]}`, Math.sign(f.will[0] - f.will[1])),
-      T('Sanctions on us', n ? `about ${n} countr${n === 1 ? 'y' : 'ies'}` : 'not likely', n ? -1 : 1), f.sanc.loss >= 0.1 && T('Our output', `−${f.sanc.loss.toFixed(1)}%`, -1),
-      T('Relations with all', signed(f.rel), -1), f.legit && T('Legitimacy', signed(f.legit), -1), T('World tension', `+${f.tension}`, -1),
+      T('Sanctions on us', n ? f.sanc.loss >= 0.1 ? `${n}, output −${f.sanc.loss.toFixed(1)}%` : `${n} countr${n === 1 ? 'y' : 'ies'}` : 'not likely', n ? -1 : 1),
+      T('Relations with all', signed(f.rel - (Crisis.fair(P, c) ? 0 : -CRISISV.surprise.relations)), -1), T(f.legit ? 'Legitimacy, tension' : 'World tension', `${f.legit ? `${signed(f.legit)}, ` : ''}+${f.tension}`, -1),
     ].filter(Boolean);
     return `<p><b class="${r >= 1.25 ? 'good' : r < 0.8 ? 'bad' : ''}">${f.text}: ${r >= 1 ? r.toFixed(1) + ' to 1 for us' : (1 / Math.max(0.05, r)).toFixed(1) + ' to 1 for them'}</b>${f.help.length ? ', with everybody who may join them' : ''}.</p>
-      <p class="muted">${f.cb ? `Reason for war: ${esc(cbText(f.cb))}. Most of the world will accept it.` : 'We have no reason that the world accepts.'}${f.nap ? ' We break our non-aggression pact, and others trust our word less.' : ''}${Crisis.fair(P, c) ? '' : ` It is a surprise attack: relations with all ${signed(CRISISV.surprise.relations)} more, trust in our word −${CRISISV.surprise.trust}, and more countries help them. An ultimatum first avoids that.`}${f.truce ? ' We break the truce, and others trust our word less.' : ''}${f.mates.length ? ` They already fight ${esc(listTxt(f.mates.map(cname), 2))}.` : ''}</p>
-      <div class="sides"><span>${flag(P)} <b>${this.brig(a)}</b></span><span><b>${b}</b> ${flag(c)}</span></div><div class="meter"><i style="width:${pct(a / Math.max(1, a + b))}"></i></div>
-      ${rows.map((x, i) => Slip.row(x, i, true)).join('')}${(G.intel || {})[c] > G.day ? '' : '<p class="muted">Their strength is a guess from the number of brigades. Spies can tell more.</p>'}`;
+      <p class="muted">${f.cb ? `Reason for war: ${esc(cbText(f.cb))}.` : 'No reason that the world accepts.'}${f.nap ? ' We break our non-aggression pact, and others trust our word less.' : ''}${Crisis.fair(P, c) ? '' : ` A surprise attack: trust in our word −${CRISISV.surprise.trust}, more countries help them. An ultimatum avoids that.`}${f.truce ? ' We break the truce, and others trust our word less.' : ''}${f.mates.length ? ` They already fight ${esc(listTxt(f.mates.map(cname), 2))}.` : ''}</p>
+      <div class="sides"><span>${flag(P)} <b>${this.brig(a)}</b></span><span><b>${(G.intel || {})[c] > G.day ? '' : 'about '}${b}</b> ${flag(c)}</span></div><div class="meter"><i style="width:${pct(a / Math.max(1, a + b))}"></i></div>
+      ${rows.map((x, i) => Slip.row(x, i, true)).join('')}`;
   },
   // the wars of others: who, since when, and why
   wars() {

@@ -17,7 +17,7 @@ const landName = d => { const l = Peace.distHexes(d), r = l.length ? M.region[l[
 /* ---------------------------------------------------------------- the land of a demand or a deal on the map, while the sheet or the card is open: striped in the colour of
    the country that would get it, as taken land in a war. The region that is open in the list, not chosen yet, has thin stripes, as land that was taken only now. The view goes there, and back when the sheet closes */
 const Wanted = {
-  was: null, at: null,
+  was: null, at: null, c: -1, tab: null,
   // the hexes of one thing: for a deal only what the giver really holds, for land that must be won first all that the owner has
   hexes: (it, own, won) => (won ? it.d.flatMap(d => Peace.distHexes(d)).filter(h => G.owner[h] === own) : Deal.hexes(it, own)),
   // S: the sheet. look: hexes of the open region, not chosen. to: who would get them. go: hexes to move to, or nothing
@@ -27,27 +27,43 @@ const Wanted = {
   },
   // the land that an ultimatum to us asks for, in the colour of the country that sent it
   crisis(x) { const land = new Map(); for (const it of x.B) if (it.k === 'land') for (const h of Deal.hexes(it, x.b)) land.set(h, x.a); if (land.size) this.lay(land, [], -1, [...land.keys()]); },
-  // the same for a decision card. It is found through its answers, which a save keeps
-  card(ev) { const o = ev.options.find(o => o.fn.deed && o.fn.deed[0] === 'crisisAnswer'), x = o && Crisis.get(o.fn.deed[1]); if (x) this.crisis(x); },
+  // the same for a decision card. The land is found through its answers, which a save keeps. True: some land is striped
+  card(ev) {
+    const land = new Map(), put = (hs, to) => { for (const h of hs) land.set(h, to); }, deal = (D, won) => { for (const [L, f, t] of [[D.A, D.a, D.b], [D.B, D.b, D.a]]) for (const it of L || []) if (it.k === 'land') put(Deal.hexes(it, f), t); else if (it.k === 'promise') put(this.hexes(it, it.x, 1), t); };
+    for (const o of ev.options) {
+      const [k, a, b, c] = (o.fn && o.fn.deed) || [], x = k === 'crisisAnswer' || k === 'stand' ? Crisis.get(a) : null, cl = k === 'claimPath' || k === 'refuseVote' ? G.dip.claims.find(q => q.id === a) : null;
+      if (x) deal({ a: x.a, b: x.b, B: x.B }); else if (cl) put(claimHexes(cl), cl.c); else if (k === 'crisisTake') deal({ a, b, B: c }); else if (k === 'dealSign') deal(a); else if (k === 'landBack') put(c, a); else if (k === 'promise') deal({ a: G.player, b: a, A: b }); if (land.size) break;
+    }
+    if (land.size) this.lay(land, [], -1, [...land.keys()]); return land.size > 0;
+  },
+  // the window of a country: the map goes there, unless its capital is in sight. Under Claims the claimed land is striped. Its other tabs leave the map alone
+  country(c) {
+    const box = $('mbox'), on = box.querySelector('.ctabs button.on'), tab = on ? on.dataset.t : '', land = new Map(), P = G.player, first = this.c !== c; if (!first && this.tab === tab) return;
+    if (tab === 'Claims') for (const cl of G.dip.claims) if ((cl.c === P && cl.t === c) || (cl.c === c && cl.t === P)) for (const h of claimHexes(cl)) land.set(h, cl.c);
+    if (land.size || R.want) this.lay(land, [], -1, [...land.keys()]); if (first && !land.size) { const l = this.main(c); if (l.length) this.fit(l, M.countries[c].cap); } this.c = c; this.tab = tab;
+  },
+  // its land in one piece with the capital, without what lies far away
+  main(c) { const h0 = M.countries[c].cap, l = [h0], S = new Set(l); if (G.owner[h0] !== c) return M.playable.filter(h => G.owner[h] === c); for (const h of l) for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && !S.has(j) && G.owner[j] === c) { S.add(j); l.push(j); } } return l; },
   // land: hex -> who would get it
   lay(land, look, to, go) {
     R.want = land.size ? land : null; const byHex = [1, 2, 3, 4, 6].includes(View.mode), hi = byHex ? [...land.keys(), ...look] : []; R.hi = hi.length ? hi : null; R.lit = look.length ? new Map(look.map(h => [h, to])) : null;   // a map with a colour for each hex has no stripes
     dirtyMap = true; if (go && go.length) this.fit(go); wake();
   },
   // the land in the middle of the free part of the screen, with some country round it. If it can be seen well already, the map stays
-  fit(hs) {
+  // eye: one hex that is enough to be seen, for a whole country
+  fit(hs, eye = -1) {
     const d = View.dpr, x0 = $('sp0').offsetLeft, x1 = $('mbox').offsetLeft - 6, y0 = 36, y1 = View.h / d - 64; if (x1 - x0 < 80) return;
     let a = 1e9, b = 1e9, e = -1e9, f = -1e9; for (const h of hs) { const x = hx(h), y = hy(h); a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); }
     const r = M.HEX * 0.6, near = ZOOM.near * 1.3 * d, all = Math.min((x1 - x0) * d / (e - a + 6 * M.HEX), (y1 - y0) * d / (f - b + 4 * M.HEX)), s = Math.max(View.minS, Math.min(View.maxS, near, all)), at = (x, y) => w2s(x, y).map(v => v / d), [p, q] = at(a - r, b - r), [u, v] = at(e + r, f + r);
+    if (eye >= 0) { const [ex, ey] = at(hx(eye), hy(eye)); if (ex > x0 + 24 && ex < x1 - 24 && ey > y0 + 24 && ey < y1 - 24) return; }
     if (p > x0 && u < x1 && q > y0 && v < y1 && View.s > s * 0.7) return;
     const k = View.s > s && View.s <= Math.min(all, near * 2) ? View.s : s, to = [(a + e) / 2 - (x0 + x1) / 2 * d / k, (b + f) / 2 - (y0 + y1) / 2 * d / k, k];
-    this.was = this.was || [View.x, View.y, View.s]; this.at = Glide.to(to);
+    if (this.at && !Glide.stayed(this.at)) this.was = null; this.was = this.was || Glide.view(); this.at = Glide.to(to);
   },
-  // the sheet is gone. The view comes back if no finger has moved the map
-  off() {
-    if (R.want || R.lit || R.hi) { R.want = R.lit = R.hi = null; dirtyMap = true; } const w = this.was, a = this.at; this.was = this.at = null; if (!w || !a) return wake();
-    if ((Glide.on && Glide.m.to === a) || [View.x, View.y, View.s].every((v, i) => Math.abs(v - a[i]) < 1e-6)) { Glide.to(w); } wake();
-  },
+  // another window over it: no stripes, but the map stays where it is until everything is closed
+  clear() { this.tab = null; if (R.want || R.lit || R.hi) { R.want = R.lit = R.hi = null; dirtyMap = true; } },
+  // everything is closed. The view comes back if no finger has moved the map
+  off() { this.clear(); this.c = -1; const w = this.was, a = this.at; this.was = this.at = null; if (w && a && Glide.stayed(a)) Glide.to(w); wake(); },
 };
 
 /* ---------------------------------------------------------------- the sheet. S: { mode: 'deal' | 'ultimatum' | 'call', D: { a: us, b: them, A, B }, foe, what: 'fight' | 'money', pick: { side, k } while something is chosen } */
