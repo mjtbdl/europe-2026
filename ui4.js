@@ -23,9 +23,10 @@ const PeaceUI = {
     View.x = cx - W / 2 / View.s; View.y = cy - View.h * 0.47 / View.s; clampView(); R.dirty = true;
   },
   eyeBack() { if (!this.eye) return; [View.x, View.y, View.s] = this.eye; this.eye = null; clampView(); R.dirty = true; wake(); },
+  later: info => `up to +${info.later.toFixed(info.later < 10 ? 1 : 0)}%`,   // all of it ours and calm
   infoLine(info) {
     if (!info) return '';
-    return `<br><small class="muted">${info.cultures.map(esc).join(', ')} · unrest risk ${info.risk}${info.later >= 0.3 ? ` · output ${info.out >= 0.05 ? `+${info.out.toFixed(1)}% now, ` : ''}+${info.later.toFixed(info.later < 10 ? 1 : 0)}% in ${info.years} year${info.years === 1 ? '' : 's'}` : ''}${info.res.length ? ' · ' + info.res.join(', ') : ''}</small>`;
+    return `<br><small class="muted">unrest risk ${info.risk}${info.later >= 0.3 ? ` · output ${this.later(info)} in ${info.years} year${info.years === 1 ? '' : 's'}` : ''}</small>`;
   },
   aimLine(deal) { return Peace.aims(deal).map(a => `<br><small class="${a.got ? 'muted' : 'bad'}">${esc(a.t)}</small>`).join(''); },
   legend(deal) { return `Striped land changes hands.${deal.rel ? ` Light: ${esc(deal.rel.name)}.` : ''}${deal.dmz ? ' Thin lines: no brigades.' : ''}`; },
@@ -34,7 +35,7 @@ const PeaceUI = {
     this.show(deal); this.pause(); this.view = { offer: o.offer };
     UI.closeDialog(); UI.close(); hideCard(); this.fit(deal, $('mbox').offsetWidth || 344);
     const P = G.player, s = peaceSummary(P, deal.land), bar = $('pvbar');
-    bar.innerHTML = `<div class="t"><b>${esc(o.title)}</b>${s.html}${this.infoLine(Peace.landInfo(P, deal.land))}${this.aimLine(deal)}<small>${this.legend(deal)}</small></div><button id="pvback">Back</button><button id="pvgo" class="pri">${esc(o.goLabel)}</button>`;
+    bar.innerHTML = `<div class="t"><b>${esc(o.title)}</b>${s.html}<small>${this.legend(deal)}</small></div><button id="pvback">Back</button><button id="pvgo" class="pri">${esc(o.goLabel)}</button>`;
     bar.classList.add('on'); document.documentElement.classList.add('pv');
     const done = () => { this.clear(); bar.classList.remove('on'); document.documentElement.classList.remove('pv'); this.view = null; this.eyeBack(); };
     // first the answer, then the clock: the offer opens again before a day can pass
@@ -42,15 +43,14 @@ const PeaceUI = {
     bar.querySelector('#pvback').onclick = () => end(o.back);
     bar.querySelector('#pvgo').onclick = () => end(o.go);
   },
-  // why they refuse a deal, in one or two short sentences: what would have to change
+  // why they refuse a deal, in a few words: the one thing that weighs most
   whyNot(c, ev) {
-    if (ev.veto) return `${cname(ev.veto.k)} leads the talks on our side and says no: ${lowFirst(worst(ev.veto.L))}.`;
-    const w = findWar(G.player, c), l = []; if (ev.ok || !w) return '';
-    if (ev.s === -99) return `${cname(c)} is ahead and wants to keep more of what it holds.`;
+    if (ev.veto) return `${cname(ev.veto.k)} leads our side and says no: ${lowFirst(worst(ev.veto.L))}.`;
+    const w = findWar(G.player, c); if (ev.ok || !w) return '';
+    if (ev.s === -99) return 'They are ahead and want to keep more.';
     const top = ev.items.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1])[0], will = Math.round(Will.inWar(w, c));
-    if (top && top[1] >= 10) l.push(`Too much for them: ${top[0][0].toLowerCase() + top[0].slice(1)}.`);
-    if (will > WILL.idle) l.push(`Their will to fight is still ${will}. They sign more when it falls.`);
-    return l.join(' ') || 'A little less, or a little more war, and they may agree.';
+    if (top && top[1] >= 10) return `Too much for them: ${lowFirst(top[0]).replace(/^land you/, 'the land we')}.`;
+    return will > WILL.idle ? `Their will to fight is still ${will}.` : 'Ask a little less.';
   },
   // propose (or, after a capitulation, impose) a deal
   choose(c, spec, capitulated, counter) {
@@ -111,7 +111,7 @@ const PeaceUI = {
     const giveP = Math.max(0, Math.round(ev.give)), askP = Math.max(0, Math.round(ev.ask)), top = Math.max(giveP, askP, 1);
     let h = '';
     if (D.cap) h += `<div class="dv ok"><b>They gave up: they accept these terms, but only our share is ours to take</b></div>`;
-    else h += `<div class="dv ${ev.ok ? 'ok' : 'no'}"><b>${ev.ok ? 'They would accept' : ev.veto ? 'Our own side says no' : 'They would refuse'}</b><small>You ask ${askP} · they would give ${giveP}. Winning battles, holding land, their capital and ${WillUI.on(c) ? 'a low will to fight' : 'their exhaustion'} make them give more.${ev.ok ? '' : ' ' + this.whyNot(c, ev)}</small>
+    else h += `<div class="dv ${ev.ok ? 'ok' : 'no'}"><b>${ev.ok ? 'They would accept' : ev.veto ? 'Our own side says no' : 'They would refuse'}</b><small>You ask ${askP} · they would give ${giveP}.${ev.ok ? '' : ' ' + this.whyNot(c, ev)}</small>
       <div class="dbar"><i class="g" style="width:${Math.round(100 * giveP / top)}%"></i><i class="a" style="width:${Math.round(100 * askP / top)}%"></i></div></div>`;
     h += `<div class="dsum">${s.html}${this.infoLine(info)}${this.aimLine(deal)}</div>`;
     h += `<h3>Land</h3><div class="chips">${chip('preset', 'keep', 'Each keeps what it holds', sp.preset === 'keep')}${chip('preset', 'districts', 'Whole districts', sp.preset === 'districts')}${chip('preset', 'white', 'Borders as before', sp.preset === 'white')}</div>
@@ -243,7 +243,8 @@ UI.warEnd = s => WarEnd.open(s);
 if (typeof Will !== 'undefined' && Will.story) { const st = Will.story; Will.story = function (E, ...a) { const s = st.call(this, E, ...a); if (s && E.own && !s.moved) s.moved = [...M.playable].filter(h => E.own[h] !== G.owner[h] && (E.own[h] === G.player || G.owner[h] === G.player)).map(h => [h, E.own[h]]); return s; }; }
 
 /* ---------------------------------------------------------------- the peace terms dialog, rebuilt around deals */
-peaceTermsDialog = function (c, capitulated) {
+// a row for each offer: what it does to the land, their answer, ›. A tap opens its card. open: the offer whose card opens at once, after a look at the map
+peaceTermsDialog = function (c, capitulated, open) {
   // when a country gives up the simulation opens this window: like a card it stops the clock and waits until no finger is on the screen
   const late = capitulated ? Tap.wait() : 0;
   if (late) { if (!UI.paused) { PeaceUI.held = G.speed; setSpeed(0); } clearTimeout(PeaceUI.late); PeaceUI.late = setTimeout(() => peaceTermsDialog(c, true), late); return; }
@@ -254,23 +255,33 @@ peaceTermsDialog = function (c, capitulated) {
     ['keep', { preset: 'keep' }], ['districts', { preset: 'districts' }], ['puppet', { preset: 'white', gov: 'puppet' }], ['regime', { preset: 'white', gov: 'regime' }], ['white', { preset: 'white' }],
   ].map(([k, s]) => [k, Object.assign({ d: {}, rep: 0, dmz: false, rel: null, allies: true, gov: null }, s)]);
   const deals = presets.map(([k, s]) => [k, s, Peace.build(P, c, Object.assign({}, s, { cap: !!capitulated }))]);
-  const area = peaceArea(P, c, deals.slice(0, 2).map(x => x[2].land));
-  const allyLine = allies.length ? ` Our allies at war with them (${esc(allies.map(cname).join(', '))}) sit at the table too.` : '';
-  UI.dialog(`<h2>${capitulated ? `${esc(cname(c))} capitulates` : `Peace with ${esc(cname(c))}`}</h2><p class="muted">War score ${Math.round(wsFor(w, P) || 0)}. ${WillUI.on(c) ? WillUI.brief(c) : `Their exhaustion ${Math.round(G.cs[c].exh)}`}. You hold ${pct(occupiedShareOf(w, c) || 0)} of their land.${capitulated ? ' They accept our terms for our share: districts in which we hold land, and our own claims.' : ''}${allyLine} Every peace brings a five-year truce.</p>` +
-    (Will.giveUp() ? `<button class="opt warn" id="giveup"><b>Give up</b><span>We have lost ${Math.round(Will.lost(P) * 100)}% of the country, too much to go on. ${esc(Will.giveUp())} This always works.</span></button>` : '') +
-    `<button class="opt pri" id="own"><b>Build your own deal</b><span>Pick districts on the map, reparations, a demilitarised zone, a freed nation, and more.</span></button>` +
-    deals.map(([k, s, d]) => { const r = capitulated ? { ok: true } : Peace.evaluate(d); const sm = peaceSummary(P, d.land);
-      return `<div class="opt pv">${area ? `<canvas class="pvc" width="216" height="144" data-m="${k}"></canvas>` : ''}<div class="pvx"><b>${PEACE[k][0]}</b><span>${PEACE[k][1]}</span><span class="pvs">${sm.html}${PeaceUI.infoLine(Peace.landInfo(P, d.land))}${PeaceUI.aimLine(d)}</span><span>${r.ok ? 'They would likely accept.' : `They would refuse for now. ${esc(PeaceUI.whyNot(c, r))}`}</span><div class="btns"><button data-m="${k}">See on map</button><button data-e="${k}">Adjust</button><button class="pri" data-k="${k}">${capitulated ? 'Choose' : 'Propose'}</button></div></div></div>`; }).join('') +
-    `<button class="opt" id="no"><b>Keep fighting</b></button>`, box => {
-    const spec = k => presets.find(x => x[0] === k)[1], deal = k => deals.find(x => x[0] === k)[2];
-    if (area) box.querySelectorAll('canvas[data-m]').forEach(cv => peaceThumb(cv, P, c, deal(cv.dataset.m).land, area));
-    box.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { const k = b.dataset.m; PeaceUI.preview(Peace.build(P, c, spec(k)), { title: PEACE[k][0], goLabel: capitulated ? 'Choose' : 'Propose', back: () => peaceTermsDialog(c, capitulated), go: () => PeaceUI.choose(c, spec(k), capitulated) }); });
-    box.querySelectorAll('[data-e]').forEach(b => b.onclick = () => PeaceUI.openDeal(c, capitulated, JSON.parse(JSON.stringify(spec(b.dataset.e)))));
-    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => { UI.closeDialog(); PeaceUI.choose(c, spec(b.dataset.k), capitulated); });
+  // an offer that changes nothing is no offer: their regime is that one already, or somebody else settles their government
+  const shown = deals.filter(([k, s, d]) => !s.gov || (d.gov && !(s.gov === 'regime' && Regime.of(c) === regimeFrom(P))));
+  const says = new Map(shown.map(([k, , d]) => [k, capitulated ? { ok: true } : Peace.evaluate(d)])), none = [...says.values()].every(r => !r.ok), name = k => PEACE[k][0];
+  // what it does to the land, in a few words
+  const land = d => { const z = peaceSummary(P, d.land), l = [z.gain && `<span class="good">win ${z.gain}</span>`, z.lose && `<span class="bad">lose ${z.lose}</span>`, z.regain && `<span class="good">get back ${z.regain}</span>`, z.back && `hand back ${z.back}`].filter(Boolean); return l.length ? `${l.join(', ')} hexes` : 'No border changes'; };
+  // the card of one offer: their answer, the map, at most four numbers, what it costs beside the land
+  const card = k => {
+    const [, s, d] = deals.find(x => x[0] === k), r = says.get(k), z = peaceSummary(P, d.land), i = Peace.landInfo(P, d.land), area = peaceArea(P, c, [d.land]), n = (v, p) => `${hexesTxt(v)}${p >= 1000 ? `, ${fmtPop(p)} people` : ''}`, go = capitulated ? 'Sign' : 'Propose';
+    const l = [z.gain && ['We win', n(z.gain, z.gp)], z.lose && ['We lose', n(z.lose, z.lp), 1], z.regain && ['We get back', n(z.regain)], z.back && ['We hand back', n(z.back)], i && ['Unrest risk', i.risk, i.risk === 'high'], i && i.later >= 0.3 && [`Output, in ${i.years} year${i.years === 1 ? '' : 's'}`, PeaceUI.later(i)]].filter(Boolean).slice(0, 4);
+    const gov = s.gov === 'puppet' ? 'Friendly to us for ten years. Democracies like us less. ' : s.gov ? `They become a ${lowFirst(REGIMES[regimeFrom(P)].n)}. ` : '';
+    UI.dialog(`<h2>${flag(c)}${name(k)}</h2><div class="pa">${area ? '<button class="pm" id="pmap"><canvas class="pvc" width="216" height="144"></canvas><span>See on map</span></button>' : ''}<div>${capitulated ? '<b class="good">They accept</b>' : `<b class="${r.ok ? 'good' : 'bad'}">${r.ok ? 'Likely yes' : 'Likely no'}</b>${r.ok ? '' : `<span>${esc(PeaceUI.whyNot(c, r))}</span>`}`}</div></div>
+      ${l.length ? `<div class="cl">${l.map(([t, v, bad]) => `<div><span>${t}</span><b class="${bad ? 'bad' : ''}">${v}</b></div>`).join('')}</div>` : ''}${[...Peace.aims(d).filter(a => a.got < a.n).map(a => a.t), ...(d.no || [])].map(t => `<p class="bad pn">${esc(t)}</p>`).join('')}
+      <p class="cs">${gov}${capitulated ? 'The war ends today' : 'Answer in about 8 days'}. Truce: 5 years.</p><div class="keys k3"><button id="no">Cancel</button><button id="edit">Adjust</button><button id="yes" class="pri">${go}</button></div>`, box => {
+      const m = box.querySelector('#pmap'); if (m) { peaceThumb(m.firstChild, P, c, d.land, area); m.onclick = () => PeaceUI.preview(Peace.build(P, c, d.spec), { title: name(k), goLabel: go, back: () => peaceTermsDialog(c, capitulated, k), go: () => PeaceUI.choose(c, s, capitulated) }); }
+      box.querySelector('#edit').onclick = () => PeaceUI.openDeal(c, capitulated, JSON.parse(JSON.stringify(s)));
+      box.querySelector('#yes').onclick = () => { UI.closeDialog(); PeaceUI.choose(c, s, capitulated); };
+    });
+  };
+  const head = [WillUI.on(c) ? WillUI.brief(c) : `Their exhaustion ${Math.round(G.cs[c].exh)}`, capitulated ? 'They accept terms for our share' : none ? 'They refuse all of these for now' : '', allies.length ? `With us at the table: ${esc(allies.map(cname).join(', '))}` : ''].filter(Boolean);
+  UI.dialog(`<h2>${capitulated ? `${esc(cname(c))} capitulates` : `Peace with ${esc(cname(c))}`}</h2><p class="muted">${head.join('<br>')}</p>` +
+    (Will.giveUp() ? `<button class="opt warn" id="giveup"><b>Give up</b><span>This always works.</span></button>` : '') +
+    shown.map(([k, , d]) => Cards.row(k, `${name(k)}<small class="cap">${land(d)}</small>`, capitulated ? '' : Cards.yes(says.get(k)), { data: `data-k="${k}"` })).join('') + Cards.row('own', 'Build your own deal', '', { data: 'id="own"' }), box => {
+    box.querySelectorAll('[data-k]').forEach(b => b.onclick = () => card(b.dataset.k));
     box.querySelector('#own').onclick = () => PeaceUI.openDeal(c, capitulated);
     const gu = box.querySelector('#giveup'); if (gu) gu.onclick = () => giveUpDialog(() => peaceTermsDialog(c, capitulated));
-    box.querySelector('#no').onclick = () => UI.closeDialog();
   });
+  if (open && says.has(open)) card(open);
 };
 
 // giving up needs a second thought. The same end as on the card "We cannot go on"

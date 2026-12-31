@@ -112,7 +112,7 @@ async def play(p):
         await E("(()=>{const P=G.player,c=cidx('AZE'); G.dip.rel[P*128+c]=60;G.dip.rel[c*128+P]=60; declareWar(cidx('ARM'),c)})()"); await cd('AZE','War','vol',shotname='c_vol')
         # war itself, terms, and a peace
         await E("(()=>{UI.cdTab='War';countryDialog(cidx('GRC'))})()"); await W(480); await E("Slip.clear()"); await press('#mbox [data-a=war]'); await press('#mbox #yes',700); await result('war (GRC)',shotname='c_war')
-        await E("peaceTermsDialog(cidx('GRC'),false)"); await W(500); await press('#mbox [data-k=keep]',600); await result('peace terms (GRC)',shotname='c_terms')
+        await E("peaceTermsDialog(cidx('GRC'),false)"); await W(500); await press('#mbox [data-k=keep]',600); await press('#mbox #yes',600); await result('peace terms (GRC)',shotname='c_terms')
         await E("(()=>{const P=G.player,z=cidx('GRC'); let n=0; for(const h of ownHexes(z).slice()) if(n<20&&h!==M.countries[z].cap){G.ctrl[h]=P;n++} hexListsDirty(); PeaceUI.choose(z,{preset:'keep',d:{},gov:null,rep:0,dmz:false,rel:null,allies:true},true)})()"); await W(300); await result('peace signed (GRC)',shotname='c_peace')
 
     if want('local'):

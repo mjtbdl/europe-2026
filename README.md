@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.8.1 | 31 December 2026 | less text on the offers of peace: a row for each with the land and their answer, a tap opens a card with the numbers and the main reason |
 | 5.8 | 30 December 2026 | real budgets and trade: deficits and debts of 2026, interest on old and new debt apart, energy counted at its full worth, small tolls for countries on the way, forts, ports and power plants at believable prices, spending is cut slowly when a deficit is usual |
 | 5.7 | 30 December 2026 | the army pays real prices and wages (went live together with 5.8): soldiers are paid by what people earn in their country, gear has a price and wears out, a limit to how many brigades can be trained at once, aid in a war is half weapons and half money, mercenaries, ships and the arms dealer cost what they are worth |
 | 5.6 | 30 December 2026 | no free money: claims, passage and small trade deals can no longer be sold for a fortune, land is not sold back for less than it cost, loans leave the rest owed when a pledge is too small, programmes, mines and universities pay back in years and not in months, a bankrupt state has to print money; and a new rule for investing abroad: 1% of their economy a step, with influence, a yearly profit, a government that can say no, and everything lost in a war |
