@@ -19,6 +19,7 @@ const Does = {
     trade: [(c, v, w) => { if (!Pol.hasTrade(c, w)) { G.dip.trade.push([c, w]); Tell.treaty(c, w, 'Trade'); } }, (v, c, w) => `a trade agreement with ${cname(w)}`],
     guarantee: [(c, v, w) => { if (!G.dip.guar.some(x => x[0] === w && x[1] === c)) G.dip.guar.push([w, c]); }, (v, c, w) => `${cname(w)} promises to protect us`],
     union: [(c, v, w) => { const id = G.dip.blocs.reduce((m, b) => Math.max(m, b.id), 0) + 1; G.dip.blocs.push({ id, name: `${hexName(homeCap(c))} Economic Union`, kind: 'union', members: [c, w] }); Pol.markPartners(); News.tell('pact', [c, w], `${cname(c)} and ${cname(w)} found an economic union`, M.countries[c].cap, { quiet: c === G.player }); }, (v, c, w) => `an economic union with ${cname(w)}, led by us`],
+    budget: [(c, v) => { for (const k in v) Tell.bud(c, k, v[k]); }, v => Object.keys(v).map(k => `${Tell.BUD[k].toLowerCase()} ${signed1(v[k], '% of output a year')}`).join(', ')],
     favour: [(c, v, w) => Fav.add(c, w, v), (v, c, w) => `${cname(w)} owes us ${v} favours`],
   },
   run(c, d, who) { Gift.run(c, d); for (const k in d) if (this.DO[k]) this.DO[k][0](c, d[k], who); },
@@ -37,7 +38,7 @@ const Tale = {
   ok(c, s, who, [k, a, b]) {
     switch (k) {
       case 'is': return tagged(c, a); case 'isnot': return !tagged(c, a); case 'did': return (this.was(c, s, a) || {}).o === b; case 'done': return !!this.was(c, s, a); case '>': return this.num(c, a) > b; case '<': return this.num(c, a) < b;
-      case 'partner': return who >= 0; case 'allied': return who >= 0 && Pol.allied(c, who); case 'noally': return !Array.from({ length: NC() }, (_, x) => x).some(x => x !== c && isState(x) && Pol.allied(c, x)); case 'nobloc': return !G.dip.blocs.some(B => B.kind === 'union' && B.members.includes(c)); case 'peace': return !enemiesOf(c).length; case 'fear': return !!Causes.fear(c);
+      case 'partner': return who >= 0; case 'allied': return who >= 0 && Pol.allied(c, who); case 'noally': return !Array.from({ length: NC() }, (_, x) => x).some(x => x !== c && isState(x) && Pol.allied(c, x)); case 'nobloc': return !G.dip.blocs.some(B => B.kind === 'union' && B.members.includes(c)); case 'peace': return !enemiesOf(c).length; case 'war': return !!enemiesOf(c).length; case 'fear': return !!Causes.fear(c);
     } return false;
   },
   partner(c, s, card) { if (card.keep) return (this.was(c, s, card.keep) || {}).w ?? -1; if (!card.partner) return -1; let b = -1, r = 15; for (const k of Does.many(c, card.partner)) if (!atWar(c, k) && !(card.notAlly && Pol.allied(c, k)) && Pol.rel(c, k) > r) { r = Pol.rel(c, k); b = k; } return b; },

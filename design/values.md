@@ -401,3 +401,24 @@ in Croatia 25 to about 27 (68), British Greens 12 to about 20 (51). Paid votes a
 from the third year on and stability falls to 48 (60); saving 6 points in year 3 keeps it alive for more than 16 years.
 
 Long check (`balance.js`, 22 games of three years) against 5.16: wars by computer countries 4.0 on average (4.3), stability of all countries after three years 54.6 (55.0), hexes in protest 527 (683).
+
+## Europe answers (5.19)
+
+Checked by `tests/r519_answer.js`. The rule behind all of it: whoever does something to another country meets an answer, and what a country wants moves with what happens to it.
+
+| Value | What it sets | Too far when |
+|---|---|---|
+| `wars.friend`, `friendSize`, `friendsMost` | points against a war for each likely helper of the victim: 12 times its chance, full size from a third of the attacker, together at most 60; a daring leader counts a third less | a country with three strong friends is attacked every game, or nobody is ever attacked |
+| `crisis.surprise.sure`, `needless` | from 4 to 1 a surprise brings nothing and the attacker warns first | more than one war in five begins without a warning (5.17: one in three) |
+| `wars.lesson`, `lessonMost`, `lessonYears` | an attack that won no land counts 18 points against the next one, gone after 6 years | the same attack comes three times in five years |
+| `wars.home` | the ambition counts between 0.4 and 1.3, by how many at home stand behind it | an election changes nothing |
+| `wars.talks` | how often two governments settle a quarrel (3.5% a month, more when tired, calm or with a friend of both), for 4 years, 18 points | fewer than one war in three years |
+| `wars.ownWars` | 115: who fights already seldom begins a second war | Russia attacks a Baltic country in every game |
+| `start.disputeSpread` | the heat of each quarrel on day one differs by up to 35 | the same three wars open every game |
+| `spies.sabotage` | one hit costs 0.4% of the output of the country for half a year, at most 15% of the region | six hits cost more than 1.5% of a year |
+| `spies.watch`, `clue` | each hit in a year: 8 points less chance, 5 more risk. After 30 to 120 days the police finds the culprit: 15% and half of its counter-intelligence, 12 points more for each hit | sabotage is a free habit |
+| `spies.coup` | 30%, more with an angrier army and in trouble, 15% to 65%, times the usual chance of an operation. The card shows the real number | the card and the result differ |
+| `Events.PACE`, `REST` | causes make cards: the sum of what there is to decide sets how soon one comes, with 12 quiet days after each | a calm country gets more than one a month |
+
+Measured: 12 games of three years without a player, wars 3.3 a game (4.4 in 5.17), surprise attacks 2 of 39 (17 of 53), ultimatums 4.5 a game (2.2). Azerbaijan attacks Armenia in 8 of 12 (11 of 12). Cards in three years: 18 to 32 (33 to 40).
+

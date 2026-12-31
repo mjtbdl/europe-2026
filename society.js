@@ -241,9 +241,8 @@ const Soc = {
     cs.mp = Math.max(0, cs.mp + m.now); so.law = to;
     if (to > old) { stab(c, -price); grp(c, 2, -8); grp(c, 0, 6); }
   },
-  coup(c, foreign) {
+  coup(c, foreign, ok = rnd() < 0.45) {
     const p = G.pol[c];
-    const ok = rnd() < 0.45;
     if (!ok) { logMsg(`A coup attempt in ${cname(c)} fails; the plotters are arrested`, c === G.player ? 'bad' : 'info'); G.so[c].grp[0] -= 10; stab(c, -5); G.so[c].cwTrig = G.day + 365; if (typeof Society2 !== 'undefined') Society2.afterFailedCoup(c); return; }
     p.gov = 'aut'; p.leader = { t: 'Head of the military council', n: 'Military council' }; p.next = -1; p.legit = 40;
     p.parties.forEach(x => x.g = 0); p.parties.unshift({ n: 'Military council', f: 'nat', s: 30, g: 1 }); p.lead = 0; Pol.normalise(c);

@@ -6,6 +6,7 @@
 
 // what the Journal says when a loss of ours is over
 const LOSSEND = {
+  guests: () => 'What the promotion abroad brought is used up',
   dealup: () => 'What the business deal brought is used up',
   worksup: () => 'The public works are done: output is back to normal',
   fiveup: () => 'What the five-year plan brought is used up',

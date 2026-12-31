@@ -117,7 +117,7 @@ const Crisis = {
 
   /* ------------------------------------------------ computer countries: warn first, or strike without a word? */
   surprise(a, b) {
-    const V = CRISISV.surprise, L = [['They cannot prepare', V.chance]], add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, o = Causes.odds(a, b); let h = 0; for (const x of o.help) h += x.p * Causes.seen(a, x.k); add('Their friends have no time to gather', Math.min(1, h / Math.max(1, o.own)) * V.friends); add('It takes risks', (Causes.nerve(a) - 0.5) * 30);
+    const V = CRISISV.surprise, L = [], add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, o = Causes.odds(a, b), close = within((V.sure - o.mine / Math.max(1, o.own)) / (V.sure - 1), 0, 1); add('They cannot prepare', V.chance * close); let h = 0; for (const x of o.help) h += x.p * Causes.seen(a, x.k); add('Their friends have no time to gather', Math.min(1, h / Math.max(1, o.own)) * V.friends * close); if (close < 0.3) add('It would win without a surprise too', -V.needless); add('It takes risks', (Causes.nerve(a) - 0.5) * 30);
     const g = G.pol[a].gov; add('Europe turns against an attack without a warning', -V.price - (g === 'dem' ? V.democracy : 0)); if (g === 'aut') add('Nobody at home asks', 8); add('A demand would not be believed', this.bluff(a) * 8); if (!this.demand(a, b).length) add('There is nothing to demand', 60); return L;
   },
   // what a wants from b
