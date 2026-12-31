@@ -16,9 +16,11 @@ const Fight = {
     const f = Battle.forecast(att, t, this.defs(t), { blind: !seesHex(t) }), n = att.length; R.path = null; UI.autoPause('event');
     TableUI.ask(`Attack ${esc(atPlace(t))}?`, `<p>${n} brigade${n === 1 ? '' : 's'} of ours against ${this.defs(t).length}.${more ? ' ' + esc(more) : ''}</p>${this.html(f, t)}`, [['Attack', '', go, f.p >= 0.5 ? 'pri' : ''], ['Not now', '', null, f.p >= 0.5 ? '' : 'pri']]);
   },
+  // those who would go: as many of the strongest next to it as there is room for. The button and the question count the same brigades
+  best(t) { return Battle.near(G.player, t).slice().sort((a, b) => attackPower(b, t) - attackPower(a, t)).slice(0, Math.round(BATTLE.width * STEP)); },
   // the button on the card of an enemy hex: everybody who stands next to it
   now(t) {
-    const P = G.player, att = Battle.near(P, t).slice().sort((a, b) => attackPower(b, t) - attackPower(a, t)).slice(0, Math.round(BATTLE.width * STEP)); if (!att.length || !this.defs(t).length) return;
+    const att = this.best(t); if (!att.length || !this.defs(t).length) return;
     this.ask(att, t, () => { R.sel = new Set(att.map(u => u.id)); orderTo(t, false, true); R.sel.clear(); dirtyMap = true; showHex(t); });
   },
   // what the brigades of one country in a hex are: a line for each kind
@@ -31,7 +33,7 @@ const Fight = {
   // the buttons on the card of a hex
   buttons(h) {
     const P = G.player, k = G.ctrl[h], b = [], hostile = fights(P, k); if (!enemiesOf(P).length) return '';
-    if (hostile && seesHex(h)) { const d = this.defs(h), att = d.length ? Battle.near(P, h) : []; if (att.length) b.push(`<button data-c="fight">Attack (chance: ${Battle.pct(Battle.forecast(att, h, d).p)})</button>`); }
+    if (hostile && seesHex(h)) { const d = this.defs(h), att = d.length ? this.best(h) : []; if (att.length) b.push(`<button data-c="fight">Attack (chance: ${Battle.pct(Battle.forecast(att, h, d).p)})</button>`); }
     if (hostile ? Plans.friends(k).length : (k === P || friendly(P, k)) && nearFoe(P, h) && enemiesOf(P).some(e => Plans.friends(e).length)) b.push(`<button data-c="allies">${hostile ? 'Ask an ally to attack here' : 'Ask an ally to hold this'}</button>`);
     return b.length ? `<div class="btns" style="margin-top:8px">${b.join('')}</div>` : '';
   },
@@ -132,7 +134,7 @@ const ArmyUI = {
   show(id) { if (!Army.units(Army.get(id)).length) { unselect(); return []; } if (UI.boxSel) setBoxSel(false); return this.set(id, false); },
   // the whole army in the part of the map that is free
   fit(us) {
-    const v = this.on(), z = (v && Army.get(v.id).zone) || [], l = us.filter(u => !u.sail).map(u => u.h).concat(z), d = View.dpr; if (!l.length) return; const x = l.map(hx), y = l.map(hy), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), w = freeWidth(), L = 118 * d, T = 52 * d, B = 40 * d, r = 34 * d;
+    const v = this.on(), z = (v && Army.get(v.id).zone) || [], l = us.filter(u => !u.sail).map(u => u.h).concat(z), d = View.dpr; if (!l.length) return; const x = l.map(hx), y = l.map(hy), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), w = freeWidth(), L = ($('sp0').offsetLeft + (v && v.edit ? 124 : 84)) * d, T = 52 * d, B = (v && v.edit ? 92 : 40) * d, r = 34 * d;
     View.s = Math.max(View.minS, ZOOM.mid * d, Math.min(1.7 * d, (w - L - r) / Math.max(1, x1 - x0), (View.h - T - B) / Math.max(1, y1 - y0))); View.x = (x0 + x1) / 2 - (L + w - r) / 2 / View.s; View.y = (y0 + y1) / 2 - (T + View.h - B) / 2 / View.s; clampView(); R.dirty = R.jump = true; wake();
   },
   edit(id) { const a = Army.get(id); if (!a) return; const old = this.on(), same = old && old.id === id; if (UI.boxSel) setBoxSel(false); const us = this.set(id, true); if (!same) this.fit(us); },
@@ -175,7 +177,7 @@ const ArmyUI = {
     const from = Landing.board(P, us, h), S = from < 0 ? [] : Landing.places(P, e, h, us, from).map(x => ({ ...x, r: Sea.route(from, x.h, P) })).filter(x => x.r && x.r.km <= Sea.KM), pick = []; for (const x of S) if (pick.length < 3 && pick.every(y => hexDist(x.h, y.h) > 2)) pick.push(x); UI.autoPause('event');
     if (!pick.length) return this.ask(`No way to ${esc(placeOf(h))}`, `<p>No road leads there, and ${from < 0 ? 'we hold no coast that is free of enemies' : `no coast of ${esc(cname(e))} near it can be reached by ship`}.</p>`, [['Close', '']]);
     const cost = x => us.reduce((s, u) => s + Sea.fare({ ...u, h: from }, x.r.km), 0), go = x => { Act.run(armySpec(a), () => { Army.order(a, { mode: 'offensive', enemy: e, target: h }); const r = Landing.begin(P, us, h, e, { army: a.id, to: x.h }); if (typeof r === 'string') a.wait = { k: 'sea', why: r }; else { r.fix = 1; a.sea = r.id; } a.way = h; }); this.keep(a); };
-    this.ask(`By ship to ${esc(placeOf(h))}`, `<p>No road leads there. ${us.length} brigades gather ${esc(atPlace(from))}, sail, land and go on to the goal by themselves. Where should they land?</p><p class="muted">The best place, ${esc(placeOf(pick[0].h))}:</p>${WhyUI.list(pick[0].L.slice().sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 6))}`,
+    this.ask(`By ship to ${esc(placeOf(h))}`, `<p>No road leads there. ${us.length} brigade${us.length === 1 ? ' gathers' : 's gather'} ${esc(atPlace(from))}, sail, land and go on to the goal by themselves. Where should they land?</p><p class="muted">The best place, ${esc(placeOf(pick[0].h))}:</p>${WhyUI.list(pick[0].L.slice().sort((x, y) => Math.abs(y[1]) - Math.abs(x[1])).slice(0, 6))}`,
       [...pick.map((x, i) => [`Land ${esc(atPlace(x.h))}`, `${x.r.km.toLocaleString('en')} km, ${daysTxt(Sea.days(P, x.r.km, from))} at sea, ${money(cost(x))}. ${x.f ? `Chance to win the landing: ${Battle.text(x.f.p)}.` : 'Nobody defends it now.'}`, () => go(x), i ? '' : 'pri']), ['Not now', '']]);
   },
 };

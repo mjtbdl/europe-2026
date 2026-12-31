@@ -65,7 +65,7 @@ Object.assign(UI, {
     h += `<h3>Conscription · ${LAWS[so.law].n}</h3>${familiesHtml(P)}`;
     if (lop) h += `<div class="row"><div class="grow">Parliament debates: ${LAWS[lop.to].n}<small>Vote in ${daysTxt(Ops.left(lop))}</small><div class="meter"><i style="width:${pct(Ops.frac(lop))}"></i></div></div></div>`;
     h += LAWS.map((L, i) => { const ok = Soc.canChangeLaw(P, i), on = so.law === i; return Cards.act('law', L.n, on ? 'in force' : men(Soc.lawMen(P, i).now), `data-i="${i}"`, on ? { dead: 1 } : { off: lop ? 'Parliament debates' : ok.ok ? '' : ok.why }); }).join('');
-    const noMob = so.mobil > 0 || Soc.reserves(P) < 1; h += Cards.act('ohal', so.ohal ? 'End the state of emergency' : 'State of emergency', so.ohal ? `${monthsTxt(so.ohal)} left` : '') + Cards.act('mobilise', 'Call up the reserves', so.mobil > 0 ? `in ${monthsTxt(so.mobil)}` : `${Soc.reserves(P)} brigades`, '', { off: noMob ? 'no' : '' });
+    const noMob = so.mobil > 0 || Soc.reserves(P) < 1; h += Cards.act('ohal', so.ohal ? 'End the state of emergency' : 'State of emergency', so.ohal ? `${monthsTxt(so.ohal)} left` : '') + Cards.act('mobilise', 'Call up the reserves', so.mobil > 0 ? `in ${monthsTxt(so.mobil)}` : `${Soc.reserves(P)} brigade${Soc.reserves(P) === 1 ? '' : 's'}`, '', { off: noMob ? 'no' : '' });
     // unrest hotspots
     const byR = new Map(); for (const hh of M.playable) if (G.owner[hh] === P) { const r = M.region[hh]; const o = byR.get(r) || { s: 0, n: 0 }; o.s += G.unrest[hh]; o.n++; byR.set(r, o); }
     const hot = [...byR.entries()].map(([r, o]) => ({ r, u: o.s / o.n })).sort((a, b) => b.u - a.u).slice(0, 6);

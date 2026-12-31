@@ -198,7 +198,7 @@ function newGame(playerA3, diff, seed) {
 }
 // "1 day", "12 days", "1 month": a number with its word
 const daysTxt = d => { const n = Math.max(1, Math.ceil(d - 1e-6)); return n + (n === 1 ? ' day' : ' days'); }, monthsTxt = n => `${n} month${n === 1 ? '' : 's'}`;
-const money = v => { const a = Math.abs(v); const s = v < 0 ? '−' : ''; return a >= 1000 ? s + '$' + (a / 1000).toFixed(2) + ' tn' : a >= 1 ? s + '$' + a.toFixed(a >= 100 ? 0 : 1) + ' bn' : s + '$' + Math.round(a * 1000) + ' m'; };
+const money = v => { const a = Math.abs(v); if (a < 0.0005) return '$0'; const s = v < 0 ? '−' : ''; return a >= 1000 ? s + '$' + (a / 1000).toFixed(2) + ' tn' : a >= 1 ? s + '$' + a.toFixed(a >= 100 ? 0 : 1) + ' bn' : s + '$' + Math.round(a * 1000) + ' m'; };
 function cidx(a3) { return M.countries.findIndex(c => c.a3 === a3); }
 function addUnit(c, t, h, o = {}) {
   const T = TYPES[t]; if (room(c, h) <= 0) { const n = nearestOwn(c, h); if (n >= 0) h = n; }

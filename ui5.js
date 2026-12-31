@@ -47,6 +47,15 @@ const Slip = {
     const s = this.open; if (!s) return; this.open = null; s.el.className = 'rs rc fold'; s.el.innerHTML = this.line(s.x, s.undo); s.left = Math.min(s.left, s.undo ? this.BACK : 6000); this.folded.unshift(s);
     this.trim();
   },
+  // nothing of them stands lower than the keys at the left: first the oldest lines go, then the last numbers of the open slip ("3 more"). While a slider moves its forecast has the room of the page
+  room() {
+    const k = $('selt'), box = $('res'); if (!k || !k.offsetTop || this.live || !box.firstChild) return; const over = () => box.offsetTop + box.offsetHeight > k.offsetTop - 6;
+    while (over()) {
+      const old = [...this.folded].reverse().find(s => !s.undo) || (this.folded.length > 1 && this.folded[this.folded.length - 1]); if (old) { this.folded = this.folded.filter(s => s !== old); old.el.remove(); this.dot(true); continue; }
+      const s = this.open; if (!s) return; const el = s.el, l = [...el.children].filter(e => e.matches('.rr,.rt,.rx,.rm')), e = l.pop(); if (!e || (e.matches('.rr') && l.filter(x => x.matches('.rr')).length < 1)) return;
+      const n = e.matches('.rr') ? 1 : e.matches('.rm') ? +(/\d+/.exec(e.textContent) || [0])[0] : 0; e.remove(); if (!n) continue; s.cut = (s.cut || 0) + n; let m = el.querySelector('.mo'); if (!m) { m = document.createElement('em'); m.className = 'mo'; const u = el.querySelector('.ud'), h = el.querySelector('.rh'); u ? h.insertBefore(m, u) : h.append(m); } m.textContent = `${s.cut} more`;
+    }
+  },
   trim() { const war = UI.tight(), n = war ? 1 : 2; if (war) $('toasts').querySelectorAll('.fold').forEach(t => t.remove()); while (this.folded.length > n) { this.drop([...this.folded].reverse().find(s => !s.undo) || this.folded[n], true); this.dot(true); } resRoom(); },   // a line with Undo stays
   /* The weekly report of our wars is one folded line, five seconds long at every speed. A tap opens it. By itself it opens only when something big
      happened: a city, three hexes, a new enemy, five points of a will. Without a city only when men were lost, and not two weeks in a row. And never while an order is drawn or a card of a hex or of brigades is open */
@@ -65,7 +74,7 @@ const Slip = {
   run() {
     if (this.timer) return; let t = performance.now();
     this.timer = setInterval(() => {
-      const n = performance.now(), dt = Math.min(1000, n - t); t = n; if (this.held || UI.cardOpen) return;
+      const n = performance.now(), dt = Math.min(1000, n - t); t = n; if (this.held || UI.cardOpen) return; this.room();
       if (this.open && this.open.brief && this.open.ms - this.open.left >= this.FAST) this.fold();
       for (const s of [this.open, ...this.folded].filter(Boolean)) { s.left -= dt; if (s.left <= 0) this.drop(s); else if (s === this.open) { const b = s.el.querySelector('.rb'); if (b) b.style.transform = `scaleX(${(s.left / s.ms).toFixed(3)})`; } }
       this.next(); UI.pump(); if (!this.open && !this.folded.length && !this.waiting.length) { clearInterval(this.timer); this.timer = 0; }
@@ -249,8 +258,8 @@ const DO = {
   untrain: () => ({ t: 'Training cancelled', key: 'untrain', main: 'men', go: ['military', 'Training'] }),
   trainCap: () => trainSpec(M.countries[G.player].cap),
   armyNew: () => { const from = fromArmies(selUnits()).map(([a, k, n]) => T(`From the ${a.name}`, '', `${k} of ${n}`, -1)); return { undo: undoOf(selUnits(), null, 'new'), t: () => `${G.armies[G.armies.length - 1].name} formed`, main: 'armies', go: ['military', 'Armies'], l: () => { const a = G.armies[G.armies.length - 1]; return [T('Brigades in it', '', inArmy(a), 1), ...from, a.gen && T('General', '', a.gen.n), a.gen && T('Strength', '', a.gen.t)]; }, note: 'Give it a front or an offensive.' }; },
-  armyStop: d => { const a = army(d), was = orders(a); return { t: `${a.name}: no orders`, key: 'army' + d.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => [T('Orders', was, orders(a))], note: `${inArmy(a)} brigades stay where they are.` }; },
-  armyDel: d => { const a = army(d), n = inArmy(a); return { t: `${a.name} disbanded`, main: 'armies', undo: undoOf(armyUnits(a), a, 'gone'), go: ['military', 'Armies'], note: `Its ${n} brigades stay where they are, without orders.` }; },
+  armyStop: d => { const a = army(d), was = orders(a); return { t: `${a.name}: no orders`, key: 'army' + d.id, undo: undoOf(armyUnits(a), a), go: ['military', 'Armies'], l: () => [T('Orders', was, orders(a))], note: `${inArmy(a)} brigade${inArmy(a) === 1 ? ' stays' : 's stay'} where they are.` }; },
+  armyDel: d => { const a = army(d), n = inArmy(a); return { t: `${a.name} disbanded`, main: 'armies', undo: undoOf(armyUnits(a), a, 'gone'), go: ['military', 'Armies'], note: `Its ${n} brigade${n === 1 ? ' stays' : 's stay'} where they are, without orders.` }; },
   diff: d => { const was = DIFF[G.diff].n; return { t: 'Difficulty', go: ['menu', 'Difficulty'], l: () => (DIFF[G.diff].n === was ? [] : [T('Difficulty', was, DIFF[G.diff].n)]), note: `Computer brigades think ${DIFF[d.d].every === 1 ? 'every day' : `every ${DIFF[d.d].every} days`} and attack when their chance to win is ${pct(DIFF[d.d].thr)} or more.` }; },
   print: () => { const on = !G.ec[G.player].print; return { t: on ? 'Printing money' : 'Printing money stopped', main: 'budget', w: () => [by('in six months, about', { k: 'infl', from: G.ec[G.player].infl, to: Forecast.infl(6) })] }; },
   merc: () => ({ t: 'Mercenaries hired', main: 'cost', l: () => [T('Hired this year', '', `${G.ec[G.player].mercN} of 3`)] }),

@@ -7,7 +7,7 @@ in vec2 p; void main(){ gl_Position = vec4(p,0.,1.); }`;
   const FS = `#version 300 es
 precision highp float; precision highp int;
 uniform vec2 uView, uOff; uniform float uS, uPx; uniform ivec2 uDim; uniform float uCell, uHex;
-uniform sampler2D uDyn, uLand, uPal, uCoast, uGen, uDet, uHeld, uTint; uniform int uTinted, uPick; uniform float uFade, uTies; uniform ivec2 uGrid;
+uniform sampler2D uDyn, uLand, uPal, uCoast, uGen, uDet, uHeld, uTint; uniform int uTinted, uPick, uStake; uniform float uFade, uTies; uniform ivec2 uGrid;
 out vec4 o;
 vec3 pal(int i){ return texelFetch(uPal, ivec2(i,0), 0).rgb; }
 #define LINE(d,w) (1. - smoothstep((w) - .55, (w) + .55, (d)))
@@ -80,6 +80,7 @@ void main(){
     float li = mix(fo * .13, fo * .045, SS(.5, 1.6, z)) + mix(sh * .035, fine * .125, SS(.5, 1.7, z)); li += wood * det.g * .05;
     land *= 1. + li; land = mix(land, vec3(dot(land, vec3(.30,.59,.11))) * vec3(1.10,1.,.80), clamp(li * 2.2, 0., .38));   // light slopes: dry earth, less paint
     if(!off) land = mix(land, vec3(.105,.110,.120), LINE(dA, mix(.42, .60, SS(.15, 1.2, z)) * uPx) * step(sA*255./12., 20.9) * .94);
+    if(uStake == 1 && ctl != own && !off && tint(w).a > 0.) land = mix(land, vec3(.984,.980,.965), max(LINE(min(dA, dC), 2.6*uPx), LINE(sd, 2.6*uPx)));   // land that is asked for: a white edge
     if(uFade > 0.){                                                        // start screen: one country chosen
       // no edge round small lakes: the rounder coast does not know them
       if(own == uPick) land = mix(land, vec3(.955,.945,.925), max(LINE(dA, 2.2*uPx), LINE(sd, 2.2*uPx) * (1. - SS(4., 9., (gen.g*255.-128.)/5.))) * uFade);
@@ -135,7 +136,7 @@ void main(){
     const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
     prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog)); gl.useProgram(prog);
     const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    for (const n of ['uView', 'uOff', 'uS', 'uPx', 'uDim', 'uCell', 'uDyn', 'uLand', 'uPal', 'uCoast', 'uGen', 'uDet', 'uHeld', 'uTint', 'uTinted', 'uHex', 'uGrid', 'uPick', 'uFade', 'uTies']) u[n] = gl.getUniformLocation(prog, n);
+    for (const n of ['uView', 'uOff', 'uS', 'uPx', 'uDim', 'uCell', 'uDyn', 'uLand', 'uPal', 'uCoast', 'uGen', 'uDet', 'uHeld', 'uTint', 'uTinted', 'uStake', 'uHex', 'uGrid', 'uPick', 'uFade', 'uTies']) u[n] = gl.getUniformLocation(prog, n);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     const w = near.w, h = near.h, a = new Uint8Array(w * h * 4), gw = green.w; M.green = null;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const o = i * 4; a[o] = shade.d[i]; a[o + 1] = green.d[Math.min(y >> 1, green.h - 1) * gw + (x >> 1)]; a[o + 2] = hills.d[i]; a[o + 3] = valley.d[i]; }
@@ -262,7 +263,9 @@ void main(){
   const px = () => L.dpr, X = x => (x - L.x) * L.s * L.dpr, Y = y => (y - L.y) * L.s * L.dpr;
   function size(w, h, dpr, glScale = 1) { L.vw = w; L.vh = h; L.dpr = dpr; L.glk = glScale; L.c2d.width = Math.round(w * dpr); L.c2d.height = Math.round(h * dpr); L.cgl.width = Math.round(w * dpr * glScale); L.cgl.height = Math.round(h * dpr * glScale); }
   function view(v) { if (v.cx != null) { L.s = v.s; L.x = v.cx - L.vw / 2 / v.s; L.y = v.cy - L.vh / 2 / v.s; } else { L.x = v.x; L.y = v.y; L.s = v.s; } }
-  function drawLand() { const k = L.dpr * L.glk; gl.viewport(0, 0, L.cgl.width, L.cgl.height); gl.useProgram(prog); gl.uniform2f(u.uView, L.cgl.width, L.cgl.height); gl.uniform2f(u.uOff, L.x, L.y); gl.uniform1f(u.uS, L.s * k); gl.uniform1f(u.uPx, k); gl.uniform2i(u.uDim, M.w, M.h); gl.uniform1f(u.uCell, 2); gl.uniform1i(u.uTinted, L.tint ? 1 : 0); gl.uniform1i(u.uPick, L.pick); gl.uniform1f(u.uFade, L.fade); gl.uniform1f(u.uTies, L.ties); gl.drawArrays(gl.TRIANGLES, 0, 3); }
-  Object.assign(L, { M, load, start, palette, setTint: tint, code, cid, setState, hold, flip, step, view, size, drawLand, hx, hy, nb, hexAt, who, atWar, sx: X, sy: Y });
+  // the hexes of land that is asked for, 255 in the fourth number of each. Only without the colours of a map kind: both use one picture
+  function setStake(d) { L.stake = d && !L.tint; if (!L.stake) return; gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, L.tTint); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, M.cols, M.rows, gl.RGBA, gl.UNSIGNED_BYTE, d); }
+  function drawLand() { const k = L.dpr * L.glk; gl.viewport(0, 0, L.cgl.width, L.cgl.height); gl.useProgram(prog); gl.uniform2f(u.uView, L.cgl.width, L.cgl.height); gl.uniform2f(u.uOff, L.x, L.y); gl.uniform1f(u.uS, L.s * k); gl.uniform1f(u.uPx, k); gl.uniform2i(u.uDim, M.w, M.h); gl.uniform1f(u.uCell, 2); gl.uniform1i(u.uTinted, L.tint ? 1 : 0); gl.uniform1i(u.uStake, L.stake ? 1 : 0); gl.uniform1i(u.uPick, L.pick); gl.uniform1f(u.uFade, L.fade); gl.uniform1f(u.uTies, L.ties); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+  Object.assign(L, { M, load, start, palette, setTint: tint, setStake, code, cid, setState, hold, flip, step, view, size, drawLand, hx, hy, nb, hexAt, who, atWar, sx: X, sy: Y });
   Object.defineProperties(L, { G: { get: () => G }, ctx: { get: () => ctx }, gl: { get: () => gl } }); return L;
 })();

@@ -259,7 +259,7 @@ peaceTermsDialog = function (c, capitulated, open) {
   const shown = deals.filter(([k, s, d]) => !s.gov || (d.gov && !(s.gov === 'regime' && Regime.of(c) === regimeFrom(P))));
   const says = new Map(shown.map(([k, , d]) => [k, capitulated ? { ok: true } : Peace.evaluate(d)])), none = [...says.values()].every(r => !r.ok), name = k => PEACE[k][0];
   // what it does to the land, in a few words
-  const land = d => { const z = peaceSummary(P, d.land), l = [z.gain && `<span class="good">win ${z.gain}</span>`, z.lose && `<span class="bad">lose ${z.lose}</span>`, z.regain && `<span class="good">get back ${z.regain}</span>`, z.back && `hand back ${z.back}`].filter(Boolean); return l.length ? `${l.join(', ')} hexes` : 'No border changes'; };
+  const land = d => { const z = peaceSummary(P, d.land), l = [z.gain && `<span class="good">win ${z.gain}</span>`, z.lose && `<span class="bad">lose ${z.lose}</span>`, z.regain && `<span class="good">get back ${z.regain}</span>`, z.back && `hand back ${z.back}`].filter(Boolean); return l.length ? `${l.join(', ')} hex${l.length === 1 && / 1</.test(l[0]) ? '' : 'es'}` : 'No border changes'; };
   // the card of one offer: their answer, the map, at most four numbers, what it costs beside the land
   const card = k => {
     const [, s, d] = deals.find(x => x[0] === k), r = says.get(k), z = peaceSummary(P, d.land), i = Peace.landInfo(P, d.land), area = peaceArea(P, c, [d.land]), n = (v, p) => `${hexesTxt(v)}${p >= 1000 ? `, ${fmtPop(p)} people` : ''}`, go = capitulated ? 'Sign' : 'Propose';
