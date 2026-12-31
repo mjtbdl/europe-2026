@@ -58,6 +58,7 @@
   },
   "AUT": {
     "name": "Austria",
+    "ambition": { "kind": "bloc", "text": "The Danube as a bridge: a union of six or more around Vienna.", "size": 6 },
     "story": "In the middle of everything, with an army of three brigades.",
     "colour": "#e09a8e",
     "mapColour": "#907c92",
@@ -121,6 +122,7 @@
   },
   "BEL": {
     "name": "Belgium",
+    "ambition": { "kind": "bloc", "text": "Start the union again: six or more around Brussels.", "size": 6 },
     "story": "Good neighbours on every side, and a heavy debt.",
     "colour": "#c9b07a",
     "mapColour": "#849878",
@@ -213,6 +215,7 @@
   },
   "HRV": {
     "name": "Croatia",
+    "ambition": { "kind": "economy", "text": "More than beaches: grow the economy by 25%." },
     "story": "A long coast to defend, and an old quarrel with Serbia.",
     "colour": "#6f8fc0",
     "mapColour": "#a39173",
@@ -258,6 +261,7 @@
   },
   "CZE": {
     "name": "Czechia",
+    "ambition": { "kind": "bloc", "text": "Bring Central Europe to one table: a union of six or more around Prague.", "size": 6 },
     "story": "No border with an enemy. Slovakia is its closest friend.",
     "colour": "#7c86b8",
     "mapColour": "#7a9b7c",
@@ -286,6 +290,7 @@
   },
   "DNK": {
     "name": "Denmark",
+    "ambition": { "kind": "hold", "text": "Guard the way into the Baltic Sea: keep every Danish town for five years, with stability of 60 or more." },
     "story": "Rich and calm. Three brigades guard the way into the Baltic.",
     "colour": "#c9746a",
     "mapColour": "#749c88",
@@ -313,6 +318,7 @@
   },
   "EST": {
     "name": "Estonia",
+    "ambition": { "kind": "hold", "text": "Never again: keep every Estonian town free for five years, with stability of 60 or more." },
     "story": "One brigade on the border of Russia.",
     "colour": "#6a9ac0",
     "mapColour": "#82949f",
@@ -514,6 +520,7 @@
   },
   "ISL": {
     "name": "Iceland",
+    "ambition": { "kind": "economy", "text": "Power for a whole ocean: grow the economy by 25%." },
     "story": "No army and no neighbours.",
     "colour": "#9fb8d6",
     "mapColour": "#8295a0",
@@ -627,6 +634,7 @@
   },
   "LVA": {
     "name": "Latvia",
+    "ambition": { "kind": "hold", "text": "Keep every Latvian town free for five years, with stability of 60 or more." },
     "story": "One brigade, and Russia behind the border.",
     "colour": "#9a6a6a",
     "mapColour": "#8d9679",
@@ -675,6 +683,7 @@
   },
   "LTU": {
     "name": "Lithuania",
+    "ambition": { "kind": "bloc", "text": "A Baltic shield: lead a pact of five or more.", "size": 5 },
     "story": "Two brigades between Russia and Belarus. Poland is close.",
     "colour": "#c9c26a",
     "mapColour": "#a88c9c",
@@ -703,6 +712,7 @@
   },
   "LUX": {
     "name": "Luxembourg",
+    "ambition": { "kind": "economy", "text": "The safe of Europe: grow the economy by 25%." },
     "story": "Very rich for its size, with one brigade.",
     "colour": "#7ac0c9",
     "mapColour": "#749495",
@@ -725,6 +735,7 @@
   },
   "MLT": {
     "name": "Malta",
+    "ambition": { "kind": "hold", "text": "Stay the island that nobody takes: five years free, with stability of 60 or more." },
     "story": "One island, one brigade, and nobody near.",
     "colour": "#d9a0a0",
     "mapColour": "#9e8470",
@@ -793,6 +804,7 @@
   },
   "MNE": {
     "name": "Montenegro",
+    "ambition": { "kind": "hold", "text": "Young and free: keep Montenegro whole for five years, with stability of 60 or more." },
     "story": "One brigade, five neighbours.",
     "colour": "#9a8ab8",
     "mapColour": "#7e8463",
@@ -851,6 +863,7 @@
   },
   "MKD": {
     "name": "North Macedonia",
+    "ambition": { "kind": "hold", "text": "Keep our land and our name for five years, with stability of 60 or more." },
     "story": "Small, and in a quarrel with Bulgaria.",
     "colour": "#e6b06a",
     "mapColour": "#9c9377",
@@ -882,6 +895,7 @@
   },
   "NOR": {
     "name": "Norway",
+    "ambition": { "kind": "economy", "text": "Turn the oil into something that lasts: grow the economy by 25%." },
     "story": "Rich and friendly, with a border to Russia in the far north.",
     "colour": "#a3706a",
     "mapColour": "#82939f",
@@ -938,6 +952,7 @@
   },
   "PRT": {
     "name": "Portugal",
+    "ambition": { "kind": "economy", "text": "Bring the young back home: grow the economy by 25%." },
     "story": "The far end of Europe. Only Spain is near.",
     "colour": "#5f9e7a",
     "mapColour": "#788e7a",
@@ -1091,11 +1106,12 @@
       ["HRV", "Vukovar-Syrmia", "Serbs held Vukovar from 1991, until the United Nations gave it back in 1998."],
       ["MNE", "Pljevlja", "Serbia and Montenegro were one state until 2006."],
       ["BIH", "Republika Srpska", "The Serbs of Bosnia declared their own republic there in January 1992."]],
-    "is": ["flood", "drought", "farming", "workersAbroad"],
+    "is": ["roofStory", "flood", "drought", "farming", "workersAbroad"],
     "flag": [["r", 0, 0, 30, 6.717, "#C6363C"], ["r", 0, 6.667, 30, 6.717, "#0C4076"], ["r", 0, 13.333, 30, 6.717, "#fff"]]
   },
   "SVK": {
     "name": "Slovakia",
+    "ambition": { "kind": "hold", "text": "Stay out of every storm: keep all our land for five years, with stability of 60 or more." },
     "story": "Small and calm, close to Czechia. The war is next door.",
     "colour": "#6aa0b0",
     "mapColour": "#9e9187",
@@ -1134,6 +1150,7 @@
   },
   "SVN": {
     "name": "Slovenia",
+    "ambition": { "kind": "economy", "text": "The small country that works: grow the economy by 25%." },
     "story": "Four neighbours and no quarrel.",
     "colour": "#b58ac9",
     "mapColour": "#7a94aa",
@@ -1249,6 +1266,7 @@
   },
   "CHE": {
     "name": "Switzerland",
+    "ambition": { "kind": "hold", "text": "Neutral, whatever comes: keep every valley for five years, with stability of 60 or more." },
     "story": "Rich, with three brigades and no quarrel.",
     "colour": "#c2585d",
     "mapColour": "#7a9a91",
@@ -1311,7 +1329,7 @@
       ["RUS", "Krasnodar Krai", "Cossacks from Ukraine settled the Kuban from 1792."],
       ["RUS", "Belgorod", "It belonged to the Ukrainian state of Hetman Skoropadsky in 1918."],
       ["MDA", "Ocnița", "Ukrainian villages have stood there for centuries."]],
-    "is": ["drought", "farming", "workersAbroad"],
+    "is": ["frontStory", "drought", "farming", "workersAbroad"],
     "flag": [["r", 0, 0, 30, 10.05, "#0057B7"], ["r", 0, 10, 30, 10.05, "#FFD700"]]
   },
   "GBR": {
@@ -1562,6 +1580,7 @@
   },
   "ABK": {
     "name": "Abkhazia",
+    "ambition": { "kind": "hold", "text": "Keep Abkhazia out of Georgia for five years, with stability of 60 or more." },
     "story": "Broke away from Georgia. Russia is the only friend.",
     "colour": "#8fae7a",
     "mapColour": "#748c80",

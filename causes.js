@@ -53,8 +53,14 @@ const Causes = {
   sure: p => (p >= 0.75 ? 'sure' : p >= 0.4 ? 'likely' : p >= 0.12 ? 'maybe' : 'hardly'),
   // both sides of a war of a against t, as a sees them: what is free to fight, with the helpers of t counted by their chance
   odds(a, t) {
-    const mine = this.power(a) * (1 - this.tied(a, t)), own = this.seen(a, t) * (1 - this.tied(t, a)), help = this.helpers(t, a); let more = 0; for (const x of help) more += x.p * this.seen(a, x.k) * (1 - this.tied(x.k)) * (Pol.neighbours(x.k).some(n => n === a || n === t) ? 1 : 0.4);
+    const mine = this.power(a) * (1 - this.tied(a, t)), own = this.seen(a, t) * (1 - this.tied(t, a)), help = this.helpers(t, a); let more = 0; for (const x of help) more += x.p * (x.s = this.seen(a, x.k) * (1 - this.tied(x.k))) * (Pol.neighbours(x.k).some(n => n === a || n === t) ? 1 : 0.4);
     return { mine, own, help, theirs: own + more, ratio: mine / Math.max(1, own + more) };
+  },
+
+  // friends of the victim hold an attacker back, however strong he is: each by its chance and its size. o: from odds
+  held(o, dare) {
+    const W = WARV; let v = 0; const who = []; for (const x of o.help) { const s = W.friend * x.p * Math.min(1, W.friendSize * x.s / Math.max(1, o.mine)); v += s; if (s >= 1.5) who.push([x.k, s]); }
+    return { v: Math.min(W.friendsMost, v) * (1 - dare / 3), who: who.sort((x, y) => y[1] - x[1]).slice(0, 2).map(x => x[0]) };
   },
 
   /* ------------------------------------------------ who answers a war with sanctions */
@@ -77,16 +83,18 @@ const Causes = {
     // causes
     add(rel < 0 ? `Bad relations with ${T}` : `Good relations with ${T}`, rel < 0 ? -rel * W.badRelations : -rel * W.goodRelations);
     if (cb) add(cb.ally != null ? `It helps ${cname(cb.ally)}` : cb.via != null && G.ec[cb.via] ? `${T} let brigades of ${cname(cb.via)} attack from its land` : cb.inc ? `What ${T} did to it` : cb.region >= 0 || cb.scope === 'country' ? `Its claim on ${claimName({ ...cb, t })}` : 'It has a reason for war', W.reason);
-    const am = Ambition.targets(c).includes(t); if (am) add('Its national ambition', W.ambition * (1 - Ambition.progress(c)));
+    const am = Ambition.targets(c).includes(t); if (am) { const will = Lesson.behind(c); add(will < 0.75 ? 'Its national ambition, which few at home share' : 'Its national ambition', W.ambition * (1 - Ambition.progress(c)) * will); }
     const f = World2.flash(c, t); if (f) add(`The dispute over ${f.place}`, f.heat * W.dispute);
     add('An old grudge', World2.grudge(c, t) * W.grudge); add(`Provocations of ${T}`, Provoke.count(t, c) * PROVOKEV.count);
     if (!(cb && cb.inc)) add(`Incidents caused by ${T}`, Math.min(18, Incident.guilt(t, c) * W.incidents));
     const o = this.odds(c, t), dare = this.nerve(c);
     if (o.ratio >= 1) add('It is stronger', Math.min(24, (o.ratio - 1) * W.stronger)); else add(dare > 0.8 ? 'The other side is stronger, but its leader takes risks' : 'The other side is stronger', -Math.min(130, (1 / Math.max(0.05, o.ratio) - 1) * W.weaker * (1.15 - dare)));
+    const F = this.held(o, dare); if (F.v) add(F.who.length ? `${listTxt(F.who.map(cname))} would likely help ${T}` : `Others may help ${T}`, -F.v);
+    add(`It attacked ${T} before and won nothing`, -Lesson.of(c, t)); add(`Its deals with ${T}`, -Lesson.deals(c, t)); if (Settle.on(f)) add(`Its agreement with ${T} over ${f.place}`, -W.talks.wish);
     const busy = this.tied(t, c); if (busy) add(`${T} fights another war`, busy * W.busy);
     const lost = Math.max(0, ...G.wars.filter(w => w.a === t || w.b === t).map(w => occupiedShareOf(w, t) || 0)); if (lost > 0.05) add(`${T} is losing land`, Math.min(35, lost * W.losing));
     if (so && so.civil) add(`Civil war in ${T}`, W.civilWar); else if (so && so.stab < 30) add(`Unrest in ${T}`, W.unrestThere);
-    if (Watch.alarm(c, t) || Mass.find(t, c)) add(`Brigades of ${T} at its border`, W.theirBrigades);
+    if (Watch.alarm(c, t) || Mass.find(t, c)) add(`Brigades of ${T} at its border`, W.theirBrigades * Math.min(1, this.seen(c, t) / Math.max(1, this.power(c))));
     add('Tension in Europe', (d.tension - 45) * W.tension);
     add(`Its ${FAM[Pol.fam(c)] || ''} government`, (IDEO[Pol.fam(c)] || IDEO.cr).aggr);
     if (gov === 'aut') add('Nobody at home can stop its leader', W.autocrat); else if (gov === 'hyb') add('Few at home can stop its leader', W.hybrid);
@@ -307,7 +315,7 @@ const Dispute = {
     const L = [], add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, d = G.dip, rel = Pol.rel(a, b); if (f && f.base) add('Old history', f.base);
     for (const cl of d.claims) if ((cl.c === a && cl.t === b) || (cl.c === b && cl.t === a)) add(`The claim of ${cname(cl.c)} on ${claimName(cl)}`, 8 + 2 * cl.step);
     for (const [x, y] of [[a, b], [b, a]]) { if (Ambition.targets(x).includes(y) && !(G.amb[x] || {}).done) add(`The ambition of ${cname(x)}`, 7); const g = Incident.guilt(x, y); if (g) add(`Incidents caused by ${cname(x)}`, Math.min(18, g * 2.2)); if (Watch.alarm(y, x)) add(`Brigades of ${cname(x)} at the border`, 8); }
-    if (rel < -20) add('Bad relations', (-rel - 20) * 0.28); else if (rel > 10) add('Good relations', -(rel - 10) * 0.4); add('Grudges', (World2.grudge(a, b) + World2.grudge(b, a)) * 0.15);
+    if (rel < -20) add('Bad relations', (-rel - 20) * 0.28); else if (rel > 10) add('Good relations', -(rel - 10) * 0.4); if (Settle.on(f)) add('Their agreement', -WARV.talks.heat); add('Grudges', (World2.grudge(a, b) + World2.grudge(b, a)) * 0.15);
     for (const x of [a, b]) { const fam = Pol.fam(x); if (fam === 'nat') add(`Nationalists govern ${cname(x)}`, 5); else if (fam === 'lib' || fam === 'green') add(`A calm government in ${cname(x)}`, -4); if (G.pol[x] && G.pol[x].gov === 'aut') add(`Nobody checks the leader of ${cname(x)}`, 3); }
     add(d.tension > 45 ? 'Tension in Europe' : 'Quiet times in Europe', (d.tension - 45) * 0.2); if (Pol.allied(a, b)) add('They are allies', -30); else if (Pol.nap(a, b)) add('Their pact', -15); if (truceOn(a, b)) add('The truce', -10); return L;
   },

@@ -179,8 +179,8 @@ OPX.regime = {
 (function () {
   // a successful coup brings a junta
   const coup = Soc.coup.bind(Soc);
-  Soc.coup = function (c, foreign) {
-    const before = G.pol[c].gov; coup(c, foreign);
+  Soc.coup = function (c, foreign, ok) {
+    const before = G.pol[c].gov; coup(c, foreign, ok);
     if (G.pol[c].leader && G.pol[c].leader.n === 'Military council') { G.pol[c].regime = null; G.pol[c].parties = G.pol[c].parties.filter(x => x.n !== 'Military council'); G.pol[c].gov = before; Regime.set(c, 'junta', 'a military coup'); }
   };
   // democracies need public support for war

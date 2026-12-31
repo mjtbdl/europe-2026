@@ -447,6 +447,16 @@
       "grudge": 0.35,
       "incidents": 3,
       "stronger": 16,
+      "friend": 12,
+      "friendSize": 3,
+      "friendsMost": 60,
+      "lesson": 18,
+      "lessonMost": 45,
+      "lessonYears": 6,
+      "deal": 6,
+      "dealsMost": 12,
+      "home": [0.4, 1.1],
+      "talks": { "chance": 0.035, "years": 4, "wish": 18, "heat": 18, "tired": 0.3, "nationalists": 8, "calm": 6, "trouble": 6, "busy": 10, "friend": 12, "trade": 6, "relations": 0.15 },
       "weaker": 50,
       "busy": 25,
       "losing": 60,
@@ -459,7 +469,7 @@
       "democracy": 35,
       "twoDemocracies": 30,
       "tired": 0.7,
-      "ownWars": 92,
+      "ownWars": 115,
       "gear": 60,
       "debts": 90,
       "openBorder": 16,
@@ -484,7 +494,7 @@
     "coalition": { "aggressor": 0.5, "relations": 0.3, "target": 15, "near": 8, "far": 20, "stronger": 20, "strongMost": 24, "weaker": 45, "blow": 10, "blowMost": 30, "with": 3, "withMost": 12, "others": 7, "start": 48, "democracy": 14, "tired": 0.7, "busy": 60 },
     "crisis": {
       "days": 40, "fair": 20, "lasts": 120, "stronger": 20, "weaker": 25, "border": 20, "nobody": 15, "far": 25, "bluff": 12, "next": 15, "proud": 10, "nerve": 20, "busy": 20, "promise": 30, "word": 22, "attacker": 25, "defend": 35, "quarrel": 20,
-      "surprise": { "relations": -10, "sanctions": 15, "help": 10, "aggressor": 10, "trust": 10, "chance": 15, "friends": 20, "price": 25, "democracy": 15 }
+      "surprise": { "relations": -10, "sanctions": 15, "help": 10, "aggressor": 10, "trust": 10, "chance": 15, "friends": 20, "price": 25, "democracy": 15, "sure": 4, "needless": 10 }
     },
     "joint": { "days": 12, "friend": 0.4, "foe": 0.5, "aggressor": 0.35, "incidents": 3, "truth": 25, "democracy": 8, "autocrat": -8, "trade": 12, "energy": 15, "cost": 6, "near": 6, "start": 28 },
     "provoke": { "relations": -15, "heat": 5, "count": 12, "fade": 90, "home": 5, "abroad": -2, "aggressor": 3, "tension": 2 },
@@ -512,7 +522,8 @@
       "sabotage": { "n": "Sabotage", "t": "Agents of {a} blow up an arms store in {b}", "size": 3, "where": "any", "gear": 0.04, "not": "dem" },
       "word": { "n": "A broken deal", "t": "{a} breaks its deal with {b}", "size": 2, "where": "none" },
       "terms": { "n": "Broken peace terms", "t": "{a} breaks the peace terms that it signed with {b}", "size": 8, "where": "none" },
-      "spy": { "n": "Spies caught", "t": "{b} catches agents of {a} at work", "size": 1, "where": "none" }
+      "spy": { "n": "Spies caught", "t": "{b} catches agents of {a} at work", "size": 1, "where": "none" },
+      "clue": { "n": "We found who did it", "t": "{b} proves secret work of {a}", "size": 3, "where": "none" }
     },
     "claimSteps": [
       { "n": "Voice concern", "d": "Statements about your kin abroad. Barely noticed.", "days": 30, "rel": -3, "ten": 1 },
@@ -543,10 +554,14 @@
   },
   "spies": {
     "most": 0.001,
+    "sabotage": { "output": 0.004, "most": 0.15 },
+    "watch": { "chance": 0.08, "risk": 0.05 },
+    "coup": { "base": 0.3, "army": 0.005, "calm": 0.004, "least": 0.15, "most": 0.65 },
+    "clue": { "base": 0.15, "guards": 0.5, "again": 0.12, "most": 0.85, "days": [30, 90], "size": 3, "relations": -20, "aggressor": 5 },
     "acts": {
       "intel": { "n": "Gather intelligence", "d": "See their army, its strength and their war plans.", "net": 15, "cost": 0.0001 },
       "tech": { "n": "Steal technology", "d": "Half of a technology they have and you lack.", "net": 35, "cost": 0.0002 },
-      "sabotage": { "n": "Sabotage industry", "d": "Their output falls in a region for six months.", "net": 30, "cost": 0.0002 },
+      "sabotage": { "n": "Sabotage industry", "d": "Their output falls in a region for six months.", "net": 30, "cost": 0.0008 },
       "opp": { "n": "Fund the opposition", "d": "Their opposition gains support; stability falls.", "net": 25, "cost": 0.0002 },
       "rebels": { "n": "Fund rebels", "d": "Unrest rises sharply in one of their regions.", "net": 35, "cost": 0.0003 },
       "vote": { "n": "Influence an election", "d": "Shift votes toward a party you choose.", "net": 30, "cost": 0.0003 },
