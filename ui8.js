@@ -134,7 +134,7 @@ const ArmyUI = {
   show(id) { if (!Army.units(Army.get(id)).length) { unselect(); return []; } if (UI.boxSel) setBoxSel(false); return this.set(id, false); },
   // the whole army in the part of the map that is free
   fit(us) {
-    const v = this.on(), z = (v && Army.get(v.id).zone) || [], l = us.filter(u => !u.sail).map(u => u.h).concat(z), d = View.dpr; if (!l.length) return; const x = l.map(hx), y = l.map(hy), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), w = freeWidth(), L = ($('sp0').offsetLeft + (v && v.edit ? 124 : 84)) * d, T = 52 * d, B = (v && v.edit ? 92 : 40) * d, r = 34 * d;
+    const v = this.on(), z = (v && Army.get(v.id).zone) || [], l = us.filter(u => !u.sail).map(u => u.h).concat(z), d = View.dpr; if (!l.length) return; const x = l.map(hx), y = l.map(hy), x0 = Math.min(...x), x1 = Math.max(...x), y0 = Math.min(...y), y1 = Math.max(...y), w = freeWidth(), L = ($('sp0').offsetLeft + (v && v.edit ? 36 : 84)) * d, T = 52 * d, B = (v && v.edit ? 92 : 40) * d, r = 34 * d;
     View.s = Math.max(View.minS, ZOOM.mid * d, Math.min(1.7 * d, (w - L - r) / Math.max(1, x1 - x0), (View.h - T - B) / Math.max(1, y1 - y0))); View.x = (x0 + x1) / 2 - (L + w - r) / 2 / View.s; View.y = (y0 + y1) / 2 - (T + View.h - B) / 2 / View.s; clampView(); R.dirty = R.jump = true; wake();
   },
   edit(id) { const a = Army.get(id); if (!a) return; const old = this.on(), same = old && old.id === id; if (UI.boxSel) setBoxSel(false); const us = this.set(id, true); if (!same) this.fit(us); },

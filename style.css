@@ -70,6 +70,8 @@ html.portrait :is(#pbody,#mbox,#card,#dealb,#sbody){touch-action:none}
 #goal{position:absolute;left:var(--sl);top:calc(var(--st) + 37px);height:32px;max-width:min(420px,calc(100% - var(--sl) - var(--sr)));padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:var(--r);white-space:nowrap;font-size:13px;z-index:6}
 #goal::after{content:"";position:absolute;left:0;right:0;top:0;height:44px}#goal svg{width:16px;height:16px;flex:none}#goal b{font-weight:500;overflow:hidden;text-overflow:ellipsis}#goal span:not(.tag){font-weight:600;font-variant-numeric:tabular-nums}#goal .tag{padding:0;margin:0;background:none}#goal .tag svg{width:14px;height:14px;color:var(--mute)}
 #goal:empty,body:has(#panel.open) #goal,body:has(#modal.show:not(.fold)) #goal,body:has(#guide.on) #goal,html.pv #goal,html.draw #goal,html.start #goal,body:has(#card.show [data-v=no]) #goal{display:none}
+/* an army is edited: brigades to tap may stand anywhere, so the keys of the map make room */
+body:has(#card.show [data-v=no]) :is(#selt,#mode,#front){visibility:hidden}
 #war{position:absolute;right:0;top:var(--st);padding:0 var(--sr) 0 12px;gap:9px;border-bottom-left-radius:var(--r);z-index:4}
 #war:empty{display:none}#war span:not(.flag){display:flex;gap:5px;align-items:baseline}
 body:has(#panel.open) #war,body:has(#card.show) #war,html.pv #war{display:none}

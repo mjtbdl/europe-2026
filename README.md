@@ -11,6 +11,10 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.10.2 | 31 December 2026 | repairs of the screen: notes and slips keep their place, a card with a choice shows the choice, the numbers and both keys together, land that is asked for has a white edge, the strait and "Ask them to join" ask first |
+| 5.10.1 | 31 December 2026 | repair: a state born on the day the economy is counted no longer breaks the economy of every country |
+| 5.10 | 31 December 2026 | one goal in sight: the first card asks for the national ambition, a line under the top bar shows the open step and goes to the place to act, one cabinet goal at a time |
+| 5.9 | 31 December 2026 | the map answers: it goes to the place a card is about, land that falls moves on the map, one command before a release |
 | 5.8.1 | 31 December 2026 | less text on the offers of peace: a row for each with the land and their answer, a tap opens a card with the numbers and the main reason |
 | 5.8 | 30 December 2026 | real budgets and trade: deficits and debts of 2026, interest on old and new debt apart, energy counted at its full worth, small tolls for countries on the way, forts, ports and power plants at believable prices, spending is cut slowly when a deficit is usual |
 | 5.7 | 30 December 2026 | the army pays real prices and wages (went live together with 5.8): soldiers are paid by what people earn in their country, gear has a price and wears out, a limit to how many brigades can be trained at once, aid in a war is half weapons and half money, mercenaries, ships and the arms dealer cost what they are worth |
