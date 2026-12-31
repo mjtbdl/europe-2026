@@ -32,7 +32,7 @@ const Gift = {
 
 /* ---------------------------------------------------------------- what the parties think of a goal. aim: { k: kind, t: countries, hs: the land, own: true for a goal that we set ourselves, say: our speeches for it } */
 const Backing = {
-  LAND: ['kin', 'take', 'land', 'restore', 'dominate', 'union', 'own'],
+  LAND: ['kin', 'take', 'land', 'restore', 'dominate', 'union', 'conquest', 'own'],
   key: a => `${a.k}:${a.id ?? ''}:${(a.t || []).join()}:${(a.rr || []).join()}`,
   // what is the same for all parties: counted once a day
   facts(c, a) {
@@ -80,17 +80,19 @@ const Backing = {
 /* ---------------------------------------------------------------- the path of the national ambition: steps at home and abroad. G.amb[c].st = { step: day }, day -1: true from the start, -2: reached another way */
 const Path = {
   steps(c, a = G.amb[c]) { let l = GOALV.paths[a.k] || GOALV.paths.economy; if (['dominate', 'restore', 'union'].includes(a.k) && a.t.length < 2) l = l.filter(k => k !== 'part' && k !== 'half'); return l; },
-  foe(c, a) { const l = (['hold', 'free'].includes(a.k) ? [...new Set([...enemiesOf(c), ...Pol.neighbours(c).filter(k => Pol.rel(c, k) < 0)])] : Ambition.targets(c)).filter(k => isState(k) && k !== c); return l.sort((x, y) => (Causes.power(x) - Causes.power(y)) * (['hold', 'free'].includes(a.k) ? -1 : 1))[0] ?? -1; },
+  // the strongest of those in the way: an army that beats only the weakest of them is not enough. Allies are not in the way
+  foe(c, a) { const own = ['hold', 'free'].includes(a.k), l = own ? [...new Set([...enemiesOf(c), ...Pol.neighbours(c).filter(k => Pol.rel(c, k) < 0)])] : a.k === 'conquest' ? Pol.neighbours(c) : Ambition.targets(c); return l.filter(k => isState(k) && k !== c && (own || !Pol.allied(c, k))).sort((x, y) => Causes.power(y) - Causes.power(x))[0] ?? -1; },
   // each step: how far (0 to 1), what it asks, where we stand
   CHECK: {
     people: { prog: (c, a, S) => (100 * Backing.share(c, a)) / S.need, text: (c, a, S) => (G.pol[c].gov === 'aut' ? `Legitimacy of ${S.need} or more.` : `Parties with ${S.need}% of the votes back it.`), now: (c, a) => `Now ${Math.round(100 * Backing.share(c, a))}${G.pol[c].gov === 'aut' ? '' : '%'}` },
     strong: { r(c, a) { const f = Path.foe(c, a), own = ['hold', 'free'].includes(a.k); let p = Causes.power(c); if (own) for (let k = 0; k < NC(); k++) if (k !== c && isState(k) && Pol.allied(c, k)) p += Causes.power(k); return f < 0 ? 9 : p / Math.max(1, Causes.power(f)) / (own ? 0.25 : 1); }, prog(c, a, S) { return this.r(c, a) / S.need; },
-      text(c, a, S) { const f = Path.foe(c, a); return f < 0 ? 'Nobody threatens us.' : ['hold', 'free'].includes(a.k) ? `With our allies, more than a quarter as strong as ${cname(f)}.` : `An army stronger than that of ${cname(f)}.`; }, now(c, a) { const f = Path.foe(c, a); return f < 0 ? '' : (r => (r < 1 ? `Now ${perc(r)} of their strength` : `Now ${Math.min(99, r).toFixed(1)} times as strong`))(this.r(c, a) * (['hold', 'free'].includes(a.k) ? 0.25 : 1)); } },
+      text(c, a, S) { const f = Path.foe(c, a); return f < 0 ? (['hold', 'free'].includes(a.k) ? 'Nobody threatens us.' : 'Nobody stands in our way.') : ['hold', 'free'].includes(a.k) ? `With our allies, more than a quarter as strong as ${cname(f)}.` : `An army stronger than that of ${cname(f)}.`; }, now(c, a) { const f = Path.foe(c, a); return f < 0 ? '' : (r => (r < 1 ? `Now ${perc(r)} of their strength` : `Now ${Math.min(99, r).toFixed(1)} times as strong`))(this.r(c, a) * (['hold', 'free'].includes(a.k) ? 0.25 : 1)); } },
     budget: { prog: (c, a, S) => { const d = deficitNow(c); return d <= S.need ? 1 : within(1 - (d - S.need) / 6, 0, 0.95); }, text: (c, a, S) => `A deficit under ${S.need}% of output.`, now: c => { const d = deficitNow(c); return d < 0 ? 'Now a surplus' : `Now ${d.toFixed(1)}%`; } },
     science: { n: (c, a) => G.ec[c].tech.length - (a.tech0 ?? 0), prog(c, a, S) { return this.n(c, a) / S.need; }, text: (c, a, S) => `Finish ${S.need} new technologies.`, now(c, a, S) { return `${this.n(c, a)} of ${S.need}`; } },
     ties: { need: (a, S) => (a.k === 'union' ? Math.min(S.need, a.t.length) : Math.max(S.need, a.ties ?? 0)), n(c, a, S) { const l = a.k === 'union' ? a.t : Array.from({ length: NC() }, (_, k) => k); return l.filter(k => k !== c && ((isState(k) && Pol.rel(c, k) >= S.from) || (a.k === 'union' && Ambition.beaten(c, k) >= 0.9))).length; }, prog(c, a, S) { return this.n(c, a, S) / this.need(a, S); }, text(c, a, S) { const n = this.need(a, S); return `Relations of ${S.from} or more with ${a.k === 'union' ? listTxt(a.t.map(cname), 3) : `${n} countries`}.`; }, now(c, a, S) { return `${this.n(c, a, S)} of ${this.need(a, S)}`; } },
     friends: { prog: c => (Array.from({ length: NC() }, (_, k) => k).some(k => k !== c && isState(k) && Pol.allied(c, k)) ? 1 : 0), text: () => 'An alliance with at least one country.', now: () => '' },
     claim: { n(c) { const t = Ambition.targets(c); return t.some(k => atWar(c, k) || Pol.hasCB(c, k)) ? 9 : Math.max(0, ...G.dip.claims.filter(x => x.c === c && t.includes(x.t)).map(x => claimStep(x))); }, prog(c, a, S) { return this.n(c) / S.need; }, text: (c, a, S) => `Take a claim on ${listTxt(Ambition.targets(c).filter(isState).map(cname), 3) || 'it'} to step ${S.need}.`, now(c, a, S) { const n = this.n(c); return n ? `Now step ${Math.min(n, 5)}` : 'No claim yet'; } },
+    first: { prog: (c, a) => First.lead(c) / (a.x || 1), text: (c, a) => (a.x > 1 ? `An economy ${a.x} times as large as the second.` : 'An economy larger than any other in Europe.'), now: c => { const v = First.lead(c); return v >= 1 ? `Now ${v.toFixed(2)} times the second` : `Now ${perc(v)} of the largest`; } },
     found: { prog: (c, a, S) => blocSize(c) / S.need, text: () => 'Found a bloc and win its first member.', now: c => `Now ${blocSize(c)} member${blocSize(c) === 1 ? '' : 's'}` },
   },
   PART: { prog: (c, a, S) => Ambition.progress(c) / S.need, text: (c, a, S) => (S.need >= 1 ? a.text : `${Math.round(100 * S.need)}% of the way to it.`), now: c => `Now ${Math.floor(100 * Ambition.progress(c))}%` },
@@ -113,6 +115,11 @@ const Path = {
     const a = G.amb[c], P = c === G.player; if (a.done) return; a.done = G.day; a.st.all = G.day; (G.ambPast || (G.ambPast = {}))[c] = [...(G.ambPast[c] || []), { text: a.text, d: G.day, k: a.k }]; Gift.run(c, GOALV.steps.all.gives); Backing.settle(c, a, 1); Side.over(c);
     const t = `${cname(c)} fulfils its national ambition: ${a.text}`; if (P || defOf(c).ambition || a.pick) News.tell('ambition', [c], t, M.countries[c].cap, { k: P ? 'good' : 'info', quiet: P }); if (P) { G.goalsWon = (G.goalsWon || 0) + 1; this.card(); }
   },
+  // the first card of a game: this ambition, or another one. It costs nothing to choose another in the first days
+  ask() {
+    const P = G.player, a = G.amb && G.amb[P]; if (!a || G.ambAsk != null || G.day < 1) return; G.ambAsk = G.day; if (a.done || a.pick) return; if (!a.st) this.begin(P); const l = this.list(P), s = l.find(x => x.day == null);
+    UI.eventCard({ kind: 'goal', title: 'What does our country want?', text: a.text, options: [{ label: 'This is what we want', pri: 1, effect: s ? `It begins with: ${lowFirst(s.S.name)}.` : '', fn: deed('want', 1) }, { label: 'Something else', look: 1, effect: `Choose one of ${Next.all(P).length} others.`, fn: deed('want', 0) }] });
+  },
   // the card at the end of a path: what could come next
   card() {
     const P = G.player, a = G.amb[P], l = Next.list(P).slice(0, 3); UI.eventCard({ kind: 'good', title: 'Our national ambition is fulfilled', text: `${a.text} It is done. ${Gift.text(GOALV.steps.all.gives)}. What should our country want now?`,
@@ -131,8 +138,13 @@ const Next = {
     for (const [o, rr] of by) if (isState(o)) put(`Take back what ${cname(o)} holds`, this.make('land', `Take ${listTxt(rr.map(r => M.regions[r].n), 3)} back from ${cname(o)}.`, { rr }), 0);
     for (const u of Found.open(c)) { const t = Found.countries(u).filter(k => k !== c); if (!u.any) put(`Found ${Found.the(u)}`, this.make('union', `Unite ${listTxt([c, ...t].map(cname), 6)} and found ${Found.the(u)}.`, { t, id: u.id }), 0); }
     const weak = nb.filter(t => Causes.power(t) < Causes.power(c) * 0.8 && !Ambition.inCamp(c, t)).sort((x, y) => (G.ec[y].gdp || 0) - (G.ec[x].gdp || 0)).slice(0, 3); if (weak.length > 1) put('Lead our neighbours', this.make('dominate', `${listTxt(weak.map(cname), 3)} allied with us, ruled by friends, or beaten.`, { t: weak }), 0);
-    const n = Math.max(8, blocSize(c) + 4); put('Lead a bloc', this.make('bloc', `Found or lead a bloc with ${n} or more members.`, { n }), 0); put('Grow rich', this.make('economy', 'Grow the economy by 25%.'), 0); put('Keep what we have', this.make('hold', 'Keep all our land for five years, with stability of 60 or more.'), 0);
+    const n = Math.max(8, blocSize(c) + 4); put('Lead a bloc', this.make('bloc', `Found or lead a bloc with ${n} or more members.`, { n }), 0); put('Grow rich', this.make('economy', 'Grow the economy by 25%.'), 0); if (c === G.player) this.big(c, put); put('Keep what we have', this.make('hold', 'Keep all our land for five years, with stability of 60 or more.'), 0);
     const now = G.amb[c]; return l.filter(o => !(now && !now.done && Backing.key(now) === Backing.key(o.a)));
+  },
+  // two for the player alone: computer countries want what their neighbours and their history give them
+  big(c, put) {
+    const x = First.top(c) ? 1.5 : 1, w = First.land(c); put('Top economy', this.make('top', x > 1 ? 'Have an economy 1.5 times as large as the second for two years in a row.' : 'Have Europe\'s largest economy for two years in a row.', { x }), 0);
+    const c0 = ctrlHexes(c).length; if (c0 < w * M.playable.length) put('Conquer', this.make('conquest', `Hold ${Math.round(w * 100)}% of all land on the map.`, { w, c0 }), 0);
   },
   region(r) { const m = this._r && this._r.m === M ? this._r : (this._r = { m: M, v: new Map() }); if (!m.v.has(r)) m.v.set(r, M.playable.filter(h => M.region[h] === r)); return m.v.get(r); },
   // what speaks for ambition a: [[text, points]]
@@ -145,13 +157,14 @@ const Next = {
       const I = IDEO[Pol.fam(c)] || IDEO.cr; add(`A ${FAM[Pol.fam(c)] || ''} government`, I.aggr * W.aggr); if (G.pol[c].gov === 'aut') add('Nobody at home can stop its ruler', W.autocrat);
     } else {
       const f = Causes.fear(c); if (a.k === 'hold' || a.k === 'free') add(f ? `It fears ${cname(f.k)}` : 'Nobody threatens it', f ? Math.min(1.5, f.v) * W.threat : -W.calm); if (a.k === 'bloc') { if (f) add(`It fears ${cname(f.k)}`, Math.min(1.2, f.v) * W.threat * 0.5); let s = 0; for (const k of Pol.neighbours(c)) if (isState(k)) s += Math.max(0, Pol.rel(c, k)); add('Friendly neighbours', Math.min(60, s / 4) * W.bloc); if ((G.rank[c] || 99) > 12) add('Few would follow a small country', -20); }
-      if (a.k === 'economy') { add('Its debts', Math.max(0, AI.interest(c) - 0.05) * W.debts); add('Nothing speaks against it', W.calm); } if (((G.ambPast || {})[c] || []).some(x => x.k === a.k)) add('It has done that already', -W.again);
+      if (a.k === 'economy' || a.k === 'top') { add('Its debts', Math.max(0, AI.interest(c) - 0.05) * W.debts); add('Nothing speaks against it', W.calm); } if (((G.ambPast || {})[c] || []).some(x => x.k === a.k)) add('It has done that already', -W.again);
     }
     return L;
   },
   list(c) { return this.all(c).map(o => { const L = this.why(c, o.a, o.base); return { ...o, L, s: Causes.sum(L), share: G.pol[c].gov === 'aut' ? null : Backing.share(c, o.a) }; }).sort((x, y) => y.s - x.s); },
   // what it costs to give up the ambition that we have
-  price(c) { const a = G.amb[c], K = GOALV.change; if (!a || a.done) return null; const p = Ambition.progress(c), s = Backing.share(c, a); return { legit: -Math.round(K.legit + K.more * p), groups: Backing.LAND.includes(a.k) ? { nationalists: -Math.round(K.backers * s) } : a.k === 'economy' ? { business: -Math.round(K.backers * s * 0.6) } : { urban: -Math.round(K.backers * s * 0.4) } }; },
+  free: c => c === G.player && G.ambAsk != null && G.day - G.ambAsk <= GOALV.change.free && !G.amb[c].pick,   // the first days after the question
+  price(c) { const a = G.amb[c], K = GOALV.change; if (!a || a.done || this.free(c)) return null; const p = Ambition.progress(c), s = Backing.share(c, a); return { legit: -Math.round(K.legit + K.more * p), groups: Backing.LAND.includes(a.k) ? { nationalists: -Math.round(K.backers * s) } : ['economy', 'top'].includes(a.k) ? { business: -Math.round(K.backers * s * 0.6) } : { urban: -Math.round(K.backers * s * 0.4) } }; },
   take(c, a) {
     const old = G.amb[c], price = this.price(c), P = c === G.player; if (price) { Gift.run(c, price); if (P) Backing.settle(c, old, -1); } Side.over(c, true); G.amb[c] = { ...a, t: [...a.t], rr: [...a.rr], gdp0: G.ec[c].gdp, n0: ownHexes(c).length, d: G.day, pick: 1 }; Ambition._m = null; Backing._m = null; Path.begin(c);
     const t = `${P ? 'Our' : cname(c) + ' has a'} new national ambition: ${a.text}`; if (P) logMsg(t, 'info', M.countries[c].cap); else if (Backing.LAND.includes(a.k)) News.tell('ambition', [c, ...a.t], t, M.countries[c].cap, { s: 2.5 });
@@ -324,21 +337,22 @@ OPX.speech = { label: o => `We make the case for ${o.l ? `our goal in ${o.n}` : 
   // the land an ambition is about
   Ambition.hexes = (c, a) => { const nat = natCul(c); switch (a.k) { case 'land': return a.rr.flatMap(r => Next.region(r)); case 'kin': return M.playable.filter(h => a.t.includes(M.country[h]) && M.cul1[h] === nat && M.csh[h] >= 50); case 'union': return Found.get(a.id).needs.filter(n => cidx(n[0]) !== c).flatMap(n => Found.hexes(n)); case 'free': return M.playable.filter(h => M.country[h] === c); default: return M.playable.filter(h => a.t.includes(M.country[h])); } };
   const calc = Ambition.calc, targets = Ambition.targets;
-  Ambition.calc = function (c) { const a = G.amb && G.amb[c]; if (!a || !G.ec[c]) return 0; if (a.k === 'union') return Math.min(((G.found || {})[c] || {}).id === a.id ? 1 : 0.99, Found.share(c, Found.get(a.id))); if (a.k === 'bloc') return Math.min(1, blocSize(c) / (a.n || 8)); return calc.call(this, c); };
+  Ambition.calc = function (c) { const a = G.amb && G.amb[c]; if (!a || !G.ec[c]) return 0; if (a.k === 'union') return Math.min(((G.found || {})[c] || {}).id === a.id ? 1 : 0.99, Found.share(c, Found.get(a.id))); if (a.k === 'top') return Math.min(1, (a.days || 0) / 730); if (a.k === 'conquest') { const to = a.w * M.playable.length; return within((ctrlHexes(c).length - a.c0) / Math.max(1, to - a.c0), 0, 1); } return calc.call(this, c); };
   // goals of our own on foreign land worry its owner as an ambition does
   Ambition.targets = function (c) { const l = targets.call(this, c); if (c !== G.player || !G.lands) return l; for (const L of G.lands) if (L.src === 'own' && !L.st && L.t !== c && !l.includes(L.t)) l.push(L.t); return l; };
-  // the player's ambition counts for the aim even when a bigger one has begun
-  const A = AIMS.ambition, had = c => ((G.ambPast || {})[c] || []).length > 0; Object.assign(A, { prog: c => (had(c) ? 1 : Ambition.progress(c)), now: c => (had(c) ? 'Done.' : `Now ${Math.floor(100 * Ambition.progress(c))}%.`) });
   Ambition.monthly = function () {
     this.ensure(); const P = G.player; Backing.monthly(); Side.monthly(); HomeRule.monthly();
     for (const k in G.amb) { const c = +k; if (!isState(c) || M.countries[c].hexes <= 0) continue; if (c !== P && (c + Math.floor(G.day / 30)) % 6 !== 0) continue; Path.tick(c); if (c !== P) { Next.ai(c); Unite.ai(c); Found.ai(c); } }
     // nationalists grow restless if years pass with nothing done
     const a = G.amb[P]; if (a && !a.done && ['kin', 'take', 'land', 'free', 'restore', 'dominate'].includes(a.k) && G.day - (a.d || 0) > 730 && this.progress(P) < 0.05 && !G.dip.claims.some(x => x.c === P) && !enemiesOf(P).length && rnd() < 0.1) { grp(P, 5, -2); if (rnd() < 0.3) UI.notify('Nationalists ask why the government has given up on our national ambition', 'info'); }
   };
-  const tick = Goals.tick; Goals.tick = function () { tick.call(this); if (G.day % 3 === 0 && G.amb) { Path.tick(G.player); Lands.tick(); } };
+  const tick = Goals.tick; Goals.tick = function () { tick.call(this); Path.ask(); if (G.day % 3 === 0 && G.amb) { Path.tick(G.player); Lands.tick(); } };
   const speed = Pol.claimSpeed; Pol.claimSpeed = function (c, cl) { return speed.call(this, c, cl) * Backing.claims(c, cl.t); };
   const wish = Causes.wish; Causes.wish = function (c, t) { const L = wish.call(this, c, t); if (L && L.some(x => x[0] === 'Its national ambition')) L.push(...Side.wish(c, t)); return L; };
   const declare = Pol.declare; Pol.declare = function (a, b, ...r) { const v = a === G.player ? Backing.war(a, b) : 0, x = declare.call(this, a, b, ...r); if (v && atWar(a, b)) G.so[a].warSup = within(G.so[a].warSup + v, 0, 100); return x; };
   const lead = Nation.lead; Nation.lead = function (c) { lead.call(this, c); G.lands = []; };
   const clear = Nation.clear; Nation.clear = function (c) { clear.call(this, c); for (const k in G.dip.side || {}) if ((+k >> 8) === c || (+k & 255) === c) delete G.dip.side[k]; if (G.lands) G.lands = G.lands.filter(L => L.t !== c || L.st || L.src === 'own'); };
 })();
+
+/* 5.10: one long goal instead of two. Whoever had chosen Conquer, Lead a bloc or Top economy as the aim beside the ambition is asked once which of them it shall be */
+saveStep('oneGoal', () => { const o = G.aim; delete G.aim; const a = G.amb && G.amb[G.player]; G.ambAsk = a && !a.done && o && !o.won && ['conquest', 'bloc', 'economy'].includes(o.k) ? null : G.day; if (G.ambAsk == null) delete a.pick; });

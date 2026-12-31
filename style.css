@@ -66,6 +66,10 @@ html.portrait :is(#pbody,#mbox,#card,#dealb,#sbody){touch-action:none}
 #plate.on{background:var(--light)}
 #plate.alarm::before{content:"!";position:absolute;right:1px;top:1px;width:14px;height:14px;border-radius:7px;background:var(--war);color:#fff;font-size:13px;line-height:14px;text-align:center;z-index:1}
 #pflag{display:flex}
+/* the line of our long goal, under the left end of the reading line */
+#goal{position:absolute;left:var(--sl);top:calc(var(--st) + 37px);height:32px;max-width:min(420px,calc(100% - var(--sl) - var(--sr)));padding:0 10px;display:flex;align-items:center;gap:8px;border-radius:var(--r);white-space:nowrap;font-size:13px;z-index:4}
+#goal::after{content:"";position:absolute;left:0;right:0;top:-6px;height:44px}#goal svg{width:16px;height:16px;flex:none}#goal b{font-weight:500;overflow:hidden;text-overflow:ellipsis}#goal span:not(.tag){font-weight:600;font-variant-numeric:tabular-nums}#goal .tag{padding:0;margin:0;background:none}#goal .tag svg{width:14px;height:14px;color:var(--mute)}
+#goal:empty,body:has(#panel.open) #goal,body:has(#modal.show:not(.fold)) #goal,body:has(#guide.on) #goal,html.pv #goal,html.draw #goal,html.start #goal{display:none}
 #war{position:absolute;right:0;top:var(--st);padding:0 var(--sr) 0 12px;gap:9px;border-bottom-left-radius:var(--r);z-index:4}
 #war:empty{display:none}#war span:not(.flag){display:flex;gap:5px;align-items:baseline}
 body:has(#panel.open) #war,body:has(#card.show) #war,html.pv #war{display:none}
@@ -219,6 +223,8 @@ body:has(#panel.open) :is(#mkey,#key),body:has(#card.show) #mkey,body:has(#key.o
 .rs.save{display:flex;gap:9px;align-items:center;min-height:44px;cursor:pointer;background:var(--war);color:#fff}.rs.save svg{width:20px;height:20px;flex:none}
 html.draw .rs,html.draw .toast{pointer-events:none!important}html.draw .rs{opacity:.6}
 
+html:not(.pv):not(.draw):not(.start) body:not(:has(#panel.open)):not(:has(#modal.show:not(.fold))):not(:has(#guide.on)):has(#goal:not(:empty)) #res{top:calc(var(--st) + 75px)}
+
 /* 6. One line of news, right of its key */
 #toasts{position:absolute;left:calc(var(--sl) + 212px);bottom:var(--sb);width:max-content;max-width:min(250px,calc(100% - var(--pw) - var(--sl) - 220px));z-index:5;pointer-events:none}
 .toast{display:none;min-height:48px;padding:7px 12px 7px 8px;background:var(--slate);border-radius:0 var(--r) var(--r) 0;font-size:13px;line-height:17px;align-items:center;animation:rin .18s ease;transition:opacity .3s}
@@ -235,7 +241,7 @@ html.pv #toasts{left:var(--sl);max-width:250px}html.pv .toast{border-radius:var(
 #modal.show{display:flex}#modal::before{content:"";position:absolute;right:0;top:0;bottom:0;width:var(--pw);background:var(--slate)}#modal:has(.big)::before{width:min(744px,100%)}
 /* The map beside a card can be moved and tapped, the keys wait, but not the one for the kinds of map. fold: the card is put aside */
 #modal{pointer-events:none}#mbox,#modal:has(.big),html.start #modal{pointer-events:auto}
-html:not(.start) body:has(#modal.show) :is(#top,#war,#tabs>*,#time>*,#front,#selt,#selbar,#panel,#pvbar,#deal,#res>*,#toasts>*){pointer-events:none}
+html:not(.start) body:has(#modal.show) :is(#top,#war,#goal,#tabs>*,#time>*,#front,#selt,#selbar,#panel,#pvbar,#deal,#res>*,#toasts>*){pointer-events:none}
 #modal.fold{display:none}body:has(#modal.fold) :is(#tabs .k,#sp0,#date,#front,#selt,#selbar,#card button){display:none}
 #mback{position:absolute;right:var(--sr);bottom:var(--sb);height:48px;padding:0 18px;border-radius:var(--r);background:var(--light);color:var(--onlight);font-weight:600;z-index:9;display:none}#mback.on{display:block}#mback:active{filter:brightness(.88)}
 #mbox .look{margin-left:8px}

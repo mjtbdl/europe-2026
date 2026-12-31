@@ -78,7 +78,7 @@ const Nation = {
   lead(c) {
     const old = G.player; G.player = c; G.over = null;
     for (const u of G.units) u.army = 0;
-    G.armies = []; G.goals = []; G.goalCd = {}; G.goalFirst = 1; G.goalNext = G.day + 2; G.aim = { k: null, topDays: 0 };
+    G.armies = []; G.goals = []; G.goalCd = {}; G.goalFirst = 1; G.goalNext = G.day + 2; G.ambAsk = null;
     if (G.chief) delete G.chief[c]; if (G.aiPlan) delete G.aiPlan[c]; G.mass = (G.mass || []).filter(x => x.c !== c); G.dip.why = {}; Pol.notUs();
     if (G.gone && G.gone[old] != null) this.clear(old);
     if (G.res) { G.res = { run: [], done: [] }; Slow.see(); if (typeof Slip !== 'undefined') Slip.clear(); }   // the works, sliders and results of the old country are not ours

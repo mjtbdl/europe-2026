@@ -15,7 +15,7 @@ async def main():
           const out={};
           for (const tab of ['events','diplomacy','society','economy','military']) out[tab]=T(()=>UI['p_'+tab]());
           out.amb=T(()=>{Ambition._m=null; Ambition.progress(G.player)});
-          out.aim=T(()=>AIMS[G.aim.k||'conquest'].prog(G.player));
+          out.aim=T(()=>Ambition.progress(G.player));
           out.card=T(()=>refreshCard());
           out.top=T(()=>updateTop());
           out.tray=T(()=>drawTray());

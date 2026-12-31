@@ -413,13 +413,11 @@ const Goals = {
     this.ensure();
     for (const g of [...G.goals]) { const how = this.verdict(g); if (how) this.end(g, how); }
     if (!G.goalFirst && G.day >= 2) {
-      G.goalFirst = 1; const got = []; for (let i = 0; i < 3; i++) { const g = this.add(true); if (g) got.push(g); }
-      if (got.length) UI.eventCard({ title: 'Your cabinet sets priorities', kind: 'goal', text: 'Ministers agree on what to deliver first. Each goal has a deadline and a reward. You can follow them under News.',
-        list: got.map(g => [GOALS[g.k].n, GOALS[g.k].text(g.d) + ' · by ' + dateStr(g.e), 'Reward: ' + GOALS[g.k].reward]),
-        options: [{ label: 'Get to work', effect: 'Goals stand under News.', fn: () => { } }] });
+      G.goalFirst = 1; const g = this.add(true); G.goalNext = G.day + 10;
+      if (g) UI.eventCard({ title: 'Your cabinet sets a priority', kind: 'goal', text: 'Ministers agree on what to deliver first.', list: [[GOALS[g.k].n, `${GOALS[g.k].text(g.d)} · by ${dateStr(g.e)}`, `Reward: ${GOALS[g.k].reward}. If we miss it: ${lowFirst(Goals.miss(g))}.`]], options: [{ label: 'Get to work', effect: '', fn: () => { } }] });
       return;
     }
-    if (G.goals.length < 3 && G.day >= G.goalNext) { this.add(false); G.goalNext = G.day + 10; }
+    if (!G.goals.length && G.day >= G.goalNext) { this.add(false); G.goalNext = G.day + 10; }
   },
 };
 
