@@ -350,3 +350,6 @@ more than a tenth of its land in 5, Russia in 15, and in 12 both stay within a t
 | `why` | the reasons of a computer country, in points | everybody calls |
 
 `battle.dig` went down from 80% to 50% at most: with call-ups on both sides the front froze in 23 of 32 games.
+
+Long check (`balance.js`, 22 games of three years) against 5.12: wars by computer countries 5.0 on average (4.9), stability of all countries after three years 54.8 (54.3), hexes in
+protest 623 (724). Limits not reached: average of all countries within 3 points of release 1 in 19 games (20), protests over 800 hexes in 5 (9).
