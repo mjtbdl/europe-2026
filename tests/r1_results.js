@@ -105,7 +105,7 @@ const region = re => M.regions.findIndex(r => re.test(r.n)), dist = h => M.distr
   for (const k in FAMACT) act(FAMACT[k].n, 'TUR', P => { G.dip.trade.push([P, cidx('DEU')]); FAMACT[k].fn(P, 1); });
   for (const k in REGACT) act(REGACT[k].n, 'GBR', P => { G.so[P].grp[0] = -10; REGACT[k].fn(P); });
   for (const k of ['police', 'curfew', 'schools', 'autonomy', 'bilingual', 'resettle', 'assimilate']) act(LOCAL[k].n, 'TUR', (P, s) => Local.start(P, k, LOCAL[k].scope, s.d ?? s.r), P => { const h = ownHexes(P).find(h => /Hakk/.test(M.regions[M.region[h]].n)); return LOCAL[k].scope === 'district' ? { d: dist(h) } : { r: M.region[h] }; });
-  act('Reserves called up', 'GRC', P => Soc.mobilise(P)); act('State of emergency', 'TUR', P => Soc.setOhal(P, true)); act('Industry programme', 'TUR', P => Econ.startProg(P, 'industry', 'region', M.region[M.countries[P].cap])); act('Plan: Fiscal discipline', 'TUR', P => { Econ.setPlans(P, ['fiscal', 'kin']); }); act('Plan: Kin outreach', 'TUR', P => { Econ.setPlans(P, ['kin']); });
+  act('Reserves called up', 'GRC', P => CallUp.run(P)); act('State of emergency', 'TUR', P => Soc.setOhal(P, true)); act('Industry programme', 'TUR', P => Econ.startProg(P, 'industry', 'region', M.region[M.countries[P].cap])); act('Plan: Fiscal discipline', 'TUR', P => { Econ.setPlans(P, ['fiscal', 'kin']); }); act('Plan: Kin outreach', 'TUR', P => { Econ.setPlans(P, ['kin']); });
   }
   console.log('errors ' + (seen.errors.length + badNumbers(G).length) + ' ' + seen.errors.slice(0, 3).join(' | ') + ` ${Math.round((Date.now() - t0) / 1000)} s`);
 })();

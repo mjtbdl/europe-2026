@@ -37,7 +37,6 @@ const Timed = {
   monthly() {
     for (const x of G.timed) {
       x.n++; if (x.c !== G.player || this.live(x) || !LOSSEND[x.k]) continue; logMsg(LOSSEND[x.k](x), 'good');
-      const r = x.k === 'reserves' && Res.find('reserves'); if (r) Slow.close('reserves', { t: 'The call-up is paid', l: [{ k: 't', n: 'Output lost to it', from: `${Math.round(-x.v * 100)}%`, to: '0%', g: 1 }, { k: 't', n: 'Brigades it gave', from: '', to: String(r.b), g: 1 }], note: 'After a year, as expected.' });
     }
     G.timed = G.timed.filter(x => G.ec[x.c] && this.live(x));
   },

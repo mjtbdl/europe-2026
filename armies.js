@@ -78,13 +78,13 @@ const Army = {
   homeSum(us) {
     const c = us[0].c, V = ARMYV.home, men = Math.round(us.reduce((s, u) => s + u.men * (V.men + (u.old || u.merc ? 0 : FORCEV.people - 1)), 0)), e = G.ec[c], all = Causes.power(c), gone = us.reduce((s, u) => s + unitPower(u), 0) * e.equip, left = Math.max(1, all - gone), calm = [], dare = [];
     for (const k of Pol.neighbours(c)) { if (!isState(k) || atWar(c, k)) continue; const p = Causes.seen(c, k); if (Pol.allied(c, k)) continue; if (p < all * 1.2 && Pol.rel(c, k) < 60) calm.push(k); if (p / left > 0.8 && Pol.rel(c, k) < 20) dare.push([k, p / Math.max(1, all), p / left]); }
-    return { n: us.length, men, money: us.reduce((s, u) => s + (u.merc || u.old ? 0 : trainCost(c, u.t) * u.men / typeOf(u).men), 0) * V.back * Math.min(1, e.equip), ...this.upkeep(us), calm, share: gone / Math.max(1, all), dare: dare.sort((a, b) => b[2] - a[2]) };
+    return { n: us.length, men, old: Math.round(us.reduce((s, u) => s + (u.old ? u.men * V.men : 0), 0)), money: us.reduce((s, u) => s + (u.merc || u.old ? 0 : trainCost(c, u.t) * u.men / typeOf(u).men), 0) * V.back * Math.min(1, e.equip), ...this.upkeep(us), calm, share: gone / Math.max(1, all), dare: dare.sort((a, b) => b[2] - a[2]) };
   },
   // what these brigades cost a year: { wages, repair, upkeep }
   upkeep(us) { const s = { men: 0, gear: 0, mercs: 0 }, c = us[0].c; for (const u of us) if (u.merc) s.mercs++; else { s.men += Force.paid(u.t, u.men); s.gear += Force.gear(c, u.t); } const n = Force.need(c, s); return { wages: n.wages, repair: n.gear, upkeep: n.all }; },
   homeNo(us) { return !us.length ? 'No brigades' : us.some(u => u.sail) ? 'They are at sea' : us.some(u => isEngagedDefender(u) || (u.ord && u.ord.k === 'attack' && battles.has(u.ord.h))) ? 'They are in a battle' : us.some(u => G.ctrl[u.h] !== u.c) ? 'They are not on our own land' : ''; },
   goHome(us) {
-    if (this.homeNo(us)) return null; const c = us[0].c, s = this.homeSum(us), S = new Set(us); G.units = G.units.filter(u => !S.has(u)); G.cs[c].mp += s.men; G.ec[c].debt -= s.money; rebuildIndex(); Causes._a = null; dirtyMap = true;
+    if (this.homeNo(us)) return null; const c = us[0].c, s = this.homeSum(us), S = new Set(us); G.units = G.units.filter(u => !S.has(u)); G.cs[c].mp += s.men - s.old; if (s.old) CallUp.move(c, -s.old); G.ec[c].debt -= s.money; rebuildIndex(); Causes._a = null; dirtyMap = true;
     for (const k of s.calm) Pol.addRel(k, c, Math.min(10, s.share * ARMYV.home.calm * 2), 0, 'Brigades sent home'); G.armies = G.armies.filter(a => c !== G.player || a.mode !== 'none' || G.units.some(u => u.army === a.id) || !us.some(u => u.army === a.id)); return s;
   },
   // how many brigades c had before the war, or on the first day
@@ -100,7 +100,7 @@ const Army = {
   },
   monthly() {
     const A = G.army0 || (G.army0 = {}); for (let c = 0; c < NC(); c++) {
-      if (!isState(c) || !G.ec[c]) continue; const n = Causes.brigades(c); if (A[c] == null) A[c] = n; if (c === G.player || enemiesOf(c).length || n < 2) continue; const L = this.homeWhy(c), s = Causes.sum(L); if (s <= 0) continue; const held = Mass.held(c), l = G.units.filter(u => u.c === c && !u.sail && !held.has(u.id) && !Pass.isBase(u) && G.ctrl[u.h] === c && !this.homeNo([u])).sort((a, b) => a.men / fullMen(a) - b.men / fullMen(b) || a.id - b.id).slice(0, Math.max(1, Math.round(Math.min(40, s) / 400 * n)));
+      if (!isState(c) || !G.ec[c]) continue; const n = Causes.brigades(c); if (A[c] == null) A[c] = n; if (c === G.player || enemiesOf(c).length || n < 2) continue; const L = this.homeWhy(c), s = Causes.sum(L); if (s <= 0) continue; const held = Mass.held(c), l = G.units.filter(u => u.c === c && !u.sail && !held.has(u.id) && !Pass.isBase(u) && G.ctrl[u.h] === c && !this.homeNo([u])).sort((a, b) => (b.old || 0) - (a.old || 0) || a.men / fullMen(a) - b.men / fullMen(b) || a.id - b.id).slice(0, Math.max(1, Math.round(Math.min(40, s) / 400 * n)));
       if (l.length) { G.cs[c].queue = G.cs[c].queue.filter(q => (q.r ? true : (G.cs[c].mp += Force.men(q.t), false))); this.goHome(l); if (l.length >= 3 || l.length > n * 0.1) News.tell('troops', [c], `${cname(c)} sends ${l.length} brigade${l.length > 1 ? 's' : ''} home. Reason: ${lowFirst(L.sort((a, b) => b[1] - a[1])[0][0])}`, M.countries[c].cap, { to: 'log' }); }
     }
   },

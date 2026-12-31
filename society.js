@@ -28,7 +28,7 @@ const Soc = {
   initCountry(c) {
     const { stability: stab, warSupport: warSup, conscription: law } = { ...DATA.rules.countryDefaults.society, ...defOf(c).society };
     if (!law) G.cs[c].mp = Math.round(M.countries[c].pop * LAWS[0].mp / 20 * DATA.rules.army.start.volunteers);   // without conscription only the volunteers of the last years are there
-    G.so[c] = { stab, warSup, grp: new Array(8).fill(0), law, ohal: 0, nation: 50, civil: null, mobil: 0, rebelRegion: {} };
+    G.so[c] = { stab, warSup, grp: new Array(8).fill(0), law, ohal: 0, nation: 50, civil: null, rebelRegion: {} };
   },
   // ---- how unrest finds its target, in parts that only read and answer: a forecast uses the same
   // investment calms a place while it runs: district programmes most, national ones a little
@@ -185,7 +185,6 @@ const Soc = {
       if (init) continue;
       // emergency powers wear off. Their price in legitimacy, 1 a month, is in Pol.monthlyPolitics
       if (so.ohal > 0) { so.ohal--; if (!so.ohal && c === G.player) this.ohalEnd(c); if (G.dip) Pol.allAddRel(c, -1, k => G.pol[k] && G.pol[k].gov === 'dem'); }
-      if (so.mobil > 0) so.mobil--;
       { const cs = G.cs[c]; if (cs.owe) { cs.owe *= 0.95 ** (1 / 12); if (cs.owe < 1) cs.owe = 0; } }   // young people come of age
       // in peace, war weariness fades and old losses weigh less
       if (!at) { const cs = G.cs[c]; cs.exh = Math.max(0, cs.exh * 0.95 - 0.5); cs.cas0 = (cs.cas0 || 0) + (cs.cas - (cs.cas0 || 0)) * 0.08; }
@@ -240,19 +239,6 @@ const Soc = {
     cs.owe = m.all < 0 ? (cs.owe || 0) + m.now - m.all : Math.max(0, (cs.owe || 0) - m.all);
     cs.mp = Math.max(0, cs.mp + m.now); so.law = to;
     if (to > old) { stab(c, -price); grp(c, 2, -8); grp(c, 0, 6); }
-  },
-  reserves(c) { return Math.min(12, Math.floor(M.countries[c].res * 0.3 / MEN)); },   // brigades that can be called up
-  callPrice(c) { return this.reserves(c) * trainCost(c, 'infantry') * FORCEV.callUp; },
-  mobilise(c) {
-    const so = G.so[c]; if (so.mobil > 0) return 'Reserves are already mobilised';
-    const n = this.reserves(c);
-    if (n < 1) return 'No trained reserves';
-    const V = DEEDV.callUp; so.mobil = 12; stab(c, V.stability); Tell.loss(c, 'reserves', V.output, 365);
-    if (G.ec && G.ec[c]) Force.buy(c, this.callPrice(c));   // old gear from the stores, made ready
-    for (let k = 0; k < n; k++) G.cs[c].queue.unshift({ t: 'infantry', left: V.days, total: V.days, r: 1 });   // r: trained men, they need no training place
-    M.countries[c].res = Math.max(0, M.countries[c].res - n * MEN); (G.resUsed = G.resUsed || {})[c] = (G.resUsed[c] || 0) + n * MEN;
-    if (c === G.player) Slow.open('reserves', 'Reserves called up', { sh: 'The call-up', b: n, until: Econ.firstFrom(G.day + 365), go: ['economy', 'Overview'] });
-    return null;
   },
   coup(c, foreign) {
     const p = G.pol[c];
