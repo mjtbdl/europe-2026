@@ -81,8 +81,8 @@ const Trade = {
   /* ------------------------------------------------ who buys from whom. Kept until something that counts has changed */
   sig(I) { const d = G.dip, w = G.world; return [I.id, Ways.sig(), JSON.stringify([d.trade, d.sanc.length, d.emb, d.tar, G.wars.length]), Deal.goodsSig(), d.blocs.map(B => B.kind === 'union' ? (B.lv || 1) + ':' + B.members.join() : '').join(), Ships.sig()].join('|'); },
   priceSig() { const w = G.world; return [w.ePrice.toFixed(4), w.fPrice.toFixed(4), GK.map(g => (w.p[g] || 1).toFixed(3)).join()].join('|'); },
-  // the long check once a day, and whenever one of the lists is another one: they are asked thousands of times a day
-  mark() { const d = G.dip, w = G.world, W = G.wars, m = this._m || (this._m = []), l = [G, G.day, this._in, W.length, W[W.length - 1], d.trade, d.trade.length, d.sanc, d.sanc.length, d.emb, d.tar, d.close, d.deals, d.deals ? d.deals.length : 0, d.blocs.length, w.ePrice, w.fPrice, w.p]; let same = m.length === l.length; for (let i = 0; i < l.length; i++) if (m[i] !== l[i]) { same = false; m[i] = l[i]; } return same; },
+  // the long check once a day, and whenever one of the lists is another one: they are asked thousands of times a day. A state born today (the last one in G.so) counts at once
+  mark() { const d = G.dip, w = G.world, W = G.wars, m = this._m || (this._m = []), l = [G, G.day, this._in, W.length, W[W.length - 1], d.trade, d.trade.length, d.sanc, d.sanc.length, d.emb, d.tar, d.close, d.deals, d.deals ? d.deals.length : 0, d.blocs.length, w.ePrice, w.fPrice, w.p, G.so.length]; let same = m.length === l.length; for (let i = 0; i < l.length; i++) if (m[i] !== l[i]) { same = false; m[i] = l[i]; } return same; },
   now() { if (!this.ready()) return null; const same = this.mark(); if (same && this._q && this._c) return this._q; const q = this.look(); this._m[2] = this._in; return this._q = q; },
   // the goods that move do not depend on the prices of today, only their money does: new prices are counted with the same goods
   look() {
