@@ -129,12 +129,13 @@ const Signs = {
     if (g.dry) { ctx.strokeStyle = SLATE; ctx.lineWidth = 4 * d; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - s * 0.34, y + s * 0.34); ctx.lineTo(x + s * 0.34, y - s * 0.34); ctx.stroke(); ctx.strokeStyle = '#e6ebf0'; ctx.lineWidth = 1.8 * d; ctx.stroke(); ctx.lineCap = 'butt'; }
   },
   // From far only the signs of our own side and of our enemies, as with the brigades: the ports of all countries would fill every coast.
+  // Their ports come at the middle distance too when brigades are chosen (they may sail there) and on the map Supply
   // boxes: what is taken on the screen already (names, towns, brigades, battles); every sign adds its own
   draw(ctx, hexPx, boxes) {
     const d = View.dpr, w = hexPx / d; if (!this.on() || w <= 9) return; const L = this.list(), ok = this.MODE[View.mode], s = (w < 18 ? 17 : 20) * d, side = R.side || new Set([G.player]), vis = (x, y) => x > -30 * d && y > -30 * d && x < View.w + 30 * d && y < View.h + 30 * d;
     const hit = (a, b, r) => boxes.some(q => a - r < q[0] + q[2] && a + r > q[0] && b - r < q[1] + q[3] && b + r > q[1]);
     const most = w < 18 ? 1 : w < 36 ? 2 : 4, spots = [[20, -9], [20, 2], [-20, -9], [-20, 2], [0, -19], [20, 12], [-20, 12], [0, 24], [38, 0], [-38, 0]], todo = [];
-    for (const [h, a] of L.at) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y) || w < 18 && !side.has(G.ctrl[h])) continue; let n = 0; for (const g of a) { if (n >= most) break; if (w < this.FROM[g.k] || !ok(g.k) || w < (g.a || 0) || w >= (g.b || 1e9) || (g.k === 'occ' && !seesHex(h))) continue; n++; todo.push([this.ORDER.indexOf(g.k), g, h, x, y]); } }
+    for (const [h, a] of L.at) { const [x, y] = w2s(hx(h), hy(h)); if (!vis(x, y) || w < 18 && !side.has(G.ctrl[h])) continue; let n = 0; for (const g of a) { if (n >= most) break; if (g.k === 'port' && w < 36 && View.mode === 0 && !R.sel.size && !side.has(G.ctrl[h])) continue; if (w < this.FROM[g.k] || !ok(g.k) || w < (g.a || 0) || w >= (g.b || 1e9) || (g.k === 'occ' && !seesHex(h))) continue; n++; todo.push([this.ORDER.indexOf(g.k), g, h, x, y]); } }
     if (View.mode === 6 && w >= 36) for (const h of M.playable) { const [x, y] = w2s(hx(h), hy(h)); if (vis(x, y) && this.deposit(h) && !(L.at.get(h) || []).some(g => g.k === 'mine')) todo.push([99, { k: 'dep' }, h, x, y]); }
     ctx.save(); ctx.globalAlpha = Math.min(1, (w / 9 - 1) * 10);
     for (const [, g, h, x, y] of todo.sort((a, b) => a[0] - b[0])) {

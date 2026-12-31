@@ -229,7 +229,7 @@ const UI = {
     diplomacy: [['Countries', /^Countries/], ['Wars', /^(Your wars|Other wars|Treaties)/], ['Claims', /^Your claims/], ['Deals', /^(Crises|Deals|Favours|Secret|Loans)/], ['Blocs', /^Blocs/], ['Spies', /^Espionage/]],
     economy: [['Budget', /^(Our biggest|Overview|Budget)/], ['Industry', /^Industry/], ['Trade', /^(Trade|Prices|Contracts|Factories|Straits|Shipping)/], ['Plan', /^National plan/], ['Build', /^(Investment|Railways|Projects|Under construction)/], ['Research', /^(Research|Under way|Good for us|Coming into use|All fields)/]],
     society: [['Government', /^(Government|Regime)/], ['Parties', /^Parties/], ['People', /^(Stability|Interest|Our people|Most restless)/], ['Draft', /^Conscription/]],
-    events: [['News', /^News/], ['Results', /^Results/], ['Under way', /^Under way/], ['Places', /^Places/], ['Goals', /^(Goals|Our place)/]],
+    events: [['News', /^News/], ['Our work', /^(Under way|Results|Places)/], ['Goals', /^(Goals|Our place)/]],
     menu: [['Game', /^(Saving|Save|Difficulty|Game)/], ['Settings', /^(Sound|Map)/], ['Help', /^(Controls|Data)/]],
   },
   page: 0,
@@ -372,9 +372,7 @@ const UI = {
       <h3>Map</h3><div class="btns"><button data-act="signs" class="${Signs.show ? 'pri' : ''}">${Signs.show ? 'Signs on' : 'Signs off'}</button><button data-act="signKey">What do the signs mean?</button></div>
       <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
       <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button data-act="guide">Start</button></div><div class="row"><div class="grow note">
-      Drag to move the map, pinch to zoom.<br>Tap your brigades to select them, then tap a hex to move or attack. You can also drag from selected brigades to the target.<br>
-      Make an army from selected brigades under Army, then order it to hold a front, take a place or push to a line. In a war the key Front takes you to the fighting.<br>Artillery can give fire support to battles next to it.<br>Brigades in a port can sail to another coast.<br>
-      Economy: budget sliders, trade and prices, national plan, programmes, research. Tariffs, embargoes and contracts are on the page Trade of each country.<br>Diplomacy: tap a country for treaties, sanctions, claims and spies. Envoys, spy operations, sanctions, law changes, building projects and peace talks take days or weeks.<br>Every action shows what it changed at the upper left: tap a number to go where it lives, swipe it to the left to put it away.<br>News: what happened, the results of your actions, what is under way, and your goals with their rewards.<br>Politics: parties, elections, interest groups, conscription and the state of emergency.<br>The flag at the upper left opens this page. The key Map shows supply, unrest, relations and more.</div></div>
+      <b>Map</b>: drag to move, pinch to zoom, tap a place to see it.<br><b>Brigades</b>: tap them, then tap where they should go or attack.<br><b>Armies</b>: choose brigades, then make an army under Army. It holds a front, takes a place or pushes to a line.<br><b>Results</b>: every action shows at the upper left what it changed. Tap a number to go there, swipe it to the left to put it away.<br><b>This page</b>: tap the flag at the upper left.</div></div>
       <h3>Data</h3><div class="row"><div class="grow note">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
       <h3>Game</h3><div class="muted">Version ${VERSION}</div><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
   },
@@ -1075,8 +1073,9 @@ function setupGame() {
   $('date').onclick = () => UI.pops('speeds');
   for (let i = 1; i <= 5; i++) $('sp' + i).onclick = () => { UI.pops(null); setSpeed(i); };
   const modes = $('modes');
+  // Spies and Research are opened from their pages, and stand in the list only while they are on
   const drawModes = () => {
-    modes.innerHTML = MODES.map((m, i) => `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`).join('') + `<button id="home">${sign('home')}Capital</button><button data-sg="europe">Europe</button><button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button>${Aside.open() ? '' : '<button data-sg="key">Their meaning</button>'}`;
+    modes.innerHTML = MODES.map((m, i) => (i > 6 && View.mode !== i ? '' : `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`)).join('') + `<button id="home">${sign('home')}Capital</button><button data-sg="europe">Europe</button><button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button>${Aside.open() ? '' : '<button data-sg="key">Their meaning</button>'}`;
     const D = { show() { Signs.set(!Signs.show); drawModes(); }, key() { UI.pops(null); showKey(); }, europe() { UI.pops(null); View.s = View.minS; centerOn(M.countries[G.player].cap); } };
     modes.querySelectorAll('[data-sg]').forEach(b => b.onclick = D[b.dataset.sg]);
     modes.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { ResearchUI.map = null; setMode(+b.dataset.m); UI.pops(null); });
