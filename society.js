@@ -28,7 +28,7 @@ const Soc = {
   initCountry(c) {
     const { stability: stab, warSupport: warSup, conscription: law } = { ...DATA.rules.countryDefaults.society, ...defOf(c).society };
     if (!law) G.cs[c].mp = Math.round(M.countries[c].pop * LAWS[0].mp / 20 * DATA.rules.army.start.volunteers);   // without conscription only the volunteers of the last years are there
-    G.so[c] = { stab, warSup, grp: new Array(8).fill(0), law, ohal: 0, nation: 50, civil: null, mobil: 0, rebelRegion: {} };
+    G.so[c] = { stab, warSup, grp: new Array(8).fill(0), law, ohal: 0, nation: 50, civil: null, rebelRegion: {} };
   },
   // ---- how unrest finds its target, in parts that only read and answer: a forecast uses the same
   // investment calms a place while it runs: district programmes most, national ones a little
@@ -126,11 +126,11 @@ const Soc = {
     return [['Base', 55], ['Interest groups', grp.reduce((a, b) => a + b, 0) / 8 * 0.35], ['Inflation', -Math.max(0, e.infl - 5) * 0.6], ['Growth', felt(c, e) * 1.5],
       ['Welfare', Welfare.stab(e)], ['Poverty', -(e.poor || 0) * HOMEV.welfare.poor.stab], ['Too few consumer goods', -Math.max(0, 0.35 - (e.lines ? e.lines.cons : 0.55)) * 15], ['Tired of the war', -G.cs[c].exh * 0.25 + Will.unrest(c)],
       ['Unrest', -unrest * 0.3], ['Legitimacy', (p.legit - 60) * 0.15], ['Great power', G.rank && G.rank[c] <= 4 ? 5 : 0], ['State of emergency', so.ohal > 0 ? 4 : 0],
-      ['National plan: Welfare', 6 * planRamp(c, 'welfare')], ['Bankruptcy', e.bankrupt ? -15 : 0], ['Civil war', so.civil ? -20 : 0], ['Families of soldiers', -this.families(c).anger * SOLDV.stability]];
+      ['National plan: Welfare', 6 * planRamp(c, 'welfare')], ['Bankruptcy', e.bankrupt ? -15 : 0], ['Civil war', so.civil ? -20 : 0], ['Families of soldiers', -this.families(c).anger * SOLDV.stability], ['Growing debt', -Math.min(WORRYV.most, Econ.worry(c, e) * WORRYV.stability)]];
   },
   // what changed in these parts since then, in words: [reason, points]. at: the points of that day
-  STABWHY: { 'Interest groups': ['happier groups', 'unhappy groups'], Inflation: ['less inflation', 'inflation'], Growth: ['more growth', 'less growth'], Welfare: ['more welfare', 'less welfare'], Poverty: ['less poverty', 'growing poverty'], 'Too few consumer goods': ['more consumer goods', 'too few consumer goods'], 'Tired of the war': ['less war weariness', 'war weariness'], Unrest: ['less unrest', 'unrest'], Legitimacy: ['more legitimacy', 'less legitimacy'], 'Great power': ['we are a great power', 'we are no great power any more'], 'State of emergency': ['the state of emergency', 'the end of the emergency'], 'National plan: Welfare': ['the Welfare plan', 'the end of the Welfare plan'], Bankruptcy: ['the end of the bankruptcy', 'bankruptcy'], 'Civil war': ['the end of the civil war', 'civil war'], 'Families of soldiers': ['fewer soldiers away from home', 'soldiers away from home'] },
-  stabWhy(c, at) { return this.stabParts(c).map((x, i) => { const d = x[1] - at[i], w = this.STABWHY[x[0]]; return [w ? w[d > 0 ? 0 : 1] : '', d]; }); },
+  STABWHY: { 'Interest groups': ['happier groups', 'unhappy groups'], Inflation: ['less inflation', 'inflation'], Growth: ['more growth', 'less growth'], Welfare: ['more welfare', 'less welfare'], Poverty: ['less poverty', 'growing poverty'], 'Too few consumer goods': ['more consumer goods', 'too few consumer goods'], 'Tired of the war': ['less war weariness', 'war weariness'], Unrest: ['less unrest', 'unrest'], Legitimacy: ['more legitimacy', 'less legitimacy'], 'Great power': ['we are a great power', 'we are no great power any more'], 'State of emergency': ['the state of emergency', 'the end of the emergency'], 'National plan: Welfare': ['the Welfare plan', 'the end of the Welfare plan'], Bankruptcy: ['the end of the bankruptcy', 'bankruptcy'], 'Civil war': ['the end of the civil war', 'civil war'], 'Families of soldiers': ['fewer soldiers away from home', 'soldiers away from home'], 'Growing debt': ['less worry about the debt', 'worry about the debt'] },
+  stabWhy(c, at) { return this.stabParts(c).map((x, i) => { const d = x[1] - (at[i] ?? x[1]), w = this.STABWHY[x[0]]; return [w ? w[d > 0 ? 0 : 1] : '', d]; }); },
   // the sum of these parts, and what the eight groups move toward. Both only read and answer: a forecast asks them with a changed copy of e
   stabTarget(c, e = G.ec[c], grp = G.so[c].grp, unrest) { return this.stabParts(c, unrest, e, grp).reduce((s, x) => s + x[1], 0); },
   // what unrest in the land of other peoples means to the minorities
@@ -152,6 +152,7 @@ const Soc = {
     tg[4] = 0;
     tg[5] = (G.dip.claims.some(x => x.c === c) ? 8 : 0) + (won ? 12 : 0) - (lost ? 10 : 0) + (so.peaceShame > G.day ? -20 : 0);
     tg[6] = (e.edu - e.edu0) * 5 + gr * 1.5 - (so.ohal ? 20 : 0) - (100 - p.legit) * 0.2;
+    { const w = Econ.worry(c, e), V = WORRYV; tg[1] -= Math.min(V.businessMost, w * V.business); tg[6] -= Math.min(V.urbanMost, w * V.urban); }
     tg[7] = minor; Tax.mood(c, e, tg); Welfare.mood(e, tg); People.mood(c, tg);
     for (let k = 0; k < 8; k++) {
       tg[k] += I.groups[k];
@@ -185,7 +186,6 @@ const Soc = {
       if (init) continue;
       // emergency powers wear off. Their price in legitimacy, 1 a month, is in Pol.monthlyPolitics
       if (so.ohal > 0) { so.ohal--; if (!so.ohal && c === G.player) this.ohalEnd(c); if (G.dip) Pol.allAddRel(c, -1, k => G.pol[k] && G.pol[k].gov === 'dem'); }
-      if (so.mobil > 0) so.mobil--;
       { const cs = G.cs[c]; if (cs.owe) { cs.owe *= 0.95 ** (1 / 12); if (cs.owe < 1) cs.owe = 0; } }   // young people come of age
       // in peace, war weariness fades and old losses weigh less
       if (!at) { const cs = G.cs[c]; cs.exh = Math.max(0, cs.exh * 0.95 - 0.5); cs.cas0 = (cs.cas0 || 0) + (cs.cas - (cs.cas0 || 0)) * 0.08; }
@@ -240,19 +240,6 @@ const Soc = {
     cs.owe = m.all < 0 ? (cs.owe || 0) + m.now - m.all : Math.max(0, (cs.owe || 0) - m.all);
     cs.mp = Math.max(0, cs.mp + m.now); so.law = to;
     if (to > old) { stab(c, -price); grp(c, 2, -8); grp(c, 0, 6); }
-  },
-  reserves(c) { return Math.min(12, Math.floor(M.countries[c].res * 0.3 / MEN)); },   // brigades that can be called up
-  callPrice(c) { return this.reserves(c) * trainCost(c, 'infantry') * FORCEV.callUp; },
-  mobilise(c) {
-    const so = G.so[c]; if (so.mobil > 0) return 'Reserves are already mobilised';
-    const n = this.reserves(c);
-    if (n < 1) return 'No trained reserves';
-    const V = DEEDV.callUp; so.mobil = 12; stab(c, V.stability); Tell.loss(c, 'reserves', V.output, 365);
-    if (G.ec && G.ec[c]) Force.buy(c, this.callPrice(c));   // old gear from the stores, made ready
-    for (let k = 0; k < n; k++) G.cs[c].queue.unshift({ t: 'infantry', left: V.days, total: V.days, r: 1 });   // r: trained men, they need no training place
-    M.countries[c].res = Math.max(0, M.countries[c].res - n * MEN); (G.resUsed = G.resUsed || {})[c] = (G.resUsed[c] || 0) + n * MEN;
-    if (c === G.player) Slow.open('reserves', 'Reserves called up', { sh: 'The call-up', b: n, until: Econ.firstFrom(G.day + 365), go: ['economy', 'Overview'] });
-    return null;
   },
   coup(c, foreign) {
     const p = G.pol[c];

@@ -331,3 +331,73 @@ these values is variety. In 64 games of two years without orders (`trial.js` of 
 Long check (`balance.js`, 22 games of three years) against 5.8: wars by computer countries 4.9 on average (4.4), stability of all countries after three years 54.3 (56.2), hexes in
 protest 724 (512). The war in Ukraine lasts longer, so the countries at war and next to one lose 3 to 15 points; those far away do not change. Limits not reached: average of all countries
 within 3 points of release 1 in 20 games (13 in 5.8), protests over 800 hexes in 9 (3).
+
+## Call-ups of reserves (5.15)
+
+One rule for every country, the player too (`callup.js`). A wave is a fifth of the trained reserves, and not more than the officers can lead. It arrives over one to three
+months, everybody reads of it, one runs at a time. It costs old gear, workers, wages and stability, and each further wave costs more. Who attacked pays three times the
+stability of who was attacked. The men go back to the reserves when they are sent home. The check is variety: in 32 fresh games of two years without orders Ukraine gains
+more than a tenth of its land in 5, Russia in 15, and in 12 both stay within a tenth; 24 wars end, on days 230 to 680.
+
+| Value (`society.callUp`) | What it does | When it is too high |
+|---|---|---|
+| `share` | the part of the reserves in one wave | a whole nation in one press |
+| `officers` | brigades that can be led: a start, and a part of the army | small armies grow without end |
+| `days` | first and last arrival | a call-up comes after the war |
+| `stability` | the start, more for each wave before, more for each hundredth of the people | nobody calls |
+| `who` | the same for who was attacked, at peace, who attacks | attackers never call |
+| `gear` | price against a new brigade: the first wave, more for each wave | the poor cannot defend themselves |
+| `why` | the reasons of a computer country, in points | everybody calls |
+
+`battle.dig` went down from 80% to 50% at most: with call-ups on both sides the front froze in 23 of 32 games.
+
+Long check (`balance.js`, 22 games of three years) against 5.12: wars by computer countries 5.0 on average (4.9), stability of all countries after three years 54.8 (54.3), hexes in
+protest 623 (724). Limits not reached: average of all countries within 3 points of release 1 in 19 games (20), protests over 800 hexes in 5 (9).
+
+## A war that moves (5.16)
+
+Checked by `tests/r516_war.js`. Never tune these on Türkiye against Greece alone: that front is only a few hexes wide. Germany against Czechia stands in Prague after about a month and has the whole country after four (5.12: 50 to 75 days, and more than seven months).
+
+| Value | What it sets | Too far when |
+|---|---|---|
+| `armies.open.days` | days, times the size of a hex, to take land beside which no enemy brigade can fight | a country falls in a week |
+| `armies.open.motor`, `quick` | from which speed a brigade counts as quick, and how much sooner it has such land | nobody trains infantry |
+| `armies.open.stores` | beyond our supply a brigade goes on while it carries this much, of 10 | armies starve far ahead of their roads |
+| `battle.low` | under these stores it gets weaker, day by day, down to `cutOff` | an army without food fights as usual |
+| `armies.sides.come` | a side of an offensive is only guarded where an enemy brigade is this near | the side of an attack is open |
+| `army.money.elite` | soldiers with full experience for one brigade of special forces | an army of special forces only |
+| `armies.kinds` | which brigades a computer country trains: a base, more for open or rough land, more guns against tanks | all armies look the same |
+| `talks.cease.terms` | days of silence before the other side names its terms | a peace the day after a ceasefire |
+
+Measured on 16 games of two years against 5.15, without orders: wars between countries end after 120 days (median; 130), 17 of 62 go on at the end (30 of 79). Ukraine ends
+between -47% and +62% of its land (-31% to +32%).
+
+Long check (`balance.js`, 22 games of three years) against 5.15: wars by computer countries 4.3 on average (5.0), stability of all countries after three years 55.0 (54.8), hexes in
+protest 770 (623). Brigades starve in 4 games, 4 in the worst one: armies go further ahead of their supply.
+
+## Nothing for free, votes and friends are won (5.17)
+
+Checked by `tests/r517_free.js`. The rule behind all of it: whoever gets something pays for it, and somebody answers.
+
+| Value | What it sets | Too far when |
+|---|---|---|
+| `sides.help.warm` | points of relations that help for a goal brings at most, one a month while it is paid | help and stop on one day brings anything |
+| `deal.warm`, `warmOnce`, `warmMost` | warmth for each point that the other side gains by a deal; the most at once; the most that is felt at a time, forgotten in a year | small gifts bring an alliance |
+| `deal.enough` | money, in percent of a year's output, above which more money says less and less | rich countries can buy anything |
+| `deal.landPride`, `landCapital` | how much a country minds selling itself: grows with the square of the share, with all it sold in ten years | a third of a country is for sale, or no border hex is |
+| `deal.sale` | what the seller's people and the neighbours do above `free` (a twentieth of the country) | nobody dares to trade land |
+| `economy.goods` | goods for export: `stays` is the part of the growth that lasts, `used` how fast the rest wears off a month; `missed`, `anger`, `dear`: what is missing at home | exports to 50% without an angry group |
+| `economy.worry` | the debt above what people are used to (`used` a month): anger of business and urban professionals, stability | stability above 60 until the day of the bankruptcy |
+| `politics.campaigning` | what a month of campaigning wins: people who think alike are used up, voters tire, a rival answers from month `quiet` on | a small party always wins in three years, or a campaign brings nothing |
+| `politics.newGovernment` | what the winners of a vote change in our budget. Taking it back within a year breaks a promise | a lost vote is free |
+| `friend.won`, `ally` (influence) | influence that a paid vote brings; under these relations an alliance goes with the friend who wanted it | one paid vote makes a friend |
+| `month.aidLevel`, `tradeLevel` | the influence that full aid, or a trade deal, holds | aid brings nothing, or an alliance alone |
+| `loans.allLender` | all loans of a country together, share of its output | living from lending |
+
+`unemployment` of each country: Eurostat, December 2025, for the EU, Norway, Iceland and Switzerland; for the others the newest number in the lists of national offices (2023 to 2025).
+
+Measured, version 5.16 in brackets: 30 times help and stop: relations +0 (+60). Armenia sells at most about a tenth of itself (39 of 40 hexes for $46 bn). Three years of campaigns without a break: Social Democrats
+in Croatia 25 to about 27 (68), British Greens 12 to about 20 (51). Paid votes abroad won: 23 of 39 (23 of 34), 0 of them a friend for a stranger (8). France without orders is bankrupt after 11 years (10), but business is angry
+from the third year on and stability falls to 48 (60); saving 6 points in year 3 keeps it alive for more than 16 years.
+
+Long check (`balance.js`, 22 games of three years) against 5.16: wars by computer countries 4.0 on average (4.3), stability of all countries after three years 54.6 (55.0), hexes in protest 527 (683).

@@ -94,9 +94,10 @@ part('BUG-44 sanctions', () => {
 });
 part('BUG-46 secret help', () => {
   let P = fresh('TUR'); const t = cidx('GRC'), keep = serialize(), vote = (o = {}) => {
-    G = deserialize(keep); afterLoad(); Parties.ensure(); const p = G.pol[t], lead = p.parties[p.lead], k = p.parties.findIndex(x => x !== lead && x.n !== 'Others'); p.gov = 'dem'; for (const x of p.parties) x.s = x === lead ? 34 : x === p.parties[k] ? 32 : 5; Pol.normalise(t); seen.notes.length = 0;
+    G = deserialize(keep); afterLoad(); Parties.ensure(); if (!o.stranger) { Pol.addInfluence(P, t, 45); Pol.addRel(P, t, 60); } const p = G.pol[t], lead = p.parties[p.lead], k = p.parties.findIndex(x => x !== lead && x.n !== 'Others'); p.gov = 'dem'; for (const x of p.parties) x.s = x === lead ? 34 : x === p.parties[k] ? 32 : 5; Pol.normalise(t); seen.notes.length = 0;
     const r = Pol.spyResolve({ k: 'spy', c: P, t, a: 'vote', arg: o.lead ? p.lead : k, ch: 1, risk: o.caught ? 1 : 0 }, true); if (o.lose) p.parties[k].s = 10; if (o.win) p.parties[o.lead ? p.lead : k].s = 60; Pol.normalise(t); const text = Pol.secretText(P, t); Pol.election(t, false); return { friend: G.client[t] === P, msg: (seen.notes.map(x => x[1]).filter(x => /help/i.test(x)) || [])[0], text, left: (G.secret || []).length, r };
   };
+  { const s = vote({ win: 1, stranger: 1 }); ok(!s.friend && /grateful/.test(s.msg), `5.17 without influence it is grateful, not ours: "${s.msg}"`); }
   const a = vote({ win: 1 }), b = vote({ lose: 1 }), c = vote({ win: 1, caught: 1 }), d = vote({ lead: 1, win: 1 }); ok(a.friend && a.left === 0, `BUG-46 a party two points behind, helped in secret, wins: friendly government. "${a.text}", then "${a.msg}"`); ok(!b.friend && /did not win/.test(b.msg), `BUG-46 it loses: "${b.msg}"`); ok(!c.friend, 'BUG-46 our agents were caught: the help does not count'); ok(!d.friend && /led before/.test(d.msg), `BUG-46, 19 the party led before: "${d.msg}"`);
 });
 part('BUG-14 fog', () => {

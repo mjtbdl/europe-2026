@@ -51,7 +51,7 @@
   },
 
   "sides": {
-    "help":  { "relations": 8, "foes": 10, "money": 0.0004, "favours": 0.8, "month": 0.5, "start": 48, "wish": 14, "output": 0.0005 },
+    "help":  { "warm": 15, "foes": 10, "money": 0.0004, "favours": 0.8, "month": 0.5, "start": 48, "wish": 14, "output": 0.0005 },
     "block": { "relations": 12, "foes": 8, "month": 0.7, "start": 42, "wish": 26, "output": 0.0004 },
     "chance": 0.12, "ends": -12
   },

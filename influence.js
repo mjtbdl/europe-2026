@@ -14,9 +14,11 @@ const Sway = {
   step(c, t) { if (this.friend(c, t)) return 4; const v = Pol.influence(c, t); let i = 0; while (i < 3 && v >= INFV.steps[i + 1].from) i++; return i; },
   // everybody who has a say in t, the strongest first: [[country, influence]]
   over(t) { const l = [], I = G.dip.inv || {}; for (const c in I) if (+c !== t && I[c][t] >= 1 && G.ec[c]) l.push([+c, I[c][t]]); return l.sort((a, b) => b[1] - a[1]); },
+  // the influence that aid of this size holds as long as it is paid
+  aidLevel: (t, amt) => INFV.month.aidLevel * Econ.aidFelt(t, amt),
   // what moves the influence of c in t every month: [[text, points]]
   month(c, t) {
-    const V = INFV.month, L = [], add = (n, v) => { if (v) L.push([n, v]); }, d = G.dip; { const x = d.aid.find(y => y.f === c && y.t === t); if (x) add('Our aid', V.aid * Econ.aidFelt(t, x.amt)); } if (Pol.hasTrade(c, t)) add('Trade', V.trade); if (this.friend(c, t)) add('Their government is our friend', V.friend); if (Side.of(c, t) > 0) add('We help their ambition', V.help);
+    const V = INFV.month, L = [], add = (n, v) => { if (v) L.push([n, v]); }, d = G.dip; { const x = d.aid.find(y => y.f === c && y.t === t); const v = Pol.influence(c, t), hold = (l, w) => (v < l ? 0.6 + w : 0.6 * l / v); if (x) add('Our aid', hold(this.aidLevel(t, x.amt), V.aid * Econ.aidFelt(t, x.amt))); else if (Pol.hasTrade(c, t)) add('Trade', hold(V.tradeLevel, V.trade)); } if (this.friend(c, t)) add('Their government is our friend', V.friend); if (Side.of(c, t) > 0) add('We help their ambition', V.help);
     const B = d.blocs.find(b => b.kind === 'union' && b.members.includes(c) && b.members.includes(t)); if (B) add('Our common union', V.union * (B.lv || 1)); const o = Plant.of(c, t); if (o && Plant.party(o)) add(`Our party ${o.n}`, Plant.party(o).s * V.party); const l = Loan.owed(c, t); if (l) add('They owe us money', Math.min(V.loanMost, 100 * l / G.ec[t].gdp * V.loan)); add('People forget', -0.6); return L;
   },
   monthly() {
@@ -36,10 +38,17 @@ const Sway = {
   },
   friendNo(c, t) { return this.friend(c, t) ? 'Their government is our friend already' : atWar(c, t) ? 'We are at war' : G.puppet && G.puppet[t] ? `${cname(t)} takes its orders from ${cname(G.puppet[t].by)}` : this.step(c, t) < 3 ? `Needs influence of ${INFV.steps[3].from} (now ${Math.round(Pol.influence(c, t))})` : ''; },
   befriend(c, t, why) { (G.client = G.client || {})[t] = c; Pol.addRel(c, t, 10, 8, 'A friendly government'); Pass.dirty(); News.tell('pact', [c, t], `The government of ${cname(t)} stands with ${c === G.player ? 'us' : cname(c)} from now on. Reason: ${why}`, M.countries[t].cap, { k: c === G.player ? 'good' : 'info', quiet: c === G.player }); },
+  // a party that our money brought to power: it says thank you. A friend it is only when it has reasons to stay one (friendWhy), so nobody gets a friend for one paid vote
+  thank(c, t, n) {
+    const F = INFV.friend; Pol.addInfluence(c, t, F.won); Pol.addRel(c, t, 12, 6, `We helped ${n}`); if (this.friend(c, t)) return true;
+    if (Causes.sum(this.friendWhy(c, t, true)) <= 0) return false; (G.client = G.client || {})[t] = c; Pass.dirty(); return true;
+  },
+  // the friend is gone: an alliance that only this government wanted goes with it
+  part(c, t) { if (!Pol.allied(c, t) || Pol.rel(c, t) >= INFV.friend.ally || !G.dip.allies.some(x => x.includes(c) && x.includes(t))) return; G.dip.allies = G.dip.allies.filter(x => !(x.includes(c) && x.includes(t))); Pass.dirty(); News.tell('treaty', [t, c], `The new government of ${cname(t)} ends its alliance with ${c === G.player ? 'us' : cname(c)}`, M.countries[t].cap, { k: c === G.player ? 'bad' : 'info' }); },
   // friends who do not see a reason any more
   friends() {
     const P = G.player; for (const k in G.client || {}) {
-      const t = +k, c = G.client[k]; if (!isState(t) || !isState(c)) { delete G.client[k]; continue; } if (G.puppet && G.puppet[t]) continue; const L = this.friendWhy(c, t); if (Causes.sum(L) > 0) continue; delete G.client[k]; Pass.dirty();
+      const t = +k, c = G.client[k]; if (!isState(t) || !isState(c)) { delete G.client[k]; continue; } if (G.puppet && G.puppet[t]) continue; const L = this.friendWhy(c, t); if (Causes.sum(L) > 0) continue; delete G.client[k]; Pass.dirty(); this.part(c, t);
       const w = `The government of ${cname(t)} no longer stands with ${c === P ? 'us' : cname(c)}. Reason: ${lowFirst(worst(L.filter(x => x[0] !== 'A government wants to decide for itself')))}`; if (c === P) UI.notify(w, 'bad', M.countries[t].cap); logMsg(w, c === P ? 'bad' : 'info', M.countries[t].cap);
     }
   },
@@ -224,7 +233,7 @@ OPX.expose = {
 
 /* ---------------------------------------------------------------- joined to the rest of the game */
 {
-  const vote = Pol.election; Pol.election = function (c, ...a) { const p = G.pol[c], was = (p.parties[p.lead] || {}).n, g0 = new Set(p.parties.filter(x => x.g).map(x => x.n)), cl = G.client && G.client[c]; const r = vote.call(this, c, ...a); Plant.voted(c, was, g0); if (G.client && G.client[c] != null && G.client[c] !== cl) { const b = G.client[c], i = Pol.influence(b, c); if (i < INFV.friend.won) Pol.addInfluence(b, c, INFV.friend.won - i); } return r; };   // a party that won with our help owes us something
+  const vote = Pol.election; Pol.election = function (c, ...a) { const p = G.pol[c], was = (p.parties[p.lead] || {}).n, g0 = new Set(p.parties.filter(x => x.g).map(x => x.n)); const r = vote.call(this, c, ...a); Plant.voted(c, was, g0); return r; };   // a party that won with our help owes us something
   const fb = Pol.fundBlocked; Pol.fundBlocked = function (c, t) { return fb.call(this, c, t) || (G.pol[t] && G.pol[t].noMoney ? 'They forbid money from abroad for parties' : ''); };
   const back = Parties.back; Parties.back = function (c, t, n) { if (G.pol[t] && G.pol[t].noMoney) return false; const said = UI.notify; let r; if (t === G.player) UI.notify = () => { }; try { r = back.call(this, c, t, n); } finally { UI.notify = said; } if (r && t === G.player) { const m = Guard.list(t).find(x => x.c === c && x.p === n); if (m) Guard.card(m); } return r; };
   // influence counts in every deal and every call for help. Who refuses passage, for us or for the next loan

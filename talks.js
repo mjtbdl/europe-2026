@@ -334,7 +334,6 @@ OPX.broker = { label: o => `Talks between ${cname(o.t)} and ${cname(o.foe)}`, ru
 (function () {
   const mp = makePeace; makePeace = function (a, b, kind) { mp(a, b, kind); if (G.dip && !findWar(a, b)) Cease.end(a, b); };
   const rc = AI.recruit; AI.recruit = function (c, why) { const r = G.dip && G.dip.bind ? Bind.room(c) : null; if (r != null && r <= 0) return; return rc.call(this, c, why); };
-  const mo = Soc.mobilise; Soc.mobilise = function (c) { const t = Bind.why(c); return t ? t : mo.call(this, c); };
   const wa = Pol.wouldAccept; Pol.wouldAccept = function (f, t, kind) { if (kind === 'alliance' || kind === 'join') { const w = Bind.outWhy(t) || Bind.outWhy(f); if (w) return { ok: false, why: w }; } return wa.call(this, f, t, kind); };
   const ba = Pol.blocAnswer; Pol.blocAnswer = function (c, B) { const w = B.kind === 'defence' && Bind.outWhy(c); return w ? { ok: false, why: w } : ba.call(this, c, B); };
   const fr = Seek.friend; Seek.friend = function (c, foe) { return Bind.outWhy(c) ? null : fr.call(this, c, foe); };

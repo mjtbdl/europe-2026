@@ -53,6 +53,7 @@ part r56_money node "$T/r56_money.js" "$GAME"
 part r57_army node "$T/r57_army.js" "$GAME"
 part r58_budgets node "$T/r58_budgets.js" "$GAME"
 part r52_research node "$T/r52_research.js" "$GAME"
+part r515_callup node "$T/r515_callup.js" "$GAME"
 part r512_army node "$T/r512_army.js" "$GAME"
 part open   python3 "$T/open_t.py"
 part r59_map python3 "$T/r59_map.py"
@@ -62,7 +63,9 @@ part r5102_room python3 "$T/r5102_room.py"
 part r511_danger node "$T/r511_danger.js" "$GAME"
 part r513_pages python3 "$T/r513_pages.py"
 part r514_duel node "$T/r514_duel.js" "$GAME"
-part r515_art node "$T/r515_art.js" "$GAME"
+part r518_art node "$T/r518_art.js" "$GAME"
+part r516_war node "$T/r516_war.js" "$GAME"
+part r517_free node "$T/r517_free.js" "$GAME"
 all
 if [ $MODE = full ]; then
   # one after another: some of them measure time

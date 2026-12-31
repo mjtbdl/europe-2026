@@ -14,7 +14,8 @@ const Loan = {
   lean(t, c) { const v = this.owed(c, t); return v ? Math.min(30, this.need(t) * 0.6 + INFV.loans.need.loan * v / G.ec[t].gdp) : 0; },
   // what owing money does to the ties of the two: more with a bigger debt, up to a limit, however it is cut into pieces
   ties(c, t, was) { const V = INFV.loans.give, p = 100 / G.ec[t].gdp, f = (k, m) => Math.min(m, k * this.owed(c, t) * p) - Math.min(m, k * was * p); Pol.addRel(c, t, f(V.relations, V.mostRelations), 0, 'A loan'); Pol.addInfluence(c, t, f(V.influence, V.mostInfluence)); },
-  most: (c, t) => Math.min(G.ec[c].gdp * INFV.loans.mostLender, G.ec[t].gdp * INFV.loans.mostDebtor - Loan.all(t)),
+  lent: c => (G.dip.loans || []).reduce((s, x) => s + (x.c === c ? x.v : 0), 0),   // all that c has lent to anybody
+  most: (c, t) => Math.min(G.ec[c].gdp * INFV.loans.mostLender, G.ec[c].gdp * INFV.loans.allLender - Loan.lent(c), G.ec[t].gdp * INFV.loans.mostDebtor - Loan.all(t)),
   market: t => Econ.rate(t) + 0.5,   // what the banks take from it, in percent
   yearly(v, r, y) { const q = Math.max(0.0001, r / 100); return v * q / (1 - (1 + q) ** -y); },
 

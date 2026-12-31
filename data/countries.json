@@ -9,7 +9,7 @@
     "reserves": 0,
     "culture": "albanian",
     "faith": "sunni",
-    "economy": { "gdp": 33.3, "debt": 52.6, "revenue": 27, "military": 2, "deficit": 2, "growth": 3.5, "inflation": 2.5, "interest": 6, "ownEnergy": 0.75, "ownFood": 0.9, "tourism": 10 },
+    "economy": { "gdp": 33.3, "debt": 52.6, "revenue": 27, "military": 2, "deficit": 2, "unemployment": 8.1, "growth": 3.5, "inflation": 2.5, "interest": 6, "ownEnergy": 0.75, "ownFood": 0.9, "tourism": 10 },
     "government": { "type": "dem", "monarchists": 0.12, "title": "Prime Minister", "leader": "Edi Rama", "election": "2029-05" },
     "parties": [
       { "name": "Socialist Party", "family": "cl", "support": 52, "governs": true, "leads": true },
@@ -43,7 +43,7 @@
     "reserves": 0,
     "culture": "catalan",
     "faith": "catholic",
-    "economy": { "gdp": 4.9, "debt": 35, "revenue": 30, "military": 1, "deficit": -2.2, "growth": 1.5, "inflation": 2.5, "interest": 3, "ownEnergy": 0.1, "ownFood": 0.9, "tourism": 30 },
+    "economy": { "gdp": 4.9, "debt": 35, "revenue": 30, "military": 1, "deficit": -2.2, "unemployment": 1.5, "growth": 1.5, "inflation": 2.5, "interest": 3, "ownEnergy": 0.1, "ownFood": 0.9, "tourism": 30 },
     "government": { "type": "dem", "crown": true, "title": "Prime Minister", "leader": "Xavier Espot Zamora", "election": "2027-04" },
     "parties": [{ "name": "Democrats for Andorra", "family": "cr", "support": 40, "governs": true, "leads": true }, { "name": "Others", "family": "cl", "support": 60 }],
     "is": [],
@@ -66,7 +66,7 @@
     "reserves": 109200,
     "culture": "austrian",
     "faith": "catholic",
-    "economy": { "gdp": 623.7, "debt": 80.5, "revenue": 50, "military": 1, "deficit": 4.2, "growth": 1, "inflation": 2.5, "interest": 3.55, "interestPaid": 2, "ownEnergy": 0.35, "ownFood": 0.9, "tourism": 7 },
+    "economy": { "gdp": 623.7, "debt": 80.5, "revenue": 50, "military": 1, "deficit": 4.2, "unemployment": 5.8, "growth": 1, "inflation": 2.5, "interest": 3.55, "interestPaid": 2, "ownEnergy": 0.35, "ownFood": 0.9, "tourism": 7 },
     "government": { "type": "dem", "monarchists": 0.05, "title": "Chancellor", "leader": "Christian Stocker", "election": "2029-09", "term": 5 },
     "parties": [
       { "name": "FPÖ", "family": "nat", "support": 35, "leader": "Herbert Kickl", "radical": "right" },
@@ -95,7 +95,7 @@
     "reserves": 289500,
     "culture": "belarusian",
     "faith": "orthodox",
-    "economy": { "gdp": 102, "debt": 33.1, "revenue": 37, "military": 2.4, "deficit": -0.4, "growth": 1.5, "inflation": 7, "interest": 10, "ownEnergy": 0.15, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 102, "debt": 33.1, "revenue": 37, "military": 2.4, "deficit": -0.4, "unemployment": 2.6, "growth": 1.5, "inflation": 7, "interest": 10, "ownEnergy": 0.15, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "aut", "title": "President", "leader": "Alexander Lukashenko", "election": "2030-03", "term": 5 },
     "parties": [
       { "name": "Belaya Rus", "family": "nat", "support": 50, "governs": true, "leads": true },
@@ -129,7 +129,7 @@
     "reserves": 5900,
     "culture": "flemish",
     "faith": "catholic",
-    "economy": { "gdp": 776.7, "debt": 106.3, "revenue": 50, "military": 1.8, "deficit": 5.1, "growth": 1, "inflation": 2.5, "interest": 4.34, "interestPaid": 2, "ownEnergy": 0.25, "ownFood": 0.8, "tourism": 3 },
+    "economy": { "gdp": 776.7, "debt": 106.3, "revenue": 50, "military": 1.8, "deficit": 5.1, "unemployment": 6.4, "growth": 1, "inflation": 2.5, "interest": 4.34, "interestPaid": 2, "ownEnergy": 0.25, "ownFood": 0.8, "tourism": 3 },
     "government": { "type": "dem", "crown": true, "title": "Caretaker Prime Minister", "leader": "Bart De Wever", "election": "2029-06", "term": 5 },
     "parties": [
       { "name": "N-VA", "family": "cr", "support": 17, "governs": true, "leads": true },
@@ -158,7 +158,7 @@
     "reserves": 6000,
     "culture": "bosniak",
     "faith": "sunni",
-    "economy": { "gdp": 36.8, "debt": 29.9, "revenue": 40, "military": 0.9, "deficit": 4.2, "growth": 3, "inflation": 2.5, "interest": 5, "ownEnergy": 0.75, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 36.8, "debt": 29.9, "revenue": 40, "military": 0.9, "deficit": 4.2, "unemployment": 12.3, "growth": 3, "inflation": 2.5, "interest": 5, "ownEnergy": 0.75, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Chairwoman of the Council of Ministers", "leader": "Borjana Krišto", "election": "2030-10" },
     "parties": [
       { "name": "SDA", "family": "cr", "support": 18, "leader": "Bakir Izetbegović" },
@@ -190,7 +190,7 @@
     "reserves": 3000,
     "culture": "bulgarian",
     "faith": "orthodox",
-    "economy": { "gdp": 148.1, "debt": 27.1, "revenue": 38, "military": 2.2, "deficit": 3.3, "growth": 2.8, "inflation": 3.5, "interest": 4.09, "interestPaid": 2.7, "ownEnergy": 0.6, "ownFood": 1.3, "tourism": 3 },
+    "economy": { "gdp": 148.1, "debt": 27.1, "revenue": 38, "military": 2.2, "deficit": 3.3, "unemployment": 3.3, "growth": 2.8, "inflation": 3.5, "interest": 4.09, "interestPaid": 2.7, "ownEnergy": 0.6, "ownFood": 1.3, "tourism": 3 },
     "government": { "type": "dem", "monarchists": 0.3, "title": "Prime Minister", "leader": "Rumen Radev", "election": "2030-04" },
     "parties": [
       { "name": "Progressive Bulgaria", "family": "cl", "support": 43.9, "governs": true, "leads": true },
@@ -221,7 +221,7 @@
     "reserves": 2100,
     "culture": "croatian",
     "faith": "catholic",
-    "economy": { "gdp": 116.6, "debt": 55.9, "revenue": 47, "military": 1.8, "deficit": 2.9, "growth": 3, "inflation": 2.5, "interest": 3.6, "interestPaid": 2.5, "ownEnergy": 0.45, "ownFood": 0.9, "tourism": 20 },
+    "economy": { "gdp": 116.6, "debt": 55.9, "revenue": 47, "military": 1.8, "deficit": 2.9, "unemployment": 4.5, "growth": 3, "inflation": 2.5, "interest": 3.6, "interestPaid": 2.5, "ownEnergy": 0.45, "ownFood": 0.9, "tourism": 20 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Andrej Plenković", "election": "2028-04" },
     "parties": [
       { "name": "HDZ", "family": "cr", "support": 34, "governs": true, "leads": true },
@@ -266,7 +266,7 @@
     "reserves": 0,
     "culture": "czech",
     "faith": "secular",
-    "economy": { "gdp": 432.6, "debt": 44.6, "revenue": 41, "military": 2.1, "deficit": 2.3, "growth": 2, "inflation": 2.5, "interest": 5.24, "interestPaid": 2.9, "ownEnergy": 0.6, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 432.6, "debt": 44.6, "revenue": 41, "military": 2.1, "deficit": 2.3, "unemployment": 3.1, "growth": 2, "inflation": 2.5, "interest": 5.24, "interestPaid": 2.9, "ownEnergy": 0.6, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "monarchists": 0.03, "title": "Prime Minister", "leader": "Andrej Babiš", "election": "2029-10" },
     "parties": [
       { "name": "ANO", "family": "nat", "support": 35, "governs": true, "leads": true },
@@ -291,10 +291,10 @@
     "mapColour": "#749c88",
     "population": 6014000,
     "soldiers": 13100,
-    "reserves": 44200,
+    "reserves": 34400,
     "culture": "danish",
     "faith": "protestant",
-    "economy": { "gdp": 503.8, "debt": 27.5, "revenue": 50, "military": 3, "deficit": -0.2, "growth": 1.8, "inflation": 2.5, "interest": 3.09, "interestPaid": 2.9, "ownEnergy": 0.7, "ownFood": 1.3, "tourism": 3 },
+    "economy": { "gdp": 503.8, "debt": 27.5, "revenue": 50, "military": 3, "deficit": -0.2, "unemployment": 5.6, "growth": 1.8, "inflation": 2.5, "interest": 3.09, "interestPaid": 2.9, "ownEnergy": 0.7, "ownFood": 1.3, "tourism": 3 },
     "government": { "type": "dem", "crown": true, "title": "Prime Minister", "leader": "Mette Frederiksen", "election": "2030-03" },
     "parties": [
       { "name": "Social Democrats", "family": "cl", "support": 22, "governs": true, "leads": true },
@@ -321,7 +321,7 @@
     "reserves": 41200,
     "culture": "estonian",
     "faith": "protestant",
-    "economy": { "gdp": 51.6, "debt": 24.2, "revenue": 39, "military": 5.1, "deficit": 4.5, "growth": 1.5, "inflation": 2.5, "interest": 3.8, "interestPaid": 2.1, "ownEnergy": 0.95, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 51.6, "debt": 24.2, "revenue": 39, "military": 5.1, "deficit": 4.5, "unemployment": 6.3, "growth": 1.5, "inflation": 2.5, "interest": 3.8, "interestPaid": 2.1, "ownEnergy": 0.95, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Kristen Michal", "election": "2027-03" },
     "parties": [
       { "name": "Isamaa", "family": "cr", "support": 25, "leader": "Urmas Reinsalu" },
@@ -349,7 +349,7 @@
     "reserves": 233000,
     "culture": "finnish",
     "faith": "protestant",
-    "economy": { "gdp": 337.7, "debt": 89.3, "revenue": 52, "military": 2.4, "deficit": 4.8, "growth": 1, "inflation": 2.5, "interest": 3.7, "interestPaid": 1.8, "ownEnergy": 0.55, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 337.7, "debt": 89.3, "revenue": 52, "military": 2.4, "deficit": 4.8, "unemployment": 10.2, "growth": 1, "inflation": 2.5, "interest": 3.7, "interestPaid": 1.8, "ownEnergy": 0.55, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Petteri Orpo", "election": "2027-04" },
     "parties": [
       { "name": "National Coalition", "family": "cr", "support": 20, "governs": true, "leads": true },
@@ -375,10 +375,10 @@
     "mapColour": "#778ea7",
     "population": 69082000,
     "soldiers": 203900,
-    "reserves": 38100,
+    "reserves": 26000,
     "culture": "french",
     "faith": "catholic",
-    "economy": { "gdp": 3596.1, "debt": 116, "revenue": 52, "military": 2.1, "deficit": 5.4, "growth": 0.9, "inflation": 2.5, "interest": 4.81, "interestPaid": 1.9, "ownEnergy": 0.53, "ownFood": 1.3, "tourism": 7 },
+    "economy": { "gdp": 3596.1, "debt": 116, "revenue": 52, "military": 2.1, "deficit": 5.4, "unemployment": 7.7, "growth": 0.9, "inflation": 2.5, "interest": 4.81, "interestPaid": 1.9, "ownEnergy": 0.53, "ownFood": 1.3, "tourism": 7 },
     "government": { "type": "dem", "monarchists": 0.05, "title": "President", "leader": "Emmanuel Macron", "election": "2027-04", "term": 5 },
     "parties": [
       { "name": "Rassemblement National", "family": "nat", "support": 32, "leader": "Jordan Bardella", "radical": "right" },
@@ -405,10 +405,10 @@
     "mapColour": "#8c7c6c",
     "population": 83510950,
     "soldiers": 179850,
-    "reserves": 34100,
+    "reserves": 60000,
     "culture": "german",
     "faith": "protestant",
-    "economy": { "gdp": 5452.9, "debt": 62.9, "revenue": 47, "military": 2.4, "deficit": 4.3, "growth": 0.8, "inflation": 2.5, "interest": 3.29, "interestPaid": 1.7, "ownEnergy": 0.33, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 5452.9, "debt": 62.9, "revenue": 47, "military": 2.4, "deficit": 4.3, "unemployment": 3.8, "growth": 0.8, "inflation": 2.5, "interest": 3.29, "interestPaid": 1.7, "ownEnergy": 0.33, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "monarchists": 0.03, "title": "Chancellor", "leader": "Friedrich Merz", "election": "2029-02" },
     "parties": [
       { "name": "CDU/CSU", "family": "cr", "support": 28, "governs": true, "leads": true },
@@ -436,7 +436,7 @@
     "mapColour": "#a08aa2",
     "population": 10248505,
     "soldiers": 131650,
-    "reserves": 264500,
+    "reserves": 248900,
     "culture": "greek",
     "faith": "orthodox",
     "economy": {
@@ -447,7 +447,7 @@
       "growth": 2,
       "inflation": 2.5,
       "deficit": -0.6, "interest": 4.19, "interestPaid": 2.2,
-      "unemployment": 9,
+      "unemployment": 7.5,
       "ownEnergy": 0.25,
       "ownFood": 0.9,
       "tourism": 15
@@ -491,7 +491,7 @@
     "reserves": 20000,
     "culture": "hungarian",
     "faith": "catholic",
-    "economy": { "gdp": 271.1, "debt": 75.2, "revenue": 43, "military": 2.1, "deficit": 7.3, "growth": 2, "inflation": 4.5, "interest": 5.44, "interestPaid": 5.1, "ownEnergy": 0.4, "ownFood": 1.3, "tourism": 3 },
+    "economy": { "gdp": 271.1, "debt": 75.2, "revenue": 43, "military": 2.1, "deficit": 7.3, "unemployment": 4.5, "growth": 2, "inflation": 4.5, "interest": 5.44, "interestPaid": 5.1, "ownEnergy": 0.4, "ownFood": 1.3, "tourism": 3 },
     "government": { "type": "dem", "monarchists": 0.08, "title": "Prime Minister", "leader": "Péter Magyar", "election": "2030-04" },
     "parties": [
       { "name": "Tisza", "family": "cr", "support": 47, "governs": true, "leads": true },
@@ -522,7 +522,7 @@
     "reserves": 0,
     "culture": "icelandic",
     "faith": "protestant",
-    "economy": { "gdp": 43.8, "debt": 56.1, "revenue": 42, "military": 0.1, "deficit": 1.1, "growth": 2, "inflation": 2.5, "interest": 6.8, "interestPaid": 6, "ownEnergy": 0.85, "ownFood": 0.6, "tourism": 3 },
+    "economy": { "gdp": 43.8, "debt": 56.1, "revenue": 42, "military": 0.1, "deficit": 1.1, "unemployment": 4.6, "growth": 2, "inflation": 2.5, "interest": 6.8, "interestPaid": 6, "ownEnergy": 0.85, "ownFood": 0.6, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Kristrún Frostadóttir", "election": "2028-11" },
     "parties": [
       { "name": "Social Democratic Alliance", "family": "cl", "support": 21, "governs": true, "leads": true },
@@ -544,7 +544,7 @@
     "reserves": 4050,
     "culture": "irish",
     "faith": "catholic",
-    "economy": { "gdp": 779.4, "debt": 32.9, "revenue": 22, "military": 0.25, "deficit": -0.6, "growth": 3, "inflation": 2.5, "interest": 3.43, "interestPaid": 1.5, "ownEnergy": 0.2, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 779.4, "debt": 32.9, "revenue": 22, "military": 0.25, "deficit": -0.6, "unemployment": 5.0, "growth": 3, "inflation": 2.5, "interest": 3.43, "interestPaid": 1.5, "ownEnergy": 0.2, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Taoiseach", "leader": "Micheál Martin", "election": "2029-11", "term": 5 },
     "parties": [
       { "name": "Fianna Fáil", "family": "cr", "support": 22, "governs": true, "leads": true },
@@ -568,7 +568,7 @@
     "reserves": 14500,
     "culture": "italian",
     "faith": "catholic",
-    "economy": { "gdp": 2738.2, "debt": 137.1, "revenue": 48, "military": 2.1, "deficit": 2.9, "growth": 0.6, "inflation": 2.5, "interest": 4.5, "interestPaid": 2.8, "ownEnergy": 0.25, "ownFood": 0.85, "tourism": 6 },
+    "economy": { "gdp": 2738.2, "debt": 137.1, "revenue": 48, "military": 2.1, "deficit": 2.9, "unemployment": 5.6, "growth": 0.6, "inflation": 2.5, "interest": 4.5, "interestPaid": 2.8, "ownEnergy": 0.25, "ownFood": 0.85, "tourism": 6 },
     "government": { "type": "dem", "monarchists": 0.06, "title": "Prime Minister", "leader": "Giorgia Meloni", "election": "2027-09", "term": 5 },
     "parties": [
       { "name": "Brothers of Italy", "family": "nat", "support": 30, "governs": true, "leads": true, "radical": "right" },
@@ -599,7 +599,7 @@
     "reserves": 0,
     "culture": "albanian",
     "faith": "sunni",
-    "economy": { "gdp": 14.1, "debt": 17.5, "revenue": 28, "military": 1.85, "deficit": 2.4, "growth": 4, "inflation": 2.5, "interest": 5, "ownEnergy": 0.75, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 14.1, "debt": 17.5, "revenue": 28, "military": 1.85, "deficit": 2.4, "unemployment": 10.9, "growth": 4, "inflation": 2.5, "interest": 5, "ownEnergy": 0.75, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Albin Kurti", "election": "2030-06" },
     "parties": [
       { "name": "Vetëvendosje", "family": "left", "support": 47.1, "governs": true, "leads": true },
@@ -635,7 +635,7 @@
     "reserves": 16000,
     "culture": "latvian",
     "faith": "protestant",
-    "economy": { "gdp": 53.7, "debt": 46.9, "revenue": 37, "military": 4.92, "deficit": 3.3, "growth": 2, "inflation": 2.5, "interest": 4.14, "interestPaid": 2.3, "ownEnergy": 0.5, "ownFood": 1.1, "tourism": 3 },
+    "economy": { "gdp": 53.7, "debt": 46.9, "revenue": 37, "military": 4.92, "deficit": 3.3, "unemployment": 7.0, "growth": 2, "inflation": 2.5, "interest": 4.14, "interestPaid": 2.3, "ownEnergy": 0.5, "ownFood": 1.1, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Andris Kulbergs", "election": "2030-10" },
     "parties": [
       { "name": "United List", "family": "cr", "support": 35.8, "governs": true, "leads": true, "leader": "Edvards Smiltēns" },
@@ -662,7 +662,7 @@
     "reserves": 0,
     "culture": "swiss",
     "faith": "catholic",
-    "economy": { "gdp": 9.4, "debt": 0, "revenue": 30, "military": 0.4, "growth": 1.5, "inflation": 2.5, "interest": 3, "ownEnergy": 0.1, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 9.4, "unemployment": 1.4, "debt": 0, "revenue": 30, "military": 0.4, "growth": 1.5, "inflation": 2.5, "interest": 3, "ownEnergy": 0.1, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "crown": true, "title": "Prime Minister", "leader": "Brigitte Haas", "election": "2029-02" },
     "parties": [
       { "name": "Patriotic Union", "family": "cr", "support": 35, "governs": true, "leads": true },
@@ -683,7 +683,7 @@
     "reserves": 12950,
     "culture": "lithuanian",
     "faith": "catholic",
-    "economy": { "gdp": 105.9, "debt": 39.8, "revenue": 35, "military": 5.33, "deficit": 2.8, "growth": 2.8, "inflation": 2.5, "interest": 4.36, "interestPaid": 2.3, "ownEnergy": 0.3, "ownFood": 1.3, "tourism": 3 },
+    "economy": { "gdp": 105.9, "debt": 39.8, "revenue": 35, "military": 5.33, "deficit": 2.8, "unemployment": 6.6, "growth": 2.8, "inflation": 2.5, "interest": 4.36, "interestPaid": 2.3, "ownEnergy": 0.3, "ownFood": 1.3, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Mindaugas Sinkevičius", "election": "2028-10" },
     "parties": [
       { "name": "Social Democrats", "family": "cl", "support": 20, "governs": true, "leads": true },
@@ -711,7 +711,7 @@
     "reserves": 0,
     "culture": "luxembourgish",
     "faith": "catholic",
-    "economy": { "gdp": 110.4, "debt": 27, "revenue": 44, "military": 2.03, "deficit": 1.2, "growth": 1.5, "inflation": 2.5, "interest": 3.55, "interestPaid": 1.1, "ownEnergy": 0.1, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 110.4, "debt": 27, "revenue": 44, "military": 2.03, "deficit": 1.2, "unemployment": 6.9, "growth": 1.5, "inflation": 2.5, "interest": 3.55, "interestPaid": 1.1, "ownEnergy": 0.1, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "crown": true, "title": "Prime Minister", "leader": "Luc Frieden", "election": "2028-10", "term": 5 },
     "parties": [
       { "name": "CSV", "family": "cr", "support": 29, "governs": true, "leads": true },
@@ -733,7 +733,7 @@
     "reserves": 260,
     "culture": "maltese",
     "faith": "catholic",
-    "economy": { "gdp": 30.7, "debt": 46.8, "revenue": 37, "military": 0.5, "deficit": 2.9, "growth": 4, "inflation": 2.5, "interest": 4.29, "interestPaid": 2.6, "ownEnergy": 0.05, "ownFood": 0.2, "tourism": 12 },
+    "economy": { "gdp": 30.7, "debt": 46.8, "revenue": 37, "military": 0.5, "deficit": 2.9, "unemployment": 3.2, "growth": 4, "inflation": 2.5, "interest": 4.29, "interestPaid": 2.6, "ownEnergy": 0.05, "ownFood": 0.2, "tourism": 12 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Robert Abela", "election": "2031-05", "term": 5 },
     "parties": [
       { "name": "Labour", "family": "cl", "support": 51.8, "governs": true, "leads": true },
@@ -754,7 +754,7 @@
     "reserves": 58000,
     "culture": "moldovan",
     "faith": "orthodox",
-    "economy": { "gdp": 21.9, "debt": 36.6, "revenue": 37, "military": 0.6, "deficit": 5, "growth": 2.5, "inflation": 6, "interest": 8, "ownEnergy": 0.15, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 21.9, "debt": 36.6, "revenue": 37, "military": 0.6, "deficit": 5, "unemployment": 4.4, "growth": 2.5, "inflation": 6, "interest": 8, "ownEnergy": 0.15, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "President", "leader": "Maia Sandu", "election": "2028-11" },
     "parties": [
       { "name": "PAS", "family": "lib", "support": 50, "governs": true, "leads": true },
@@ -801,7 +801,7 @@
     "reserves": 2800,
     "culture": "montenegrin",
     "faith": "orthodox",
-    "economy": { "gdp": 10.2, "debt": 67.1, "revenue": 42, "military": 1.9, "deficit": 3.6, "growth": 3.5, "inflation": 2.5, "interest": 5, "ownEnergy": 0.65, "ownFood": 0.9, "tourism": 20 },
+    "economy": { "gdp": 10.2, "debt": 67.1, "revenue": 42, "military": 1.9, "deficit": 3.6, "unemployment": 9.1, "growth": 3.5, "inflation": 2.5, "interest": 5, "ownEnergy": 0.65, "ownFood": 0.9, "tourism": 20 },
     "government": { "type": "dem", "monarchists": 0.25, "title": "Prime Minister", "leader": "Milojko Spajić", "election": "2027-06" },
     "parties": [
       { "name": "Europe Now", "family": "lib", "support": 26, "governs": true, "leads": true },
@@ -829,10 +829,10 @@
     "mapColour": "#878693",
     "population": 18005142,
     "soldiers": 33650,
-    "reserves": 6350,
+    "reserves": 3900,
     "culture": "dutch",
     "faith": "protestant",
-    "economy": { "gdp": 1449.7, "debt": 43.3, "revenue": 43, "military": 2.58, "deficit": 2.7, "growth": 1.4, "inflation": 2.5, "interest": 3.39, "interestPaid": 1.6, "ownEnergy": 0.4, "ownFood": 1.1, "tourism": 3 },
+    "economy": { "gdp": 1449.7, "debt": 43.3, "revenue": 43, "military": 2.58, "deficit": 2.7, "unemployment": 4.0, "growth": 1.4, "inflation": 2.5, "interest": 3.39, "interestPaid": 1.6, "ownEnergy": 0.4, "ownFood": 1.1, "tourism": 3 },
     "government": { "type": "dem", "crown": true, "title": "Prime Minister", "leader": "Rob Jetten", "election": "2030-05" },
     "parties": [
       { "name": "D66", "family": "lib", "support": 17, "governs": true, "leads": true },
@@ -859,7 +859,7 @@
     "reserves": 4850,
     "culture": "macedonian",
     "faith": "orthodox",
-    "economy": { "gdp": 21.6, "debt": 52.5, "revenue": 31, "military": 1.9, "deficit": 5, "growth": 3.5, "inflation": 2.5, "interest": 5.5, "ownEnergy": 0.4, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 21.6, "debt": 52.5, "revenue": 31, "military": 1.9, "deficit": 5, "unemployment": 11.7, "growth": 3.5, "inflation": 2.5, "interest": 5.5, "ownEnergy": 0.4, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Hristijan Mickoski", "election": "2028-05" },
     "parties": [
       { "name": "VMRO-DPMNE", "family": "nat", "support": 44, "governs": true, "leads": true },
@@ -890,7 +890,7 @@
     "reserves": 40000,
     "culture": "norwegian",
     "faith": "protestant",
-    "economy": { "gdp": 599.4, "debt": 45, "revenue": 55, "military": 3.17, "deficit": -10.2, "growth": 1.5, "inflation": 2.5, "interest": 4.36, "interestPaid": 4, "ownEnergy": 6, "ownFood": 0.5, "tourism": 3 },
+    "economy": { "gdp": 599.4, "debt": 45, "revenue": 55, "military": 3.17, "deficit": -10.2, "unemployment": 4.5, "growth": 1.5, "inflation": 2.5, "interest": 4.36, "interestPaid": 4, "ownEnergy": 6, "ownFood": 0.5, "tourism": 3 },
     "government": { "type": "dem", "crown": true, "title": "Prime Minister", "leader": "Jonas Gahr Støre", "election": "2029-09" },
     "parties": [
       { "name": "Labour", "family": "cl", "support": 28, "governs": true, "leads": true },
@@ -917,7 +917,7 @@
     "reserves": 37500,
     "culture": "polish",
     "faith": "catholic",
-    "economy": { "gdp": 1134.2, "debt": 58.8, "revenue": 40, "military": 4.5, "deficit": 7.2, "growth": 3, "inflation": 3.5, "interest": 6.18, "interestPaid": 4.2, "ownEnergy": 0.55, "ownFood": 1.2, "tourism": 3 },
+    "economy": { "gdp": 1134.2, "debt": 58.8, "revenue": 40, "military": 4.5, "deficit": 7.2, "unemployment": 3.2, "growth": 3, "inflation": 3.5, "interest": 6.18, "interestPaid": 4.2, "ownEnergy": 0.55, "ownFood": 1.2, "tourism": 3 },
     "government": { "type": "dem", "monarchists": 0.03, "title": "Prime Minister", "leader": "Donald Tusk", "election": "2027-10", "term": 4 },
     "parties": [
       { "name": "Civic Coalition", "family": "lib", "support": 31, "governs": true, "leads": true },
@@ -946,7 +946,7 @@
     "reserves": 23500,
     "culture": "portuguese",
     "faith": "catholic",
-    "economy": { "gdp": 380.6, "debt": 89.9, "revenue": 43, "military": 2.1, "deficit": 0.1, "growth": 2, "inflation": 2.5, "interest": 3.74, "interestPaid": 2.1, "ownEnergy": 0.3, "ownFood": 0.7, "tourism": 12 },
+    "economy": { "gdp": 380.6, "debt": 89.9, "revenue": 43, "military": 2.1, "deficit": 0.1, "unemployment": 5.6, "growth": 2, "inflation": 2.5, "interest": 3.74, "interestPaid": 2.1, "ownEnergy": 0.3, "ownFood": 0.7, "tourism": 12 },
     "government": { "type": "dem", "monarchists": 0.08, "title": "Prime Minister", "leader": "Luís Montenegro", "election": "2029-05" },
     "parties": [
       { "name": "Democratic Alliance", "family": "cr", "support": 32, "governs": true, "leads": true },
@@ -975,7 +975,7 @@
     "reserves": 55000,
     "culture": "romanian",
     "faith": "orthodox",
-    "economy": { "gdp": 480.8, "debt": 60.6, "revenue": 33, "military": 2.3, "deficit": 6.2, "growth": 2.5, "inflation": 6, "interest": 6.42, "interestPaid": 4.7, "ownEnergy": 0.72, "ownFood": 1.2, "tourism": 3 },
+    "economy": { "gdp": 480.8, "debt": 60.6, "revenue": 33, "military": 2.3, "deficit": 6.2, "unemployment": 6.0, "growth": 2.5, "inflation": 6, "interest": 6.42, "interestPaid": 4.7, "ownEnergy": 0.72, "ownFood": 1.2, "tourism": 3 },
     "government": { "type": "dem", "monarchists": 0.35, "title": "Prime Minister", "leader": "Luca Niculescu", "election": "2028-11" },
     "parties": [
       { "name": "AUR", "family": "nat", "support": 30, "leader": "George Simion", "radical": "right" },
@@ -1007,7 +1007,7 @@
     "reserves": 1500000,
     "culture": "russian",
     "faith": "orthodox",
-    "economy": { "gdp": 2656.5, "debt": 17.2, "revenue": 34, "military": 6.5, "deficit": 3.2, "growth": 1, "inflation": 7, "interest": 17.45, "interestPaid": 12, "ownEnergy": 3, "ownFood": 1.5, "tourism": 3 },
+    "economy": { "gdp": 2656.5, "debt": 17.2, "revenue": 34, "military": 6.5, "deficit": 3.2, "unemployment": 2.2, "growth": 1, "inflation": 7, "interest": 17.45, "interestPaid": 12, "ownEnergy": 3, "ownFood": 1.5, "tourism": 3 },
     "government": { "type": "aut", "monarchists": 0.08, "title": "President", "leader": "Vladimir Putin", "election": "2030-03", "term": 6 },
     "parties": [
       { "name": "United Russia", "family": "nat", "support": 55, "governs": true, "leads": true },
@@ -1044,7 +1044,7 @@
     "reserves": 0,
     "culture": "italian",
     "faith": "catholic",
-    "economy": { "gdp": 2.4, "debt": 60.6, "revenue": 30, "military": 1, "growth": 1.5, "inflation": 2.5, "interest": 3, "ownEnergy": 0.1, "ownFood": 0.9, "tourism": 20 },
+    "economy": { "gdp": 2.4, "unemployment": 4.1, "debt": 60.6, "revenue": 30, "military": 1, "growth": 1.5, "inflation": 2.5, "interest": 3, "ownEnergy": 0.1, "ownFood": 0.9, "tourism": 20 },
     "government": { "type": "dem", "title": "Captains Regent", "leader": "Gerardo Giovagnoli and William Casali", "election": "2029-06" },
     "parties": [{ "name": "PDCS", "family": "cr", "support": 34, "governs": true, "leads": true }, { "name": "Others", "family": "cl", "support": 66 }],
     "is": [],
@@ -1067,7 +1067,7 @@
     "reserves": 50150,
     "culture": "serbian",
     "faith": "orthodox",
-    "economy": { "gdp": 112, "debt": 42.4, "revenue": 41, "military": 2.76, "deficit": 3.4, "growth": 3.5, "inflation": 4, "interest": 5.5, "ownEnergy": 0.65, "ownFood": 1.2, "tourism": 3 },
+    "economy": { "gdp": 112, "debt": 42.4, "revenue": 41, "military": 2.76, "deficit": 3.4, "unemployment": 8.5, "growth": 3.5, "inflation": 4, "interest": 5.5, "ownEnergy": 0.65, "ownFood": 1.2, "tourism": 3 },
     "government": {
       "type": "hyb",
       "monarchists": 0.35,
@@ -1104,7 +1104,7 @@
     "reserves": 0,
     "culture": "slovak",
     "faith": "catholic",
-    "economy": { "gdp": 168.9, "debt": 61.6, "revenue": 41, "military": 2, "deficit": 4.4, "growth": 2, "inflation": 2.5, "interest": 4.14, "interestPaid": 2.4, "ownEnergy": 0.4, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 168.9, "debt": 61.6, "revenue": 41, "military": 2, "deficit": 4.4, "unemployment": 5.8, "growth": 2, "inflation": 2.5, "interest": 4.14, "interestPaid": 2.4, "ownEnergy": 0.4, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Robert Fico", "election": "2027-09" },
     "parties": [
       { "name": "Smer", "family": "nat", "support": 23, "governs": true, "leads": true },
@@ -1142,7 +1142,7 @@
     "reserves": 950,
     "culture": "slovenian",
     "faith": "catholic",
-    "economy": { "gdp": 86.7, "debt": 65.9, "revenue": 45, "military": 1.4, "deficit": 2.7, "growth": 2.3, "inflation": 2.5, "interest": 3.88, "interestPaid": 2, "ownEnergy": 0.5, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 86.7, "debt": 65.9, "revenue": 45, "military": 1.4, "deficit": 2.7, "unemployment": 5.1, "growth": 2.3, "inflation": 2.5, "interest": 3.88, "interestPaid": 2, "ownEnergy": 0.5, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Janez Janša", "election": "2030-04" },
     "parties": [
       { "name": "SDS", "family": "nat", "support": 32, "governs": true, "leads": true, "radical": "right" },
@@ -1173,7 +1173,7 @@
     "mapColour": "#9d846a",
     "population": 49801559,
     "soldiers": 122200,
-    "reserves": 13800,
+    "reserves": 8150,
     "culture": "spanish",
     "faith": "catholic",
     "economy": {
@@ -1184,7 +1184,7 @@
       "growth": 2,
       "inflation": 2.5,
       "deficit": 2.1, "interest": 3.89, "interestPaid": 2.4,
-      "unemployment": 10.5,
+      "unemployment": 10.0,
       "ownEnergy": 0.32,
       "ownFood": 1.1,
       "tourism": 12
@@ -1229,7 +1229,7 @@
     "reserves": 21500,
     "culture": "swedish",
     "faith": "protestant",
-    "economy": { "gdp": 760.5, "debt": 34.9, "revenue": 48, "military": 3.22, "deficit": 2.4, "growth": 2, "inflation": 2.5, "interest": 3.03, "interestPaid": 1.7, "ownEnergy": 0.65, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 760.5, "debt": 34.9, "revenue": 48, "military": 3.22, "deficit": 2.4, "unemployment": 9.0, "growth": 2, "inflation": 2.5, "interest": 3.03, "interestPaid": 1.7, "ownEnergy": 0.65, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "crown": true, "title": "Prime Minister", "leader": "Ulf Kristersson", "election": "2030-09" },
     "parties": [
       { "name": "Social Democrats", "family": "cl", "support": 28, "leader": "Magdalena Andersson" },
@@ -1257,7 +1257,7 @@
     "reserves": 196450,
     "culture": "swiss",
     "faith": "protestant",
-    "economy": { "gdp": 1146.9, "debt": 39.4, "revenue": 33, "military": 0.7, "deficit": -0.2, "growth": 1.2, "inflation": 2.5, "interest": 1.5, "ownEnergy": 0.4, "ownFood": 0.6, "tourism": 4 },
+    "economy": { "gdp": 1146.9, "debt": 39.4, "revenue": 33, "military": 0.7, "deficit": -0.2, "unemployment": 5.0, "growth": 1.2, "inflation": 2.5, "interest": 1.5, "ownEnergy": 0.4, "ownFood": 0.6, "tourism": 4 },
     "government": { "type": "dem", "title": "President of the Confederation", "leader": "Guy Parmelin", "election": "2027-10" },
     "parties": [
       { "name": "Swiss People's Party", "family": "nat", "support": 28, "governs": true, "leads": true, "radical": "right" },
@@ -1288,7 +1288,7 @@
       "debt": 108.7,
       "revenue": 40,
       "military": 26,
-      "deficit": 22,
+      "deficit": 22, "unemployment": 12.7,
       "growth": 2.5,
       "inflation": 10,
       "interest": 3,
@@ -1321,10 +1321,10 @@
     "mapColour": "#9d856f",
     "population": 68265209,
     "soldiers": 141100,
-    "reserves": 70450,
+    "reserves": 121000,
     "culture": "english",
     "faith": "protestant",
-    "economy": { "gdp": 4264.8, "debt": 102.3, "revenue": 40, "military": 2.4, "deficit": 3.8, "growth": 1.2, "inflation": 2.5, "interest": 5.08, "interestPaid": 3.6, "ownEnergy": 0.65, "ownFood": 0.65, "tourism": 3 },
+    "economy": { "gdp": 4264.8, "debt": 102.3, "revenue": 40, "military": 2.4, "deficit": 3.8, "unemployment": 4.7, "growth": 1.2, "inflation": 2.5, "interest": 5.08, "interestPaid": 3.6, "ownEnergy": 0.65, "ownFood": 0.65, "tourism": 3 },
     "government": { "type": "dem", "crown": true, "title": "Prime Minister", "leader": "Andy Burnham", "election": "2029-05", "term": 5 },
     "parties": [
       { "name": "Labour", "family": "cl", "support": 22, "governs": true, "leads": true },
@@ -1355,7 +1355,7 @@
     "mapColour": "#94837f",
     "population": 85664944,
     "soldiers": 355200,
-    "reserves": 378700,
+    "reserves": 258700,
     "culture": "turkish",
     "faith": "sunni",
     "economy": {
@@ -1366,7 +1366,7 @@
       "education": 3.5,
       "growth": 3.5,
       "inflation": 30,
-      "deficit": 3.1, "interest": 9,
+      "deficit": 3.1, "unemployment": 8.6, "interest": 9,
       "ownEnergy": 0.3,
       "ownFood": 1.05,
       "tourism": 8
@@ -1405,7 +1405,7 @@
     "reserves": 60000,
     "culture": "greek",
     "faith": "orthodox",
-    "economy": { "gdp": 45.2, "debt": 55.3, "revenue": 42, "military": 1.8, "deficit": -2.6, "growth": 3, "inflation": 2.5, "interest": 3.83, "interestPaid": 2, "ownEnergy": 0.1, "ownFood": 0.5, "tourism": 13 },
+    "economy": { "gdp": 45.2, "debt": 55.3, "revenue": 42, "military": 1.8, "deficit": -2.6, "unemployment": 4.3, "growth": 3, "inflation": 2.5, "interest": 3.83, "interestPaid": 2, "ownEnergy": 0.1, "ownFood": 0.5, "tourism": 13 },
     "government": { "type": "dem", "title": "President", "leader": "Nikos Christodoulides", "election": "2028-02", "term": 5 },
     "parties": [
       { "name": "DISY", "family": "cr", "support": 27.2, "leader": "Annita Demetriou" },
@@ -1472,7 +1472,7 @@
     "reserves": 210000,
     "culture": "armenian",
     "faith": "apostolic",
-    "economy": { "gdp": 31.9, "debt": 49, "revenue": 26, "military": 5, "deficit": 4, "growth": 5, "inflation": 3, "interest": 8, "ownEnergy": 0.25, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 31.9, "debt": 49, "revenue": 26, "military": 5, "deficit": 4, "unemployment": 14.0, "growth": 5, "inflation": 3, "interest": 8, "ownEnergy": 0.25, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "dem", "title": "Prime Minister", "leader": "Nikol Pashinyan", "election": "2031-06" },
     "parties": [
       { "name": "Civil Contract", "family": "lib", "support": 49.9, "governs": true, "leads": true },
@@ -1501,7 +1501,7 @@
     "reserves": 300000,
     "culture": "azerbaijani",
     "faith": "shia",
-    "economy": { "gdp": 78.4, "debt": 20.1, "revenue": 30, "military": 6.47, "deficit": -3.7, "growth": 3, "inflation": 4, "interest": 7, "ownEnergy": 4, "ownFood": 0.9, "tourism": 3 },
+    "economy": { "gdp": 78.4, "debt": 20.1, "revenue": 30, "military": 6.47, "deficit": -3.7, "unemployment": 5.3, "growth": 3, "inflation": 4, "interest": 7, "ownEnergy": 4, "ownFood": 0.9, "tourism": 3 },
     "government": { "type": "aut", "title": "President", "leader": "Ilham Aliyev", "election": "2031-02", "term": 7 },
     "parties": [{ "name": "New Azerbaijan Party", "family": "nat", "support": 70, "governs": true, "leads": true }, { "name": "Others", "family": "cr", "support": 30 }],
     "society": { "conscription": 1 },
@@ -1534,7 +1534,7 @@
     "reserves": 0,
     "culture": "georgian",
     "faith": "orthodox",
-    "economy": { "gdp": 42.7, "debt": 34.3, "revenue": 28, "military": 1.7, "deficit": 1.7, "growth": 5, "inflation": 3, "interest": 8, "ownEnergy": 0.25, "ownFood": 0.9, "tourism": 8 },
+    "economy": { "gdp": 42.7, "debt": 34.3, "revenue": 28, "military": 1.7, "deficit": 1.7, "unemployment": 14.3, "growth": 5, "inflation": 3, "interest": 8, "ownEnergy": 0.25, "ownFood": 0.9, "tourism": 8 },
     "government": { "type": "hyb", "monarchists": 0.25, "title": "Prime Minister", "leader": "Irakli Kobakhidze", "election": "2028-10" },
     "parties": [
       { "name": "Georgian Dream", "family": "nat", "support": 54, "governs": true, "leads": true },

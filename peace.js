@@ -577,10 +577,10 @@ const Will = {
     for (const c of [W, L]) { const r = this.role(w, c); if (back && r.f !== undefined && findWar(r.f, this.foe(w, c))) { const t = `${cname(c)} leaves the war. It helped ${cname(r.f)} for ${daysTxt(G.day - w.start)}`; Pol.addRel(c, r.f, -20); logMsg(t, r.f === G.player ? 'bad' : 'info', homeCap(c)); if (r.f === G.player) UI.notify(t, 'bad', homeCap(c)); } }
     for (const [h, o] of land) G.ctrl[h] = o; makePeace(W, L, 'keep');
   },
-  // a computer country at war with us that is worn out, holds what it came for or has lost its capital names the first deal it would sign.
+  // a computer country at war with us that is worn out, holds what it came for, has lost its capital or has talked with us in a ceasefire for some weeks names the first deal it would sign.
   // It comes back only with other terms, or when its will has fallen by another 10 points
   offer(w, c, home = null) {
-    const P = G.player, will = this.inWar(w, c), lead = this.leader(c, P) === c; if (this.broken(c) || !(will <= this.worn(w, c) || (lead && (this.aimHeld(w, c) || capFallen(c))))) return;   // a helper only asks to go home
+    const P = G.player, will = this.inWar(w, c), lead = this.leader(c, P) === c, x = Cease.find(c, P), talks = lead && x && G.day - x.s >= CEASEV.terms; if (this.broken(c) || !(talks || will <= this.worn(w, c) || (lead && (this.aimHeld(w, c) || capFallen(c))))) return;   // a helper only asks to go home
     const ahead = wsFor(w, c) >= 0, W = ahead ? c : P, L = ahead ? P : c; let spec = null, n = 0;
     for (const s of this.specs(w, W, L)) { const land = Peace.build(W, L, s).land; if (this.judge(w, c, land).ok) { let m = 0; for (const [h, o] of land) if (G.owner[h] !== o) m++; if (m && !lead) continue; spec = s; n = m; break; } }
     if (!spec) return; const k = n ? spec.preset + (spec.part ? '+' : '') : 'white', was = w.said;

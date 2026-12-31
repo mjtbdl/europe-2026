@@ -54,8 +54,8 @@ const region = (c, n) => M.region[M.playable.find(h => G.owner[h] === c && M.reg
     for (const [id, k, v] of [['blackout', 'blackout', -0.02], ['flu', 'flu', -0.01]]) { const p = E().prod, o = ev(id).make(T).options; o[id === 'flu' ? 0 : 1].fn(); const x = Timed.find(k, T); ok(x && x.v === v && E().prod === p, `${id}: ${v * 100}% until ${dateStr(x.until)}`); } }
 
   console.log('-- BUG-36 reservists');
-  { start('GRC', 7); const n0 = G.units.filter(u => u.c === GR).length, p = G.ec[GR].prod, want = Soc.reserves(GR); Soc.mobilise(GR); ok(G.ec[GR].prod === p && near(Timed.country(GR), 0.97, 1e-9), 'output −3% on a list, not for good'); real(30); const got = G.units.filter(u => u.c === GR).length - n0;
-    if (has('sim.js', /q\.r/)) is('all brigades there on day 30', want, got, 0); else console.log('OPEN reservists use no training place: line in sim.js is missing'); real(336 + 31); is('output after a year, %', 100, Timed.country(GR) * 100, 1e-6); ok(G.log.some(x => /reserves were called up/.test(x.t)), 'the Journal says when output is back'); }
+  { start('GRC', 7); const n0 = G.units.filter(u => u.c === GR).length, p = G.ec[GR].prod, want = CallUp.size(GR); CallUp.run(GR); ok(G.ec[GR].prod === p && near(Timed.country(GR), 1, 1e-9), 'a call-up takes no output by itself: the men are missing at work'); real(91); const got = G.units.filter(u => u.c === GR).length - n0;
+    is('all brigades there after 90 days', want, got, 0); }
 
   console.log('-- BUG-50 growth is the change of output');
   { start('TUR', 7); const g0 = []; for (let m = 0; m < 13; m++) { toFirst(); g0.push(E().gdp); } is('growth on screen against output a year ago', (g0[12] / g0[0] - 1) * 100, E().growth, 0.01);

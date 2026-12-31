@@ -70,7 +70,7 @@ const Deal = {
   worth(L, it, c, o, gives) {
     const V = DEALV, add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, e = G.ec[c], d = G.dip, O = cname(o), believed = gives ? 1 : Math.min(1.2, Trust.of(o) / TRUSTV.usual), debts = 1 + AI.interest(c) * 3, hush = this.quiet ? INFV.secret.hush : 1;   // in secret, nobody can answer
     switch (it.k) {
-      case 'money': { const p = 100 * it.v * this.years(it.y) / e.gdp; add(it.y ? 'The payments' : 'The money', gives ? -p * V.pays * debts : p * V.gets * debts * (it.y ? believed : 1)); break; }
+      case 'money': { const p = 100 * it.v * this.years(it.y) / e.gdp; add(it.y ? 'The payments' : 'The money', gives ? -p * V.pays * debts : V.enough * (1 - Math.exp(-p / V.enough)) * V.gets * debts * (it.y ? believed : 1)); break; }   // more money than a state can use says less and less
       case 'gas': {
         const p = 100 * it.v * this.unit(c) * this.years(it.y) / e.gdp, need = Econ.energyNeed(c);
         if (gives) { add('The gas brings money elsewhere', -p * V.pays); break; }
@@ -109,13 +109,21 @@ const Deal = {
     const V = DEALV, hs = this.hexes(it, gives ? c : o); if (!hs.length) return; const e = G.ec[c], P = h => Math.max(1, G.pop[h] || 1), pct = 100 * Econ.placeOut(hs) / e.gdp; let pop = 0, own = 0, their = 0, u = 0, old = 0; for (const h of hs) { const p = P(h); pop += p; own += p * kinShare(c, h) / 100; their += p * kinShare(o, h) / 100; u += G.unrest[h]; if (M.country[h] === c) old++; }
     own /= pop; their /= pop; u /= hs.length; const all = Math.max(1, (G.popTotal && G.popTotal[c]) || M.countries[c].pop), f = World2.flash(c, o), nat = Pol.fam(c) === 'nat' ? 1.4 : 1;
     if (gives) {
-      { const p = 100 * this.bought(c, o, hs) / e.gdp * V.gets * (1 + AI.interest(c) * 3); if (p > pct * V.landLost) add('It paid for this land', -p); else add('What the land earns', -pct * V.landLost); } add('No government gives land away gladly', -V.landHome * nat * (old ? 1 : 0.5)); add('Its own people live there', -own * nat * (V.landPeople + 200 * Math.min(0.5, pop / all)));
+      { const p = 100 * this.bought(c, o, hs) / e.gdp * V.gets * (1 + AI.interest(c) * 3); if (p > pct * V.landLost) add('It paid for this land', -p); else add('What the land earns', -pct * V.landLost); } add('No government gives land away gladly', -V.landHome * nat * (old ? 1 : 0.5)); { const s = this.part(c, hs) + this.lost(c); add('It would sell its own country', -V.landPride * s * s * nat * (1 - 0.6 * their) * (0.3 + 0.7 * old / hs.length)); } if (hs.includes(M.countries[c].cap)) add('Its capital lies there', -V.landCapital); add('Its own people live there', -own * nat * (V.landPeople + 200 * Math.min(0.5, pop / all)));
       if (their > 0.2) add(`People of ${cname(o)} live there`, their * V.landPeople * 0.5); add('The land is restless', Math.max(0, u - 30) * V.landUnrest); if (f) add(`It ends the dispute over ${f.place}`, Math.min(12, f.heat * 0.15)); const n = this.sold(c); if (n) add('It gave away land not long ago', -V.landAgain * n);
     } else {
       const S = new Set(hs), near = hs.some(h => { for (let k = 0; k < 6; k++) { const j = M.nb[h * 6 + k]; if (j >= 0 && !S.has(j) && G.ctrl[j] === c) return true; } return false; }), past = new Set(ClaimAI.past(c).map(x => x[0]));
       add('What the land earns', pct * V.landWon); if (own > 0.1) add('Its own people live there', own * V.landPeople); else add('Nobody there speaks its language', -6); if (hs.some(h => past.has(M.region[h]) || Ambition.targets(c).includes(o)) || G.dip.claims.some(x => x.c === c && x.t === o && hs.some(h => inClaim(x, h)))) add('It wants this land', V.landPast);
       add('The land is restless', -Math.max(0, u - 30) * V.landUnrest); if (!near) add('It lies far from its own land', -(hs.some(h => M.flags[h] & 1) && hasPort(c) ? V.landFar * 0.5 : V.landFar));
     }
+  },
+  // the part of c that these hexes are, by land or by people, whichever is more. lost: the parts that it gave away by deals in ten years
+  part(c, hs) { let p = 0, all = 0; for (const h of ownHexes(c)) all += Math.max(1, G.pop[h] || 1); for (const h of hs) p += Math.max(1, G.pop[h] || 1); return Math.min(1, Math.max(hs.length / Math.max(1, ownHexes(c).length), p / Math.max(1, all))); },
+  lost(c) { let n = 0; for (const x of G.dip.sold || []) if (x[0] === c) n += (x[2] || 0) * Math.max(0, 1 - (G.day - x[1]) / 3650); return n; },
+  // land that was bought: the people of the seller and its neighbours answer, the more of the country is gone. A small piece at a border moves nobody
+  answer(f, t, s) {
+    const V = DEALV.sale, x = Math.max(0, s + this.lost(f) - V.free); if (x <= 0) return; stab(f, -Math.min(V.stabMost, x * V.stability)); World2.addPub(f, t, -Math.min(40, x * V.opinion)); World2.aggrAdd(t, Math.min(V.aggrMost, x * V.aggressor));
+    const near = new Set([...Pol.neighbours(f), ...Pol.neighbours(t)]); for (const k of near) if (k !== t && k !== f && isState(k) && !Pol.allied(k, t)) Pol.addRel(k, t, -Math.round(Math.min(V.relMost, x * V.relations)), 0, `${t === G.player ? 'We' : cname(t)} bought land of ${cname(f)}`);
   },
   // how often c gave away land in the last years, less and less
   sold(c) { let n = 0; for (const x of G.dip.sold || []) if (x[0] === c) n += Math.max(0, 1 - (G.day - x[1]) / 1095); return n; },
@@ -145,17 +153,27 @@ const Deal = {
   },
 
   /* ------------------------------------------------ signing it */
+  // what c gains by it, in points: what it gets less what it gives, without friendship, trust and habit
+  gain(c, D, gets = c === D.a ? D.B : D.A, gives = c === D.a ? D.A : D.B) { const L = [], o = c === D.a ? D.b : D.a; for (const it of gets) this.worth(L, it, c, o, false); for (const it of gives) this.worth(L, it, c, o, true); return Math.max(0, this.points(L)); },
+  // only what the other side gains warms it. Between two computer countries both count, half each
+  warmth(D) { const P = G.player, x = this.gain(D.a, D), y = this.gain(D.b, D); return DEALV.warm * (D.a === P ? y : D.b === P ? x : (x + y) / 2); },
+  // the warmth of deals and gifts wears off: the more of it is still felt (G.dip.warm), the less the next one brings, DEALV.warmMost at most, and as much is forgotten in a year
+  warm(a, b, v, why) {
+    const W = G.dip.warm || (G.dip.warm = {}), k = Math.min(a, b) * 256 + Math.max(a, b), was = W[k] || 0, add = Math.min(DEALV.warmOnce, v) * Math.max(0, 1 - was / DEALV.warmMost); if (add < 0.05) return;
+    W[k] = was + add; const n = Math.floor(W[k] + 1e-6) - Math.floor(was + 1e-6); if (n > 0) Pol.addRel(a, b, n, 0, why);
+  },
+  forget() { const W = G.dip.warm || {}; for (const k in W) { W[k] -= DEALV.warmMost / 12; if (!(W[k] > 0) || !G.ec[k >> 8] || !G.ec[k & 255]) delete W[k]; } },
   sign(D, o = {}) {
-    if (this.stop(D)) return false; const P = G.player, { a, b } = D, us = a === P ? b : b === P ? a : -1, was = us >= 0 ? Res.snap({ c: us }) : null, later = [], id = Math.max(0, ...this.list().map(x => x.id), ...Secret.list().map(x => x.deal)) + 1; let end = 0;
+    if (this.stop(D)) return false; const P = G.player, { a, b } = D, us = a === P ? b : b === P ? a : -1, was = us >= 0 ? Res.snap({ c: us }) : null, later = [], warmth = o.force ? 0 : this.warmth(D), id = Math.max(0, ...this.list().map(x => x.id), ...Secret.list().map(x => x.deal)) + 1; let end = 0;
     const text = us >= 0 ? this.words(D) : '', gift = !o.force && (!D.A.length || !D.B.length), land = [], paid = {};
     // what each side gets at once: it keeps to its own part later because it was paid for it
     for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) { const L = []; for (const it of l) if (!it.y && it.k !== 'drop' && it.k !== 'leave') this.worth(L, it, t, f, false); const v = this.points(L); if (v > 0) paid[t] = Math.round(v); }
-    for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) for (const it of l) { if (it.k === 'land') land.push([it, f, t, this.hexes(it, f)]); const u = this.give(it, f, t, id); if (u > G.day) { later.push({ ...it, f, t, until: u }); end = Math.max(end, u); } }
+    for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) for (const it of l) { if (it.k === 'land') { const hs = this.hexes(it, f); land.push([it, f, t, hs]); if (!o.force && hs.length) this.answer(f, t, this.part(f, hs)); } const u = this.give(it, f, t, id); if (u > G.day) { later.push({ ...it, f, t, until: u }); end = Math.max(end, u); } }
     // land for money: the price is remembered, and who stops paying is asked to give it back
     const sold = []; for (const [, f, t, hs] of land) { let v = 0, y = 0; for (const x of t === a ? D.A : D.B) if (x.k === 'money') { v += x.v * this.years(x.y); if (x.y) y = 1; } if (v && hs.length) (G.dip.bought = (G.dip.bought || []).filter(x => G.day - x.d < 3650)).push({ c: t, f, hs, v: +(v / land.filter(x => x[2] === t).length).toPrecision(4), d: G.day }); if (y) sold.push({ f, t, hs }); }
     if (later.length) this.list().push({ id, a, b, l: later, s: G.day, until: end, paid, land: sold.length ? sold : undefined, forced: o.force ? 1 : undefined, secret: D.secret ? 1 : undefined });
     if (D.secret) Secret.add(D, later.length ? id : 0, end);
-    if (!o.force) { Pol.addRel(a, b, 6, land.length ? 2 : 0, 'A deal'); for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) if (gift && l.length) { const L = []; for (const it of l) this.worth(L, it, t, f, false); const v = Math.max(0, this.points(L)); Fav.add(f, t, v * FAVV.gift); Pol.addRel(f, t, Math.min(15, Math.round(v * 0.4)), 0, 'A gift'); } }
+    if (!o.force) { this.warm(a, b, warmth, gift ? 'A gift' : 'A deal'); if (gift) for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) if (l.length) Fav.add(f, t, this.gain(t, D, l, []) * FAVV.gift); }
     Pol.recompute(); Pass.dirty(); dirtyMap = true;
     if (us >= 0) Res.done(o.title || `Deal with ${cname(us)}`, was, Res.snap({ c: us }), land.length ? 'hexes' : 'rel:' + us, { c: us, h: M.countries[us].cap, bad: o.bad, go: ['diplomacy', 'Deals'], note: (D.secret ? 'In secret. ' : '') + text });
     if (D.secret) return true; const t = `${cname(a)} and ${cname(b)} make a deal${o.force ? ' after an ultimatum' : ''}. ${this.words(D, true)}`; News.tell(land.length ? 'vote' : 'treaty', [a, b], t, land.length ? this._last ?? -1 : M.countries[b].cap, { quiet: true, k: 'info' }); return true;
@@ -180,9 +198,9 @@ const Deal = {
   },
   // land goes from f to t without a war: brigades of f leave, people there keep their own mind
   move(f, t, hs) {
-    if (!hs.length) return; const all = ownHexes(f).length, share = hs.length / Math.max(1, all); for (const h of hs) { G.owner[h] = t; G.ctrl[h] = t; G.integ[h] = Math.round(10 + kinShare(t, h) * 0.5); if (kinShare(t, h) < 40) G.unrest[h] = Math.min(100, G.unrest[h] + 8); if (G.occ) delete G.occ[h]; }
+    if (!hs.length) return; const gone = this.part(f, hs), all = ownHexes(f).length, share = hs.length / Math.max(1, all); for (const h of hs) { G.owner[h] = t; G.ctrl[h] = t; G.integ[h] = Math.round(10 + kinShare(t, h) * 0.5); if (kinShare(t, h) < 40) G.unrest[h] = Math.min(100, G.unrest[h] + 8); if (G.occ) delete G.occ[h]; }
     hexListsDirty(); rebuildIndex(); for (const u of G.units) if (u.c === f && !u.sail && G.ctrl[u.h] === t && !Pass.ok(f, t)) { const h = nearestOwn(f, u.h); if (h >= 0) { moveUnit(u, h); u.ord = null; u.path = null; } }
-    grp(f, 5, -Math.min(30, 8 + share * 150)); grp(t, 5, 5); G.pol[f].legit = Math.max(0, G.pol[f].legit - Math.min(20, 3 + share * 100)); G.pol[t].legit = Math.min(100, G.pol[t].legit + 2); (G.dip.sold = (G.dip.sold || []).filter(x => G.day - x[1] < 1095)).push([f, G.day]);
+    grp(f, 5, -Math.min(30, 8 + share * 150)); grp(t, 5, 5); G.pol[f].legit = Math.max(0, G.pol[f].legit - Math.min(20, 3 + share * 100)); G.pol[t].legit = Math.min(100, G.pol[t].legit + 2); (G.dip.sold = (G.dip.sold || []).filter(x => G.day - x[1] < 3650)).push([f, G.day, +gone.toFixed(4)]);
     for (const x of G.dip.claims) if (x.c === t && x.t === f && !claimHexes(x).length) x.over = 1; G.dip.claims = G.dip.claims.filter(x => !x.over); const fl = World2.flash(f, t); if (fl) { fl.heat *= 0.5; fl.base *= 0.5; }
     this._last = hs[0]; Capital.check(f); Capital.check(t); dirtyMap = true;
   },
@@ -261,7 +279,7 @@ const Deal = {
 const Fav = {
   of(a, b) { const f = G.dip.fav || {}; return (f[a * 256 + b] || 0) - (f[b * 256 + a] || 0); },
   add(a, b, v) { if (a === b || !v) return; const f = G.dip.fav || (G.dip.fav = {}), n = this.of(a, b) + v; delete f[a * 256 + b]; delete f[b * 256 + a]; if (Math.abs(n) >= 0.5) f[n > 0 ? a * 256 + b : b * 256 + a] = Math.round(Math.abs(n) * 100) / 100; },
-  monthly() { const f = G.dip.fav; for (const x of G.dip.aid) if (G.ec[x.t]) this.add(x.f, x.t, FAVV.aid * Econ.aidFelt(x.t, x.amt)); if (f) for (const k in f) { f[k] *= FAVV.fade; if (f[k] < 0.5 || !G.ec[k >> 8] || !G.ec[k & 255]) delete f[k]; } Call.monthly(); },
+  monthly() { Deal.forget(); const f = G.dip.fav; for (const x of G.dip.aid) if (G.ec[x.t]) this.add(x.f, x.t, FAVV.aid * Econ.aidFelt(x.t, x.amt)); if (f) for (const k in f) { f[k] *= FAVV.fade; if (f[k] < 0.5 || !G.ec[k >> 8] || !G.ec[k & 255]) delete f[k]; } Call.monthly(); },
   text(c) { const v = Math.round(this.of(G.player, c)); return v > 0 ? `They owe us favours: ${v}` : v < 0 ? `We owe them favours: ${-v}` : ''; },
 };
 

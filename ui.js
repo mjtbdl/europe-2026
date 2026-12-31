@@ -281,8 +281,8 @@ const UI = {
     { const ownPlace = G.rally != null && !canTrainAt(P, G.rally); if (G.rally != null && !ownPlace && G.owner[G.rally] !== P) G.rally = null;
       h += `<div class="row"><div class="grow">New brigades are trained <b>${esc(atPlace(ownPlace ? G.rally : M.countries[P].cap))}</b><small>Applies to brigades you order from now on.</small></div>${ownPlace ? '<button data-act="trainCap">Capital</button>' : ''}<button data-act="trainPick">Change</button></div>`; }
     for (const k of TYPE_KEYS) {
-      const T = TYPES[k], men = Force.men(k), short = cs.mp < men ? `Not enough men: ${men.toLocaleString('en')} needed, ${Math.max(0, Math.round(cs.mp)).toLocaleString('en')} left to call up` : '';
-      h += `<div class="row"><div class="grow"><b>${T.n}</b><small>${T.days} days · ${T.men.toLocaleString('en')} soldiers and ${(men - T.men).toLocaleString('en')} behind them · gear ${money(trainCost(P, k))}, then wages ${money(Force.year(P, k).wages)} and repair ${money(Force.year(P, k).gear)} a year</small><small>Attack ${T.atk}, defence ${T.def}, speed ${T.spd}</small>${short ? `<small class="bad">${esc(short)}</small>` : ''}</div><button data-act="train" data-t="${k}" ${no(short)}>Train</button></div>`;
+      const T = TYPES[k], men = Force.men(k), short = cs.mp < men ? `Not enough men: ${men.toLocaleString('en')} needed, ${Math.max(0, Math.round(cs.mp)).toLocaleString('en')} left to call up` : Force.no(P, k);
+      h += `<div class="row"><div class="grow"><b>${T.n}</b><small>${T.days} days · ${T.men.toLocaleString('en')} soldiers and ${(men - T.men).toLocaleString('en')} behind them · gear ${money(trainCost(P, k))}, then wages ${money(Force.year(P, k).wages)} and repair ${money(Force.year(P, k).gear)} a year</small><small>${T.job}. Attack ${T.atk}, defence ${T.def}, speed ${T.spd}</small>${short ? `<small class="bad">${esc(short)}</small>` : ''}</div><button data-act="train" data-t="${k}" ${no(short)}>Train</button></div>`;
     }
     let place = 0;
     cs.queue.forEach((q, i) => {
@@ -421,10 +421,10 @@ function timeAgo(t) { const s = (Date.now() - t) / 1000; return s < 60 ? 'just n
 
 /* ---------------------------------------------------------------- actions */
 const ACT = {
-  train(d) { const P = G.player, cs = G.cs[P], T = TYPES[d.t], men = Force.men(d.t); if (cs.mp < men) return; cs.mp -= men; const cost = Force.buy(P, trainCost(P, d.t)); const q = { t: d.t, left: T.days, total: T.days, cost }; if (G.rally != null && !canTrainAt(P, G.rally)) q.at = G.rally; cs.queue.push(q); UI.render(); },
+  train(d) { const P = G.player, cs = G.cs[P], T = TYPES[d.t], men = Force.men(d.t); if (cs.mp < men || Force.no(P, d.t)) return; cs.mp -= men; const all = trainCost(P, d.t), cost = Force.buy(P, all); const q = { t: d.t, left: T.days, total: T.days, cost, arms: all - cost }; if (G.rally != null && !canTrainAt(P, G.rally)) q.at = G.rally; cs.queue.push(q); UI.render(); },
   trainPick() { UI.pickTrain = true; UI.close(); R.sel.clear(); hideCard(); UI.notify('Tap one of our hexes: new brigades will be trained there', 'info'); dirtyMap = true; },
   trainCap() { G.rally = null; UI.render(); },
-  untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) { cs.mp += Force.men(q.t); if (q.cost && q.left === q.total) G.ec[G.player].debt -= q.cost; } UI.render(); },
+  untrain(d) { const cs = G.cs[G.player]; const q = cs.queue.splice(+d.i, 1)[0]; if (q) { cs.mp += Force.men(q.t); if (q.left === q.total) { const e = G.ec[G.player]; e.debt -= q.cost || 0; e.store = (e.store || 0) + (q.arms || 0); } } UI.render(); },
   goStack(d) { const h = +d.h; UI.close(); R.sel = new Set(uAt(h).filter(u => u.c === G.player).map(u => u.id)); dirtyMap = true; showSel(); centerOn(h, Math.max(View.s, 1.6 * View.dpr)); },
   legend() { UI.showLegend = !UI.showLegend; UI.render(); },
   spymap() { setMode(7); UI.close(); },

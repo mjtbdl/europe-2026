@@ -8,7 +8,7 @@ fromData(({ rules: R }) => { DEEDV = R.diplomacy.deeds; LADDER = R.diplomacy.cla
 const tieLists = (d, f) => { for (const x of d.trade) f(x[0], x[1], 'trade'); for (const x of d.allies) f(x[0], x[1], 'pact'); for (const B of d.blocs) if (B.kind === 'defence') for (const a of B.members) for (const b of B.members) if (a < b) f(a, b, 'pact'); for (const x of d.aid) f(x.f, x.t, 'aid'); for (const x of d.guar) f(x[0], x[1], 'guar'); for (const x of d.sanc) f(x[0], x[1], 'sanc'); };
 function ties(a, b) { const s = new Set(); tieLists(G.dip, (x, y, k) => { if ((x === a && y === b) || (x === b && y === a)) s.add(k); }); return Object.keys(TIES).filter(k => s.has(k)); }
 // the same for all pairs at once: a * 128 + b with a < b -> points
-function allTies() { const s = new Set(), m = new Map(); tieLists(G.dip, (a, b, k) => { const i = a < b ? a * 128 + b : b * 128 + a, q = i + k; if (a === b || s.has(q)) return; s.add(q); m.set(i, (m.get(i) || 0) + TIES[k][1]); }); return m; }
+function allTies() { const s = new Set(), m = new Map(); tieLists(G.dip, (a, b, k) => { const i = a < b ? a * 128 + b : b * 128 + a, q = i + k; if (a === b || s.has(q)) return; s.add(q); m.set(i, (m.get(i) || 0) + TIES[k][1]); }); for (const k in G.dip.side || {}) { const x = G.dip.side[k], a = +k >> 8, b = +k & 255, w = x.v > 0 ? Side.warm(x) : 0; if (w) { const i = a < b ? a * 128 + b : b * 128 + a; m.set(i, (m.get(i) || 0) + w); } } return m; }
 // the history of two countries is what is left without their ties: once, when a game starts or an older save is loaded
 function tiesOffBase() { for (const [i, v] of allTies()) { const a = i >> 7, b = i & 127; G.dip.base[i] -= v; G.dip.base[b * 128 + a] -= v; } }
 
@@ -485,7 +485,7 @@ const Pol = {
     const l = (G.secret || []).filter(x => x.t === t); if (!l.length) return; G.secret = G.secret.filter(x => x.t !== t); const p = G.pol[t], now = p.parties[p.lead];
     for (const x of l) {
       if (!G.ec[x.c]) continue; const y = p.parties.find(z => z.n === x.p), got = y ? `${y.s.toFixed(1)}%` : 'no votes'; let m, k = 'good';
-      if (now && now.n === x.p && was !== x.p) { if (!(G.puppet && G.puppet[t]) && (G.client = G.client || {})[t] !== x.c) { G.client[t] = x.c; this.addRel(x.c, t, 25, 15, `We helped ${x.p}`); } m = `Our secret help worked: ${x.p} got ${got} and leads ${cname(t)}. Its government is friendly to us`; }
+      if (now && now.n === x.p && was !== x.p) { const ours = !(G.puppet && G.puppet[t]) && Sway.thank(x.c, t, x.p); m = `Our secret help worked: ${x.p} got ${got} and leads ${cname(t)}. ${ours ? 'Its government is friendly to us' : 'It is grateful, but decides for itself'}`; }
       else if (now && now.n === x.p) { this.addRel(x.c, t, 5, 0, `We helped ${x.p}`); m = `${x.p} got ${got} and stays in power in ${cname(t)}. It led before our help: relations +5, no friendly government`; }
       else { m = `${x.p} got ${got} in ${cname(t)} and did not win. Our help ends`; k = 'bad'; }
       if (x.c === G.player) { UI.notify(m, k, M.countries[t].cap); logMsg(m, k, M.countries[t].cap); }

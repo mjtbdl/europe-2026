@@ -36,7 +36,7 @@ const Army = {
   hasOrder(u) { const a = this.get(u.army); return !!(u.res || (!(u.ord && u.ord.g) && (u.ord || (u.path && u.path.length))) || (a && a.mode !== 'none')); },   // ord.g: it defends its place by itself
   idle() { return G.units.filter(u => u.c === G.player && !u.sail && !this.hasOrder(u)); },
   // a new order for the whole army: who stood in reserve because the army did, comes along
-  order(a, o) { if (a.mode === 'reserve') for (const u of this.units(a)) u.res = 0; for (const k of ['zone', 'fl', 'wait', 'pz', 'sea', 'still', 'shore', 'way', 'push', 'side', 'gu']) delete a[k]; Object.assign(a, { enemy: -1, target: -1 }, o, { last: -99 }); if (a.mode === 'reserve') for (const u of this.units(a)) u.res = u.h + 1; },
+  order(a, o) { if (a.mode === 'reserve') for (const u of this.units(a)) u.res = 0; for (const k of ['zone', 'fl', 'wait', 'pz', 'sea', 'still', 'shore', 'way', 'push', 'side', 'gu', 'past', 'cut']) delete a[k]; Object.assign(a, { enemy: -1, target: -1 }, o, { last: -99 }); if (a.mode === 'reserve') for (const u of this.units(a)) u.res = u.h + 1; },
 
   /* ------------------------------------------------ attacked without orders */
   // everybody without an order goes to the front, in armies. Returns how many brigades
@@ -78,13 +78,13 @@ const Army = {
   homeSum(us) {
     const c = us[0].c, V = ARMYV.home, men = Math.round(us.reduce((s, u) => s + u.men * (V.men + (u.old || u.merc ? 0 : FORCEV.people - 1)), 0)), e = G.ec[c], all = Causes.power(c), gone = us.reduce((s, u) => s + unitPower(u), 0) * e.equip, left = Math.max(1, all - gone), calm = [], dare = [];
     for (const k of Pol.neighbours(c)) { if (!isState(k) || atWar(c, k)) continue; const p = Causes.seen(c, k); if (Pol.allied(c, k)) continue; if (p < all * 1.2 && Pol.rel(c, k) < 60) calm.push(k); if (p / left > 0.8 && Pol.rel(c, k) < 20) dare.push([k, p / Math.max(1, all), p / left]); }
-    return { n: us.length, men, money: us.reduce((s, u) => s + (u.merc || u.old ? 0 : trainCost(c, u.t) * u.men / typeOf(u).men), 0) * V.back * Math.min(1, e.equip), ...this.upkeep(us), calm, share: gone / Math.max(1, all), dare: dare.sort((a, b) => b[2] - a[2]) };
+    return { n: us.length, men, old: Math.round(us.reduce((s, u) => s + (u.old ? u.men * V.men : 0), 0)), money: us.reduce((s, u) => s + (u.merc || u.old ? 0 : trainCost(c, u.t) * u.men / typeOf(u).men), 0) * V.back * Math.min(1, e.equip), ...this.upkeep(us), calm, share: gone / Math.max(1, all), dare: dare.sort((a, b) => b[2] - a[2]) };
   },
   // what these brigades cost a year: { wages, repair, upkeep }
   upkeep(us) { const s = { men: 0, gear: 0, mercs: 0 }, c = us[0].c; for (const u of us) if (u.merc) s.mercs++; else { s.men += Force.paid(u.t, u.men); s.gear += Force.gear(c, u.t); } const n = Force.need(c, s); return { wages: n.wages, repair: n.gear, upkeep: n.all }; },
   homeNo(us) { return !us.length ? 'No brigades' : us.some(u => u.sail) ? 'They are at sea' : us.some(u => isEngagedDefender(u) || (u.ord && u.ord.k === 'attack' && battles.has(u.ord.h))) ? 'They are in a battle' : us.some(u => G.ctrl[u.h] !== u.c) ? 'They are not on our own land' : ''; },
   goHome(us) {
-    if (this.homeNo(us)) return null; const c = us[0].c, s = this.homeSum(us), S = new Set(us); G.units = G.units.filter(u => !S.has(u)); G.cs[c].mp += s.men; G.ec[c].debt -= s.money; rebuildIndex(); Causes._a = null; dirtyMap = true;
+    if (this.homeNo(us)) return null; const c = us[0].c, s = this.homeSum(us), S = new Set(us); G.units = G.units.filter(u => !S.has(u)); G.cs[c].mp += s.men - s.old; if (s.old) CallUp.move(c, -s.old); G.ec[c].debt -= s.money; rebuildIndex(); Causes._a = null; dirtyMap = true;
     for (const k of s.calm) Pol.addRel(k, c, Math.min(10, s.share * ARMYV.home.calm * 2), 0, 'Brigades sent home'); G.armies = G.armies.filter(a => c !== G.player || a.mode !== 'none' || G.units.some(u => u.army === a.id) || !us.some(u => u.army === a.id)); return s;
   },
   // how many brigades c had before the war, or on the first day
@@ -100,7 +100,7 @@ const Army = {
   },
   monthly() {
     const A = G.army0 || (G.army0 = {}); for (let c = 0; c < NC(); c++) {
-      if (!isState(c) || !G.ec[c]) continue; const n = Causes.brigades(c); if (A[c] == null) A[c] = n; if (c === G.player || enemiesOf(c).length || n < 2) continue; const L = this.homeWhy(c), s = Causes.sum(L); if (s <= 0) continue; const held = Mass.held(c), l = G.units.filter(u => u.c === c && !u.sail && !held.has(u.id) && !Pass.isBase(u) && G.ctrl[u.h] === c && !this.homeNo([u])).sort((a, b) => a.men / fullMen(a) - b.men / fullMen(b) || a.id - b.id).slice(0, Math.max(1, Math.round(Math.min(40, s) / 400 * n)));
+      if (!isState(c) || !G.ec[c]) continue; const n = Causes.brigades(c); if (A[c] == null) A[c] = n; if (c === G.player || enemiesOf(c).length || n < 2) continue; const L = this.homeWhy(c), s = Causes.sum(L); if (s <= 0) continue; const held = Mass.held(c), l = G.units.filter(u => u.c === c && !u.sail && !held.has(u.id) && !Pass.isBase(u) && G.ctrl[u.h] === c && !this.homeNo([u])).sort((a, b) => (b.old || 0) - (a.old || 0) || a.men / fullMen(a) - b.men / fullMen(b) || a.id - b.id).slice(0, Math.max(1, Math.round(Math.min(40, s) / 400 * n)));
       if (l.length) { G.cs[c].queue = G.cs[c].queue.filter(q => (q.r ? true : (G.cs[c].mp += Force.men(q.t), false))); this.goHome(l); if (l.length >= 3 || l.length > n * 0.1) News.tell('troops', [c], `${cname(c)} sends ${l.length} brigade${l.length > 1 ? 's' : ''} home. Reason: ${lowFirst(L.sort((a, b) => b[1] - a[1])[0][0])}`, M.countries[c].cap, { to: 'log' }); }
     }
   },
@@ -168,11 +168,13 @@ const Ward = {
 // a.gu: the numbers of these brigades. They go where the enemy is strongest and no other brigade of ours stands
 const Flank = {
   start(a, us, front) { const near = new Set(); for (const u of us) for (const h of Sea.ring(u.h, 1)) near.add(h); a.side = front.filter(h => near.has(h)); },
+  // the hexes that an enemy brigade could reach soon: nobody has to watch the others
+  near(P, reach) { const s = new Set(), at = new Set(); for (const u of G.units) if (!u.sail && u.t !== 'artillery' && fights(P, u.c)) at.add(u.h); for (const x of at) for (const h of Sea.ring(x, ringsOf(reach))) s.add(h); return s; },
   // team: the brigades of the army on land. posts: where the attack starts. Gives those that attack
   run(a, team, front, posts, plan) {
     const V = ARMYV.sides, P = G.player, n = Math.floor(team.length * V.share), old = new Set(a.gu || []); if (!plan) return team.filter(u => !old.has(u.id));
-    const side = new Set((a.side || []).flatMap(h => Sea.ring(h, 1))), goal = new Set(posts), reach = ringsOf(V.reach), ends = posts.filter((h, i) => i % 3 === 0), other = h => uAt(h).some(u => u.c === P && u.army !== a.id && Ward.fit(u) && !(u.path && u.path.length));
-    const all = supplied(P, front).filter(h => !goal.has(h) && !other(h) && (side.has(h) || ends.some(p => hexDist(p, h) <= reach))).map(h => ({ h, v: threatAt(P, h) + (side.has(h) ? 0.5 : 0) })).filter(x => x.v > 0.5 || side.has(x.h)).sort((x, y) => y.v - x.v || x.h - y.h).slice(0, n);
+    const side = new Set((a.side || []).flatMap(h => Sea.ring(h, 1))), come = this.near(P, V.come), goal = new Set(posts), reach = ringsOf(V.reach), ends = posts.filter((h, i) => i % 3 === 0), other = h => uAt(h).some(u => u.c === P && u.army !== a.id && Ward.fit(u) && !(u.path && u.path.length));
+    const all = supplied(P, front).filter(h => !goal.has(h) && !other(h) && (side.has(h) || ends.some(p => hexDist(p, h) <= reach))).filter(h => come.has(h)).map(h => ({ h, v: threatAt(P, h) + (side.has(h) ? 0.5 : 0) })).sort((x, y) => y.v - x.v || x.h - y.h).slice(0, n);
     // one brigade for each place, two against a strong enemy. Who stands there already or is on the way comes first
     const free = new Set(team.filter(u => u.t !== 'artillery' && !(u.ord && u.ord.k === 'attack' && !u.ord.g) && !u.rest)), gu = []; let left = n;
     for (let r = 0; r < 2 && left > 0; r++) for (const x of all) {
@@ -200,12 +202,15 @@ const Push = {
   },
   order(a, pts) { const p = this.plan(pts); if (typeof p === 'string') { UI.notify(p, 'info'); return false; } Army.order(a, { mode: 'offensive', enemy: p.enemy, target: p.target }); a.push = { l: p.l, z: p.z, fl: this.thin(pts) }; return true; },
   left(a) { return a.push.z.filter(h => atWar(G.player, G.ctrl[h])); },
-  text(a) { const n = a.push.z.length; return `Pushes to a line at ${nearPlaceName(a.target).replace(/^near /, '')}: ${n - this.left(a).length} of ${hexesTxt(n)} taken`; },
+  // land that we or a friend hold now. What only became neutral, by a peace of others, nobody took
+  got(a) { const P = G.player; return a.push.z.filter(h => G.ctrl[h] === P || friendly(P, G.ctrl[h]) || Pol.allied(P, G.ctrl[h])); },
+  text(a) { const n = a.push.z.length; return `Pushes to a line at ${nearPlaceName(a.target).replace(/^near /, '')}: ${this.got(a).length} of ${hexesTxt(n)} taken`; },
   // the line is reached: the army holds what it took
   done(a) {
-    const s = a.st || { d: G.day, won: 0, lost: 0 }, d = Math.max(1, G.day - s.d), p = a.push, h = a.target, z = new Set(p.z); for (const x of p.z) for (const j of Sea.ring(x, 1)) z.add(j);
-    Res.done(`${a.name} reached its line`, null, null, 't', { h, go: ['military', 'Armies'], l: [repRow('Land taken', '', hexesTxt(p.z.length), 1), repRow('Attacks won and failed', '', `${s.won} and ${s.lost}`, Math.sign(s.won - s.lost))], note: `It took ${d} day${d > 1 ? 's' : ''}. The army holds the line now.` });
-    Army.order(a, { mode: 'front', enemy: a.enemy }); a.zone = [...z].filter(x => G.ctrl[x] === G.player || friendly(G.player, G.ctrl[x])); a.fl = p.fl; UI.notify(`${a.name} reached its line at ${nearPlaceName(h).replace(/^near /, '')} and holds it`, 'good', h); logMsg(`${a.name} reached its line ${atPlace(h)}`, 'good', h);
+    const s = a.st || { d: G.day, won: 0, lost: 0 }, d = Math.max(1, G.day - s.d), p = a.push, h = a.target, z = new Set(p.z), got = this.got(a).length, all = got === p.z.length, at = nearPlaceName(h).replace(/^near /, ''); for (const x of p.z) for (const j of Sea.ring(x, 1)) z.add(j);
+    const t = all ? `${a.name} reached its line` : `${a.name} ends its push`, end = all ? `${a.name} reached its line at ${at} and holds it` : `${a.name} stops at ${at}: the rest of the land belongs to a country that is not our enemy any more`;
+    Res.done(t, null, null, 't', { h, go: ['military', 'Armies'], l: [repRow('Land taken', '', all ? hexesTxt(got) : `${got} of ${hexesTxt(p.z.length)}`, got ? 1 : 0), repRow('Attacks won and failed', '', `${s.won} and ${s.lost}`, Math.sign(s.won - s.lost))], note: `It took ${d} day${d > 1 ? 's' : ''}. The army holds ${all ? 'the line' : 'the front'} now.` });
+    Army.order(a, { mode: 'front', enemy: a.enemy }); if (got) { a.zone = [...z].filter(x => G.ctrl[x] === G.player || friendly(G.player, G.ctrl[x])); a.fl = p.fl; } UI.notify(end, all ? 'good' : 'info', h); logMsg(end, all ? 'good' : 'info', h);
   },
 };
 
