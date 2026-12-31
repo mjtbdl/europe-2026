@@ -280,13 +280,15 @@ const Side = {
   money(a, c) { return Math.min(G.ec[a].gdp * GOALV.sides.help.money, G.ec[c].gdp * GOALV.sides.help.money * 5); },   // a month
   no(a, c, v) { const am = G.amb[c]; return !am || am.done ? 'It has no goal now' : atWar(a, c) ? 'We are at war' : v > 0 && this.foes(c).includes(a) ? 'It wants our own land' : ''; },
   start(a, c, v) {
-    const K = v > 0 ? GOALV.sides.help : GOALV.sides.block, P = G.player, F = this.foes(c).filter(k => k !== a); if (this.of(a, c)) this.stop(a, c, true); this.all()[a * 256 + c] = { v, s: G.day }; Pol.addRel(a, c, v * K.relations, 0, v > 0 ? 'Help for its goal' : 'We stand in its way'); if (v < 0) World2.addGrudge(c, a, 8);
+    const K = v > 0 ? GOALV.sides.help : GOALV.sides.block, P = G.player, F = this.foes(c).filter(k => k !== a); if (this.of(a, c)) this.stop(a, c, true); this.all()[a * 256 + c] = { v, s: G.day }; if (v < 0) Pol.addRel(a, c, -K.relations, 0, 'We stand in its way'); if (v < 0) World2.addGrudge(c, a, 8);
     for (const f of F) Pol.addRel(a, f, -v * K.foes / (F.length > 2 ? 2 : 1), 0, v > 0 ? `Our help for ${cname(c)}` : `We stand in the way of ${cname(c)}`);
     if (a === P || c === P || F.includes(P)) News.tell('side', [a, c, ...F.slice(0, 1)], `${a === P ? 'We' : cname(a)} ${v > 0 ? `help${a === P ? '' : 's'}` : `stand${a === P ? '' : 's'} in the way of`} ${c === P ? 'our goal' : `what ${cname(c)} wants`}: ${lowFirst(G.amb[c].text)}`, M.countries[a === P ? c : a].cap, { k: a === P ? 'info' : v > 0 === (c === P) ? 'good' : 'bad', quiet: a === P });
   },
-  stop(a, c, quiet) { const x = this.all()[a * 256 + c]; if (!x) return; delete G.dip.side[a * 256 + c]; if (quiet) return; Pol.addRel(a, c, x.v > 0 ? -6 : 4, 0, x.v > 0 ? 'Our help ended' : 'We no longer stand in its way'); if (c === G.player) logMsg(`${cname(a)} no longer ${x.v > 0 ? 'helps' : 'blocks'} our goal`, 'info'); },
+  stop(a, c, quiet) { const x = this.all()[a * 256 + c]; if (!x) return; const w = this.warm(x); delete G.dip.side[a * 256 + c]; if (quiet) return; Pol.addRel(a, c, x.v > 0 ? -Math.min(6, w) : Math.min(4, w), 0, x.v > 0 ? 'Our help ended' : 'We no longer stand in its way'); if (c === G.player) logMsg(`${cname(a)} no longer ${x.v > 0 ? 'helps' : 'blocks'} our goal`, 'info'); },
+  // help warms month by month while it is paid: a point a month, up to a limit. It is a tie (allTies in politics.js), so it cools again when the help ends
+  warm: x => Math.min(GOALV.sides.help.warm, Math.floor((G.day - x.s) / 30)),
   // the ambition is fulfilled, or changed for another one
-  over(c, dropped) { for (const [a, v] of this.list(c)) { if (!dropped) { Pol.addRel(a, c, v > 0 ? 12 : -6, 0, v > 0 ? 'Its help for our goal' : 'It stood in our way'); if (v > 0) Fav.add(a, c, 8); } delete G.dip.side[a * 256 + c]; } },
+  over(c, dropped) { for (const [a, v] of this.list(c)) { if (!dropped) { Pol.addRel(a, c, v > 0 ? this.warm(this.all()[a * 256 + c]) : -6, 0, v > 0 ? 'Its help for our goal' : 'It stood in our way'); if (v > 0) Fav.add(a, c, 8); } delete G.dip.side[a * 256 + c]; } },
   // why a would help (v = 1) or block (v = -1) c
   why(a, c, v) {
     const K = v > 0 ? GOALV.sides.help : GOALV.sides.block, L = [], add = (n, x) => { if (Math.abs(x) >= 0.5) L.push([n, x]); }, F = this.foes(c), rel = Pol.rel(a, c), T = F.filter(k => k !== a), r = Causes.seen(a, c) / Math.max(1, Causes.power(a)); add('A country minds its own business first', -K.start);
@@ -300,7 +302,7 @@ const Side = {
   monthly() {
     const S = GOALV.sides, P = G.player, d = G.dip; for (const k in d.side || {}) {
       const a = +k >> 8, c = +k & 255, x = d.side[k]; if (!isState(a) || !isState(c) || !G.amb[c] || G.amb[c].done || atWar(a, c)) { delete d.side[k]; continue; } const v = x.v, K = v > 0 ? S.help : S.block, F = this.foes(c);
-      if (rnd() < K.month) Pol.addRel(a, c, v); if (F.length && rnd() < 0.5) Pol.addRel(a, F[Math.floor(rnd() * F.length)], -v); G.ec[c].prod *= 1 + v * K.output * (G.amb[c].k === 'economy' ? 3 : 1); if (v > 0) { const m = this.money(a, c); G.ec[a].debt += m; G.ec[c].debt -= m; Fav.add(a, c, K.favours); }
+      if (v < 0 && rnd() < K.month) Pol.addRel(a, c, v); if (F.length && rnd() < 0.5) Pol.addRel(a, F[Math.floor(rnd() * F.length)], -v); G.ec[c].prod *= 1 + v * K.output * (G.amb[c].k === 'economy' ? 3 : 1); if (v > 0) { const m = this.money(a, c); G.ec[a].debt += m; G.ec[c].debt -= m; Fav.add(a, c, K.favours); }
       if (a !== P && Causes.sum(this.why(a, c, v)) + 20 < S.ends) this.stop(a, c);
     }
     // who else takes a side? Only those whom it concerns: neighbours, friends of the countries it is about, and the great powers

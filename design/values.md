@@ -374,3 +374,30 @@ between -47% and +62% of its land (-31% to +32%).
 
 Long check (`balance.js`, 22 games of three years) against 5.15: wars by computer countries 4.3 on average (5.0), stability of all countries after three years 55.0 (54.8), hexes in
 protest 770 (623). Brigades starve in 4 games, 4 in the worst one: armies go further ahead of their supply.
+
+## Nothing for free, votes and friends are won (5.17)
+
+Checked by `tests/r517_free.js`. The rule behind all of it: whoever gets something pays for it, and somebody answers.
+
+| Value | What it sets | Too far when |
+|---|---|---|
+| `sides.help.warm` | points of relations that help for a goal brings at most, one a month while it is paid | help and stop on one day brings anything |
+| `deal.warm`, `warmOnce`, `warmMost` | warmth for each point that the other side gains by a deal; the most at once; the most that is felt at a time, forgotten in a year | small gifts bring an alliance |
+| `deal.enough` | money, in percent of a year's output, above which more money says less and less | rich countries can buy anything |
+| `deal.landPride`, `landCapital` | how much a country minds selling itself: grows with the square of the share, with all it sold in ten years | a third of a country is for sale, or no border hex is |
+| `deal.sale` | what the seller's people and the neighbours do above `free` (a twentieth of the country) | nobody dares to trade land |
+| `economy.goods` | goods for export: `stays` is the part of the growth that lasts, `used` how fast the rest wears off a month; `missed`, `anger`, `dear`: what is missing at home | exports to 50% without an angry group |
+| `economy.worry` | the debt above what people are used to (`used` a month): anger of business and urban professionals, stability | stability above 60 until the day of the bankruptcy |
+| `politics.campaigning` | what a month of campaigning wins: people who think alike are used up, voters tire, a rival answers from month `quiet` on | a small party always wins in three years, or a campaign brings nothing |
+| `politics.newGovernment` | what the winners of a vote change in our budget. Taking it back within a year breaks a promise | a lost vote is free |
+| `friend.won`, `ally` (influence) | influence that a paid vote brings; under these relations an alliance goes with the friend who wanted it | one paid vote makes a friend |
+| `month.aidLevel`, `tradeLevel` | the influence that full aid, or a trade deal, holds | aid brings nothing, or an alliance alone |
+| `loans.allLender` | all loans of a country together, share of its output | living from lending |
+
+`unemployment` of each country: Eurostat, December 2025, for the EU, Norway, Iceland and Switzerland; for the others the newest number in the lists of national offices (2023 to 2025).
+
+Measured, version 5.16 in brackets: 30 times help and stop: relations +0 (+60). Armenia sells at most about a tenth of itself (39 of 40 hexes for $46 bn). Three years of campaigns without a break: Social Democrats
+in Croatia 25 to about 27 (68), British Greens 12 to about 20 (51). Paid votes abroad won: 23 of 39 (23 of 34), 0 of them a friend for a stranger (8). France without orders is bankrupt after 11 years (10), but business is angry
+from the third year on and stability falls to 48 (60); saving 6 points in year 3 keeps it alive for more than 16 years.
+
+Long check (`balance.js`, 22 games of three years) against 5.16: wars by computer countries 4.0 on average (4.3), stability of all countries after three years 54.6 (55.0), hexes in protest 527 (683).

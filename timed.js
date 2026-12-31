@@ -6,6 +6,9 @@
 
 // what the Journal says when a loss of ours is over
 const LOSSEND = {
+  dealup: () => 'What the business deal brought is used up',
+  worksup: () => 'The public works are done: output is back to normal',
+  fiveup: () => 'What the five-year plan brought is used up',
   reserves: () => 'A year after the reserves were called up, output is back to normal',
   sabotage: x => `The damage of the sabotage in ${M.regions[x.r].n} is repaired: output there is back to normal`,
   strike: () => 'The general strike is over: output is back to normal',
@@ -23,6 +26,8 @@ const Timed = {
     x.v = v; x.until = G.day + days; x.n = 0; return x;
   },
   find(k, c, where = {}) { return G.timed.find(x => x.k === k && x.c === c && (x.r ?? -1) === (where.r ?? -1) && (x.d ?? -1) === (where.d ?? -1)); },
+  // a gain of the whole country that ends
+  up(k, c, v, days = 365) { this.add(k, c, v, days); Tell.say(c, [], [Tell.at(`over on ${dateStr(G.day + days)}`)]); },
   // over before its time
   end(k, c, where = {}) { const x = this.find(k, c, where); if (x) G.timed = G.timed.filter(y => y !== x); return !!x; },
   // a loss counts until its date, but at least on one 1st of a month

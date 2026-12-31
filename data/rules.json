@@ -1,6 +1,6 @@
 {
   "army": {
-    "money": { "elite": 15000, "wage": 5000, "output": 1.8, "rich": 100000, "law": [1, 0.8, 0.65, 0.5], "war": 2, "people": 2.7, "repair": 0.06, "part": 0.75, "most": 0.6, "soviet": 0.5,
+    "money": { "printed": 200, "elite": 15000, "wage": 5000, "output": 1.8, "rich": 100000, "law": [1, 0.8, 0.65, 0.5], "war": 2, "people": 2.7, "repair": 0.06, "part": 0.75, "most": 0.6, "soviet": 0.5,
       "refill": 0.5, "recruit": { "usual": 0.75, "home": 1.05, "big": 0.015 }, "mercs": { "hire": 0.3, "year": 0.5 }, "ship": 0.03, "dealer": 0.06 },
     "men": 4000,
     "size": { "share": 0.48, "money": 131000, "root": 0.25, "most": 0.8 },
@@ -191,7 +191,7 @@
         "d": "Growth"
       }
     },
-    "jobStep": 0.08
+    "jobStep": 0.08, "goods": { "stays": 0.3, "used": 0.055, "missed": 0.02, "anger": 9, "dear": 0.6 }, "worry": { "used": 0.02, "free": 0.04, "from": 0.5, "business": 0.5, "businessMost": 25, "urban": 0.3, "urbanMost": 15, "stability": 0.15, "most": 10 }
   },
   "technologies": [
     { "id": "inf1", "field": "army", "tree": "mil", "lv": 1, "n": "Body armour and night vision", "y": 2026, "cost": 300, "fx": { "infD": 0.15 } },
@@ -370,6 +370,8 @@
       "unrest −5 everywhere, fading within a month"
     ],
     "letdown": 1.5,
+    "campaigning": { "others": 0.6, "far": 0.25, "own": 1.1, "tired": 9, "fades": 0.93, "quiet": 3, "wakes": 8, "answer": 0.45 },
+    "newGovernment": { "nat": { "mil": 0.3 }, "cr": { "tax": -0.7 }, "lib": { "tax": -0.4, "edu": 0.2 }, "cl": { "wel": 0.5 }, "left": { "wel": 0.8 }, "green": { "edu": 0.3 }, "reg": { "wel": 0.3 } },
     "regimes": {
       "democracy": {
         "n": "Democracy",
@@ -474,7 +476,9 @@
       "days": 10, "gets": 10, "pays": 12, "later": 0.93, "mostOnce": 0.1, "mostYearly": 0.03, "relations": 0.15, "trouble": 4, "trust": 0.4,
       "landLost": 40, "landWon": 30, "landHome": 20, "landPeople": 22, "landAgain": 15, "landUnrest": 0.4, "landPast": 12, "landFar": 15,
       "gasNeed": 12, "gasDepend": 8, "passage": 6, "passageFront": 18, "recognised": 30, "recognise": 4, "claim": 4, "claimStep": 6, "leave": 6, "unsanction": 6,
-      "wordYears": 5, "ai": 0.12
+      "wordYears": 5, "ai": 0.12,
+      "warm": 0.4, "warmOnce": 15, "warmMost": 20, "enough": 40, "landPride": 6000, "landCapital": 400,
+      "sale": { "free": 0.05, "stability": 60, "stabMost": 20, "opinion": 150, "aggressor": 120, "aggrMost": 40, "relations": 80, "relMost": 20 }
     },
     "favours": { "war": 30, "aid": 1.5, "volunteers": 8, "sanctions": 8, "support": 10, "gift": 0.5, "fade": 0.98, "counts": 0.7, "fight": 55, "money": 35, "attacker": 15, "lostCause": 40, "keep": 30 },
     "coalition": { "aggressor": 0.5, "relations": 0.3, "target": 15, "near": 8, "far": 20, "stronger": 20, "strongMost": 24, "weaker": 45, "blow": 10, "blowMost": 30, "with": 3, "withMost": 12, "others": 7, "start": 48, "democracy": 14, "tired": 0.7, "busy": 60 },

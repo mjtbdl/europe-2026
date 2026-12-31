@@ -6,8 +6,8 @@
     { "n": "Strong", "from": 45, "d": "Wishes about their foreign policy" },
     { "n": "Friendly government", "from": 65, "d": "It stands with us in war and signs almost everything" }
   ],
-  "month": { "aid": 0.4, "trade": 0.15, "friend": 0.25, "union": 0.15, "party": 0.05, "loan": 0.25, "loanMost": 1.6, "help": 0.3 },
-  "friend": { "start": 62, "influence": 0.8, "relations": 0.35, "ourParty": 30, "party": 12, "enemies": 15, "big": 20, "nationalists": 15, "patron": 30, "opinion": 0.2, "habit": 28, "cost": 12, "days": 30, "won": 45 },
+  "month": { "aid": 1, "aidLevel": 30, "trade": 0.15, "tradeLevel": 5, "friend": 0.25, "union": 0.15, "party": 0.05, "loan": 0.25, "loanMost": 1.6, "help": 0.3 },
+  "friend": { "start": 62, "influence": 0.8, "relations": 0.35, "ourParty": 30, "party": 12, "enemies": 15, "big": 20, "nationalists": 15, "patron": 30, "opinion": 0.2, "habit": 28, "cost": 12, "days": 30, "won": 15, "ally": 60 },
   "ask": { "days": 8, "influence": 0.45, "friend": 22, "relations": 0.25, "loan": 0.8, "trust": 0.5, "start": 12, "no": 3 },
   "asks": {
     "trade": { "n": "Sign a trade deal", "d": "More output for both.", "step": 1, "cost": 5 },
@@ -35,7 +35,7 @@
     "start": 26, "votes": 1.4, "relations": 0.35, "influence": 0.35, "fear": 15, "ai": 0.25
   },
   "loans": {
-    "sizes": [0.005, 0.01, 0.02, 0.04, 0.07, 0.1], "mostLender": 0.05, "mostDebtor": 0.12, "rates": [1, 2, 3, 4, 5, 6, 8, 10], "years": [3, 5, 10],
+    "sizes": [0.005, 0.01, 0.02, 0.04, 0.07, 0.1], "mostLender": 0.05, "allLender": 0.1, "mostDebtor": 0.12, "rates": [1, 2, 3, 4, 5, 6, 8, 10], "years": [3, 5, 10],
     "pledges": { "port": { "n": "Port", "share": 0.12, "value": 4 }, "mine": { "n": "Mine", "share": 0.15, "value": 4 }, "base": { "n": "Army base", "share": 0.03, "value": 14 }, "none": { "n": "Nothing", "share": 0, "value": 0 } },
     "give": { "influence": 1.5, "mostInfluence": 3, "relations": 2, "mostRelations": 5 },
     "borrow": { "start": 14, "deficit": 3, "debts": 60, "war": 12, "rate": 6, "size": 1.5, "relations": 0.2, "claim": 40, "pledge": 7, "trust": 0.4, "before": 60, "depend": 6 },

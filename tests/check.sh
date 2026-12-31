@@ -64,6 +64,7 @@ part r511_danger node "$T/r511_danger.js" "$GAME"
 part r513_pages python3 "$T/r513_pages.py"
 part r514_duel node "$T/r514_duel.js" "$GAME"
 part r516_war node "$T/r516_war.js" "$GAME"
+part r517_free node "$T/r517_free.js" "$GAME"
 all
 if [ $MODE = full ]; then
   # one after another: some of them measure time

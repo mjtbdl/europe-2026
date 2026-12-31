@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.17 | 31 December 2026 | nothing for free: gifts wear off, help warms month by month, no country is for sale, more export goods are missing at home, a growing debt is felt early; votes and friends are won: rivals and tired voters answer campaigns, a paid vote makes a friend only where we have influence, aid holds influence |
 | 5.16 | 31 December 2026 | a war that moves: empty land is taken first and fast, armies go on with the stores they carry; armies keep their orders; the enemy brings terms in a ceasefire; special forces need experienced soldiers; the card before a war tells the real price |
 | 5.15 | 31 December 2026 | call-ups for every country: a fifth of the trained reserves at a time, arriving over one to three months, seen by everybody, paid with money, workers and stability, dearer each time and three times as dear for who attacked; computer countries call up for the same reasons; trenches protect less, so fronts move |
 | 5.14 | 31 December 2026 | wars you can watch: a battle of ours has a ring on the map and a bar on its card with the strength that is left on both sides, and sparks that move from day to day |

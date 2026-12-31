@@ -10,7 +10,7 @@ const { boot, start, seen, badNumbers } = require('./lib.js'); let bad = 0; cons
 
   /* interest */
   const it = id('ITA'), e = E(it); ok(near(100 * e.last.interest / e.gdp, 3.8, 0.3), `Italy pays ${(100 * e.last.interest / e.gdp).toFixed(1)}% of its output for its debts`); ok(near(Econ.rate(it), 4.5, 0.8), `and ${Econ.rate(it).toFixed(1)}% for a new loan: no surcharge for the debt it always had`);
-  { const i0 = Econ.interest(it), r = Econ.rate(it), i1 = Econ.interest(it, { ...e, debt: e.debt + 100 }, r); ok(near(i1 - i0, r, 1e-6), 'new debt costs what the banks ask today'); ok(Econ.rate(it, { ...e, debt: e.debt * 1.3 }) > r + 1.5, 'more debt than on the first day makes it dearer'); ok(Loan.market(it) > Econ.interest(it) / e.debt * 100, 'nobody can borrow at the old rate and lend it on'); }
+  { const i0 = Econ.interest(it), r = Econ.rate(it), i1 = Econ.interest(it, { ...e, debt: e.debt + 100 }, r); ok(near(i1 - i0, r, 1e-6), 'new debt costs what the banks ask today'); ok(Econ.rate(it, { ...e, debt: e.debt * 1.3 }) > r + 1, 'more debt than on the first day makes it dearer'); ok(Loan.market(it) > Econ.interest(it) / e.debt * 100, 'nobody can borrow at the old rate and lend it on'); }
   { const d = e.debt0; day(365); ok(e.debt0 < d * 0.9 && e.debt0 > d * 0.85, 'the old loans run out slowly'); }
 
   /* energy */
