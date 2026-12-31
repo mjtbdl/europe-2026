@@ -71,7 +71,7 @@ const Border = {
 const Art = {
   // the first that fits the title of the card. A card that fits none has no drawing: better none than a wrong one
   KEY: [
-    ['fire', /^wildfires? /i], ['flood', /^floods? /i], ['ruins', /earthquake|civil war|revolution|breaks away|insurgen|failed coup|is lost|^the end of/i], ['field', /drought|heatwave|harvest/i],
+    ['fire', /^wildfires?\b/i], ['flood', /^floods?\b/i], ['ruins', /earthquake|civil war|revolution|breaks away|insurgen|failed coup|is lost|^the end of/i], ['field', /drought|heatwave|harvest/i],
     ['night', /grid is failing|energy|oil price|pipeline|sabotage/i], ['bank', /bank|debt|loan|does not pay|dealer|money from abroad/i], ['factory', /strike|job|factory|investment|car makers|war profits/i],
     ['vote', /election|referendum|new party|another vote/i], ['road', /refugee|are leaving/i], ['peace', /ceasefire|wants to end the war|gives up|prisoners|make peace/i],
     ['border', /declares war|with war|calls? (us|for help)|asks for help|counts on us|is attacked|arming|provokes|generals|deserting|defects|forms against us/i],

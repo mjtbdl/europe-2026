@@ -24,7 +24,11 @@ def house(x,b,w,h,wall,roof,r,lit=.5,shade=True):
             c='#ffdf96' if r.random()<lit else '#33393f'; s+=R(x+w*(i+.5)/n-1,b-h+2.4+j*6.2,2,3,c)
     return s
 def man(x,b,h,coat,skin='#c99a76',cap=None,arm=None):
-    r=h*.115; s=C(x,b-h+r,r,skin)
+    r=h*.115; s=''; k=int(x*7+b*3+h)%5
+    # two of five have long hair
+    if k<2 and not cap: s=P(f'M{x-r*1.25:g} {b-h+r*3:g}V{b-h+r:g}a{r*1.25:g} {r*1.25:g} 0 0 1 {r*2.5:g} 0V{b-h+r*3:g}z',('#3a2a22','#8a5a34')[k])
+    s+=C(x,b-h+r,r,skin)
+    if k<2 and not cap: s+=P(f'M{x-r*1.1:g} {b-h+r*.8:g}a{r*1.1:g} {r*1.05:g} 0 0 1 {r*2.2:g} 0q{-r:g} {-r*.5:g} {-r*2.2:g} 0z',('#3a2a22','#8a5a34')[k])
     if cap: s+=P(f'M{x-r*1.15:g} {b-h+r*.9:g}a{r*1.15:g} {r*1.1:g} 0 0 1 {r*2.3:g} 0z',cap)
     s+=P(f'M{x-h*.17:g} {b-h*.3:g}V{b-h*.62:g}q0 {-h*.15:g} {h*.17:g} {-h*.15:g}t{h*.17:g} {h*.15:g}V{b-h*.3:g}z',coat)
     s+=P(f'M{x-h*.13:g} {b-h*.32:g}h{h*.11:g}V{b:g}h{-h*.1:g}zM{x+h*.02:g} {b-h*.32:g}h{h*.11:g}V{b:g}h{-h*.1:g}z','#24282c')
@@ -126,7 +130,7 @@ def table():
     s+=R(0,64,W,36,'#3f312b')+R(0,64,W,2,'#8a6d56')
     for x,a,b in ((60,'#3f6c8f','#e8dfcb'),(126,'#a8473a','#e8dfcb'),(192,'#5d8475','#e2bf63'),(258,'#d9a441','#3f4f63')): s+=L(f'M{x} 70V20','#cbb07a',1.3)+C(x,19,1.7,'#e6cf94')+P(f'M{x} 22q10 6 7 22-2 9-7 11z',a)+P(f'M{x} 33q8 3 7.500 11-2 9-7.500 11z',b,opacity=.9)
     for i,c in enumerate(['#2d3b4a','#4b3f52','#33483f','#5a4433','#2d3b4a','#54333a','#3b4650','#4a4436']):
-        x=34+i*36; s+=R(x-7,58,14,24,'#8a3f35')+C(x,57.5,4.4,['#c99a76','#d7ae8c','#b9835f'][i%3])+P(f'M{x-4.700} 57q0-6 4.700-6t4.700 6q-4-3-9.400 0z',['#3a2a22','#8d8b86','#5a3a22','#c9b08a'][i%4])+P(f'M{x-9} 82v-10q0-8 7-9h4q7 1 7 9v10z',c)+P(f'M{x-2} 63h4l-2 7z','#f1ead9')+R(x-.7,64.5,1.4,6,'#9c3b30' if i%2 else '#34597a')
+        x=34+i*36; s+=R(x-7,58,14,24,'#8a3f35')+(P(f'M{x-5.2} 66V57a5.2 5.2 0 0 1 10.4 0V66z',['#3a2a22','#8d8b86','#5a3a22','#c9b08a'][i%4]) if i in (1,3,4,6) else '')+C(x,57.5,4.4,['#c99a76','#d7ae8c','#b9835f'][i%3])+P(f'M{x-4.700} 57q0-6 4.700-6t4.700 6q-4-3-9.400 0z',['#3a2a22','#8d8b86','#5a3a22','#c9b08a'][i%4])+P(f'M{x-9} 82v-10q0-8 7-9h4q7 1 7 9v10z',c)+P(f'M{x-2} 63h4l-2 7z','#f1ead9')+R(x-.7,64.5,1.4,6,'#9c3b30' if i%2 else '#34597a')
     s+=P('M0 80H320V88H0z','url(#t)')+P('M0 80H320V81.500H0z','#b67f57')+R(0,88,W,12,'#2e211b')
     for i in range(8): x=22+i*36; s+=P(f'M{x} 79.500l3-3h12l-1 3z','#f3ecdc')+R(x+19,74,2,5.5,'#cfe0e2',opacity=.8)
     s+=L('M150 79L156 71','#1f2429',1.3)+P('M136 79.800l4-4.500h16l-2 4.500z','#a8473a')
