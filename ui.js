@@ -209,7 +209,7 @@ const UI = {
       dirtyMap = true; UI.opsChanged = true; UI.render(); updateTop();
       setTimeout(() => this.cardSoon(), this.cards.length && Slip.open && Slip.open.own ? Slip.OWN : 180);   // first the result, then the next card
     });
-    $('modal').classList.add('show'); box.scrollTop = 0; more(box); if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
+    $('modal').classList.add('show'); Art.put(box, ev); box.scrollTop = 0; more(box); if (ev.after) try { ev.after(box); } catch (e) { console.error(e); }
     Look.show(Wanted.card(ev) ? -1 : Look.place(ev), box);
   },
   dialog(html, bind) { Aside.off(); if (!(bind && bind.land)) Wanted.clear(); if (this.cardOpen) { this.cards.unshift(this.cur); this.cardOpen = false; Look.back(); } $('mbox').classList.remove('big');   // a decision card that was open comes back after the dialog
