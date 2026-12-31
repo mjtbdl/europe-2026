@@ -29,6 +29,8 @@ const Force = {
   },
   // everybody who gets wages because of these men: the brigades, and those behind them
   paid: (t, men) => men * TYPES[t].pay * FORCEV.people,
+  // the people a new brigade takes from those who may be called up: its soldiers, and those behind them who bring food, fuel and shells
+  men: t => Math.round(TYPES[t].men * FORCEV.people),
   // a full brigade of this kind for a year, $bn: { wages, gear, all }
   year(c, t, e = G.ec[c]) { const cut = 1 - 0.15 * planRamp(c, 'military'), wages = this.paid(t, TYPES[t].men) * this.wage(c, e) / 1e9 * cut, gear = this.gear(c, t) * FORCEV.repair * cut; return { wages, gear, all: wages + gear }; },
   // what brigades like these cost a year. army: from Econ.armyCost

@@ -16,7 +16,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = IMG = os.path.join(HERE, 'data', '')
 OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'out')
-DATA = json.load(open(os.path.join(sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..'), 'data', 'countries.json'), encoding='utf-8'))
+DATAFILE = os.path.join(sys.argv[2] if len(sys.argv) > 2 else os.path.join(HERE, '..'), 'data', 'countries.json')
+DATA = json.load(open(DATAFILE, encoding='utf-8'))
 HEX = float(os.environ.get('HEX', 30))   # km between hex centres. HEX=20 in front of the command makes the map of version 1
 STEP = HEX / 20                          # the rules of this map were chosen for hexes of 20 km: districts and ports keep their size in km
 S = HEX / math.sqrt(3)          # centre-to-corner
@@ -213,6 +214,7 @@ if ins.sum():
 print('regions', len(regions))
 
 # ---------------------------------------------------------------- places
+SPELL = {'Corum': 'Çorum', 'Komatini': 'Komotini'}   # wrong in the source
 places = []
 for f in load('ne_10m_populated_places_simple'):
     p = f['properties']
@@ -236,7 +238,7 @@ for f in load('ne_10m_populated_places_simple'):
         nb = [j for j in neighbours(hi) if ctype[j] == 2]
         if not nb: continue
         hi = nb[0]
-    places.append({'n': p['name'], 'i': int(hi), 'p': int(p['pop_max'] or 0), 'cap': p['featurecla'] == 'Admin-0 capital',
+    places.append({'n': SPELL.get(p['name'], p['name']), 'i': int(hi), 'p': int(p['pop_max'] or 0), 'cap': p['featurecla'] == 'Admin-0 capital',
                    'a3': MERGE.get(p['adm0_a3'], p['adm0_a3']), 'x': ex - X0, 'y': wyy, 'sr': p.get('scalerank', 10)})
 print('places', len(places))
 
@@ -420,7 +422,12 @@ for ci, a3 in enumerate(ORDER):
 
 # ---------------------------------------------------------------- starting brigades
 rng = np.random.default_rng(2026)
-LAND = {'RUS': 0.55, 'UKR': 0.8}
+# One rule for every country: soldiers x the share that stands in brigades / men in a brigade. The share grows with the military money behind each soldier
+ARMY = json.load(open(os.path.join(os.path.dirname(DATAFILE), 'rules.json'), encoding='utf-8'))['army']; SIZE = ARMY['size']
+def rule(a3):
+    c, e = DATA[a3], DATA[a3]['economy']; money = c.get('militaryMoney', e['gdp'] * e['military'] / 100) * 1e9 / c['soldiers']
+    return c['soldiers'] * min(SIZE['most'], SIZE['share'] * (money / SIZE['money']) ** SIZE['root']) / ARMY['men']
+ABROAD = {'RUS': 4, 'TUR': 3}   # brigades that stand abroad on the first day (foreign garrisons, below)
 units = []
 dist_cache = {}
 def border_hexes(ci, enemy_ci=None):
@@ -447,8 +454,8 @@ def type_mix(n):
 for ci, a3 in enumerate(ORDER):
     act = ACTIVE.get(a3, 0)
     if act <= 0: continue
-    x = act * LAND.get(a3, 0.45) / 4000
-    n = max(1, int(round(x)))
+    x = rule(a3)
+    n = max(1, int(round(x)) - ABROAD.get(a3, 0))
     frac = min(1.0, x) if n == 1 else 1.0
     types = type_mix(n) if n > 2 else (['infantry'] * n)
     own = np.nonzero(controller == ci)[0]

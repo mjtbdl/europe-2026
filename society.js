@@ -27,6 +27,7 @@ const Soc = {
   },
   initCountry(c) {
     const { stability: stab, warSupport: warSup, conscription: law } = { ...DATA.rules.countryDefaults.society, ...defOf(c).society };
+    if (!law) G.cs[c].mp = Math.round(M.countries[c].pop * LAWS[0].mp / 20 * DATA.rules.army.start.volunteers);   // without conscription only the volunteers of the last years are there
     G.so[c] = { stab, warSup, grp: new Array(8).fill(0), law, ohal: 0, nation: 50, civil: null, mobil: 0, rebelRegion: {} };
   },
   // ---- how unrest finds its target, in parts that only read and answer: a forecast uses the same

@@ -1,6 +1,6 @@
-# version 5.12: pages begin with what we can do. Budget sliders first, news in three sizes, the peace table with its keys always in sight, the country behind a hex,
+# version 5.13: pages begin with what we can do. Budget sliders first, news in three sizes, the peace table with its keys always in sight, the country behind a hex,
 # the border after a declaration of war, the same offer twice is one card
-#   python3 tests/r512_pages.py [upright]      GAME_DIR: another copy of the game
+#   python3 tests/r513_pages.py [upright]      GAME_DIR: another copy of the game
 import sys,os,asyncio,subprocess,time
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from screen import PORT,SEED,READY

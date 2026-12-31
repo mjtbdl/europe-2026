@@ -1,4 +1,4 @@
-/* Europe 2026, 5.12: pages that begin with what we can do (5.12). The sliders of the Budget before its reports, news in three sizes, who says yes on top of
+/* Europe 2026, 5.13: pages that begin with what we can do (5.13). The sliders of the Budget before its reports, news in three sizes, who says yes on top of
    the peace table, what a country wants and fears, and the border after a declaration of war */
 'use strict';
 

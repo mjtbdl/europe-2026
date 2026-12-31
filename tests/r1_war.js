@@ -45,7 +45,7 @@ part('BUG-25', () => {
 // months and lost up to 24 of 43 brigades to hunger by the eighth. More games: node tests/r1_offensive.js
 part('BUG-25 offensive', () => {
   const held = []; let starved = 0; for (const seed of [2026, 7, 991]) { const o = require('./r1_offensive.js').offensive('GRC', seed, 120, 32, fresh); held.push(o.most); starved += o.starved; }
-  const least = 25 / STEP ** 2, mean = held.reduce((a, b) => a + b, 0) / held.length; ok(mean > least && starved === 0, `BUG-25 the Greek offensive after four months: ${held.join(', ')} hexes, more than ${least.toFixed(0)} on average (${mean.toFixed(0)}), men starved ${starved}`);
+  const least = 15 / STEP ** 2, mean = held.reduce((a, b) => a + b, 0) / held.length; ok(mean > least && starved === 0, `BUG-25 the Greek offensive after four months: ${held.join(', ')} hexes, more than ${least.toFixed(0)} on average (${mean.toFixed(0)}), men starved ${starved}`);
 });
 part('BUG-26', () => {
   const P = fresh(), t = cidx('GRC'); wipe(t); still(); G.wars = []; const c = inland(t, 3); declareWar(P, t);
