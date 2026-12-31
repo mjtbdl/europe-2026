@@ -85,7 +85,7 @@ const ResearchUI = {
   });
   const go = ['economy', 'Research'], N = d => TECHI[d.id].n;
   Object.assign(DO, {
-    techGo: d => { const day = Learn.day(G.player, d.id), t = TECHI[d.id]; return { t: `Research: ${t.n}`, key: 'tech' + d.id, go, note: G.autoResearch ? 'From now on we choose ourselves.' : null, w: () => [by(day ? `about ${dateStr(day)}, then slowly into use` : 'in many years', Learn.rows(G.player, t))] }; },
+    techGo: d => { const day = Learn.day(G.player, d.id), t = TECHI[d.id]; return { t: `Research: ${t.n}`, key: 'tech' + d.id, go, note: G.autoResearch ? 'From now on we choose ourselves.' : null, w: () => [by(day ? `about ${dateStr(day)}, then step by step` : 'in many years', Learn.rows(G.player, t))] }; },
     techStop: d => ({ t: `Stopped: ${N(d)}`, key: 'tech' + d.id, go, note: 'What is done stays, and it can go on later.' }),
     techFirst: d => ({ t: G.ec[G.player].top === d.id ? `No project comes first` : `First: ${N(d)}`, key: 'techfirst', go, w: () => { const day = Learn.day(G.player, d.id); return day ? [by(`ready about ${dateStr(day)}`)] : null; } }),
     techDoc: d => ({ t: N(d), go, note: `In full about ${dateStr(G.day + Math.round(30.4 * Learn.span(G.player, TECHI[d.id])))}. The old one goes meanwhile.` }),

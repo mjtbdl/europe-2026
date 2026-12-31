@@ -144,7 +144,7 @@ const UI = {
     if (hex >= 0) { t.classList.add('go'); t.onclick = () => { centerOn(hex, Math.max(View.s, 1.2 * View.dpr)); }; }
     const box = $('toasts'); box.prepend(t);
     while (box.children.length > 3) box.lastChild.remove();
-    setTimeout(() => { t.classList.add('out'); setTimeout(gone, 300); }, Slip.fast() ? Slip.FAST - 300 : 4200 + Math.min(this.tight() ? 800 : 3000, text.length * 25));
+    setTimeout(() => { t.classList.add('out'); setTimeout(gone, 300); }, Slip.fast() ? 3200 + Math.min(1000, text.length * 12) : 4200 + Math.min(this.tight() ? 800 : 3000, text.length * 25));
     if (kind === 'good') Snd.play('good'); else if (kind === 'bad') Snd.play('bad');
   },
   // text: what happened, in the same message
@@ -258,7 +258,7 @@ const UI = {
   // shows the parts of the page that is open, and the row of all pages
   nav(body) {
     const L = this.PAGES[this.tab], nav = $('pnav'); nav.classList.toggle('many', L.length > 5); let at = 0, first = true;
-    for (const e of body.children) { if (e.tagName === 'H3') { const n = e.textContent.trim(), i = L.findIndex(p => p[1].test(n)); if (i >= 0) at = i; } e.hidden = at !== this.page; if (e.hidden || !first) continue; if (e.tagName === 'H3' && e.textContent.trim() === L[at][0]) { e.hidden = true; continue; } first = false; e.classList.add('first'); }
+    for (const e of body.children) { if (e.tagName === 'H3') { const n = e.textContent.trim(), i = L.findIndex(p => p[1].test(n)); if (i >= 0) at = i; } const off = at !== this.page; e.toggleAttribute('hidden', off); if (off || !first) continue; if (e.tagName === 'H3' && e.textContent.trim() === L[at][0]) { e.hidden = true; continue; } first = false; e.classList.add('first'); }
     const key = this.tab + this.page; if (key === this._nav) return; this._nav = key;
     nav.innerHTML = L.map((p, i) => `<button data-i="${i}" class="${i === this.page ? 'on' : ''}">${p[0]}</button>`).join('');
     nav.querySelectorAll('button').forEach(b => b.onclick = () => { Slide.leave(); this.page = +b.dataset.i; body.scrollTop = 0; this.render(); body.scrollTop = 0; });
@@ -269,7 +269,7 @@ const UI = {
     const P = G.player, cs = G.cs[P];
     const mine = G.units.filter(u => u.c === P);
     const slots = trainingSlots(P);
-    let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigades</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small><small>${TYPE_KEYS.map(k => [k, mine.filter(u => u.t === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${TYPES[k].n.toLowerCase()} (${money(n * Force.year(P, k).all)})`).join(', ')} a year</small>${WhyUI.gear(P)}</div></div>`;
+    let h = `<h3>Forces</h3><div class="row"><div class="grow"><b>${mine.length} brigade${mine.length === 1 ? '' : 's'}</b><small>${fmt(mine.reduce((a, u) => a + u.men, 0))} soldiers · manpower pool ${fmt(cs.mp)}</small><small>${TYPE_KEYS.map(k => [k, mine.filter(u => u.t === k).length]).filter(x => x[1]).map(([k, n]) => `${n} ${TYPES[k].n.toLowerCase()} (${money(n * Force.year(P, k).all)})`).join(', ')} a year</small>${WhyUI.gear(P)}</div></div>`;
     h += `<h3>Armies <button class="link" data-act="legend">${UI.showLegend ? 'Hide the marks' : 'What do the marks mean?'}</button></h3>`;
     if (UI.showLegend) h += `<div class="muted">The number is the count of brigades, the bar under it their strength. A red badge: brigades cut off, or beaten and going back. Two crossed swords: a battle. Tap a stack to read what each brigade does.</div>`;
     if (!G.armies.length) h += `<div class="muted">Select brigades on the map, then make them an army.</div>`;
@@ -324,7 +324,7 @@ const UI = {
     for (const ci of rows) {
       const war = atWar(P, ci);
       const n = G.units.filter(u => u.c === ci).length;
-      h += `<div class="row">${flag(ci)}<div class="grow"><b>${esc(M.countries[ci].n)}</b><small>${nbs.has(ci) ? 'Neighbour · ' : ''}${n} brigades · ${fmt(M.countries[ci].pop)} people</small></div>${war ? '<span class="tag war">At war</span>' : `<button data-act="war" data-c="${ci}">Declare war</button>`}</div>`;
+      h += `<div class="row">${flag(ci)}<div class="grow"><b>${esc(M.countries[ci].n)}</b><small>${nbs.has(ci) ? 'Neighbour · ' : ''}${n} brigade${n === 1 ? '' : 's'} · ${fmt(M.countries[ci].pop)} people</small></div>${war ? '<span class="tag war">At war</span>' : `<button data-act="war" data-c="${ci}">Declare war</button>`}</div>`;
     }
     return h;
   },
@@ -387,7 +387,7 @@ const no = why => (why ? `disabled title="${esc(why)}"` : '');
 // while an order is drawn, slips and messages let the finger through (class "draw")
 for (const k of ['arrowArmy', 'frontArmy']) { let v = 0; Object.defineProperty(UI, k, { get: () => v, set(x) { v = x; document.documentElement.classList.toggle('draw', !!(UI.arrowArmy || UI.frontArmy)); } }); }
 // what stands at the top left pushes the messages and the hex card down
-function resRoom() { const h = $('res').offsetHeight; document.documentElement.style.setProperty('--rh', h ? h + 6 + 'px' : '0px'); }
+function resRoom() { Slip.room(); const h = $('res').offsetHeight; document.documentElement.style.setProperty('--rh', h ? h + 6 + 'px' : '0px'); }
 // Did the last save reach the phone? Save.save (core.js) runs UI.refreshSaveState at its end: then the newest save (lastSnapshot) must be the
 // one that was written (Save.lastLocal). A failed cloud save is only a line on the Game page.
 const SaveWatch = {
@@ -527,7 +527,7 @@ function boxSelect(b) {
   const x0 = Math.min(b.x0, b.x1), x1 = Math.max(b.x0, b.x1), y0 = Math.min(b.y0, b.y1), y1 = Math.max(b.y0, b.y1);
   let n = 0;
   for (const u of G.units) { if (u.c !== G.player || u.sail) continue; const [x, y] = w2s(hx(u.h), hy(u.h)); if (x >= x0 && x <= x1 && y >= y0 && y <= y1) { R.sel.add(u.id); n++; } }
-  if (!n || !ArmyUI.editing()) UI.notify(n ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades of ours in that box', 'info');
+  if (!n || !ArmyUI.editing()) UI.notify(n ? `${R.sel.size} brigade${R.sel.size === 1 ? '' : 's'} selected. Tap a hex to send them there.` : 'No brigades of ours in that box', 'info');
   dirtyMap = true; showSelected();
 }
 function hideCard() { $('card').classList.remove('show'); }
@@ -664,7 +664,7 @@ function setTrain(h) {
   Act.run(trainSpec(h ?? M.countries[G.player].cap), () => { G.rally = h; }); dirtyMap = true;
   if (R.selHex >= 0) showHex(R.selHex); if (UI.tab === 'military') UI.render();
 }
-function more(e) { const f = () => e.classList.toggle('more', e.scrollHeight - e.scrollTop - e.clientHeight > 6); f(); if (!e._more) { e._more = true; e.addEventListener('scroll', f, { passive: true }); } }
+function more(e) { const f = () => e.classList.toggle('more', e.scrollHeight - e.scrollTop - e.clientHeight > 6) + e.classList.toggle('down', e.scrollTop > 36); f(); if (!e._more) { e._more = true; e.addEventListener('scroll', f, { passive: true }); } }
 function avgOrg(us) { if (!us.length) return 0; return us.reduce((a, u) => a + Math.max(0, u.org) / TYPES[u.t].org, 0) / us.length; }
 function refreshCard() { if (R.sel.size || ArmyUI.on()) showSel(); else if (R.selHex >= 0) showHex(R.selHex); }
 
@@ -1081,7 +1081,7 @@ function setupGame() {
     if (k === 'screen') add = G.units.filter(u => u.c === P && !u.sail && onScreen(u.h));
     if (k === 'idle') add = G.units.filter(u => u.c === P && !u.sail && !(u.path && u.path.length) && !u.ord && !(u.army && (G.armies.find(a => a.id === u.army) || {}).mode !== 'none'));
     for (const u of add) R.sel.add(u.id);
-    if (!add.length || !ArmyUI.editing()) UI.notify(add.length ? `${R.sel.size} brigades selected. Tap a hex to send them there.` : 'No brigades found', 'info'); dirtyMap = true; showSel();
+    if (!add.length || !ArmyUI.editing()) UI.notify(add.length ? `${R.sel.size} brigade${R.sel.size === 1 ? '' : 's'} selected. Tap a hex to send them there.` : 'No brigades found', 'info'); dirtyMap = true; showSel();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { wholeDay(); Glide.stop(); Here.keep(); if (G) Save.save(); Snd.sleep(); } else { lastT = performance.now(); dirtyMap = true; wake(); } });
   for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'wheel', 'keydown', 'input', 'click']) addEventListener(ev, wake, { capture: true, passive: true });

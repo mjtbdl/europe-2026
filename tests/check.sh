@@ -58,6 +58,7 @@ part open   python3 "$T/open_t.py"
 part r59_map python3 "$T/r59_map.py"
 part r510_goal node "$T/r510_goal.js" "$GAME"
 part r5101_born node "$T/r5101_born.js" "$GAME"
+part r5102_room python3 "$T/r5102_room.py"
 all
 if [ $MODE = full ]; then
   # one after another: some of them measure time

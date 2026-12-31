@@ -43,18 +43,26 @@ const Cards = {
 
   /* -------- the card */
   html(q) {
-    const l = (q.l || []).filter(Boolean).slice(0, this.MOST); return `<h2>${q.flag != null ? flag(q.flag) : ''}${esc(q.t)}</h2>${l.length ? `<div class="cl">${l.map(([n, v, bad]) => `<div><span>${esc(n)}</span><b class="${bad ? 'bad' : ''}">${v}</b></div>`).join('')}</div>` : ''}${q.off ? `<p class="bad">${esc(String(q.off).replace(/\.?$/, '.'))}</p>` : ''}${q.s && String(q.off || '').length < 90 ? `<p class="cs">${esc(q.s)}</p>` : ''}`
-      + (q.c ? `<h3 class="dh">${esc(q.ask || 'Choose')}</h3>${q.c.map((x, i) => this.row('pick', x.n, x.f || '', { act: 1, data: `data-i="${i}"`, on: String(x.v) === String(q.v), off: x.off })).join('')}` : '')
+    const l = (q.l || []).filter(Boolean).slice(0, this.MOST), on = q.c && q.c.find(x => String(x.v) === String(q.v)); return `<h2>${q.flag != null ? flag(q.flag) : ''}${esc(q.t)}</h2>${on ? `<button class="ln chs" hidden><span class="grow">${esc(q.ask || 'Choose')}</span><i>${on.n}</i>${OPENS}</button>` : ''}<div class="cf">${l.length ? `<div class="cl">${l.map(([n, v, bad]) => `<div><span>${esc(n)}</span><b class="${bad ? 'bad' : ''}">${v}</b></div>`).join('')}</div>` : ''}${q.off ? `<p class="bad">${esc(String(q.off).replace(/\.?$/, '.'))}</p>` : ''}${q.s && String(q.off || '').length < 90 ? `<p class="cs">${esc(q.s)}</p>` : ''}</div>`
+      + (q.c ? `<div class="cc"><h3 class="dh">${esc(q.ask || 'Choose')}</h3>${q.c.map((x, i) => this.row('pick', x.n, x.f || '', { act: 1, data: `data-i="${i}"`, on: String(x.v) === String(q.v), off: x.off })).join('')}</div>` : '')
       + `<div class="keys"><button id="no">Cancel</button><button id="yes" class="${q.war ? 'warn' : 'pri'}" ${q.off ? 'disabled' : ''}>${q.off ? 'Not possible yet' : esc(q.y)}</button></div>`;
+  },
+  /* a card with things to choose from that is longer than the sheet: one row under the title names the choice, a tap on it opens the list in the place of the numbers.
+     So the choice, its numbers and the two keys are always in sight together */
+  fold(box, back) {
+    const row = box.querySelector('.chs'), a = box.querySelector('.cf'), b = box.querySelector('.cc'), k = box.querySelector('.keys'); if (!row || box.scrollHeight <= box.clientHeight + 1) return;
+    const no = k.children[0], yes = k.children[1], out = no.onclick; row.hidden = false; b.hidden = true;
+    row.onclick = () => { row.hidden = a.hidden = yes.hidden = true; b.hidden = false; no.textContent = 'Back'; no.onclick = back; const on = b.querySelector('.on'); box.scrollTop = 0; if (on && on.offsetTop + on.offsetHeight > box.clientHeight - k.offsetHeight) on.scrollIntoView({ block: 'center' }); };
+    return out;
   },
   // make: d => card, drawn again after every choice. go: d => the deed
   show(make, d, go) {
     d = { ...d }; const first = make(d); if (!first) return false; const from = this.place(), at = performance.now(), me = this.on = {};
     const draw = q => { if (q.c && d.v == null) d.v = q.v; UI.dialog(this.html(q), box => {
       if (this.on !== me) return; UI.openedAt = Math.max(UI.openedAt || 0, at);
-      box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { d.v = q.c[+b.dataset.i].v; const y = box.scrollTop; draw(make(d)); $('mbox').scrollTop = y; });
-      box.querySelector('#no').onclick = () => this.back(from); box.querySelector('#yes').onclick = () => { if (!q.off) this.go(from, () => go(d)); };
-    }); };
+      box.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { d.v = q.c[+b.dataset.i].v; draw(make(d)); });
+      box.querySelector('#no').onclick = () => this.back(from); box.querySelector('#yes').onclick = () => { if (!q.off) this.go(from, () => go(d)); }; this.fold(box, () => draw(make(d)));
+    }); if (q.land && q.land.length) Wanted.lay(new Map([...q.land].map(h => [h, G.player])), [], -1, [...q.land]); };
     draw(first); this.on = me; return true;
   },
   place() {
@@ -86,7 +94,7 @@ const Cards = {
   /* a question of the older kind (TableUI.ask): one deed and a way out are the two keys, more deeds stay a list with the way out under it */
   keys(box, b) {
     const out = b.findIndex(x => !x[2]), n = b.length; if (out < 0 || n < 2) return; const el = i => box.querySelector(`[data-n="${i}"]`), k = document.createElement('div'); k.className = 'keys'; const o = el(out); o.className = ''; o.id = 'no'; o.textContent = n > 2 ? 'Close' : 'Cancel'; k.append(o);
-    if (n === 2) { const i = 1 - out, x = b[i], y = el(i); if (x[1] || x[4]) { const p = document.createElement('p'); p.className = x[4] ? 'bad' : 'cs'; p.innerHTML = x[4] ? esc(x[4]) + '.' : x[1]; box.append(p); } y.className = x[3] === 'warn' ? 'warn' : 'pri'; y.innerHTML = x[4] ? 'Not possible yet' : x[0]; k.append(y); } box.append(k);
+    if (n === 2) { const i = 1 - out, x = b[i], y = el(i); if (x[1] || x[4]) { const p = document.createElement('p'); p.className = x[4] ? 'bad' : 'cs'; p.innerHTML = x[4] ? esc(x[4]) + '.' : x[1]; box.append(p); } y.className = x[3] === 'warn' ? 'warn' : b[out][3] === 'pri' ? '' : 'pri'; if (b[out][3] === 'pri') o.className = 'pri'; y.innerHTML = x[4] ? 'Not possible yet' : x[0]; k.append(y); } box.append(k);
   },
   /* the two keys of every older question stand in the same order: Cancel left, the deed right */
   same(box) {
@@ -142,12 +150,12 @@ const CCARD = {
   /* claims: how long, how angry. What they lose in relations comes step by step */
   claimOf(c, cl, name, says) {
     const P = G.player, sc = cl.scope, m = SCOPE[sc].rel * CLAIMK[cl.kind].rel, v = LADDER.reduce((s, L) => s + Math.round(L.rel * m), 0), n = claimMonths(c, cl), all = (sc === 'country' || cl.kind === 'any') ? -2 * LADDER.length : 0;
-    return { t: `Claim ${name}`, flag: c, l: [['A reason for war in', `about ${n} month${n > 1 ? 's' : ''}`], [`Relations with ${cname(c)}`, Cards.ch(Pol.rel(P, c), Pol.rel(P, c) + v), true], all && ['Relations with all others', Cards.num(all), true]], s: `${says} The world sees it, and they may look for friends against us.`, y: 'Start the claim', off: Pol.blocked('claim', c) };
+    return { t: `Claim ${name}`, flag: c, l: [['A reason for war in', `about ${n} month${n > 1 ? 's' : ''}`], [`Relations with ${cname(c)}`, Cards.ch(Pol.rel(P, c), Pol.rel(P, c) + v), true], all && ['Relations with all others', Cards.num(all), true]], land: claimHexes({ c: P, t: c, ...cl }, c), s: `${says} The world sees it, and they may look for friends against us.`, y: 'Start the claim', off: Pol.blocked('claim', c) };
   },
-  claim: (c, d) => { const k = Pol.kinRegions(G.player, c).find(x => x.r === +d.r); return CCARD.claimOf(c, { kind: 'kin', scope: 'region' }, M.regions[+d.r].n, `${k ? Math.round(k.share) : 0}% of its people are ours.`); },
-  dclaim: (c, d) => CCARD.claimOf(c, { kind: 'kin', scope: 'district' }, `${(M.districts[+d.d] || { n: 'the' }).n} district`, 'A smaller claim is faster and angers them less.'),
+  claim: (c, d) => { const k = Pol.kinRegions(G.player, c).find(x => x.r === +d.r); return CCARD.claimOf(c, { kind: 'kin', scope: 'region', region: +d.r }, M.regions[+d.r].n, `${k ? Math.round(k.share) : 0}% of its people are ours.`); },
+  dclaim: (c, d) => CCARD.claimOf(c, { kind: 'kin', scope: 'district', dist: +d.d }, `${(M.districts[+d.d] || { n: 'the' }).n} district`, 'A smaller claim is faster and angers them less.'),
   cclaim: c => CCARD.claimOf(c, { kind: (Pol.kinRegions(G.player, c)[0] || { share: 0 }).share >= 50 ? 'kin' : 'any', scope: 'country' }, `all of ${cname(c)}`, 'The biggest claim there is.'),
-  hclaim: (c, d) => { const P = G.player, r = +d.r, kind = ClaimAI.kind(P, c, r), past = ClaimAI.past(P).some(x => x[0] === r); return CCARD.claimOf(c, { kind, scope: 'region' }, M.regions[r].n, `Reason: ${kind === 'history' && !past ? 'our national ambition asks for it' : lowFirst(CLAIMK[kind].n)}.`); },
+  hclaim: (c, d) => { const P = G.player, r = +d.r, kind = ClaimAI.kind(P, c, r), past = ClaimAI.past(P).some(x => x[0] === r); return CCARD.claimOf(c, { kind, scope: 'region', region: r }, M.regions[r].n, `Reason: ${kind === 'history' && !past ? 'our national ambition asks for it' : lowFirst(CLAIMK[kind].n)}.`); },
   /* money */
   finvest(c) {
     const P = G.player, V = DEEDV.invest, v = Stake.price(c), i = Pol.influence(P, c), o = Stake.run(P, c), own = Stake.share(P, c);
@@ -284,7 +292,7 @@ const CCARD = {
       return { t: `Tariff on goods of ${cname(c)}`, flag: c, l: x ? [['For the state', Math.abs(x.gets) < 0.0005 ? 'nothing' : `${Cards.gain(x.gets)} a year`, x.gets < 0], ['Our output', TradeUI.lost(x.a), x.a > 0.005], ['Their output', TradeUI.lost(x.b)], Cards.rel(c, r)] : [], s: `They may answer: they take ${pct(Tariff.of(c, P()))} on ours.${B ? ` The highest tariff of ${B.name} counts.` : ''}`, c: S.map(s => ({ v: s, n: `${pct(s)}${s === TRADEV.tariff.usual ? ', the usual one' : s === 0 ? ', free trade' : ''}`, f: s === now ? 'now' : '' })), v, ask: 'How high?', y: `Take ${pct(v)}`, off: v === now ? 'So it is now' : '' };
     },
     stopSet(d) {
-      const c = +d.c, E = TRADEV.embargo, L = Object.keys(E), k = d.v || L[0], on = Tariff.get(P(), c, k), has = g => Trade.sells(P(), g).some(x => x[0] === c), any = q => (q === 'all' ? Trade.between(P(), c) > 0 : GK.some(g => (GOODS[g].group === q || g === q) && has(g))), x = on ? null : Tariff.stopLoss(P(), c, k); d.k = k;
+      const c = +d.c, E = TRADEV.embargo, L = Object.keys(E), has = g => Trade.sells(P(), g).some(x => x[0] === c), any = q => (q === 'all' ? Trade.between(P(), c) > 0 : GK.some(g => (GOODS[g].group === q || g === q) && has(g))), k = d.v || L.find(any) || L[0], on = Tariff.get(P(), c, k), x = on ? null : Tariff.stopLoss(P(), c, k); d.k = k;
       return { t: `Stop selling to ${cname(c)}`, flag: c, l: on ? [Cards.rel(c, 6)] : [['Our output', TradeUI.lost(x.a), x.a > 0.005], ['Their output', TradeUI.lost(x.b)], Cards.rel(c, E[k].relations), k === 'all' && Pol.hasTrade(P(), c) && ['Our trade deal', 'ends', true]], s: on ? 'They can buy from us again.' : 'They look for other sellers, and that takes months. Who stops is trusted less as a seller.', c: L.map(q => ({ v: q, n: q === 'all' ? 'All trade, both ways' : TradeUI.cap(E[q].n), f: Tariff.get(P(), c, q) ? 'stopped' : any(q) ? '' : 'none now' })), v: k, ask: 'What?', y: on ? `Sell them ${E[k].n} again` : k === 'all' ? 'Stop all trade' : `Sell them no ${E[k].n}`, war: !on };
     },
     straitSet(d) {
@@ -297,7 +305,7 @@ const CCARD = {
       return { t: 'A new line', l: [['Price', money(p.price)], ['Ready', dateStr(p.day)], ['Gain a year', `about ${Cards.gain(p.gain)}`, p.gain < 0], p.k === 'pipe' && ['Of it cheaper energy', money(p.saves)], p.gain > 0 && ['Paid back in', `about ${Math.max(2, Math.round(p.price / p.gain))} years`]], s: `${Math.round(LineUI.hs.length * STEP * 20)} km. If an enemy takes a place on it, it stands still.`, c: both.map(x => ({ v: x.k, n: Line.V(x.k).n, f: x.no ? '' : money(x.price), off: x.no })), v, ask: 'What do we build?', y: `Build it, ${money(p.price)}`, off: p.no };
     },
     speech(d) { const V = GOALV.speech, L = d.id && Lands.all().find(x => x.id === +d.id), a = L ? L : G.amb[P()], g = G.pol[P()].legit; return { t: 'Make the case for it', l: [['Every party', `+${V.adds} points`], ['Legitimacy', Cards.ch(g, g - V.legit), true], ['It takes', daysTxt(V.days)]], s: 'What the speeches bring fades slowly.', y: 'Hold the speeches', off: Backing.canSpeak(a) }; },
-    armyNew: () => { const l = fromArmies(selUnits()).filter(x => x[1] > x[2] / 2); return l.length ? { t: 'A new army from these?', l: l.slice(0, 4).map(([a, k, n]) => [a.name, `${k} of ${n} brigades leave`, true]), s: 'Those who stay go on with their orders. The new army has none at first.', y: 'Make the new army' } : null; },
+    armyNew: () => { const l = fromArmies(selUnits()).filter(x => x[1] > x[2] / 2); return l.length ? { t: 'A new army from these?', l: l.slice(0, 4).map(([a, k, n]) => [a.name, `${k} of ${n} brigade${n === 1 ? ' leaves' : 's leave'}`, true]), s: 'Those who stay go on with their orders. The new army has none at first.', y: 'Make the new army' } : null; },
   });
 }
 Object.assign(Cards, { gain: v => `${v < 0 ? '−' : '+'}${money(Math.abs(v))}` });

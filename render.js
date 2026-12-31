@@ -138,6 +138,7 @@ function syncMap() {
   const gone = new Set(); let tk = G.tk; if (!R.preview && (R.want || R.lit)) { tk = { ...G.tk }; for (const [l, t] of [[R.lit, G.day], [R.want, null]]) if (l) for (const [h, o] of l) { ctrl[h] = o; tk[h] = t; gone.add(owner[h] * 256 + o); } }
   const m = View.mode, kind = m + '|' + (m >= 2 ? G.day : 0) + '|' + G.player + '|' + M.countries.length + '|' + (m === 2 || m === 5 ? R.kindN || 0 : 0) + (m === 8 ? ResearchUI.map || '' : '');
   if (kind !== R.kind) { R.kind = kind; const byHex = m === 1 || m === 2 || m === 3 || m === 4 || m === 6; Look2.palette(landColours()); Look2.setTint(byHex ? hexKind(m) : null); drawKey(); }
+  if (R.want && !R.preview) { const s = new Uint8Array(M.cols * M.rows * 4); for (const h of R.want.keys()) s[h * 4 + 3] = 255; Look2.setStake(s); } else Look2.setStake(null);
   Look2.setState({ owner, ctrl, wars: R.preview ? [] : G.wars.filter(w => !gone.has(w.a * 256 + w.b) && !gone.has(w.b * 256 + w.a)).map(w => ({ a: w.a, b: w.b, att: w.a })), player: G.player, day: G.day, tk: R.preview ? null : tk, move: landMoves() }); R.still = !!(R.preview || R.want || R.lit); R.was = G;
   R.groups = brigades();
 }
