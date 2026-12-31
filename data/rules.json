@@ -1,7 +1,7 @@
 {
   "army": {
     "money": { "wage": 5000, "output": 1.8, "rich": 100000, "law": [1, 0.8, 0.65, 0.5], "war": 2, "people": 2.7, "repair": 0.06, "part": 0.75, "most": 0.6, "soviet": 0.5,
-      "refill": 0.5, "callUp": 0.4, "recruit": { "usual": 0.75, "home": 1.05, "big": 0.015 }, "mercs": { "hire": 0.3, "year": 0.5 }, "ship": 0.03, "dealer": 0.06 },
+      "refill": 0.5, "recruit": { "usual": 0.75, "home": 1.05, "big": 0.015 }, "mercs": { "hire": 0.3, "year": 0.5 }, "ship": 0.03, "dealer": 0.06 },
     "men": 4000,
     "size": { "share": 0.48, "money": 131000, "root": 0.25, "most": 0.8 },
     "step": 20,
@@ -42,7 +42,7 @@
     "sides": 0.15, "thin": 0.05, "guns": [0.8, 0.5], "width": 8, "stop": 0.12, "days": 60,
     "org": [4.5, 0.7, 6, 0.4], "men": [0.0055, 0.5, 0.0075, 0.2], "noise": 0.3,
     "luck": 0.24, "daily": 0.04, "blind": 0.3, "shows": 8, "even": 0.35, "points": 25,
-    "rest": 4, "dig": [0.03, 0.8],
+    "rest": 4, "dig": [0.03, 0.5],
     "again": 0.35,
     "broken": 0.25, "hunger": [14, 0.01], "gives": [14, 0.008]
   },
@@ -270,6 +270,10 @@
       { "n": "Extensive conscription", "mp": 0.04 },
       { "n": "Total mobilisation", "mp": 0.08 }
     ],
+    "callUp": {
+      "share": 0.2, "officers": [4, 0.2], "days": [30, 90], "stability": [2, 3, 3], "who": { "home": 0.5, "peace": 1, "attack": 1.5 }, "gear": [0.4, 0.2],
+      "why": { "start": 35, "attacked": 25, "even": [0.8, 0.6], "enemy": 45, "land": 250, "landMost": 40, "stuck": 30, "fear": 18, "fearMost": 35, "neighbour": 20, "again": 12, "support": 0.3, "money": 15 }
+    },
     "soldiers": { "workers": 0.45, "output": 1.4, "back": 0.7, "missing": 350, "dead": 2000, "law": 4, "home": 0.5, "most": 45, "stability": 0.08, "stop": 25 },
     "growthFelt": 1,
     "groupStep": 0.12,
@@ -424,7 +428,6 @@
       "media": { "governing": 1.5, "others": -1, "legitimacy": 6, "hybrid": 3, "professionals": -6, "days": 120 },
       "volunteers": { "cost": 0.0005, "men": 3000, "days": 21, "relations": -25, "friend": 15 },
       "passageEnds": -10,
-      "callUp": { "stability": -3, "output": -0.03, "days": 30 },
       "counter": { "relations": 3, "nationalists": -8, "minorities": 8, "days": 180 },
       "rush": { "speed": 2, "relations": -4 },
       "spies": { "used": 0.6 }

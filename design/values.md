@@ -331,3 +331,25 @@ these values is variety. In 64 games of two years without orders (`trial.js` of 
 Long check (`balance.js`, 22 games of three years) against 5.8: wars by computer countries 4.9 on average (4.4), stability of all countries after three years 54.3 (56.2), hexes in
 protest 724 (512). The war in Ukraine lasts longer, so the countries at war and next to one lose 3 to 15 points; those far away do not change. Limits not reached: average of all countries
 within 3 points of release 1 in 20 games (13 in 5.8), protests over 800 hexes in 9 (3).
+
+## Call-ups of reserves (5.15)
+
+One rule for every country, the player too (`callup.js`). A wave is a fifth of the trained reserves, and not more than the officers can lead. It arrives over one to three
+months, everybody reads of it, one runs at a time. It costs old gear, workers, wages and stability, and each further wave costs more. Who attacked pays three times the
+stability of who was attacked. The men go back to the reserves when they are sent home. The check is variety: in 32 fresh games of two years without orders Ukraine gains
+more than a tenth of its land in 5, Russia in 15, and in 12 both stay within a tenth; 24 wars end, on days 230 to 680.
+
+| Value (`society.callUp`) | What it does | When it is too high |
+|---|---|---|
+| `share` | the part of the reserves in one wave | a whole nation in one press |
+| `officers` | brigades that can be led: a start, and a part of the army | small armies grow without end |
+| `days` | first and last arrival | a call-up comes after the war |
+| `stability` | the start, more for each wave before, more for each hundredth of the people | nobody calls |
+| `who` | the same for who was attacked, at peace, who attacks | attackers never call |
+| `gear` | price against a new brigade: the first wave, more for each wave | the poor cannot defend themselves |
+| `why` | the reasons of a computer country, in points | everybody calls |
+
+`battle.dig` went down from 80% to 50% at most: with call-ups on both sides the front froze in 23 of 32 games.
+
+Long check (`balance.js`, 22 games of three years) against 5.12: wars by computer countries 5.0 on average (4.9), stability of all countries after three years 54.8 (54.3), hexes in
+protest 623 (724). Limits not reached: average of all countries within 3 points of release 1 in 19 games (20), protests over 800 hexes in 5 (9).

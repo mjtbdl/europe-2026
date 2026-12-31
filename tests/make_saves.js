@@ -50,7 +50,7 @@ const keep = async (name, what) => {
     const own = M.playable.filter(h => G.owner[h] === P), east = own.reduce((a, h) => G.unrest[h] > G.unrest[a] ? h : a, own[0]);
     for (const [c, k] of [[pl, 'opp'], [cz, 'vote']]) { G.dip.spy[P].net[c] = 80; Pol.spyStart(P, c, k, 1); if (k === 'opp') { const o = G.ops.at(-1); o.e = o.s + 60; } }
     Parties.back(P, at, G.pol[at].parties.find((x, i) => i !== G.pol[at].lead).n); Pol.startClaim(P, pl, -1, true, 'country'); Pol.startClaim(P, cz, Pol.kinRegions(P, cz)[0] ? Pol.kinRegions(P, cz)[0].r : -1, true, Pol.kinRegions(P, cz)[0] ? 'region' : 'country');
-    Soc.setOhal(P, true); Soc.mobilise(P); Regime.start(P, 'hybrid'); Econ.setPlans(P, ['education', 'welfare']); Econ.startProg(P, 'energy', 'national'); Econ.startProg(P, 'industry', 'region', M.region[east]);
+    Soc.setOhal(P, true); CallUp.run(P); Regime.start(P, 'hybrid'); Econ.setPlans(P, ['education', 'welfare']); Econ.startProg(P, 'energy', 'national'); Econ.startProg(P, 'industry', 'region', M.region[east]);
     Local.start(P, 'assimilate', 'region', M.region[east]); Local.start(P, 'resettle', 'region', M.region[own[5]]); Local.start(P, 'arrests', 'region', M.region[own[900 % own.length]]);
     const mine = own.find(h => M.resNames.some((_, k) => M.res[h * M.resNames.length + k])); e.debt += Econ.projectCost(P, 'mine'); Ops.start({ k: 'proj', c: P, p: 'mine', h: mine, days: PROJ_DAYS.mine }); run(20);
     Ops.start({ k: 'merc', c: P, days: 40 }); Ops.start({ k: 'sanc', c: P, t: cidx('HUN'), days: 25 }); Ops.start({ k: 'finvest', c: P, t: at, days: 90 }); Ops.start({ k: 'law', c: P, to: 2, days: 30 }); Ops.start({ k: 'askJoin', c: P, b: G.dip.blocs.find(b => !b.members.includes(P)).id, days: 30 });

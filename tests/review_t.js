@@ -38,7 +38,7 @@ const ok=(c,m)=>console.log((c?'PASS ':'FAIL ')+m);
  const flags0=M.flags.slice(); M.flags[ph]&=~2; /* a fresh page loads the map from disk */ reload(); ok(!!(M.flags[ph]&2),'5 a port we built is still there after loading');
  M.flags.set(flags0); A.newGame('RUS','normal',2026); G=A.G(); ok(!(M.flags[ph]&2),'5b and is gone in a new game');
  // 6. reserves
- const res0=M.countries[R].res; Soc.mobilise(R); const res1=M.countries[R].res; A.newGame('RUS','normal',2026); ok(M.countries[R].res===res0,'6 reserves are full again in a new game ('+res0+' -> '+res1+' -> '+M.countries[R].res+')'); G=A.G();
+ const res0=M.countries[R].res; CallUp.run(R); const res1=M.countries[R].res; A.newGame('RUS','normal',2026); ok(M.countries[R].res===res0,'6 reserves are full again in a new game ('+res0+' -> '+res1+' -> '+M.countries[R].res+')'); G=A.G();
  // 7. exhaustion after peace
  G.cs[R].exh=70; for(const w of [...G.wars]) makePeace(w.a,w.b,'white'); for(let i=0;i<365;i++) tickDay(); ok(G.cs[R].exh<60||enemiesOf(R).length>0,'7 war exhaustion fades in a year of peace (70 -> '+G.cs[R].exh.toFixed(0)+')');
  // 8. war score of a new war ignores losses in other wars
