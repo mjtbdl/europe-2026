@@ -305,8 +305,11 @@ ul.terms{margin:4px 0 8px;padding-left:18px}
 .duel{display:flex;align-items:center;gap:8px;margin:6px 0 8px}.duel>div{flex:1;height:10px;border-radius:5px;background:var(--war);overflow:hidden}.duel i{display:block;height:100%;background:var(--light);border-right:2px solid var(--slate)}
 #key .wide{grid-column:1/-1;width:100%}.duelk{display:inline-block;flex:none;width:18px;height:18px;margin:0 2px;border-radius:50%;background:radial-gradient(#15181c 48%,transparent 52%),conic-gradient(var(--war) 0 40%,var(--light) 40%);vertical-align:middle}
 /* a drawing at the top of a card. The key that puts the card aside lies on it */
-.art{height:104px;margin:0 calc(-1*var(--sr)) 4px -12px;background-size:cover;background-position:left bottom}.art.low{height:68px;background-position:left 75%}
-#mbox:has(.art)>.mx{position:absolute;right:var(--sr);top:calc(var(--st) + 8px);margin:0;z-index:2;background:#2c2d2fd9;border-radius:var(--r)}#mbox:has(.art) .evart>svg{display:none}#mbox:has(.art) .evart{min-height:0;padding:4px 0 2px}
+.art{height:104px;margin:0 calc(-1*var(--sr)) 4px -12px;background-size:cover;background-position:left bottom}.art.low{height:68px;background-position:left 17%}
+/* no room: the picture lies behind the title */
+.art.behind{height:94px;margin-bottom:-46px;position:relative}.art.behind.thin{height:80px;margin-bottom:-52px;background-position:left 28%}.art.behind:after{content:'';position:absolute;inset:0;background:linear-gradient(#2b2d2f00 24%,#2b2d2fa6 56%,var(--slate) 98%)}
+#mbox:has(.art.behind) .evart{position:relative;min-height:50px;box-sizing:border-box;align-items:flex-end;text-shadow:0 1px 3px #17191a}#mbox:has(.art.behind) .evart h2{padding-right:52px}#mbox:has(.art.behind) .evart.mom{background:none;color:var(--ink);margin-top:0;padding:4px 12px 2px}#mbox:has(.art.behind) .evart.mom .evhead{color:var(--mute)}
+#mbox:has(.art)>.mx{position:absolute;right:var(--sr);top:calc(var(--st) + 8px);margin:0;z-index:2;background:#2c2d2fd9;border-radius:var(--r)}#mbox:has(.art) .evart>svg{display:none}#mbox:has(.art) .evart{min-height:0;padding:4px 0 2px}#mbox:has(.art)>.mx{color:var(--ink)}#mbox:has(.art) .evart.mom{margin-top:-4px;padding:10px 12px}
 /* news in three sizes: ours, next door, the rest of Europe */
 .nh{font-size:15px;line-height:20px;font-weight:600;color:var(--mute);margin:14px 0 2px}
 .news.ours .grow{font-weight:600}.news.far .grow{font-size:13px;line-height:17px;color:var(--mute)}
@@ -319,15 +322,16 @@ ul.terms{margin:4px 0 8px;padding-left:18px}
 .dgo button{min-height:48px}
 #mbox.big{width:min(744px,100%);padding-left:0}
 body:has(#mbox.big) :is(#res,#toasts){visibility:hidden}
-.wh{display:flex;align-items:center;padding:8px 0 7px 16px;border-bottom:1px solid var(--line)}
+.wh{display:flex;align-items:center;min-height:72px;box-sizing:border-box;padding:8px 0 7px 16px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,var(--slate) 46%,#2c2d2f26 70%,#2c2d2fb3),var(--art,none) right 30%/58% auto no-repeat}
 .wh>div{flex:1;margin-left:12px}.wh .wd{flex:none;text-align:right}#mbox .wh h2{min-height:0;padding:0;font-size:28px;line-height:32px}#mbox .wh p{margin:2px 0 0;color:var(--mute);font-size:13px;line-height:17px}.wd b{display:block}.wd span{font-size:13px;color:var(--mute)}
+.wh .wd{text-shadow:0 1px 3px #17191a}.wh .wd span{color:var(--ink)}
 .wh>.flag{width:36px;height:24px}.wh>.flag+.flag{margin-left:6px}
 .wg{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:8px 0 2px 16px}
 .wg canvas.wm{display:block;width:100%;height:140px;border-radius:2px;margin-bottom:6px}
 #mbox .wq{font-size:13px;line-height:17px;color:var(--mute);margin:0 0 6px}.wq b{color:var(--ink);font-weight:500}
 .wn{display:flex;gap:22px}.wn b{display:block;font-size:28px;line-height:32px}.wn span{font-size:13px;color:var(--mute)}
 .wb{display:flex;align-items:center;gap:8px;height:22px;font-size:13px}.wb span{width:34px;color:var(--mute)}.wb i{height:10px;border-radius:2px;background:var(--light)}.wb.they i{background:var(--pit);box-shadow:0 0 0 1px #ffffff66}
-#mbox.big>.opt{width:auto;margin-left:16px}#mbox.big{display:flex;flex-wrap:wrap;align-content:flex-start}#mbox.big>.opt{flex:1 1 200px}#mbox.big>.wh,#mbox.big>.wg{width:100%}
+#mbox.big>.opt{width:auto;margin-left:16px}#mbox.big{display:flex;flex-wrap:wrap;align-content:flex-start}#mbox.big>.opt{flex:1 1 200px}#mbox.big>.wg{width:100%}#mbox.big>.wh{width:calc(100% + var(--sr));margin-right:calc(-1*var(--sr));padding-right:var(--sr)}
 
 /* 9. The guide of the first game */
 #guide{position:absolute;top:calc(var(--st) + 37px);left:var(--sl);width:286px;border-radius:var(--r);padding:10px 12px;z-index:7;display:none}

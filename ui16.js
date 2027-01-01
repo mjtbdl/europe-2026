@@ -66,22 +66,52 @@ const Border = {
   show(e) { const h = this.at(e); if (h < 0) return; UI.close(); hideCard(); Wanted.was = Wanted.at = null; Look.was = Look.at = null; centerOn(h, Math.max(View.s, 22 * STEP * View.dpr / M.HEX)); Front.t = -1e9; dirtyMap = true; },
 };
 
-/* ---------------------------------------------------------------- a drawing on the cards: places, no real persons. Made by tools/draw.py, kept in data/art.
+/* ---------------------------------------------------------------- a picture on the cards: scenes, no real persons. Made with ElevenLabs, kept in data/art.
    Only a card that has room for it gets one: the answers never leave the screen for a picture */
 const Art = {
-  // A drawing only where all of it fits the card: these titles and no others. Every other card has none: better none than a wrong one
+  // The title of a card says which picture it gets. Every other card has none: better none than a wrong one
   KEY: [
-    ['fire', /^Wildfires in /], ['flood', /^Floods in /], ['ruins', /^(Earthquake near |Civil war$|The war is lost$)/], ['field', /^(Drought|A record harvest)$/],
+    // war and peace
+    ['border', / (declares war|is attacked)$|^Shots at the border$/], ['farewell', / (calls us to war|calls for help|counts on us)$/],
+    ['arming', /^The coalition is arming$|^A coalition forms against us$/],
+    ['ultimatum', /^(Ultimatum of |The last day: ultimatum of |A broken deal$|Broken peace terms$)| (threatens us with war|threatens to stop our energy|makes demands|demands an apology|provokes us|refuses|does not give in)$/],
+    ['passage', / asks for passage$/], ['aid', / asks for help$/], ['prisoners', / offers to exchange prisoners$/],
     // snow lies in this one
-    ['night', /^The grid is failing$/, () => [11, 0, 1].includes(month())],
-    ['bank', /^(Banking crisis|We are bankrupt|We will be bankrupt)$/], ['factory', /^General strike$/], ['road', /^Refugees from /],
-    ['vote', /^(Election results|Election on .+|The promised elections|Scotland wants another vote)$| demands a referendum$/],
-    ['square', /^(Mass protests|Opposition rally|Families of soldiers protest|Veterans demand pensions|Revolution in the streets)$/],
-    ['border', / (declares war|threatens us with war|calls us to war|is attacked)$|^The coalition is arming$/],
-    ['table', /^(Talks on |Peace conference: |A new trade union in Europe$)| (asks for an alliance|proposes an alliance|proposes a trade agreement|offers a non-aggression pact|offers a deal|offers a ceasefire|asks for peace|offers peace|offers to make peace|wants to end the war)$/]],
-  of(ev) { if (ev.page || ev.html || ev.moment || ev.list) return ''; for (const [n, r, when] of this.KEY) if (r.test(ev.title) && (!when || when())) return n; return ''; },
+    ['deserters', /^Soldiers are deserting$/, () => [10, 11, 0, 1, 2].includes(month())], ['generals', /^(The generals want more|Soldiers are deserting|After the failed coup)$/],
+    ['ceasefire', /^(Both sides are worn out|The rebels have no soldiers left)$| (offers a ceasefire|asks for peace|gives up|wants to go home|want to go home|wants to end the war)$/],
+    ['conference', /^Peace conference: | (offers peace|demands terms|offers to make peace)$/],
+    ['fallen', / has fallen$|^(The war is lost|We cannot go on|The government leaves the capital)$|^The end of /], ['arms', /^(War profits|An arms dealer calls)$/],
+    // other countries
+    ['alliance', / (asks for an alliance|proposes an alliance|offers a non-aggression pact|asks us to stand with it)$/], ['trade', / proposes a trade agreement$/],
+    ['talks', /^Talks (on|with) | (offers a deal|offers something else|has a wish|wants its land back|waits for its reward)$/],
+    ['assembly', /^A new trade union in Europe$| asks for sanctions on |: (free trade|customs union|common market|common money|common defence)\?$/],
+    ['loan', / (offers a loan|wants to buy a loan|does not pay)$/], ['secret', /^(A secret deal|Our secret deal is out|Money for protests)$|^An officer from | pays /],
+    ['spies', /^(Our agents arrested in |We caught spies from |Two suspects$|A man with a hard drive$|Spies caught$|Citizens arrested$)/],
+    ['cable', /^(Who cut the cables\?|Anchor marks on the seabed|A cable is cut|The truth about the sabotage)$/], ['pipeline', /^(Another pipeline is cut|Sabotage)$/],
+    ['refugees', /^(Refugees from |Migrants pushed over the border$)/], ['boats', /^Boats in the sea$/],
+    // the state
+    ['office', /^You lead |^(What does our country want\?|Your cabinet sets a priority|A new capital)$|^A new regime: |^Our claim on .+ is ripe$/], ['goal', /^(Our national ambition is fulfilled$|We are now a )/],
+    ['election', /^(Election results|Election on .+|The promised elections|Scotland wants another vote)$|^A new government: | (demands a referendum|votes to stay|stays in power)$/],
+    ['rally', /^Opposition rally$|^A new party: | leaders want language rights$/], ['parliament', /^(Coalition crisis|Pension reform|The constitutional change failed)$/],
+    ['scandal', /^(Corruption scandal|Vote rigging exposed)$/], ['journalist', /^A journalist goes too far$/], ['throne', /^(The king is dead|Calls to bring back the king)$/],
+    ['coup', /^(The army takes power|Rival officers take over|A plot is crushed)$/], ['civilwar', /^(Civil war|A civil war is near)$|^Uprising in /], ['revolution', /^Revolution in the streets$/],
+    ['independence', / (breaks away|votes to leave)$|^Catalonia pushes again$/], ['protest', /^(Mass protests|Families of soldiers protest|Veterans demand pensions)$/],
+    // life at home
+    ['strike', /^General strike$/], ['bank', /^(Banking crisis|We are bankrupt|We will be bankrupt)$/], ['layoffs', /^(Car makers cut jobs|Long queues at the job centres)$/], ['leaving', /^The young are leaving$/],
+    ['flood', /^Floods in /], ['fire', /^Wildfires in /], ['quake', /^Earthquake near /], ['drought', /^Drought$/], ['harvest', /^A record harvest$/], ['flu', /^A new flu spreads$/],
+    // snow here too
+    ['blackout', /^The grid is failing$/, () => [11, 0, 1].includes(month())],
+    ['invest', /^A big investment offer$/], ['tourists', /^Tourists are back$/], ['lab', /^A research breakthrough$/], ['gas', /^Gas found offshore$/]],
+  // news about others: the kind of news says it, its title is a whole sentence
+  NEWS: { war: t => (/ declares? war/.test(t) ? 'border' : 'ultimatum'), born: () => 'independence', union: () => 'assembly' },
+  of(ev) {
+    if (ev.page) return ''; if (ev.moment) return 'goal'; if (ev.gaz) return this.NEWS[ev.gaz] ? this.NEWS[ev.gaz](ev.title) : '';
+    for (const [n, r, when] of this.KEY) if (r.test(ev.title) && (!when || when())) return n; return '';
+  },
+  url: n => `url(data/art/${n}.webp)`,
+  // three sizes: high, low, and behind the title. None of them may push an answer off the screen; a card that is longer than the screen anyway has it behind the title
   put(box, ev) {
-    const n = this.of(ev); if (!n) return; const a = document.createElement('div'); a.className = 'art'; a.style.backgroundImage = `url(data/art/${n}.svg)`; box.prepend(a);
-    if (box.scrollHeight > box.clientHeight + 1) { a.classList.add('low'); if (box.scrollHeight > box.clientHeight + 1) a.remove(); }
+    const n = this.of(ev); if (!n) return; const over = () => box.scrollHeight > box.clientHeight + 1, long = over(), a = document.createElement('div'); a.className = long ? 'art behind thin' : 'art'; a.style.backgroundImage = this.url(n); box.prepend(a); if (long) return;
+    for (const size of ['low', 'behind', 'behind thin', '']) { if (!over()) return; a.className = `art ${size}`; if (!size) a.remove(); }
   },
 };

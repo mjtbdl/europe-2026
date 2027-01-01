@@ -30,8 +30,8 @@ const News = {
   },
   // the first part of the line says who did what: it is the title, the rest stands under it
   head(t) { const m = /^(.{8,70}?)(?:: |\. )(?=\S)/.exec(t); return m ? [m[1], t[m[0].length].toUpperCase() + t.slice(m[0].length + 1) + (/[.?!]$/.test(t) ? '' : '.')] : t.length <= 70 ? [t, ''] : ['', t]; },
-  card(c, text, hex, k) { UI.eventCard({ kind: k === 'info' ? 'war' : k, title: c.title, text: c.text ?? text, hex, options: [{ label: 'Continue', effect: c.effect || '', fn: () => { } }] }); },
-  own(x) { const [t, text] = this.head(x.t); return { title: t || (x.it && GOALV.gazette.kinds[x.it.kind]) || 'News', text }; },
+  card(c, text, hex, k, it) { UI.eventCard({ kind: k === 'info' ? 'war' : k, gaz: c.news && it ? it.kind : undefined, title: c.title, text: c.text ?? text, hex, options: [{ label: 'Continue', effect: c.effect || '', fn: () => { } }] }); },
+  own(x) { const [t, text] = this.head(x.t); return { title: t || (x.it && GOALV.gazette.kinds[x.it.kind]) || 'News', text, news: 1 }; },
   // once a day, after everything has happened
   daily() {
     const N = G.news; if (!N.q.length) return; const old = d => d > G.day - this.DAYS; N.m = N.m.filter(old); N.c = N.c.filter(old);

@@ -282,7 +282,7 @@ const EVENTS = [
   { id: 'glut', kind: 'economy', global: true, w: () => G.world.ePrice > 1.15 ? 0.3 : 0, cd: 365 * 2,
     quiet: () => { G.world.ePrice = Math.max(0.7, G.world.ePrice - 0.3); logMsg('Oil and gas get cheaper: new supply and a weak economy', 'info'); } },
   { id: 'pipeline', kind: 'story', global: true, w: () => 0.15, cd: 365 * 4,
-    make: c => ({ title: 'Another pipeline is cut', text: 'A gas pipeline is damaged on the seabed. Nobody claims responsibility. Suspicions about 2025 return.',
+    make: c => ({ title: 'Another pipeline is cut', text: 'A gas pipeline is blown up at night. Nobody claims responsibility. Suspicions about 2025 return.',
       options: [{ label: 'Demand an investigation', effect: 'World tension +4; our investigation of 2025 advances 10%.', fn: () => { tense(4); const m = G.dip.mystery; m.prog[c] = (m.prog[c] || 0) + 10; } },
         { label: 'Stay calm', effect: 'No effect.', fn: () => { } }], pre: () => { G.world.ePrice = Math.min(2.5, G.world.ePrice + 0.2); } }) },
   { id: 'tradeUnion', kind: 'diplomacy', global: true, oncePerGame: true, w: () => G.dip.blocs.filter(b => b.kind === 'union').length === 0 && G.day > 90 ? 0.6 : 0, cd: 365 * 30,
