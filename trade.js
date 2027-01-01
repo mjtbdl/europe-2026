@@ -80,7 +80,7 @@ const Trade = {
 
   /* ------------------------------------------------ who buys from whom. Kept until something that counts has changed */
   sig(I) { const d = G.dip, w = G.world; return [I.id, Ways.sig(), JSON.stringify([d.trade, d.sanc.length, d.emb, d.tar, G.wars.length]), Deal.goodsSig(), d.blocs.map(B => B.kind === 'union' ? (B.lv || 1) + ':' + B.members.join() : '').join(), Ships.sig()].join('|'); },
-  priceSig() { const w = G.world; return [w.ePrice.toFixed(4), w.fPrice.toFixed(4), GK.map(g => (w.p[g] || 1).toFixed(3)).join()].join('|'); },
+  priceSig() { const w = G.world; return [Deal.paySig(), w.ePrice.toFixed(4), w.fPrice.toFixed(4), GK.map(g => (w.p[g] || 1).toFixed(3)).join()].join('|'); },
   // the long check once a day, and whenever one of the lists is another one: they are asked thousands of times a day. A state born today (the last one in G.so) counts at once
   mark() { const d = G.dip, w = G.world, W = G.wars, m = this._m || (this._m = []), l = [G, G.day, this._in, W.length, W[W.length - 1], d.trade, d.trade.length, d.sanc, d.sanc.length, d.emb, d.tar, d.close, d.deals, d.deals ? d.deals.length : 0, d.blocs.length, w.ePrice, w.fPrice, w.p, G.so.length]; let same = m.length === l.length; for (let i = 0; i < l.length; i++) if (m[i] !== l[i]) { same = false; m[i] = l[i]; } return same; },
   now() { if (!this.ready()) return null; const same = this.mark(); if (same && this._q && this._c) return this._q; const q = this.look(); this._m[2] = this._in; return this._q = q; },
@@ -91,7 +91,7 @@ const Trade = {
   },
   reset() { this._in = this._c = this._q = null; Ways.reset(); },
   // the same with other tariffs, embargoes or closed straits: change(dip) gets a copy of the lists. Nothing stays changed
-  whatIf(change) { const d = G.dip, keep = { trade: d.trade, sanc: d.sanc, emb: d.emb, tar: d.tar, close: d.close, deals: d.deals }; for (const k of ['trade', 'sanc', 'emb', 'close', 'deals']) d[k] = [...(d[k] || [])]; d.tar = { ...(d.tar || {}) }; try { change(d); return this.now(); } finally { Object.assign(d, keep); } },
+  whatIf(change) { const d = G.dip, keep = { trade: d.trade, sanc: d.sanc, emb: d.emb, tar: d.tar, close: d.close, deals: d.deals, rep: d.rep }; for (const k of ['trade', 'sanc', 'emb', 'close', 'deals', 'rep']) d[k] = [...(d[k] || [])]; d.tar = { ...(d.tar || {}) }; try { change(d); return this.now(); } finally { Object.assign(d, keep); } },
 
   // everything about a pair of countries that is the same for all goods: the way, the tariff, how much they like it. n = the world
   pairs(I, live, busy) {
@@ -141,10 +141,13 @@ const Trade = {
       }
       for (const c of live) { if (sh[c]) { const x = sh[c] * p * X.short; vl[c] -= x; shortCost[c] += x; } T[c] += vl[c]; if (X.group === 'energy') TE[c] += vl[c]; }
     }
-    // goods by contract: what is paid for them, up to what they are worth on the market, is trade like any other
-    for (const r of (G.dip && G.dip.rep) || []) { const v = r.deal ? Deal.goodsPay(r) : 0; if (v && r.f < n && r.t < n) { T[r.f] -= v / (G.ec[r.f].cal || 1); T[r.t] += v / (G.ec[r.t].cal || 1); } }
+    // goods by contract: what is paid for them, up to what they are worth on the market, is trade like any other. Money for energy counts like the energy itself
+    for (const r of (G.dip && G.dip.rep) || []) { const v = r.deal ? Deal.goodsPay(r) : 0; if (v && r.f < n && r.t < n) { const x = v / (G.ec[r.f].cal || 1), y = v / (G.ec[r.t].cal || 1), en = Deal.goodsPay(r, 1) / v; T[r.f] -= x; T[r.t] += y; TE[r.f] -= x * en; TE[r.t] += y * en; } }
     // nobody finds a new seller or a new customer in a day. What came from one country until now and does not come any more hurts until everybody is used to it
-    const H = G.hab; if (H) for (let e = 0; e < 2; e++) { const R = e ? V.habit.energy : V.habit.other, M1 = e ? E : O, p = e ? G.world.ePrice : 1; for (const k in H[e]) { const j = Math.min(n, k >> 8), i = Math.min(n, k & 255), x = H[e][k] * V.habit.free - M1[j * m + i]; if (x <= 0) continue; if (i < n && G.ec[i]) { pain[i] += x * p * R.buyer; } if (j < n && G.ec[j]) pain[j] += x * p * R.seller; } }
+    // A contract with a new partner takes the place of the old one: that much is not missed (inn: for the buyer, off: for the seller)
+    const H = G.hab, inn = [A(), A()], off = [A(), A()]; if (H) for (const g of GK) for (const [k, v] of z.con[g]) { const e = GOODS[g].group === 'energy' ? 1 : 0, x = Math.max(0, v * GOODS[g].value - (H[e][k] || 0) * V.habit.free); inn[e][k & 255] += x; off[e][k >> 8] += x; }
+    const miss = (T, c, x) => { const y = Math.min(T[c], x); T[c] -= y; return x - y; };
+    if (H) for (let e = 0; e < 2; e++) { const R = e ? V.habit.energy : V.habit.other, M1 = e ? E : O, p = e ? G.world.ePrice : 1; for (const k in H[e]) { const j = Math.min(n, k >> 8), i = Math.min(n, k & 255), x = H[e][k] * V.habit.free - M1[j * m + i]; if (x <= 0) continue; if (i < n && G.ec[i]) pain[i] += miss(inn[e], i, x) * p * R.buyer; if (j < n && G.ec[j]) pain[j] += miss(off[e], j, x) * p * R.seller; } }
     // ships that must take another way, or wait, cost money too, until new ways are found
     const q = { n, m, S: z.S, N: z.N, S0: z.S0, F, Q, E, O, cov: z.cov, short, lost: z.lost, T, TE, tar, tarCost, shortCost, pain, toll, out: z.out, world: z.world, val, con: z.con, e: I.e, f: I.f, need: I.need }; if (H && H[2]) for (const k in H[2]) { const s = Strait.keys()[k >> 8], c = k & 255; if (c < n && G.ec[c] && Strait.state(s, c) === 2) pain[c] += H[2][k] * V.habit.strait; }
     for (const c of live) { T[c] -= pain[c]; shortCost[c] += pain[c]; } return q;

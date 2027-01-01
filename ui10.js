@@ -95,7 +95,10 @@ const SecretUI = {
     const P = G.player, l = Secret.list().filter(x => x.a === P || x.b === P || x.known); if (!l.length) return ''; return `<h3>Secret deals</h3>${l.map(x => { const us = x.a === P || x.b === P, twice = Secret.hurt(x).some(h => h[2] === INFV.secret.both); return `<div class="row"><div class="grow"><b>${us ? `With ${esc(cname(x.a === P ? x.b : x.a))}` : `${esc(cname(x.a))} and ${esc(cname(x.b))}`}</b><small>${esc(Deal.words({ a: x.a, b: x.b, A: x.A, B: x.B }, !us))}</small><small>${us ? `Chance that it comes out: ${(100 * Secret.risk(x).p).toFixed(1)}% a month${twice ? '. <span class="bad">The same land is promised to another country</span>' : ''}` : 'Our spies found it'}</small></div>${us ? '' : `<button data-act="secretTell" data-id="${x.id}">Tell all</button>`}</div>`; }).join('')}`;
   },
   // the switch in the sheet of a deal
-  row() { const S = Terms.s, D = S.D, l = D.secret ? [...new Set(Secret.hurt(D).map(h => cname(h[0])))] : [], n = D.secret ? Secret.risk({ ...D }) : null; return `<div class="row"><div class="grow"><b>${D.secret ? 'A secret deal' : 'A deal that everybody may know'}</b><small>${D.secret ? `Nobody hears of it. Chance that it comes out: ${(100 * n.p).toFixed(1)}% a month.${l.length ? ` Then ${esc(listTxt(l, 3))} ${l.length > 1 ? 'are' : 'is'} furious.` : ''}` : 'In secret, others cannot answer it. Money, passage and promises can stay secret.'}</small></div><button data-t="secret" class="${D.secret ? 'pri' : ''}">${D.secret ? 'Make it open' : 'Make it secret'}</button></div>`; },
+  row() {
+    const D = Terms.s.D, all = [...D.A, ...D.B]; if (!D.secret && (!all.length || all.some(x => !INFV.secret.kinds.includes(x.k)))) return ''; const l = D.secret ? [...new Set(Secret.hurt(D).map(h => cname(h[0])))] : [], p = D.secret ? (100 * Secret.risk({ ...D }).p).toFixed(1) : 0;
+    return `<button class="ln" data-t="secret"><span class="grow">Keep it secret${D.secret ? `<small>It comes out with ${p}% a month${l.length ? `, then ${esc(listTxt(l, 3))} ${l.length > 1 ? 'are' : 'is'} furious` : ''}</small>` : ''}</span><i>${D.secret ? 'Yes' : 'No'}</i></button>`;
+  },
 };
 
 /* ---------------------------------------------------------------- unions: the steps */

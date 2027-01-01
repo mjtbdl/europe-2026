@@ -73,7 +73,7 @@ const Res = {
   KEEP: 40, OLD: 730,   // finished results kept, and for how many days
   load() { if (!G.res) G.res = { run: [], done: [] }; },
   // the budget of a year as it is now, not as it was on the 1st: a slider or aid counts at once
-  budget(c = G.player, now = G.ec[c]) { const e = { ...now, aidIn: 0, armsIn: 0, aidOut: 0 }; for (const a of G.dip.aid) { if (a.f === c) e.aidOut += a.amt; if (a.t === c) Econ.aidGot(e, a); } return Econ.budget(c, e); },
+  budget(c = G.player, now = G.ec[c]) { const e = { ...now, aidIn: 0, armsIn: 0, aidOut: 0 }; for (const a of G.dip.aid) { if (a.f === c) e.aidOut += a.amt; if (a.t === c) Econ.aidGot(e, a); } return Econ.budget(c, Peace.abroad(c, e)); },
   // output of these hexes in $bn a year by the rule of the monthly round, the same number for the hex card, the buttons and the results
   out(hs) { return Econ.placeOut(hs); },
   place(at) { return at.h != null ? [at.h] : at.r != null || at.d != null ? ownHexes(G.player).filter(h => (at.r != null ? M.region[h] === at.r : M.district[h] === at.d)) : []; },

@@ -33,6 +33,8 @@ async def play(p):
     async def tap(x,y): await touch('touchStart',[(x,y)]); await touch('touchEnd',[])
     def scr(x,y): return (390-y,x) if UP else (x,y)
     async def mid(sel): return await E("s=>{__show(s); const e=[...document.querySelectorAll(s)].find(x=>x.offsetParent); if(!e) return null; e.scrollIntoView({block:'center'}); const r=e.getBoundingClientRect(); return [r.left+r.width/2,r.top+r.height/2]}",sel)
+    async def add(k,s=None):
+        await E("([k,s])=>{const q=s?`[data-s=${s}]`:'';const e=document.querySelector(`#mbox [data-t=menu]${q}`)||document.querySelector(`#mbox [data-t=add]${q}`);UI.openedAt=0;e.click();const f=document.querySelector(`#mbox .dm [data-k=${k}]`);if(f){UI.openedAt=0;f.click()}}",[k,s]); await W(700)
     async def press(sel,wait=520):
         q=await mid(sel)
         if not q: ok(False,'nothing to tap: '+sel); return
@@ -70,9 +72,9 @@ async def play(p):
         await page('DEU','Trade'); await press('[data-a=stopsell]',900); t=await whole('stop selling'); ok('energy' in t and 'both ways' in t,'ECO-11 four kinds of embargo'); await shot('stop'); await press('[data-act=stopSet][data-k=energy]',900); ok(await E("!!Tariff.get(G.player,cidx('DEU'),'energy')"),'ECO-13 the tap is closed'); await shot('stop_set')
         await page('GBR','Trade'); await press('[data-a=squeeze]',900); t=await whole('a threat'); ok('Or else' in t and 'Together' in t,'ECO-13 a threat with its reasons'); await scrolled('threat'); await press('[data-act=threatGo]',900); ok(await E("!!Ops.find(o=>o.k==='squeeze')"),'ECO-13 it is on its way'); await shot('threat_sent')
     if want('deal'):
-        await new('TUR',5); await page('AZE','Trade'); await press('[data-a=contract]',900); t=await whole('which good'); ok('Gas' in t and 'to spare' in t,'ECO-15 the goods they can sell'); await shot('contract0'); await press('[data-t=take]',900); t=await whole('the contract'); ok('years' in t,'ECO-15 amount and years'); await press('[data-t=more]'); await press('[data-t=price]',900); await shot('contract')
-        await act("UI.closeDialog();Terms.open('deal',cidx('ROU'))",700); await press('[data-t=add][data-s=A][data-k=strait]',700); t=await whole('a strait in a deal'); ok('open for their ships' in t,'DIP-21 the strait in a deal'); await press('[data-t=add][data-s=B][data-k=gas]',700); await shot('deal_strait'); await press('[data-t=back]') if await mid('[data-t=back]') else None
-        await act("UI.closeDialog();Terms.open('deal',cidx('GEO'))",700); await press('[data-t=add][data-s=A][data-k=shut]',900); await whole('closed to whom'); await shot('deal_shut')
+        await new('TUR',5); await page('AZE','Trade'); await press('[data-a=contract]',900); t=await whole('which good'); ok('Gas' in t and 'Up to' in t,'ECO-15 the goods they can sell'); await shot('contract0'); await press('[data-t=take]',900); t=await whole('the contract'); ok('years' in t,'ECO-15 amount and years'); await press('[data-t=more]'); await press('[data-t=price]',900); await shot('contract')
+        await act("UI.closeDialog();G.dip.close=[...(G.dip.close||[]),[G.player,'turk',cidx('ROU'),1,G.day]];Trade.reset();Terms.open('deal',cidx('ROU'))",700); await add('strait','A'); t=await whole('a strait in a deal'); ok('open for their ships' in t,'DIP-21 the strait in a deal'); await add('gas','B'); await shot('deal_strait'); await press('[data-t=back]') if await mid('[data-t=back]') else None
+        await act("UI.closeDialog();Terms.open('deal',cidx('GEO'))",700); await add('shut','A'); await whole('closed to whom'); await shot('deal_shut')
     if want('cards'):
         await new('TUR',5); await act("UI.eventCard=__ec;Weapon.card(cidx('AZE'),'drop')",900); await whole('the card'); await shot('card')
     ok(not errs,'no errors on the page '+str(errs[:4])); await b.close(); print('screen 5.0',TAG or 'wide','bad',bad); sys.exit(1 if bad else 0)

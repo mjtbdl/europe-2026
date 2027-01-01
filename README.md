@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.23 | 1 January 2027 | deals that add up: goods have a market price, nobody buys more than it needs or gives money for nothing; one payment or every year, up to the full worth; the sheet shows what changes for both countries, and the budget really counts it; a much shorter deal sheet |
 | 5.22 | 1 January 2027 | music: quiet tracks in the background, calm ones in peace and darker ones while our country is at war, with a minute or two of silence between them; a button for it on the page Game, under Settings |
 | 5.21.1 | 1 January 2027 | nine more pictures: energy prices, our people abroad, jets, a cyber attack, a drone strike, a seized ship, proof of secret work, a lost rank and silent archives; long cards show more of their picture; the words of an incident always fit its title |
 | 5.21 | 1 January 2027 | 54 painted pictures instead of the twelve drawings: nearly every card that comes back has one, also news about wars of others, reached goals and the end of a war |

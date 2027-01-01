@@ -492,7 +492,7 @@
     "helpers": { "ally": 75, "guarantee": 55, "client": 45, "friend": 12, "friendFrom": 60, "far": 25, "farFriend": 50, "near": 10, "tired": 0.5, "busy": 40, "fear": 14, "truce": 45 },
     "trust": { "usual": 70, "monthly": 0.5, "alliance": 25, "guarantee": 20, "pact": 20, "truce": 25, "deal": 20, "promise": 25, "cease": 20, "terms": 20, "surprise": 10, "forgery": 15, "promises": 0.15 },
     "deal": {
-      "days": 10, "gets": 10, "pays": 12, "later": 0.93, "mostOnce": 0.1, "mostYearly": 0.03, "relations": 0.15, "trouble": 4, "trust": 0.4,
+      "days": 10, "gets": 10, "pays": 12, "later": 0.93, "mostOnce": 0.1, "mostYearly": 0.03, "relations": 0.15, "trouble": 4, "customer": 5, "fair": 40, "unsafe": 0.15, "trust": 0.4,
       "landLost": 40, "landWon": 30, "landHome": 20, "landPeople": 22, "landAgain": 15, "landUnrest": 0.4, "landPast": 12, "landFar": 15,
       "gasNeed": 12, "gasDepend": 8, "passage": 6, "passageFront": 18, "recognised": 30, "recognise": 4, "claim": 4, "claimStep": 6, "leave": 6, "unsanction": 6,
       "wordYears": 5, "ai": 0.12,
