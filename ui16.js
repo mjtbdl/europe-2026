@@ -69,15 +69,17 @@ const Border = {
 /* ---------------------------------------------------------------- a drawing on the cards: places, no real persons. Made by tools/draw.py, kept in data/art.
    Only a card that has room for it gets one: the answers never leave the screen for a picture */
 const Art = {
-  // the first that fits the title of the card. A card that fits none has no drawing: better none than a wrong one
+  // A drawing only where all of it fits the card: these titles and no others. Every other card has none: better none than a wrong one
   KEY: [
-    ['fire', /^wildfires?\b/i], ['flood', /^floods?\b/i], ['ruins', /earthquake|civil war|revolution|breaks away|insurgen|failed coup|uprising|is lost|^the end of/i], ['field', /drought|heatwave|harvest/i],
-    ['night', /grid is failing|energy|oil price|pipeline|sabotage/i], ['bank', /bank|debt|loan|does not pay|dealer|money from abroad/i], ['factory', /strike|job|factory|investment|car makers|war profits/i],
-    ['vote', /election|referendum|new party|another vote/i], ['road', /refugee|are leaving/i], ['peace', /ceasefire|wants to end the war|gives up|prisoners|(offers|asks for|make) peace|peace conference|worn out/i],
-    ['border', /declares war|with war|calls? (us|for help)|asks for help|counts on us|is attacked|arming|provokes|generals|deserting|defects|forms against us/i],
-    ['square', /protest|scandal|leaders want|regime|constitution|coalition crisis|\bking\b|pension|rally|pushes again|cannot go on/i],
-    ['table', /alliance|deal|offers|sanctions|summit|apology|passage|trade|pact|reward|has a wish|stand with it|land back|refuses|does not give in|^talks on|claim/i]],
-  of(ev) { if (ev.page || ev.html || ev.moment || ev.list) return ''; for (const [n, r] of this.KEY) if (r.test(ev.title)) return n; return ''; },
+    ['fire', /^Wildfires in /], ['flood', /^Floods in /], ['ruins', /^(Earthquake near |Civil war$|The war is lost$)/], ['field', /^(Drought|A record harvest)$/],
+    // snow lies in this one
+    ['night', /^The grid is failing$/, () => [11, 0, 1].includes(month())],
+    ['bank', /^(Banking crisis|We are bankrupt|We will be bankrupt)$/], ['factory', /^General strike$/], ['road', /^Refugees from /],
+    ['vote', /^(Election results|Election on .+|The promised elections|Scotland wants another vote)$| demands a referendum$/],
+    ['square', /^(Mass protests|Opposition rally|Families of soldiers protest|Veterans demand pensions|Revolution in the streets)$/],
+    ['border', / (declares war|threatens us with war|calls us to war|is attacked)$|^The coalition is arming$/],
+    ['table', /^(Talks on |Peace conference: |A new trade union in Europe$)| (asks for an alliance|proposes an alliance|proposes a trade agreement|offers a non-aggression pact|offers a deal|offers a ceasefire|asks for peace|offers peace|offers to make peace|wants to end the war)$/]],
+  of(ev) { if (ev.page || ev.html || ev.moment || ev.list) return ''; for (const [n, r, when] of this.KEY) if (r.test(ev.title) && (!when || when())) return n; return ''; },
   put(box, ev) {
     const n = this.of(ev); if (!n) return; const a = document.createElement('div'); a.className = 'art'; a.style.backgroundImage = `url(data/art/${n}.svg)`; box.prepend(a);
     if (box.scrollHeight > box.clientHeight + 1) { a.classList.add('low'); if (box.scrollHeight > box.clientHeight + 1) a.remove(); }
