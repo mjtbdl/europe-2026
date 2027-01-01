@@ -35,6 +35,11 @@ part('claims', () => {
   const P = fresh('TUR'), past = ClaimAI.past(P).find(x => M.regions[x[0]].n === 'Crimea'); ok(!!past, `DIP-16 Türkiye can claim Crimea because of its history, from ${past && cname(past[1])}`); const v = k => Pol.claimSpeed(P, { c: P, t: past[1], kind: k, scope: 'region' }), s = ['kin', 'history', 'border', 'any'].map(v); ok(s[0] > s[1] && s[1] > s[3] && s[2] > s[3], `any land can be claimed, a weak reason is slower: ${s.map(x => r1(x * 100)).join(', ')}`);
   const c = Pol.startClaim(P, past[1], past[0]); ok(c && c.kind === 'history', `its reason is "${c && CLAIMK[c.kind].n}"`); days(60); setG(deserialize(serialize())); afterLoad(); ok(G.dip.claims.some(x => x.kind === 'history'), 'and a save keeps it');
 });
+// 5.21.1: a line that belongs to a border is about the same thing as the title
+part('lines', () => {
+  const P = fresh('TUR'), g = cidx('GRC'), bad = []; let own = 0; days(1); for (const k of ['air', 'drones', 'migrants', 'border']) for (let i = 0; i < 15; i++) { const x = Incident.make(g, P, k, 'x'); if (/rams|dogfight/.test(x.t)) own++; if (k === 'air' ? !/airspace|jets/i.test(x.t) : k === 'border' ? !/fire|rams/.test(x.t) : !x.t.toLowerCase().includes(k)) bad.push(`${k}: ${x.t}`); }
+  ok(!bad.length, `5.21.1 the words of an incident fit its title ${bad[0] || ''}`); ok(own > 0, `5.21.1 lines that belong to this border are still told (${own})`);
+});
 part('money', () => {
   const P = fresh('PRT'), a = cidx('SRB'), b = cidx('HUN'); days(1); if (!Pol.hasTrade(a, b)) G.dip.trade.push([a, b]); declareWar(a, b); ok(!Pol.hasTrade(a, b), 'BUG-68 a war ends the trade deal'); const Q = fresh('POL'), e = G.ec[Q]; ok(e.gap > 0 && e.equip <= 1 - e.gap + 0.001, `EVT-6 without NATO its gear is missing: ${r1(e.gap * 100)}%`); const g = e.gap; e.last.balance = 0; days(370); ok(G.ec[Q].gap < g, `after a year ${r1(g * 100)}% became ${r1(G.ec[Q].gap * 100)}%`);
 });
