@@ -16,6 +16,7 @@ let WARAID;        // aid to a country at war
 const OLDDEBT = 96;   // months until most of the debt of the first day has run out
 let EQUIP;         // the most equipment that money alone buys, see equipMax()
 let WORRYV;   // when people begin to worry about the debt, and who is angry
+const bustW = e => Math.min(1, Math.max(0, e.bankrupt || 0) / BUSTV.months);   // how little lenders trust a state after a bankruptcy: 1 on the first day, 0 when it is forgotten
 let BUSTV;   // a bankrupt state: what others still lend it a year, and how fast prices can rise because of the rest
 let PROGS, UNIS;   // programmes at the same time; universities in a country
 fromData(({ rules: R }) => { ({ plans: PLANS, projects: PROJECTS, equipment: EQUIP, warAid: WARAID, bankrupt: BUSTV, programmes: PROGS, universities: UNIS, worry: WORRYV } = R.economy); });
@@ -101,7 +102,7 @@ const Econ = {
   owes: (c, e = G.ec[c]) => e.debt + (G.dip ? Loan.all(c) : 0),
   // What new debt costs, in percent a year: more with a worse credit rating, a debt over 90% of output (or over that of the first day, if it was higher), in war and after a bankruptcy. The part for the debt ends at 10 points,
   // or a state that has lost its land would owe without end
-  rate(c, e = G.ec[c]) { return Math.max(0.5, e.rate + Rating.interest(e) + techFx(c, 'rate') - planRamp(c, 'fiscal') + Math.min(10, Math.max(0, this.owes(c, e) / e.gdp - Math.max(0.9, e.share0 || 0)) * 3) + (e.bankrupt > 0 ? 6 : 0) + (enemiesOf(c).length ? 1.5 : 0)); },
+  rate(c, e = G.ec[c]) { return Math.max(0.5, e.rate + Rating.interest(e) + techFx(c, 'rate') - planRamp(c, 'fiscal') + Math.min(10, Math.max(0, this.owes(c, e) / e.gdp - Math.max(0.9, e.share0 || 0)) * 3) + BUSTV.interest * bustW(e) + (enemiesOf(c).length ? 1.5 : 0)); },
   // what c pays its lenders, $bn a year. debt0: the debt of the first day, at the old and lower rate (paid) until it runs out
   interest(c, e = G.ec[c], rate = this.rate(c, e)) { const all = Math.max(0, e.debt), old = Math.min(all, e.debt0 || 0); return (old * (e.paid ?? rate) + (all - old) * rate) / 100; },   // debt below zero is the state reserve: no interest
   // How much the debt has grown above what the country is used to, in points of a year's output: people read it in the papers long before the state is bankrupt. After some years people are used to it (e.debtU), so only a debt that keeps growing hurts. Not while it defends itself
@@ -145,7 +146,7 @@ const Econ = {
     const extra = e.base > 0 ? Y * 0.001 : 0, aidOut = e.aidOut || 0;   // extra: the old alliance base
     const spend = milSpend + wages + Y * (e.wel + e.edu + e.infra + e.intel + (e.rnd || 0)) / 100 + progCost + planCost + interest + extra + aidOut;
     // a bankrupt state finds nobody who lends it more than a little: the rest of the gap is printed, and prices rise
-    const gap = spend - revenue - aid - (e.print ? Y * 0.04 : 0), forced = e.bankrupt > 0 ? Math.max(0, gap - Y * BUSTV.lend) : 0, printed = (e.print ? Y * 0.04 : 0) + forced, balance = forced - gap;
+    const gap = spend - revenue - aid - (e.print ? Y * 0.04 : 0), forced = e.bankrupt > 0 ? Math.max(0, gap - Y * BUSTV.lend / Math.max(0.1, bustW(e))) : 0, printed = (e.print ? Y * 0.04 : 0) + forced, balance = forced - gap;
     return { customs, tolls, revenue, spend, interest, milSpend, wages, wageNeed, gearNeed, gearSpend, forces, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, forced, rate };
   },
   // brigs: how many, men: who gets wages, gear: the price of all their weapons, mercs: brigades of mercenaries, who bring their own
@@ -174,7 +175,7 @@ const Econ = {
     const round = () => {
       const keep = lossMap(); let o = 0, t = 0, en = 0, f = 0;
       for (const h of land) { const a = hexEff(h, c), w = G.hm[h] * a, k = hexPeople(h) * (keep ? keep[h] : 1); o += M.out[h] * w * k; t += M.tour[h] * w * k; en += M.energy[h] * a * Math.max(1, G.hm[h]); f += M.food[h] * w; }
-      Object.assign(e, this.trading(c, e, en, f)); v = this.total(e, this.outMul(c, e), o, t) * (e.cal || 1) * (e.bankrupt > 0 ? 0.9 : 1) * Timed.country(c);
+      Object.assign(e, this.trading(c, e, en, f)); v = this.total(e, this.outMul(c, e), o, t) * (e.cal || 1) * (1 - BUSTV.output * bustW(e)) * Timed.country(c);
     };
     Soc.ahead(c, land, day, day % 5 ? { [day]: round } : {}, d => { if (d === day) round(); }); return v;   // on such a day unrest moves first
   },
@@ -288,7 +289,7 @@ const Econ = {
     const keep = lossMap(hexes), F = []; let o = 0;
     for (const h of hexes) {
       const k = G.ctrl[h], e = G.ec[k]; if (!e || (c >= 0 && k !== c)) continue;
-      const f = F[k] || (F[k] = (() => { const x = this.outMul(k, e); return { t: x.tourMul, a: x.mul * x.hit * (e.cal || 1) * (e.bankrupt > 0 ? 0.9 : 1) * Timed.country(k) }; })());
+      const f = F[k] || (F[k] = (() => { const x = this.outMul(k, e); return { t: x.tourMul, a: x.mul * x.hit * (e.cal || 1) * (1 - BUSTV.output * bustW(e)) * Timed.country(k) }; })());
       o += (M.out[h] * land + M.tour[h] * f.t) * hm(h) * hexEff(h, k) * hexPeople(h) * (keep ? keep[h] : 1) * f.a;
     }
     return o;
@@ -296,7 +297,7 @@ const Econ = {
   // Land that becomes ours in a peace: what it adds to our output on the next 1st (now), and when it is fully integrated and calm (full), in $bn a year.
   // What we get from it today, as land we only hold, is taken off. day: when it is fully integrated, on average
   landGain(c, hs) {
-    const e = G.ec[c], x = this.outMul(c), a = x.mul * x.hit * (e.cal || 1) * (e.bankrupt > 0 ? 0.9 : 1) * Timed.country(c), keep = lossMap(), nat = natCul(c), k2 = hasPlan(c, 'unity') ? 2 : 1; let now = 0, full = 0, step = 0;
+    const e = G.ec[c], x = this.outMul(c), a = x.mul * x.hit * (e.cal || 1) * (1 - BUSTV.output * bustW(e)) * Timed.country(c), keep = lossMap(), nat = natCul(c), k2 = hasPlan(c, 'unity') ? 2 : 1; let now = 0, full = 0, step = 0;
     for (const h of hs) { const v = (M.out[h] + M.tour[h] * x.tourMul) * G.hm[h] * hexPeople(h) * a, q = keep ? keep[h] : 1, has = G.ctrl[h] === c ? v * q * hexEff(h, c) : 0; now += v * q * hexEff(h, c, 0) - has; full += v - has; step += (1 + 2 * closeness(M.cul1[h], nat)) * k2; }
     return { now, full, day: hs.length ? monthOn(Math.ceil(100 * hs.length / step)) : G.day };
   },
@@ -304,7 +305,7 @@ const Econ = {
   outParts(hexes, c) {
     const keep = lossMap(), e = G.ec[c], x = this.outMul(c); let a = 0, b = 0, p = 0, d = 0;
     for (const h of hexes) if (G.ctrl[h] === c) { const v = (M.out[h] + M.tour[h] * x.tourMul) * G.hm[h], f = hexEff(h, c), q = hexPeople(h); a += v; b += v * f; p += v * f * q; d += v * f * q * (keep ? keep[h] : 1); }
-    return { order: b / (a || 1), men: p / (b || 1), dmg: d / (p || 1), prod: e.prod, hit: x.hit, bust: e.bankrupt > 0 ? 0.9 : 1, short: Timed.country(c) };
+    return { order: b / (a || 1), men: p / (b || 1), dmg: d / (p || 1), prod: e.prod, hit: x.hit, bust: 1 - BUSTV.output * bustW(e), short: Timed.country(c) };
   },
   OUTWHY: { order: 'unrest and integration', men: 'the number of people and new railways', dmg: 'damage', prod: 'growth of the whole country', hit: 'sanctions on us', bust: 'bankruptcy', short: 'losses in the whole country' },
   outWhy(hexes, c, at) { const now = this.outParts(hexes, c), v = this.placeOut(hexes, c); return rest => Slow.most(Object.keys(now).map(k => [this.OUTWHY[k], v * Math.log((now[k] || 1e-9) / (at[k] || 1e-9))]), rest); },
@@ -316,7 +317,7 @@ const Econ = {
     Object.assign(e, this.trading(c, e, eProd, fProd)); if (e.trade0 === null || first) e.trade0 = e.trade;
     const x = this.outMul(c, e), total = (o, t) => this.total(e, x, o, t);
     if (first) e.cal = e.gdp0 / Math.max(0.001, total(out, tour));
-    const f = (e.cal || 1) * (e.bankrupt > 0 ? 0.9 : 1), clean = Math.max(0.01, total(out0, tour0) * f);   // clean: without short losses
+    const f = (e.cal || 1) * (1 - BUSTV.output * bustW(e)), clean = Math.max(0.01, total(out0, tour0) * f);   // clean: without short losses
     e.gdp = Math.max(0.01, total(out, tour) * f * (first ? 1 : Timed.country(c)));
     if (e.fresh) { e.fresh = 0; e.gdp0 = e.gdp; e.debt = e.debt0 = e.gdp * w.debt / 100 * 0.5; }   // its real size is known now
     // growth: output now against twelve months ago. hist keeps the last twelve months without short losses, so the end of a strike is no boom
@@ -343,12 +344,12 @@ const Econ = {
     const dr = this.owes(c, e) / Y, ir = L.interest / Math.max(0.001, L.revenue);
     if (e.debtU == null) e.debtU = Math.max(WORRYV.from, e.share0 || 0); e.debtU = Math.max(WORRYV.from, e.debtU + (dr - e.debtU) * WORRYV.used);
     Rating.put(c, e, dr, ir);
-    if (e.bankrupt > 0) e.bankrupt--;
+    if (e.bankrupt > 0) e.bankrupt = Math.max(0, e.bankrupt - Rating.back(c, e));
     else if ((ir > 0.38 || dr > 2.6) && G.day > 60 && !Rating.waits(c)) this.default(c);
   },
   default(c) {
     const e = G.ec[c];
-    e.debt *= 0.5; e.debt0 *= 0.5; e.bankrupt = 60; e.prod *= 0.92; if (G.so && G.so[c]) G.so[c].cwTrig = G.day + 365;
+    e.debt *= 0.5; e.debt0 *= 0.5; e.bankrupt = BUSTV.months; e.prod *= 0.92; if (G.so && G.so[c]) G.so[c].cwTrig = G.day + 365;
     if (G.so) stab(c, -25);
     logMsg(`${cname(c)} defaults on its debt: half is written off, the economy shrinks and its credit rating falls to D`, c === G.player ? 'bad' : 'info', M.countries[c].cap);
     if (c === G.player) { UI.notify('Your country has defaulted on its debt', 'bad'); UI.autoPause('event'); }

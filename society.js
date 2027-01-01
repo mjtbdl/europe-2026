@@ -126,7 +126,7 @@ const Soc = {
     return [['Base', 55], ['Interest groups', grp.reduce((a, b) => a + b, 0) / 8 * 0.35], ['Inflation', -Math.max(0, e.infl - 5) * 0.6], ['Growth', felt(c, e) * 1.5],
       ['Welfare', Welfare.stab(e)], ['Poverty', -(e.poor || 0) * HOMEV.welfare.poor.stab], ['Too few consumer goods', -Math.max(0, 0.35 - (e.lines ? e.lines.cons : 0.55)) * 15], ['Tired of the war', -G.cs[c].exh * 0.25 + Will.unrest(c)],
       ['Unrest', -unrest * 0.3], ['Legitimacy', (p.legit - 60) * 0.15], ['Great power', G.rank && G.rank[c] <= 4 ? 5 : 0], ['State of emergency', so.ohal > 0 ? 4 : 0],
-      ['National plan: Welfare', 6 * planRamp(c, 'welfare')], ['Bankruptcy', e.bankrupt ? -15 : 0], ['Civil war', so.civil ? -20 : 0], ['Families of soldiers', -this.families(c).anger * SOLDV.stability], ['Growing debt', -Math.min(WORRYV.most, Econ.worry(c, e) * WORRYV.stability)]];
+      ['National plan: Welfare', 6 * planRamp(c, 'welfare')], ['Bankruptcy', -15 * bustW(e)], ['Civil war', so.civil ? -20 : 0], ['Families of soldiers', -this.families(c).anger * SOLDV.stability], ['Growing debt', -Math.min(WORRYV.most, Econ.worry(c, e) * WORRYV.stability)]];
   },
   // what changed in these parts since then, in words: [reason, points]. at: the points of that day
   STABWHY: { 'Interest groups': ['happier groups', 'unhappy groups'], Inflation: ['less inflation', 'inflation'], Growth: ['more growth', 'less growth'], Welfare: ['more welfare', 'less welfare'], Poverty: ['less poverty', 'growing poverty'], 'Too few consumer goods': ['more consumer goods', 'too few consumer goods'], 'Tired of the war': ['less war weariness', 'war weariness'], Unrest: ['less unrest', 'unrest'], Legitimacy: ['more legitimacy', 'less legitimacy'], 'Great power': ['we are a great power', 'we are no great power any more'], 'State of emergency': ['the state of emergency', 'the end of the emergency'], 'National plan: Welfare': ['the Welfare plan', 'the end of the Welfare plan'], Bankruptcy: ['the end of the bankruptcy', 'bankruptcy'], 'Civil war': ['the end of the civil war', 'civil war'], 'Families of soldiers': ['fewer soldiers away from home', 'soldiers away from home'], 'Growing debt': ['less worry about the debt', 'worry about the debt'] },
@@ -146,7 +146,7 @@ const Soc = {
     const so = G.so[c], p = G.pol[c], I = IDEO[Pol.fam(c)] || IDEO.cr, { won, lost } = this.warMood(c), gr = felt(c, e), fam = this.families(c);
     const tg = new Array(8).fill(0);
     tg[0] = (e.mil - e.mil0) * 8 + (won ? 10 : 0) - (lost ? 15 : 0) - (e.equip < 0.85 ? 20 : 0) + (so.law >= 2 ? 3 : 0);
-    tg[1] = gr * 3 - Math.max(0, e.infl - 5) * 0.5 - e.sanctioned * 40 + (e.bankrupt ? -25 : 0) - (so.ohal ? 10 : 0);
+    tg[1] = gr * 3 - Math.max(0, e.infl - 5) * 0.5 - e.sanctioned * 40 - 25 * bustW(e) - (so.ohal ? 10 : 0);
     tg[2] = -Math.max(0, -gr) * 4.5 - Math.max(0, e.infl - 4) * 0.7 - fam.anger;
     tg[3] = Math.max(-20, Math.min(20, e.fBal * 2)) * 0.5 - fam.anger * 0.7;
     tg[4] = 0;
@@ -191,11 +191,7 @@ const Soc = {
       if (!at) { const cs = G.cs[c]; cs.exh = Math.max(0, cs.exh * 0.95 - 0.5); cs.cas0 = (cs.cas0 || 0) + (cs.cas - (cs.cas0 || 0)) * 0.08; }
       // coups where the army has turned
       if (so.grp[0] < -45 && so.stab < 35 && rnd() < 0.08) this.coup(c);
-      // civil war when everything falls apart
-      // civil war: collapsed stability, a strong rival faction, and a spark (a contested election, a failed coup, bankruptcy)
-      const rival = so.grp[0] < -40 || p.legit < 20 || Pol.govSupport(c) < 30 || (p.parties.filter(x => !x.g && x.n !== 'Others').reduce((m, x) => Math.max(m, x.s), 0) > 35);
-      const spark = (so.cwTrig || 0) > G.day || so.stab < 6;
-      if (!so.civil && so.stab < 14 && rival && spark && G.day > 120) { so.lowStab = (so.lowStab || 0) + 1; if (so.lowStab >= 3) this.civilWar(c); } else so.lowStab = 0;
+      Rift.month(c);   // the angriest group organises while stability is low (fall.js): a civil war is the end of a long way
       this.rebelCheck(c);
     }
   },
@@ -246,7 +242,7 @@ const Soc = {
     if (!ok) { logMsg(`A coup attempt in ${cname(c)} fails; the plotters are arrested`, c === G.player ? 'bad' : 'info'); G.so[c].grp[0] -= 10; stab(c, -5); G.so[c].cwTrig = G.day + 365; if (typeof Society2 !== 'undefined') Society2.afterFailedCoup(c); return; }
     p.gov = 'aut'; p.leader = { t: 'Head of the military council', n: 'Military council' }; p.next = -1; p.legit = 40;
     p.parties.forEach(x => x.g = 0); p.parties.unshift({ n: 'Military council', f: 'nat', s: 30, g: 1 }); p.lead = 0; Pol.normalise(c);
-    G.so[c].stab = Math.max(20, G.so[c].stab); G.so[c].grp[0] = 30;
+    G.so[c].stab = Math.max(20, G.so[c].stab); G.so[c].grp[0] = 30; if (G.so[c].rift) G.so[c].rift.v *= 0.5;
     Pol.allAddRel(c, -15, k => G.pol[k] && G.pol[k].gov === 'dem');
     logMsg(`Military coup in ${cname(c)}: the army takes power and suspends elections`, c === G.player ? 'bad' : 'info', M.countries[c].cap);
     if (c === G.player) UI.eventCard({ title: 'The army takes power', text: 'Generals have seized control. Elections are suspended and a military council governs. You still lead the state, but democracies turn cold.', options: [{ label: 'Continue', effect: 'Government becomes authoritarian.', fn: () => { } }], hex: M.countries[c].cap });
@@ -292,13 +288,12 @@ const Soc = {
   },
   civilWar(c) {
     const so = G.so[c]; if (so.civil || NC() >= 118) return;
-    const cap = M.countries[c].cap;
     const own = M.playable.filter(h => G.ctrl[h] === c);
-    // the opposition takes the restless and far-away part of the country
-    const score = h => G.unrest[h] * 1.0 + hexDist(h, cap) * STEP * 0.8;
-    const sorted = [...own].sort((a, b) => score(b) - score(a));
-    const take = sorted.slice(0, Math.floor(sorted.length * 0.35));
-    if (take.length < 3) return;
+    if (own.length < RIFTV.war.least) { const t = `${cname(c)} is too small for two armies: the government gives a part of the power to the opposition`; logMsg(t, c === G.player ? 'bad' : 'info', M.countries[c].cap); if (c === G.player) UI.notify(t, 'bad'); Rift.share(c); return; }
+    // the group that organised rises where it is at home (fall.js). The angrier it is, the more land goes with it
+    const V = RIFTV.war, r = so.rift || { k: Rift.angriest(c), h: -1 }, k = r.k, from = r.h >= 0 && G.ctrl[r.h] === c ? r.h : Rift.home(c, k), anger = Math.min(1, Math.max(0, -so.grp[k]) / 100);
+    const take = Rift.land(c, k, from, Math.max(3, Math.floor(own.length * (V.land[0] + V.land[1] * anger))));
+    if (take.length < 3) { so.rift = null; return; }
     const opp = G.pol[c].parties.filter(x => !x.g).sort((a, b) => b.s - a.s)[0];
     const name = `${cname(c)} opposition forces`;
     const capR = take[0];
@@ -306,14 +301,16 @@ const Soc = {
     if (i < 0) return;
     const takeSet = new Set(take);
     for (const h of take) G.ctrl[h] = i;
-    // brigades split by their commanders' loyalty
-    for (const u of G.units) if (u.c === c && (takeSet.has(u.h) || rnd() < 0.2)) { u.c = i; u.army = 0; u.ord = null; u.path = null; if (G.ctrl[u.h] !== i) { const hh = take[Math.floor(rnd() * take.length)]; u.h = hh; } }
-    G.cs[i].mp = G.cs[c].mp * 0.35; G.cs[c].mp *= 0.65;
-    so.civil = { other: i, start: G.day };
+    // who stands there goes with it, and elsewhere the more the army itself is angry. Others take a rifle for the first time
+    const leave = V.army[0] + V.army[1] * Math.max(0, -so.grp[0]) / 100;
+    for (const u of G.units) if (u.c === c && (takeSet.has(u.h) || rnd() < leave)) { u.c = i; u.army = 0; u.ord = null; u.path = null; if (G.ctrl[u.h] !== i) { const hh = take[Math.floor(rnd() * take.length)]; u.h = hh; } }
+    for (let q = 0, n = Math.max(1, Math.min(V.most, Math.round(take.length * STEP * STEP / V.each))); q < n; q++) addUnit(i, 'infantry', take[q % take.length], { men: 3000, org: 0.8, exp: 0.1 });
+    { const part = take.length / own.length; G.cs[i].mp = G.cs[c].mp * part; G.cs[c].mp *= 1 - part; } so.rift = null;
+    so.civil = { other: i, start: G.day, k };
     declareWar(i, c); const w = findWar(i, c); if (w) w.civil = true;
     dirtyMap = true;
-    logMsg(`Civil war in ${cname(c)}: ${name} take control of ${hexesTxt(take.length)}`, c === G.player ? 'bad' : 'info', capR);
-    if (c === G.player) UI.eventCard({ title: 'Civil war', text: `The state has split. ${name} hold ${hexesTxt(take.length)} and part of the army. You lead the government side.`, options: [{ label: 'Restore order', effect: 'Win the war to reunite the country.', fn: () => { } }], hex: capR });
+    logMsg(`Civil war in ${cname(c)}: ${name} rise ${atPlace(from)} and hold ${hexesTxt(take.length)}`, c === G.player ? 'bad' : 'info', capR);
+    if (c === G.player) UI.eventCard({ title: 'Civil war', text: `${Rift.name(k)} have taken up arms ${atPlace(from)}. ${name} hold ${hexesTxt(take.length)}, and more will join them while the state is weak.`, options: [{ label: 'Restore order', effect: 'Win the war to reunite the country.', fn: () => { } }], hex: capR });
   },
   // at peace between a state and its rebels: reunify or let them go
   onPeace(a, b, kind) {

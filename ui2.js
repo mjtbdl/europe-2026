@@ -59,6 +59,7 @@ Object.assign(UI, {
     const mcool = Ops.cool('media');
     if (p.gov !== 'aut') h += `<h3>Press and elections</h3>${Cards.act('media', 'Press the media', mcool ? daysTxt(mcool) : '', '', { off: mcool })}${p.gov !== 'dem' || so.ohal ? Cards.act('rig', 'Rig the next election', p.rigNext ? 'it will be' : '', '', { off: p.rigNext }) : ''}`;
     h += `<h3>Stability ${Math.round(so.stab)} · war support ${Math.round(so.warSup)} · nationalism ${Math.round(so.nation)}</h3>${bar(so.stab, 0, 100)}<div class="muted">It moves toward ${Math.round(Math.max(0, Math.min(100, Soc.stabParts(P).reduce((s, x) => s + x[1], 0))))}: ${Soc.stabParts(P).filter(x => Math.abs(x[1]) >= 0.5).map(x => `${x[0]} ${x[0] === 'Base' ? x[1] : sgn(Math.round(x[1]))}`).join(', ')}.</div>`;
+    { const r = Rift.of(P); if (r && r.v >= 10) h += `<div class="row"><div class="grow">${esc(Rift.name(r.k))} organise against us ${esc(atPlace(r.h))}</div><div class="v">${Math.round(r.v)} of 100</div></div>`; }
     h += `<h3>Interest groups</h3>`;
     GROUPS.forEach((g, k) => { const m = Math.round((so.grpMod || [])[k] || 0); h += `<div class="row"><div class="grow">${g} <span class="muted">${sgn(Math.round(so.grp[k])).replace('+', '')}</span>${m ? `<small>${sgn(m)} from recent decisions, fading</small>` : ''}${bar(so.grp[k])}</div></div>`; });
     const lop = Ops.find(o => o.k === 'law' && o.c === P), men = v => `${v < 0 ? '−' : '+'}${menOf(Math.abs(v))} men`;

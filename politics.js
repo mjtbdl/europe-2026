@@ -593,6 +593,7 @@ const Pol = {
       UI.eventCard({ kind: 'politics', title: 'Election results', text: text + ' ' + sorted.slice(0, 4).map(r => `${r.x.n} ${r.v.toFixed(1)}%`).join(', ') + '.',
         options: [{ label: 'Continue', effect: changed ? `New government: ${FAM[first.x.f]}. Its priorities change what you can do.` : 'Policies continue.', fn: () => { } }], hex: M.countries[c].cap });
     }
+    if (changed && G.so && G.so[c].rift) G.so[c].rift.v = Math.max(0, G.so[c].rift.v - RIFTV.newGovernment);   // who wanted it gone waits for the new one
     if (changed && oldFam !== first.x.f && G.so) { G.so[c].stab = Math.max(0, G.so[c].stab - 3); }
     if (rigged && rnd() < (p.gov === 'dem' ? 0.35 : 0.15)) {
       p.legit = Math.max(0, p.legit - 30); if (G.so) G.so[c].stab = Math.max(0, G.so[c].stab - 20);

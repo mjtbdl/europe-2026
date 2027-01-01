@@ -422,3 +422,19 @@ Checked by `tests/r519_answer.js`. The rule behind all of it: whoever does somet
 
 Measured: 12 games of three years without a player, wars 3.3 a game (4.4 in 5.17), surprise attacks 2 of 39 (17 of 53), ultimatums 4.5 a game (2.2). Azerbaijan attacks Armenia in 8 of 12 (11 of 12). Cards in three years: 18 to 32 (33 to 40).
 
+## A collapse with a warning and an end (5.20)
+
+Checked by `tests/r520_fall.js`. A state falls apart month by month and in sight, and every rising ends.
+
+| Value | What it sets | Too far when |
+|---|---|---|
+| `bankrupt.months`, `back` | trust after a bankruptcy: 60 points, a month brings back 2 with a balanced budget, 1 with a usual deficit, half a point with a deficit above 4% | a bankruptcy is forgotten in two years, or never |
+| `bankrupt.interest`, `output`, `jobs`, and the 15 points of stability | what a bankruptcy costs on the first day; all of it fades with the distrust. The rating climbs from D a step at a time | the rating jumps, or the country is as rich as before after a year |
+| `rift.calm`, `grow`, `anger` | below stability 25 the angriest group organises: 13 points a month at stability 0 and anger 60, at 100 it takes up arms | a civil war comes less than three months after the first warning |
+| `rift.votes`, `emergency`, `newGovernment` | voting people wait for the next vote (0.7), an emergency halves it, a new government takes 40 points | democracies never break, or break as often as strong rule |
+| `rift.concede` | computer governments share power in time: 6%, 3% or 1% a month from 35 points on | every quarrel is settled, or none |
+| `rift.war` | a civil war takes 10% to 35% of the land by the anger, one area around the home of the group, and 5% to 55% of the brigades by the anger of the army. Fewer than 8 hexes: no war, the power is shared | half of a country is gone in one night |
+| `rift.spread` | for 200 days open land with unrest of 50 joins, 5% of the country a month | the rising takes everything without a fight |
+| `truce` | no brigades left: the police comes back after 30 days. Nobody moves for 180 days: a people of its own or land out of reach becomes a state, two sides of one country share the power | risings go on for years, or every rising wins a state by waiting |
+| `armies.rising` | the stronger side of a civil war attacks at 0.85 of the usual chance and keeps no brigade back | both sides stand still |
+

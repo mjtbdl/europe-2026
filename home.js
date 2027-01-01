@@ -55,9 +55,14 @@ const Rating = {
   of(dr, ir) { return dr < 0.4 && ir < 0.05 ? 'AAA' : dr < 0.7 && ir < 0.08 ? 'AA' : dr < 1 && ir < 0.12 ? 'A' : dr < 1.3 && ir < 0.18 ? 'BBB' : dr < 1.7 && ir < 0.25 ? 'BB' : dr < 2.2 && ir < 0.35 ? 'B' : 'CCC'; },
   at: r => Math.max(0, HOMEV.rating.order.indexOf(r)),
   put(c, e, dr, ir) {
-    const to = e.bankrupt > 0 ? 'D' : this.of(dr, ir), was = e.rating, O = HOMEV.rating.order; if (e.rat0 == null || to === 'D' || was === 'D') e.rating = to; else e.rating = O[this.at(was) + Math.sign(this.at(to) - this.at(was))];
+    const to = this.cap(e, this.of(dr, ir)), was = e.rating, O = HOMEV.rating.order; if (e.rat0 == null || to === 'D') e.rating = to; else e.rating = O[this.at(was) + Math.sign(this.at(to) - this.at(was))];
     if (e.rat0 == null) e.rat0 = to === 'D' ? 'CCC' : to; else if (c === G.player && e.rating !== was && to !== 'D') { const up = this.at(e.rating) < this.at(was); UI.notify(`Our credit rating ${up ? 'rises' : 'falls'} from ${was} to ${e.rating}. ${this.text(e)}`, up ? 'good' : 'bad'); logMsg(`Our credit rating ${up ? 'rises' : 'falls'} from ${was} to ${e.rating}`, up ? 'good' : 'bad'); }
   },
+  // after a bankruptcy no lender believes the numbers at once: the best rating that they give, a step better each time a fifth of the distrust is gone
+  cap(e, r) { const w = bustW(e), O = HOMEV.rating.order; return w > 0 ? O[Math.max(this.at(r), this.at('BBB') + Math.min(4, Math.ceil(w * 5) - 1))] : r; },
+  // how much trust a month brings back: twice as much for a state that lives within its means, half for one that borrows a lot again
+  back(c, e = G.ec[c]) { const b = e.last && e.last.balance != null ? e.last.balance / e.gdp : 0; return b >= 0 ? BUSTV.back[0] : b > -BUSTV.back[3] ? BUSTV.back[1] : BUSTV.back[2]; },
+  left(c, e = G.ec[c]) { return Math.max(1, Math.ceil((e.bankrupt || 0) / this.back(c, e))); },   // months, if the budget stays as it is
   diff(e, k) { if (e.rat0 == null) return 0; const T = HOMEV.rating[k]; return T[this.at(e.rating)] - T[this.at(e.rat0)]; },
   // who lives on aid borrows from friends, not on the market: they do not look at the rating
   interest(e) { const v = this.diff(e, 'interest'); return v > 0 ? v * Math.max(0, 1 - ((e.last && e.last.aid) || 0) / e.gdp / HOMEV.rating.friends) : v; }, growth(e) { return this.diff(e, 'growth'); },
@@ -93,7 +98,7 @@ const Stop = {
 /* ---------------------------------------------------------------- mercenaries fight for money (WAR-33) */
 const Mercs = {
   // the part of their pay that they get: all of it, until the state is bankrupt
-  pay(c, e = G.ec[c]) { return e.bankrupt > 0 ? HOMEV.mercs.bankrupt : 1; },
+  pay(c, e = G.ec[c]) { return 1 - (1 - HOMEV.mercs.bankrupt) * bustW(e); },
   chance(c) { return within((HOMEV.mercs.pay - this.pay(c)) * HOMEV.mercs.leave, 0, 0.5); },
   monthly(c) {
     const e = G.ec[c]; if (!e.merc) { e.unpaid = 0; return; } const ch = this.chance(c); if (!ch) { e.unpaid = 0; return; } e.unpaid = (e.unpaid || 0) + 1; const us = c === G.player;
@@ -227,7 +232,7 @@ const Follow = {
 const Worry = {
   list(c = G.player) {
     const e = G.ec[c], L = Res.budget(c), l = [], add = (v, t, d, go) => { if (v >= 1) l.push({ v, t, d, go }); }, Y = e.gdp, def = -100 * L.balance / Y, ir = L.interest / Math.max(1e-6, L.revenue), so = G.so[c];
-    if (e.bankrupt > 0) add(30, 'We are bankrupt', `Nobody lends us money cheaply for ${monthsTxt(e.bankrupt)} more`, ['economy', 'Budget']);
+    if (e.bankrupt > 0) add(30 * bustW(e), bustW(e) > 0.8 ? 'We are bankrupt' : 'Lenders still remember our bankruptcy', `Rating ${e.rating}. They forget it in about ${monthsTxt(Rating.left(c, e))}${e.last && e.last.balance < 0 ? ', in half the time if we spend no more than we have' : ''}`, ['economy', 'Budget']);
     const big = [['the army', L.milSpend + L.wages], ['welfare', Y * e.wel / 100], ['schools', Y * e.edu / 100], ['interest', L.interest], ['programmes, plans and lines', L.progCost + L.planCost]].sort((a, b) => b[1] - a[1])[0]; add((def - 2) * 2, `We spend ${money(-L.balance)} a year more than we have`, `That is ${def.toFixed(1)}% of our output. Most goes to ${big[0]}: ${money(big[1])}`, ['economy', 'Budget']);
     add((ir - 0.1) * 80, `Interest takes ${Math.round(ir * 100)}% of our money`, `${Econ.debtText(c)}, rating ${e.rating}. Lenders ask ${L.rate.toFixed(1)}% a year. ${Rating.waits(c) ? 'Our lenders wait: we were attacked' : 'At 38% we are bankrupt'}`, ['economy', 'Budget']);
     add((e.infl - 5) * 0.7, `Prices rise by ${e.infl.toFixed(1)}% a year`, e.print ? 'We print money: stop it' : e.eBal < 0 && G.world.ePrice > 1.1 && Econ.inflStep(c, e) > 0 ? 'Dear energy from abroad drives them' : 'More consumer goods bring them down', ['economy', e.print ? 'Budget' : 'Industry']);

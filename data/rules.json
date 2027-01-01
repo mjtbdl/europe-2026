@@ -51,6 +51,7 @@
     "guard": { "chance": 0.5, "sure": 0.85, "ready": 0.5, "men": 0.3 },
     "sides": { "share": 0.35, "reach": 6, "two": 3, "come": 5 },
     "kinds": { "mech": [0.12, 0.08], "armour": [0.05, 0.09], "artillery": [0.1, 0.1, 0.1], "sf": 0.03, "least": 0.35, "chance": 0.1 },
+    "rising": 0.85,
     "open": { "days": 1.5, "motor": 1.5, "quick": 0.6, "stores": 6 },
     "reserve": { "far": 15, "worn": 0.4, "ready": 0.5, "tired": 0.3 },
     "home": { "start": 25, "back": 0.3, "men": 0.95, "calm": 12, "debts": 40, "years": 8, "more": 110, "fear": 45, "dispute": 0.4, "trouble": 25, "keep": 0.6, "fresh": 60 },
@@ -172,7 +173,7 @@
     "programmes": 3,
     "universities": 10,
     "equipment": 1.1,
-    "bankrupt": { "lend": 0.02, "most": 3 },
+    "bankrupt": { "lend": 0.02, "most": 3, "months": 60, "interest": 4, "output": 0.1, "jobs": 6, "back": [2, 1, 0.5, 0.04] },
     "totalWar": { "step": 0.01, "max": 0.5 },
     "lines": {
       "mil": {
@@ -276,6 +277,14 @@
       "share": 0.2, "officers": [4, 0.2], "days": [30, 90], "stability": [2, 3, 3], "who": { "home": 0.5, "peace": 1, "attack": 1.5 }, "gear": [0.4, 0.2],
       "why": { "start": 35, "attacked": 25, "even": [0.8, 0.6], "enemy": 45, "land": 250, "landMost": 40, "stuck": 30, "fear": 18, "fearMost": 35, "neighbour": 20, "again": 12, "support": 0.3, "money": 15 }
     },
+    "rift": {
+      "names": ["Parts of the army", "Business people", "Workers and unions", "Farmers", "The faithful", "Nationalists", "People of the big cities", "The minorities"],
+      "calm": 25, "grow": 13, "anger": 60, "angerMost": 1.5, "votes": 0.7, "emergency": 0.5, "spark": 1.3, "fade": 3, "fadeMore": 0.15, "stays": 15,
+      "stages": [35, 75], "city": 150000, "newGovernment": 40, "concede": { "dem": 0.06, "hyb": 0.03, "aut": 0.01 },
+      "war": { "land": [0.1, 0.25], "army": [0.05, 0.5], "each": 6, "most": 6, "least": 8 }, "spread": { "days": 200, "unrest": 50, "most": 0.05 },
+      "share": { "group": 35, "stability": 10, "party": 20, "price": 10 }
+    },
+    "truce": { "police": 30, "quiet": 180, "chance": 0.15, "again": 365, "calm": 30 },
     "soldiers": { "workers": 0.45, "output": 1.4, "back": 0.7, "missing": 350, "dead": 2000, "law": 4, "home": 0.5, "most": 45, "stability": 0.08, "stop": 25 },
     "growthFelt": 1,
     "groupStep": 0.12,

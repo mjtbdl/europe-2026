@@ -4,11 +4,11 @@ const { boot, start, seen, badNumbers } = require('./lib.js'), fs = require('fs'
 (async () => {
   await boot(dir, { cards: 'none' }); const day = n => { for (let i = 0; i < n; i++) tickDay(); }, cards = t => seen.cards.filter(x => (x.title || x) === t).length;
   const soc = fs.readFileSync(dir + '/society.js', 'utf8'), ec = fs.readFileSync(dir + '/econ.js', 'utf8');
-  ok(soc.includes(`so.stab < ${Danger.SPLIT} && rival`) && ec.includes(`ir > ${Danger.BUST.ir} || dr > ${Danger.BUST.dr}`), 'the limits in the warnings are those of the rules');
+  ok(soc.includes('Rift.month(c)') && ec.includes(`ir > ${Danger.BUST.ir} || dr > ${Danger.BUST.dr}`), 'the limits in the warnings are those of the rules');
   start('POL', 7); let P = G.player; day(130); ok(!cards('A civil war is near') && !cards('We will be bankrupt'), 'a quiet country gets no warning');
   // a country that falls apart: the warning comes before the war, once
   start('PRT', 7); P = G.player; day(130); seen.cards.length = 0; let warned = null, war = null; G.so[P].cwTrig = G.day + 3000;
-  for (let i = 0; i < 420 && war == null; i++) { G.so[P].grp = G.so[P].grp.map(() => -90); G.pol[P].legit = Math.min(G.pol[P].legit, 10); G.ec[P].infl = 50; tickDay(); if (warned == null && cards('A civil war is near')) warned = G.day; if (cards('Civil war') || G.so[P].civil) war = G.day; }
+  for (let i = 0; i < 1000 && war == null; i++) { G.so[P].grp = G.so[P].grp.map(() => -90); G.pol[P].legit = Math.min(G.pol[P].legit, 10); G.ec[P].infl = 50; tickDay(); if (warned == null && cards('A civil war is near')) warned = G.day; if (cards('Civil war') || G.so[P].civil) war = G.day; }
   ok(warned != null && war != null && war - warned >= 60, `a civil war is announced ${war - warned} days before (day ${warned}, war ${war})`); ok(cards('A civil war is near') <= 2, 'the warning is not repeated every month ' + cards('A civil war is near'));
   { const s = Danger.text(P); ok(/^\d+( → \d+)?$/.test(s[0]) && s[1], 'the number at the top is marked: ' + s); }
   // a state that spends too much
