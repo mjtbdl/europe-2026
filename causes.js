@@ -257,9 +257,11 @@ const Incident = {
       if (!best || rnd() > Math.min(0.4, best.s / 165)) continue; const ks = this.kinds(c, best.t, best.s); if (ks.length) this.make(c, best.t, pickOf(ks), best.L.filter(x => !['restraint', 'its government'].includes(x[0])).sort((x, y) => y[1] - x[1])[0][0]);
     }
   },
+  // a line that belongs to this border is told only when it is about the same thing as the title and the picture
+  LINE: { border: /\b(fire|rams|troops|forces|guards|soldiers)\b/i, air: /\b(jets|airspace)\b/i, drones: /\bdrones\b/i, migrants: /\bmigrants\b/i },
   // it happens. The victim feels it, and answers
   make(a, v, k, why, back = false) {
-    const K = INCK[k], f = World2.flash(a, v), e = G.ec[v], P = G.player, L = this.list(), i = f && (K.where === 'border' || K.where === 'near') && f.by ? f.lines.map((_, n) => n).filter(n => f.by[n] === a) : [], own = i.length && rnd() < 0.6 ? f.lines[pickOf(i)] : '';
+    const K = INCK[k], f = World2.flash(a, v), e = G.ec[v], P = G.player, L = this.list(), i = f && (K.where === 'border' || K.where === 'near') && f.by ? f.lines.map((_, n) => n).filter(n => f.by[n] === a && this.LINE[k] && this.LINE[k].test(f.lines[n])) : [], own = i.length && rnd() < 0.6 ? f.lines[pickOf(i)] : '';
     const x = { id: L.reduce((m, y) => Math.max(m, y.id), 0) + 1, a, v, k, s: K.size, d: G.day, w: why }; L.push(x); x.t = own || K.t.replace('{a}', cname(a)).replace('{b}', cname(v));
     if (K.cost) e.debt += e.gdp * K.cost; if (K.gear) e.equip = Math.max(0.3, e.equip - K.gear); if (K.stability) stab(v, -K.stability);
     Pol.addRel(a, v, -1 - 2 * K.size, K.size > 1 ? -1 : 0, K.n); World2.addGrudge(v, a, 3 * K.size); World2.addPub(v, a, -4 * K.size); tense(a === P || v === P ? K.size * 0.4 : 0.15 * K.size); Dispute.stir(a, v, 4 * K.size, true);

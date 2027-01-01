@@ -88,6 +88,7 @@ const Art = {
     ['loan', / (offers a loan|wants to buy a loan|does not pay)$/], ['secret', /^(A secret deal|Our secret deal is out|Money for protests)$|^An officer from | pays /],
     ['spies', /^(Our agents arrested in |We caught spies from |Two suspects$|A man with a hard drive$|Spies caught$|Citizens arrested$)/],
     ['cable', /^(Who cut the cables\?|Anchor marks on the seabed|A cable is cut|The truth about the sabotage)$/], ['pipeline', /^(Another pipeline is cut|Sabotage)$/],
+    ['jets', /^Jets in the airspace$/], ['drones', /^A drone strike$/], ['cyber', /^Cyber attack$/], ['seized', /^A ship is seized$/], ['proof', /^We found who did it$/], ['kin', /^Our people in /], ['archive', /^The archives are silent$/], ['fall', /^We have fallen to /],
     ['refugees', /^(Refugees from |Migrants pushed over the border$)/], ['boats', /^Boats in the sea$/],
     // the state
     ['office', /^You lead |^(What does our country want\?|Your cabinet sets a priority|A new capital)$|^A new regime: |^Our claim on .+ is ripe$/], ['goal', /^(Our national ambition is fulfilled$|We are now a )/],
@@ -97,7 +98,7 @@ const Art = {
     ['coup', /^(The army takes power|Rival officers take over|A plot is crushed)$/], ['civilwar', /^(Civil war|A civil war is near)$|^Uprising in /], ['revolution', /^Revolution in the streets$/],
     ['independence', / (breaks away|votes to leave)$|^Catalonia pushes again$/], ['protest', /^(Mass protests|Families of soldiers protest|Veterans demand pensions)$/],
     // life at home
-    ['strike', /^General strike$/], ['bank', /^(Banking crisis|We are bankrupt|We will be bankrupt)$/], ['layoffs', /^(Car makers cut jobs|Long queues at the job centres)$/], ['leaving', /^The young are leaving$/],
+    ['strike', /^General strike$/], ['prices', /^Energy prices jump$/], ['bank', /^(Banking crisis|We are bankrupt|We will be bankrupt)$/], ['layoffs', /^(Car makers cut jobs|Long queues at the job centres)$/], ['leaving', /^The young are leaving$/],
     ['flood', /^Floods in /], ['fire', /^Wildfires in /], ['quake', /^Earthquake near /], ['drought', /^Drought$/], ['harvest', /^A record harvest$/], ['flu', /^A new flu spreads$/],
     // snow here too
     ['blackout', /^The grid is failing$/, () => [11, 0, 1].includes(month())],
@@ -111,7 +112,7 @@ const Art = {
   url: n => `url(data/art/${n}.webp)`,
   // three sizes: high, low, and behind the title. None of them may push an answer off the screen; a card that is longer than the screen anyway has it behind the title
   put(box, ev) {
-    const n = this.of(ev); if (!n) return; const over = () => box.scrollHeight > box.clientHeight + 1, long = over(), a = document.createElement('div'); a.className = long ? 'art behind thin' : 'art'; a.style.backgroundImage = this.url(n); box.prepend(a); if (long) return;
+    const n = this.of(ev); if (!n) return; const over = () => box.scrollHeight > box.clientHeight + 1, more = box.scrollHeight - box.clientHeight, long = more > 1, a = document.createElement('div'); a.className = long ? `art behind${more > 60 ? '' : ' thin'}` : 'art'; a.style.backgroundImage = this.url(n); box.prepend(a); if (long) return;
     for (const size of ['low', 'behind', 'behind thin', '']) { if (!over()) return; a.className = `art ${size}`; if (!size) a.remove(); }
   },
 };
