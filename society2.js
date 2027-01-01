@@ -60,8 +60,8 @@ const Society2 = {
         if (r < -25 && !G.dip.aid.some(a => a.f === k && a.t === reb)) { G.dip.aid.push({ f: k, t: reb, amt: Econ.aid(k, reb) }); for (const v of G.units) if (v.c === reb) v.org = Math.min(typeOf(v).org, v.org + typeOf(v).org * 0.05); logMsg(`${cname(k)} sends money and weapons to ${cname(reb)}`, gov === P ? 'bad' : 'info'); }
         if (r > 30 && !G.dip.aid.some(a => a.f === k && a.t === gov)) { G.dip.aid.push({ f: k, t: gov, amt: Econ.aid(k, gov) }); logMsg(`${cname(k)} backs the government of ${cname(gov)}`, 'info'); }
       }
-      // an opposition that takes the capital takes the state, and changes its regime
-      if (w.civil && gov !== P && G.ctrl[M.countries[gov].cap] === reb) this.oppositionWins(gov, reb);
+      // an opposition that takes the capital, from where the government may have fled already, takes the state, and changes its regime
+      if (w.civil && gov !== P && (G.ctrl[M.countries[gov].cap] === reb || G.ctrl[homeCap(gov)] === reb)) this.oppositionWins(gov, reb);
     }
   },
   oppositionWins(c, x) {
@@ -69,7 +69,7 @@ const Society2 = {
     for (const h of M.playable) if (G.ctrl[h] === x || G.ctrl[h] === c) { G.ctrl[h] = c; if (G.owner[h] === x) G.owner[h] = c; }
     for (const u of G.units) if (u.c === x) u.c = c;
     G.wars = G.wars.filter(w => !(w.a === x || w.b === x));
-    if (G.so[c]) G.so[c].civil = null;
+    { const so = G.so[c], k = so && so.civil && so.civil.k; if (so) { so.civil = so.rift = null; so.cwTrig = 0; if (k != null) { grp(c, k, RIFTV.share.group); stab(c, RIFTV.share.stability); } } }   // those who rose have their government now
     const lead = px && px.parties[0]; if (lead) { let y = p.parties.find(z => z.n === lead.n); if (!y) { y = { n: lead.n, f: lead.f, s: 30, ln: px.leader.n }; p.parties.unshift(y); } p.parties.forEach(z => z.g = 0); y.g = 1; p.lead = p.parties.indexOf(y); p.leader = { t: p.leader.t, n: y.ln || px.leader.n }; Pol.normalise(c); }
     const to = REGIMES[was].gov === 'dem' ? (G.so[c].grp[0] > 0 ? 'junta' : 'onepartyR') : 'democracy';
     rebuildIndex(); dirtyMap = true;

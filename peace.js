@@ -120,7 +120,7 @@ const Peace = {
     G.dip.rep = G.dip.rep.filter(r => r.until > G.day && G.ec[r.f] && G.ec[r.t]);
     for (const r of G.dip.rep) {
       const f = G.ec[r.f], t = G.ec[r.t];
-      if (f.bankrupt > 0 || atWar(r.f, r.t)) continue;   // nothing is paid during a default or a new war
+      if (bustW(f) > 0.5 || atWar(r.f, r.t)) continue;   // nothing is paid in the first years after a default or a new war
       const v = r.amt - (r.deal ? Deal.goodsPay(r) : 0); f.debt += v / 12; t.debt -= v / 12; f.repOut += v; t.repIn += v;   // what goods are worth, companies pay each other: trade.js counts it
     }
     G.dip.dmz = G.dip.dmz.filter(z => z.until > G.day);

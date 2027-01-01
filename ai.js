@@ -21,7 +21,8 @@ const AI = {
       if (J) mine = mine.filter(u => !J.has(u));
       if (due) { this.lastAssign[c] = G.day; assignToFront(c, X ? mine.filter(u => !X.team.has(u)) : mine, supplied(c, front).concat(front.length ? Landing.guards(c, en, mine.length).filter(h => !front.includes(h)) : []), { keepCapital: true, foes: en.length }); if (X) assignToFront(c, [...X.team], X.front, { paths: 3, nodes: 10000, fail: X.fail }); }
       withdrawFromSalients(c, mine, D);
-      attackStep(c, mine, X ? front.concat(X.front) : front, { thr: D.thr, care: 1 / (1 + 0.7 * ((defOf(c).caution || 0) + (Will.of(c) < WILL.worn ? WILL.careful : 0))), miss: D.miss, coordinate: G.diff !== 'easy' });
+      const home = en.every(k => { const w = findWar(c, k); return w && !Will.counts(w) && Causes.power(c) > Causes.power(k); });   // a rising at home: the stronger side does not wait
+      attackStep(c, mine, X ? front.concat(X.front) : front, { thr: home ? D.thr * ARMYV.rising : D.thr, press: home, care: 1 / (1 + 0.7 * ((defOf(c).caution || 0) + (Will.of(c) < WILL.worn ? WILL.careful : 0))), miss: D.miss, coordinate: G.diff !== 'easy' });
       this.recruit(c);
     }
     this.plans(); Watch.tick(); Crisis.tick(); Mass.tick(); Landing.tick();
@@ -170,12 +171,12 @@ const AI = {
     const x = a.wait; if (!x) return ''; const n = x.until - G.day; if (x.k === 'sea') return `No road leads there, and it cannot sail. ${x.why}`;
     return x.k === 'supply' ? `Waiting for supply ${atPlace(x.h)}${n > 0 ? `, better road in ${n} day${n > 1 ? 's' : ''}` : ''}` : `Stuck ${atPlace(x.h)}: chance to win ${Battle.pct(x.p)}, it attacks from ${pct(x.thr)}`;
   },
-  // wars between states end by the will to fight (peace.js). Civil wars and rebels: half of the land and the capital, or an offer to us
+  // wars between states end by the will to fight (peace.js). Civil wars and rebels: half of the land and the capital, an offer to us, or nobody fights any more (Truce, fall.js)
   peaceCheck() {
-    Will.tick(); Will.deals(); if (G.day % 10) return; const P = G.player;
+    Will.tick(); Will.deals(); if (G.day % 10) return; Truce.tick(); const P = G.player;
     for (const w of [...G.wars]) {
       if (Will.counts(w) || w.ws === undefined || !G.wars.includes(w)) continue;
-      if (w.a !== P && w.b !== P) { for (const [c, o] of [[w.a, w.b], [w.b, w.a]]) if (capFallen(c) && occupiedShareOf(w, c) >= 0.5) { makePeace(o, c, 'keep'); break; } continue; }
+      if (w.a !== P && w.b !== P) { for (const [c, o] of [[w.a, w.b], [w.b, w.a]]) if (capFallen(c) && occupiedShareOf(w, c) >= 0.5) { if (w.civil && M.countries[o].parent === c) { Society2.oppositionWins(c, o); break; } makePeace(o, c, M.countries[c].parent === o && ['rebel', 'civil'].includes(M.countries[c].kind) ? 'white' : 'keep'); break; } continue; }   // the opposition that holds the country governs it, and a beaten rising is over: what is left of it is no state
       const c = w.a === P ? w.b : w.a, ws = wsFor(w, c); if (G.day - (w.lastOffer ?? -999) < 60) continue;
       if (ws <= -35 && G.cs[c].exh >= 45) { w.lastOffer = G.day; Peace.offer(c, 'ask'); } else if (ws >= 40 && G.cs[c].exh < 70) { w.lastOffer = G.day; Peace.offer(c, 'demand'); }
     }

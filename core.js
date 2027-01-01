@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '5.19.1';                        // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '5.20';                        // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -42,7 +42,7 @@ const Force = {
   share: (c, e = G.ec[c]) => e.mil + (e.pay0 || 0) * (enemiesOf(c).length ? FORCEV.war : 1),
   // weapons are paid from what friends sent, then with money. Returns the money
   // A bankrupt state finds no lender: it prints the money, and prices rise
-  buy(c, v) { const e = G.ec[c], got = Math.min(v, e.store || 0); if (got) e.store -= got; e.debt += v - got; if (e.bankrupt > 0) e.infl += Math.min(3, FORCEV.printed * (v - got) / e.gdp); return v - got; },
+  buy(c, v) { const e = G.ec[c], got = Math.min(v, e.store || 0); if (got) e.store -= got; e.debt += v - got; if (e.bankrupt > 0) e.infl += bustW(e) * Math.min(3, FORCEV.printed * (v - got) / e.gdp); return v - got; },
   // men who replace the lost ones need weapons too: their share of a part of the gear
   refill(c, t, men) { const v = this.gear(c, t) * FORCEV.refill * men / TYPES[t].men, e = G.ec[c], k = this.patron(c); if (k >= 0) { G.ec[k].debt += v; return; } this.buy(c, v); e.refill = (e.refill || 0) + v; },
 };

@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.20 | 1 January 2027 | a collapse with a warning and an end: the angriest group organises month by month in sight and takes up arms where it is at home; sharing the power can stop it; every rising ends, by battle, by talks or as a new state; lenders come back step by step after a bankruptcy |
 | 5.19.1 | 1 January 2027 | a drawing only on cards it fits in every part, none on the others; the grid in the snow only in winter; a town hall instead of a church in the flood |
 | 5.19 | 1 January 2027 | Europe answers: friends of the victim hold an attacker back, a stronger country warns first; elections, lost wars, deals and talks change what a country wants; sabotage costs a fair part and the police look for the culprit, a coup shows its real chance; causes make cards and no clock does, cards remember our last answer, 20 of them reworked, four filler cards gone; stories for Ukraine and Serbia, own ambitions for 19 countries |
 | 5.18 | 31 December 2026 | thirteen drawings on the cards, one for each kind of trouble. A card without room for one stays as it was |

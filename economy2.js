@@ -46,7 +46,7 @@ const Econ2 = {
   // unemployment it moves toward: growth, sanctions, programmes, war and the lines
   jobsTarget(c, e = G.ec[c], L = e.lines) {
     const progs = e.progs.filter(p => p.left > 0).length + (G.lines ? G.lines.filter(x => x.c === c && Line.building(x)).length : 0), mob = enemiesOf(c).length ? 1.5 : 0, gr = felt(c, e);
-    return this.usualJobs(c) + Math.max(0, -gr) * 1.2 - Math.max(0, gr - 2) * 0.5 + (e.bankrupt > 0 ? 6 : 0) + (e.sanctioned || 0) * 8 - progs * 0.3 - mob - (L.mil - 0.15) * 6 + Tax.jobs(c, e) + (e.inp && e.inp.exp < 0.6 ? 1 : 0);
+    return this.usualJobs(c) + Math.max(0, -gr) * 1.2 - Math.max(0, gr - 2) * 0.5 + BUSTV.jobs * bustW(e) + (e.sanctioned || 0) * 8 - progs * 0.3 - mob - (L.mil - 0.15) * 6 + Tax.jobs(c, e) + (e.inp && e.inp.exp < 0.6 ? 1 : 0);
   },
   // a month of integration by a programme in these hexes
   join(c, p, hexes) { const n = part((p.scope === 'district' ? 2 : p.scope === 'region' ? 1.5 : 0.3) * (p.w ?? 1)); if (n) for (const h of hexes) if (G.owner[h] === c && G.integ[h] < 100) G.integ[h] = Math.min(100, G.integ[h] + n); },

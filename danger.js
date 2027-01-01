@@ -1,18 +1,17 @@
 /* Europe 2026: danger that nobody can miss (5.11). What could end our country is said early, once, with numbers and with a way to the page that helps:
    a civil war, a bankruptcy. What our own ultimatum clock says stands in the line of the wars (warLine, ui.js) and its land on the map (Wanted.hold, ui6.js).
-     Danger.civil(c)   { at, to, m: months until 14, near }      Danger.bust(c)   { ir, dr, m: months until the limit, near }
+     Danger.civil(c)   { at, to, r: who organises against us (Rift, fall.js), m: months until they take up arms, near }      Danger.bust(c)   { ir, dr, m: months until the limit, near }
      G.dgr = { h: [[share of interest, debt in outputs], ...] the last months, civ, bust: the day of the last warning }
-   The rules themselves are in society.js (Soc.monthly) and econ.js (Econ.monthly): SPLIT and BUST repeat their limits, tests/r511_danger.js compares them */
+   The rules themselves are in fall.js (Rift) and econ.js (Econ.monthly): BUST repeats its limits, tests/r511_danger.js compares them */
 'use strict';
 
 const Danger = {
-  SPLIT: 14, BUST: { ir: 0.38, dr: 2.6 }, AGAIN: 365,
+  BUST: { ir: 0.38, dr: 2.6 }, AGAIN: 365,
   mem() { return G.dgr || (G.dgr = { h: [] }); },
   // where stability goes, once a day is enough
   target(c) { const x = this._t; if (x && x.g === G && x.d === G.day && x.c === c) return x.v; const v = Math.max(0, Math.min(100, Soc.stabTarget(c))); this._t = { g: G, d: G.day, c, v }; return v; },
   civil(c = G.player) {
-    const so = G.so[c], at = so.stab, to = this.target(c), S = this.SPLIT; let m = 0, s = at; if (to < S) while (s >= S && m < 36) { s += (to - s) * STABSTEP; m++; }
-    return { at, to, m: s < S ? m : null, near: !so.civil && at < 26 && to < S - 0.5 };
+    const so = G.so[c], r = Rift.of(c); return { at: so.stab, to: this.target(c), r, m: Rift.months(c), near: !so.civil && !!r && r.up > 0 && r.v >= RIFTV.stages[0] };
   },
   bust(c = G.player) {
     const e = G.ec[c], L = Res.budget(c), ir = L.interest / Math.max(0.001, L.revenue), dr = Econ.owes(c, e) / e.gdp, B = this.BUST, h = c === G.player ? this.mem().h : [], a = h[Math.max(0, h.length - 6)], n = Math.min(5, h.length - 1);
@@ -31,21 +30,21 @@ const Danger = {
 
   /* -------- the cards */
   civilCard() {
-    const s = this.civil(), l = this.pulls(G.player, 2), P = G.player, on = G.so[P].ohal > 0;
-    UI.eventCard({ kind: 'bad', title: 'A civil war is near', hex: -1, text: `Stability is ${Math.round(s.at)} and falls toward ${Math.round(s.to)}. Below ${this.SPLIT} the opposition can split the country, with a third of the land and part of the army.${s.m ? ` That could be in about ${monthsTxt(s.m)}.` : ' That can happen any month now.'}`,
+    const s = this.civil(), l = this.pulls(G.player, 2), P = G.player, r = s.r, on = G.so[P].ohal > 0;
+    UI.eventCard({ kind: 'bad', title: 'A civil war is near', hex: r.h, text: `${Rift.name(r.k)} organise against us ${atPlace(r.h)}. ${s.m ? `If nothing changes, they take up arms in about ${monthsTxt(s.m)}.` : ''} Stability ${Math.round(s.at)}${Math.round(s.to) < Math.round(s.at) ? `, falling to ${Math.round(s.to)}` : ''}.`,
       list: l.map(x => [`${x[0]} ${Cards_num(x[1])}`, `What helps: ${lowFirst(x[2])}`]),
-      options: [...l.slice(0, 1).map(x => ({ label: `Show us: ${lowFirst(x[0])}`, pri: 1, effect: '', look: 1, fn: deed('dangerGo', x[3]) })), ...(on ? [] : [{ label: 'State of emergency', effect: 'Shows its price first.', look: 1, fn: deed('dangerGo', 'page|society|Conscription') }]), { label: 'We know', effect: '', look: 1, fn: deed('dangerGo', '') }] });
+      options: [...l.slice(0, 1).map(x => ({ label: `Show us: ${lowFirst(x[0])}`, pri: 1, effect: '', look: 1, fn: deed('dangerGo', x[3]) })), { label: 'Share the power', effect: `The opposition joins the government. Legitimacy −${RIFTV.share.price}.`, fn: deed('riftShare') }, ...(on ? [] : [{ label: 'State of emergency', effect: 'Shows its price first.', look: 1, fn: deed('dangerGo', 'page|society|Conscription') }]), { label: 'We know', effect: '', look: 1, fn: deed('dangerGo', '') }] });
   },
   bustCard() {
     const b = this.bust(), P = G.player, e = G.ec[P], L = Res.budget(P), p = x => Math.round(100 * x);
     UI.eventCard({ kind: 'bad', title: 'We will be bankrupt', hex: -1, text: `${b.debt ? `Our debt is ${p(b.dr)}% of our output. At ${p(this.BUST.dr)}% nobody lends to us any more` : `Interest takes ${p(b.ir)}% of the money of the state${b.n > 1 && p(b.was) < p(b.ir) ? `, ${monthsTxt(b.n)} ago it was ${p(b.was)}%` : ''}. At ${p(this.BUST.ir)}% nobody lends to us any more`}${b.wait ? '. They wait only because we were attacked: after the war that ends' : b.over ? '' : `: in about ${monthsTxt(b.m)}, if nothing changes`}.`,
-      list: [['Every year we miss', money(Math.max(0, -L.balance))], ['What bankruptcy means', 'Half the debt is gone, but stability −25, output −8%, and five years without cheap loans.']],
+      list: [['Every year we miss', money(Math.max(0, -L.balance))], ['What bankruptcy means', 'Half the debt is gone, but stability −25, output −8%, and dear loans until lenders trust us again.']],
       options: [{ label: 'Open the budget', pri: 1, effect: '', look: 1, fn: deed('dangerGo', 'page|economy|Budget') }, { label: 'We know', effect: '', look: 1, fn: deed('dangerGo', '') }] });
   },
   month() {
     const P = G.player, e = G.ec[P], so = G.so[P], m = this.mem(); if (!e || !so) return; const b = this.bust(); m.h.push([+b.ir.toFixed(4), +b.dr.toFixed(4)]); if (m.h.length > 8) m.h.shift(); if (G.day < 40) return;
-    const c = this.civil(), free = d => d == null || G.day - d >= this.AGAIN; if (c.at > 40 && m.civ != null && G.day - m.civ > 120) m.civ = null;   // it was good again: the next fall is news
-    if (c.near && free(m.civ)) { m.civ = G.day; this.civilCard(); } const n = this.bust(); if (n.near && free(m.bust)) { m.bust = G.day; this.bustCard(); }
+    const c = this.civil(), free = d => d == null || G.day - d >= this.AGAIN; if (!c.r && m.civ != null) m.civ = null;   // it was good again: the next fall is news
+    if (c.near && (free(m.civ) || (c.r.v >= RIFTV.stages[1] && !m.civ2))) { m.civ = G.day; m.civ2 = c.r.v >= RIFTV.stages[1] ? 1 : 0; this.civilCard(); } if (!c.r) m.civ2 = 0; const n = this.bust(); if (n.near && free(m.bust)) { m.bust = G.day; this.bustCard(); }
   },
 };
 const Cards_num = v => (v < 0 ? '−' + -v : '+' + v);
@@ -56,14 +55,14 @@ onDay(11, () => { if (G.so && G.ec && G.pol) Danger.month(); });
 {
   const f = Econ.default; Econ.default = function (c) {
     if (c !== G.player) return f.call(this, c); const e = G.ec[c], was = { d: e.debt, s: G.so[c].stab, y: e.gdp }, say = UI.notify; UI.notify = () => { }; try { f.call(this, c); } finally { UI.notify = say; }
-    UI.eventCard({ kind: 'bad', title: 'We are bankrupt', hex: -1, text: 'Half of what we owe is written off, and everybody at home pays for it. For five years nobody lends to us cheaply.', list: [['Debt', `${money(was.d)} → ${money(e.debt)}`], ['Stability', `${Math.round(was.s)} → ${Math.round(G.so[c].stab)}`], ['Output', '−8%']],
+    UI.eventCard({ kind: 'bad', title: 'We are bankrupt', hex: -1, text: 'Half of what we owe is written off, and everybody at home pays for it. Lenders come back step by step, twice as fast if we spend no more than we have.', list: [['Debt', `${money(was.d)} → ${money(e.debt)}`], ['Stability', `${Math.round(was.s)} → ${Math.round(G.so[c].stab)}`], ['Output', '−8%']],
       options: [{ label: 'Open the budget', pri: 1, effect: '', look: 1, fn: deed('dangerGo', 'page|economy|Budget') }, { label: 'Continue', effect: '', look: 1, fn: deed('dangerGo', '') }] });
   };
 }
 // our biggest problems name what could end the country, first
 {
   const f = Worry.list; Worry.list = function (c = G.player) {
-    const l = f.call(this, c), s = Danger.civil(c), a = Math.round(s.at), b = Math.round(s.to), x = Danger.pulls(c, 1)[0]; if (!G.so[c].civil && (a < 30 || b < 25)) l.push({ v: s.near ? 40 : 14, t: b < a - 2 ? `Stability ${a}, falling to ${b}` : `Stability is only ${a}`, d: `Below ${Danger.SPLIT} a civil war can begin${x ? `. Most against it: ${lowFirst(x[0])}` : ''}`, go: ['society', 'Stability'] });
+    const l = f.call(this, c), s = Danger.civil(c), a = Math.round(s.at), b = Math.round(s.to), x = Danger.pulls(c, 1)[0]; if (!G.so[c].civil && s.r && s.r.v >= 10) l.push({ v: s.near ? 40 : 16, t: `${Rift.name(s.r.k)} organise against us: ${Math.round(s.r.v)} of 100`, d: `${atPlace(s.r.h).replace(/^./, x => x.toUpperCase())}. At 100 they take up arms${s.m ? `, in about ${monthsTxt(s.m)}` : ''}`, go: ['society', 'Stability'] }); else if (!G.so[c].civil && (a < 30 || b < 25)) l.push({ v: 14, t: b < a - 2 ? `Stability ${a}, falling to ${b}` : `Stability is only ${a}`, d: `Below ${RIFTV.calm} people organise against the government${x ? `. Most against it: ${lowFirst(x[0])}` : ''}`, go: ['society', 'Stability'] });
     return l.sort((p, q) => q.v - p.v);
   };
 }
