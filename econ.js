@@ -89,7 +89,7 @@ const Econ = {
     // weapons from friends go to a store: it pays for new gear, and a third of it reaches the brigades every month
     for (const e of G.ec) if (e) { e.drawn = (e.store || 0) / WARAID.months * 12; e.store = Math.max(0, (e.store || 0) - e.drawn / 12) + e.armsIn / 12; }
     // food first, then the market of the month, then every country counts with it (trade.js)
-    for (let c = 0; c < nC; c++) if (G.ec[c]) Object.assign(G.ec[c], this.food(c, G.ec[c], accF[c])); Trade.open_month(first);
+    for (let c = 0; c < nC; c++) if (G.ec[c]) Object.assign(G.ec[c], this.food(c, G.ec[c], accF[c])); Trade.open_month(first); for (let c = 0; c < nC; c++) if (G.ec[c] && G.dip) Peace.abroad(c, G.ec[c]);
     for (let c = 0; c < nC; c++) this.country(c, accO[c], accT[c], accE[c], accF[c], first, allO[c], allT[c]);
     // world food price: 5% less food in the world than on day 1 makes it 15% dearer over time
     let made = 0, need = 0; for (const e of G.ec) if (e) { made += e.fS || 0; need += e.fD || 0; }
@@ -144,10 +144,10 @@ const Econ = {
     const planCost = PlanCost.all(c, e) - Y * 0.01 * planRamp(c, 'fiscal');
     const rate = this.rate(c, e), interest = this.interest(c, e, rate);
     const extra = e.base > 0 ? Y * 0.001 : 0, aidOut = e.aidOut || 0;   // extra: the old alliance base
-    const spend = milSpend + wages + Y * (e.wel + e.edu + e.infra + e.intel + (e.rnd || 0)) / 100 + progCost + planCost + interest + extra + aidOut;
+    const spend = milSpend + wages + Y * (e.wel + e.edu + e.infra + e.intel + (e.rnd || 0)) / 100 + progCost + planCost + interest + extra + aidOut + (e.repOut || 0), abroad = (e.repIn || 0) + (e.stakeIn || 0);   // abroad: payments of other states, and the profit of what we own there
     // a bankrupt state finds nobody who lends it more than a little: the rest of the gap is printed, and prices rise
-    const gap = spend - revenue - aid - (e.print ? Y * 0.04 : 0), forced = e.bankrupt > 0 ? Math.max(0, gap - Y * BUSTV.lend / Math.max(0.1, bustW(e))) : 0, printed = (e.print ? Y * 0.04 : 0) + forced, balance = forced - gap;
-    return { customs, tolls, revenue, spend, interest, milSpend, wages, wageNeed, gearNeed, gearSpend, forces, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, printed, forced, rate };
+    const gap = spend - revenue - aid - abroad - (e.print ? Y * 0.04 : 0), forced = e.bankrupt > 0 ? Math.max(0, gap - Y * BUSTV.lend / Math.max(0.1, bustW(e))) : 0, printed = (e.print ? Y * 0.04 : 0) + forced, balance = forced - gap;
+    return { customs, tolls, revenue, spend, interest, milSpend, wages, wageNeed, gearNeed, gearSpend, forces, upkeepNeed, progCost, planCost, extra, balance, aid, aidOut, abroad, repOut: e.repOut || 0, printed, forced, rate };
   },
   // brigs: how many, men: who gets wages, gear: the price of all their weapons, mercs: brigades of mercenaries, who bring their own
   armyCost(c) { const f = Force.soviet(c) ? FORCEV.soviet : 1; let brigs = 0, men = 0, gear = 0, mercs = 0; for (const u of G.units) if (u.c === c) { brigs++; if (u.merc) mercs++; else { men += Force.paid(u.t, u.men); gear += TYPES[u.t].gear * f; } } return { brigs, men, gear, mercs }; },

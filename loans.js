@@ -143,7 +143,6 @@ const Stake = {
   monthly() {
     if (!G.dip.stakes || !G.dip.stakes.length) return; const P = G.player; for (const x of [...G.dip.stakes]) {
       const { c, t, v } = x, gone = !isState(c) || !isState(t), war = !gone && atWar(c, t); if (gone || war) { G.dip.stakes = G.dip.stakes.filter(y => y !== x); if (war && (c === P || t === P)) UI.notify(t === P ? `We take over what ${cname(c)} owned here: ${money(v)}` : `${cname(t)} seizes what we own there: ${money(v)} are lost`, t === P ? 'good' : 'bad', M.countries[t].cap); continue; }
-      G.ec[c].debt -= this.profit(c, t) / 12;
     }
   },
 };

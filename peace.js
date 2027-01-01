@@ -114,15 +114,13 @@ const Peace = {
 
   /* -------- reparations: the amount that the deal names is the amount that is paid, also when the land it takes makes them poorer (deal.amt) */
   repAmt(y, lvl) { return Math.round(G.ec[y].gdp * (lvl === 2 ? 0.015 : 0.005) * 100) / 100; },
+  // what states pay each other by deals, reparations and judgments, $bn a year: { in, out } of c as it is today. The budget of the month pays it (Econ.budget)
+  // nothing is paid in the first years after a default or in a war. What goods are worth, companies pay each other: trade.js counts that part
+  reps(c) { const x = { in: 0, out: 0 }; for (const r of (G.dip && G.dip.rep) || []) { if ((r.f !== c && r.t !== c) || r.until <= G.day || !G.ec[r.f] || !G.ec[r.t] || bustW(G.ec[r.f]) > 0.5 || atWar(r.f, r.t) || (r.deal && Deal.stuck(r))) continue; x[r.t === c ? 'in' : 'out'] += r.amt - (r.deal ? Deal.goodsPay(r) : 0); } return x; },
+  abroad(c, e) { const r = this.reps(c); e.repIn = r.in; e.repOut = r.out; e.stakeIn = Stake.income(c); return e; },
   monthly() {
     this.ensure();
-    for (const e of G.ec) if (e) { e.repIn = 0; e.repOut = 0; }
     G.dip.rep = G.dip.rep.filter(r => r.until > G.day && G.ec[r.f] && G.ec[r.t]);
-    for (const r of G.dip.rep) {
-      const f = G.ec[r.f], t = G.ec[r.t];
-      if (bustW(f) > 0.5 || atWar(r.f, r.t)) continue;   // nothing is paid in the first years after a default or a new war
-      const v = r.amt - (r.deal ? Deal.goodsPay(r) : 0); f.debt += v / 12; t.debt -= v / 12; f.repOut += v; t.repIn += v;   // what goods are worth, companies pay each other: trade.js counts it
-    }
     G.dip.dmz = G.dip.dmz.filter(z => z.until > G.day);
     G.dip.truce = G.dip.truce.filter(t => t.until > G.day);
     // a seat that is no longer ours (claims, referendums, breakaways) moves for good

@@ -31,14 +31,19 @@ const Deal = {
   // years of payments counted as if they came at once: later money is worth less
   years(y) { let s = 0; for (let i = 0; i < y; i++) s += DEALV.later ** i; return s || 1; },
   // the most that c can pay: at once, or a year on top of what it pays already. More than that no bank lends and nobody believes
-  most(c, y) { const g = G.ec[c].gdp; if (!y) return g * DEALV.mostOnce; let run = 0; for (const r of G.dip.rep || []) if (r.f === c && r.until > G.day) run += r.amt; return Math.max(0, g * DEALV.mostYearly - run); },
+  most(c, y) { const g = G.ec[c].gdp; if (!y) return g * DEALV.mostOnce; let run = 0; for (const r of G.dip.rep || []) if (r.f === c && r.until > G.day) run += r.amt - (r.deal ? this.goodsPay(r) : 0); return Math.max(0, g * DEALV.mostYearly - run) + (this.buys || 0); },
+  // what somebody pays for goods year by year is no loan: companies pay it with what they paid for the same goods before. So the full worth, and half as much again, can always be asked
+  // a country looks for a contract when it does not get enough energy, or when much of it comes from somebody it does not trust. What friends sell on the market needs none
+  unsafe(c) { const q = Trade.now(); if (!q) return true; if (GK.some(g => GOODS[g].group === 'energy' && q.short[g] && q.short[g][c] > 0.02 * q.need[c])) return true; let v = 0; for (let j = 0; j < q.n; j++) if (j !== c && isState(j) && Pol.rel(c, j) < 0) v += Trade.energy(c, j); return v > DEALV.unsafe; },
+  goodsBuy(D, c) { return 1.5 * (c === D.a ? D.B : D.A).reduce((s, x) => s + (x.k === 'gas' ? x.v * this.unit(c, x.g) : 0), 0); },
+  withBuys(D, c, f) { const was = this.buys; this.buys = this.goodsBuy(D, c); try { return f(); } finally { this.buys = was; } },
   places(it, from) { const n = (it.d || []).map(d => (M.districts[d] || { n: '?' }).n); return `${listTxt(n, 3)} (${hexesTxt(this.hexes(it, from).length)})`; },
   // in words, as "from" gives it to "to"
   text(it, from, to) {
     const F = from === G.player ? 'our' : 'their', yr = y => `${y} year${y > 1 ? 's' : ''}`;
     switch (it.k) {
       case 'land': return `Land: ${this.places(it, from)}`;
-      case 'money': return it.y ? `${money(it.v)} a year for ${yr(it.y)}` : `${money(it.v)} at once`;
+      case 'money': return it.y ? `${money(it.v)} a year for ${yr(it.y)}` : `${money(it.v)} in one payment`;
       case 'gas': return `Gas: ${Math.round(it.v)} unit${Math.round(it.v) === 1 ? '' : 's'} a year for ${yr(it.y)}`;
       case 'pass': return `Passage through ${F} land for ${yr(it.y || 1)}`;
       case 'promise': return `Land of ${cname(it.x)}, once ${from === G.player ? 'we have' : 'they have'} it: ${listTxt((it.d || []).map(d => (M.districts[d] || { n: '?' }).n), 3)}`;
@@ -55,7 +60,7 @@ const Deal = {
     switch (it.k) {
       case 'land': { const hs = this.hexes(it, from); if (!hs.length) return `${W} do not hold this land`; if (hs.includes(M.countries[from].cap)) return `${W} never give away the capital`; return hs.length >= ctrlHexes(from).length ? 'Nothing would be left of the country' : ''; }
       case 'promise': return !G.ec[it.x] || it.x === from || it.x === to ? 'Not possible' : !(it.d || []).some(x => Peace.distHexes(x).some(h => G.owner[h] === it.x)) ? `This land is not in the hands of ${cname(it.x)}` : this.list().some(D => D.l.some(i => i.k === 'promise' && i.f === from && i.t === to && i.d.some(x => it.d.includes(x)))) ? `${W} promised that already` : '';
-      case 'money': return !(it.v > 0) ? 'No money' : it.v > this.most(from, it.y) * 1.0001 ? (it.y ? `Nobody believes that ${from === G.player ? 'we' : 'they'} can pay more than ${money(this.most(from, it.y))} a year` : `The banks lend at most ${money(this.most(from, 0))} at once`) : '';
+      case 'money': return !(it.v > 0) ? 'No money' : it.v > this.most(from, it.y) * 1.0001 ? (it.y ? `Nobody believes that ${from === G.player ? 'we' : 'they'} can pay more than ${money(this.most(from, it.y))} a year` : `The banks lend at most ${money(this.most(from, 0))} for one payment`) : '';
       case 'gas': return !(it.v > 0) || it.v > this.spare(from) + 0.5 ? `${W} have ${this.spare(from) ? `only ${this.spare(from)} units` : 'no gas'} to spare` : '';
       case 'pass': return Pass.ok(to, from) ? 'The way is open already' : '';
       case 'recog': return !G.ec[it.x] || this.parent(it.x) < 0 ? 'Nobody doubts that country' : from === it.x || this.parent(it.x) === from && atWar(from, it.x) ? `${W} are at war with it` : d.recog.some(x => x[0] === from && x[1] === it.x) ? `${W} recognise it already` : '';
@@ -70,7 +75,7 @@ const Deal = {
   worth(L, it, c, o, gives) {
     const V = DEALV, add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }, e = G.ec[c], d = G.dip, O = cname(o), believed = gives ? 1 : Math.min(1.2, Trust.of(o) / TRUSTV.usual), debts = 1 + AI.interest(c) * 3, hush = this.quiet ? INFV.secret.hush : 1;   // in secret, nobody can answer
     switch (it.k) {
-      case 'money': { const p = 100 * it.v * this.years(it.y) / e.gdp; add(it.y ? 'The payments' : 'The money', gives ? -p * V.pays * debts : V.enough * (1 - Math.exp(-p / V.enough)) * V.gets * debts * (it.y ? believed : 1)); break; }   // more money than a state can use says less and less
+      case 'money': { const p = 100 * it.v * (it.part ?? 1) * this.years(it.y) / e.gdp; add(it.part < 1 ? (gives ? 'It pays more than the market price' : 'It gets more than the market price') : it.y ? 'The payments' : 'The money', gives ? -p * V.pays * debts : V.enough * (1 - Math.exp(-p / V.enough)) * V.gets * debts * (it.y ? believed : 1)); break; }   // more money than a state can use says less and less
       case 'gas': {
         const p = 100 * it.v * this.unit(c) * this.years(it.y) / e.gdp, need = Econ.energyNeed(c);
         if (gives) { add('The gas brings money elsewhere', -p * V.pays); break; }
@@ -133,28 +138,53 @@ const Deal = {
   why(c, D) {
     this.quiet = !!D.secret; try { return this.sumUp(c, D); } finally { this.quiet = false; }
   },
+  // $bn that a thing is worth over its years, counted today: money, and goods at the price that the buyer pays on the market
+  value(it, buyer) { return it.k === 'money' ? it.v * this.years(it.y) : it.k === 'gas' ? it.v * this.unit(buyer, it.g) * this.years(it.y) : 0; },
+  // Goods that are paid for: both stand against each other in dollars, and only the difference counts as a gain or a loss (part: what is left of each thing).
+  // sold: the part of our goods that is paid. short: the part of what c gives that nothing comes back for, 1 = all of it
+  net(c, mine, theirs, o) {
+    const sum = (l, k) => l.reduce((s, x) => s + (x.k === k ? this.value(x, l === mine ? o : c) : 0), 0), gM = sum(mine, 'gas'), gT = sum(theirs, 'gas'), mM = sum(mine, 'money'), mT = sum(theirs, 'money'), s = Math.min(gM, mT), b = Math.min(gT, mM), cut = (l, g, m) => l.map(x => (x.k === 'gas' && g ? { ...x, part: 1 - g } : x.k === 'money' && m ? { ...x, part: 1 - m } : x)), f = (x, y) => (y > 0 ? x / y : 0);
+    return { mine: cut(mine, f(s, gM), f(b, mM)), theirs: cut(theirs, f(b, gT), f(s, mT)), sold: f(s, gM), short: within(f(gM + mM - gT - mT, gM + mM), 0, 1) };
+  },
   sumUp(c, D) {
-    const a = c === D.a, o = a ? D.b : D.a, mine = a ? D.A : D.B, theirs = a ? D.B : D.A, L = [], V = DEALV, rel = Pol.rel(c, o), P = G.player; for (const it of theirs) this.worth(L, it, c, o, false); for (const it of mine) this.worth(L, it, c, o, true);
-    const add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }; add(rel < 0 ? `It dislikes ${cname(o)}` : `It likes ${cname(o)}`, rel * V.relations); add('Every deal takes work', -V.trouble); add(`${cname(o)} broke its word before`, -Trust.less(o) * V.trust);
+    const a = c === D.a, o = a ? D.b : D.a, mine = a ? D.A : D.B, theirs = a ? D.B : D.A, L = [], V = DEALV, rel = Pol.rel(c, o), N = this.net(c, mine, theirs, o); for (const it of N.theirs) this.worth(L, it, c, o, false); const got = Math.max(0, this.points(L)); for (const it of N.mine) this.worth(L, it, c, o, true);
+    const add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }; add(rel < 0 ? `It dislikes ${cname(o)}` : `It likes ${cname(o)}`, rel * V.relations); add('Every deal takes work', -V.trouble); if (N.sold) add('A customer for years', V.customer * Math.min(1, N.sold)); if (N.short) add('It gets too little for it', -V.fair * N.short * Math.max(0, 1 - got / 20)); add(`${cname(o)} broke its word before`, -Trust.less(o) * V.trust);
     const f = Fav.of(o, c); add(f > 0 ? `It owes ${cname(o)} favours` : `${cname(o)} owes it favours`, f * FAVV.counts * 0.5); if (!theirs.some(x => x.k === 'drop') && !theirs.some(x => x.k === 'land') && G.dip.claims.some(x => x.c === o && x.t === c)) add(`${cname(o)} claims its land`, -20); if (D.secret) add('A secret can come out', -(G.pol[c].gov === 'dem' ? INFV.secret.democracy : 1)); return L;
   },
   // why the two cannot sign this at all, or ''
   stop(D) {
     if (atWar(D.a, D.b)) return 'We are at war with them'; if (!D.A.length && !D.B.length) return 'Nothing is in the deal'; const both = D.A.some(x => x.k === 'money' && !x.y) && D.B.some(x => x.k === 'money' && !x.y); if (both) return 'Both sides give money'; if (D.secret) { const x = [...D.A, ...D.B].find(i => !INFV.secret.kinds.includes(i.k)); if (x) return `${{ land: 'Land', gas: 'A gas pipe', recog: 'Recognition', unsanc: 'The end of sanctions' }[x.k] || 'This'} cannot stay secret`; }
-    for (const [l, f, t] of [[D.A, D.a, D.b], [D.B, D.b, D.a]]) for (const it of l) { const n = this.no(it, f, t); if (n) return n; } return '';
+    for (const [l, f, t] of [[D.A, D.a, D.b], [D.B, D.b, D.a]]) for (const it of l) { const n = this.withBuys(D, f, () => this.no(it, f, t)); if (n) return n; } return '';
   },
   // would c sign? { ok, s: the sum, L, why }
   ask(c, D) { const no = this.stop(D), L = no ? [] : this.why(c, D), s = this.points(L), m = L.filter(x => x[1] < 0).sort((x, y) => x[1] - y[1])[0]; return { ok: !no && s > 0, s, L, no, why: no || (m ? m[0] : '') }; },
   // the smallest payment of "payer" with which the other side signs, or null. y: years, 0 = at once. The deal itself is not changed
   price(D, payer, y = 0) {
-    const a = payer === D.a, o = a ? D.b : D.a, most = this.most(payer, y), key = a ? 'A' : 'B', rest = D[key].filter(x => !(x.k === 'money' && !x.y === !y)), other = D[a ? 'B' : 'A'].filter(x => x.k !== 'money' || y || x.y), E = v => ({ ...D, [a ? 'B' : 'A']: other, [key]: v ? [...rest, { k: 'money', v, y }] : rest }), sum = v => this.points(this.why(o, E(v)));
+    const a = payer === D.a, o = a ? D.b : D.a, most = this.withBuys(D, payer, () => this.most(payer, y)), key = a ? 'A' : 'B', rest = D[key].filter(x => !(x.k === 'money' && !x.y === !y)), other = D[a ? 'B' : 'A'].filter(x => x.k !== 'money' || y || x.y), E = v => ({ ...D, [a ? 'B' : 'A']: other, [key]: v ? [...rest, { k: 'money', v, y }] : rest }), sum = v => this.points(this.why(o, E(v)));
     if (rest.length + other.length && this.stop(E(0))) return null; if (sum(0) > 0) return { v: 0, D: E(0) }; if (most <= 0 || sum(most) <= 0) return null; let lo = 0, hi = most; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (sum(m) > 0) hi = m; else lo = m; }
     const q = 10 ** Math.floor(Math.log10(hi) - 1), v = Math.min(most, Math.ceil(hi / q + 1e-6) * q); return { v, D: E(v) };
+  },
+  // the other way round: the most that "payer" pays so that it still signs, or null. Only what it gives in money changes
+  top(D, payer, y = 0) {
+    const a = payer === D.a, key = a ? 'A' : 'B', rest = D[key].filter(x => x.k !== 'money'), most = this.withBuys(D, payer, () => this.most(payer, y)), E = v => ({ ...D, [key]: v ? [...rest, { k: 'money', v, y }] : rest }), ok = v => this.ask(payer, E(v)).ok; if (!D[a ? 'B' : 'A'].length || !ok(0)) return null; let lo = 0, hi = most; if (ok(most)) lo = most; else for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
+    if (lo <= 0) return null; const q = 10 ** Math.floor(Math.log10(lo) - 1); const v = lo === most ? +(Math.floor(lo / q + 1e-6) * q).toPrecision(3) : +(Math.floor(lo / q) * q).toPrecision(3); return v > 0 ? { v, D: E(v) } : null;
+  },
+  /* What a deal changes for a and b, by the same rules as the month: { a: {...}, b: {...} } with once: $bn at once, state: $bn a year between the states, gdp: output a year,
+     years, all: everything together until the last thing ends, null when land changes hands, because that never ends */
+  forecast(D) {
+    const d = G.dip, { a, b } = D, both = [[D.A, a, b], [D.B, b, a]], id = -1, l = [], rep = []; for (const [L, f, t] of both) for (const it of L) { if (it.y && it.k !== 'pass') l.push({ ...it, f, t, until: G.day + 365 * it.y }); if (it.k === 'money' && it.y) rep.push({ f, t, amt: it.v, until: G.day + 365 * it.y, deal: id }); }
+    const q = Trade.now(), z = q && Trade.whatIf(x => { if (l.length) x.deals.push({ id, a, b, l, until: G.day + 9999 }); x.rep.push(...rep); for (const [L, f, t] of both) for (const it of L) { if (it.k === 'unsanc') x.sanc = x.sanc.filter(s => !(s[0] === f && s[1] === t)); if (it.k === 'strait') x.close = x.close.filter(s => !(s[0] === f && s[1] === it.s && s[2] === t)); if (it.k === 'shut') x.close = [...x.close.filter(s => !(s[0] === f && s[1] === it.s && s[2] === it.x)), [f, it.s, it.x, 2, G.day]]; } }), R = {};
+    for (const [c, mine, theirs] of [[a, D.A, D.B], [b, D.B, D.A]]) {
+      const e = G.ec[c], r = R[c === a ? 'a' : 'b'] = { once: 0, state: 0, gdp: 0, years: 0, all: 0 }; let land = false, sum = 0; const o = c === a ? b : a; if (q && z) r.gdp = -Trade.loss(c, z, q) * e.gdp / 100;
+      for (const [L, s] of [[mine, -1], [theirs, 1]]) for (const it of L) { if (it.k === 'money') { if (it.y) { const g = this.goodsOf(rep.find(x => x.f === (s < 0 ? c : o)), l); r.state += s * (it.v - g); sum += s * (it.v - g) * it.y; } else r.once += s * it.v; } if (it.k === 'land') { land = true; r.gdp += s * Econ.placeOut(this.hexes(it, s < 0 ? c : o)); } if (it.k === 'unsanc' && s > 0) { const w0 = Pol.sanctionWeight(c), was = d.sanc; d.sanc = was.filter(x => !(x[0] === o && x[1] === c)); const w1 = Pol.sanctionWeight(c); d.sanc = was; r.gdp += Pol.sanctionLoss(c, w1, w0) * e.gdp / 100; } if (it.y && it.k !== 'pass') r.years = Math.max(r.years, it.y); }
+      if (r.once) { const i = Econ.interest(c, e, Econ.rate(c, e)) - Econ.interest(c, { ...e, debt: e.debt - r.once }, Econ.rate(c, { ...e, debt: e.debt - r.once })); r.state += i; sum += i * r.years; }   // less debt, less interest
+      r.all = land || !r.years && Math.abs(r.gdp) > 0 ? null : r.once + sum + r.gdp * r.years;
+    } return R;
   },
 
   /* ------------------------------------------------ signing it */
   // what c gains by it, in points: what it gets less what it gives, without friendship, trust and habit
-  gain(c, D, gets = c === D.a ? D.B : D.A, gives = c === D.a ? D.A : D.B) { const L = [], o = c === D.a ? D.b : D.a; for (const it of gets) this.worth(L, it, c, o, false); for (const it of gives) this.worth(L, it, c, o, true); return Math.max(0, this.points(L)); },
+  gain(c, D, gets = c === D.a ? D.B : D.A, gives = c === D.a ? D.A : D.B) { const L = [], o = c === D.a ? D.b : D.a, N = this.net(c, gives, gets, o); for (const it of N.theirs) this.worth(L, it, c, o, false); for (const it of N.mine) this.worth(L, it, c, o, true); return Math.max(0, this.points(L)); },
   // only what the other side gains warms it. Between two computer countries both count, half each
   warmth(D) { const P = G.player, x = this.gain(D.a, D), y = this.gain(D.b, D); return DEALV.warm * (D.a === P ? y : D.b === P ? x : (x + y) / 2); },
   // the warmth of deals and gifts wears off: the more of it is still felt (G.dip.warm), the less the next one brings, DEALV.warmMost at most, and as much is forgotten in a year
@@ -164,7 +194,7 @@ const Deal = {
   },
   forget() { const W = G.dip.warm || {}; for (const k in W) { W[k] -= DEALV.warmMost / 12; if (!(W[k] > 0) || !G.ec[k >> 8] || !G.ec[k & 255]) delete W[k]; } },
   sign(D, o = {}) {
-    if (this.stop(D)) return false; const P = G.player, { a, b } = D, us = a === P ? b : b === P ? a : -1, was = us >= 0 ? Res.snap({ c: us }) : null, later = [], warmth = o.force ? 0 : this.warmth(D), id = Math.max(0, ...this.list().map(x => x.id), ...Secret.list().map(x => x.deal)) + 1; let end = 0;
+    if (this.stop(D)) return false; const P = G.player, { a, b } = D, us = a === P ? b : b === P ? a : -1, was = us >= 0 ? Res.snap({ c: us }) : null, say = us >= 0 ? this.rows(D) : [], later = [], warmth = o.force ? 0 : this.warmth(D), id = Math.max(0, ...this.list().map(x => x.id), ...Secret.list().map(x => x.deal)) + 1; let end = 0;
     const text = us >= 0 ? this.words(D) : '', gift = !o.force && (!D.A.length || !D.B.length), land = [], paid = {};
     // what each side gets at once: it keeps to its own part later because it was paid for it
     for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) { const L = []; for (const it of l) if (!it.y && it.k !== 'drop' && it.k !== 'leave') this.worth(L, it, t, f, false); const v = this.points(L); if (v > 0) paid[t] = Math.round(v); }
@@ -175,9 +205,11 @@ const Deal = {
     if (D.secret) Secret.add(D, later.length ? id : 0, end);
     if (!o.force) { this.warm(a, b, warmth, gift ? 'A gift' : 'A deal'); if (gift) for (const [l, f, t] of [[D.A, a, b], [D.B, b, a]]) if (l.length) Fav.add(f, t, this.gain(t, D, l, []) * FAVV.gift); }
     Pol.recompute(); Pass.dirty(); dirtyMap = true;
-    if (us >= 0) Res.done(o.title || `Deal with ${cname(us)}`, was, Res.snap({ c: us }), land.length ? 'hexes' : 'rel:' + us, { c: us, h: M.countries[us].cap, bad: o.bad, go: ['diplomacy', 'Deals'], note: (D.secret ? 'In secret. ' : '') + text });
+    if (us >= 0) Res.done(o.title || `Deal with ${cname(us)}`, was, Res.snap({ c: us }), land.length ? 'hexes' : 'rel:' + us, { c: us, h: M.countries[us].cap, bad: o.bad, l: say, go: ['diplomacy', 'Deals'], note: (D.secret ? 'In secret. ' : '') + text });
     if (D.secret) return true; const t = `${cname(a)} and ${cname(b)} make a deal${o.force ? ' after an ultimatum' : ''}. ${this.words(D, true)}`; News.tell(land.length ? 'vote' : 'treaty', [a, b], t, land.length ? this._last ?? -1 : M.countries[b].cap, { quiet: true, k: 'info' }); return true;
   },
+  // for the report after signing: what the year brings. The money at once and the relations are counted by the report itself
+  rows(D) { const r = this.forecast(D)[D.a === G.player ? 'a' : 'b'], m = Math.max(0.0005, G.ec[G.player].gdp * 1e-5), s = v => `${v < 0 ? '−' : '+'}${money(Math.abs(v))}`, t = (n, v) => (Math.abs(v) >= m ? [{ k: 't', n, from: '', to: s(v), g: Math.sign(v) }] : []); return [...t('Output a year', r.gdp), ...t('Payments a year', r.state)]; },
   // both lists in one text. names: with the names of the countries, otherwise "we" and "they"
   words(D, names = false) { const P = G.player, one = (l, f, t) => (l.length ? `${names ? cname(f) : f === P ? 'We' : 'They'} give${names ? 's' : ''}: ${l.map(x => { const s = this.text(x, f, t); return names ? s.replace(/\b[Tt]heir\b/, 'its').replace(/^They leave/, 'it leaves').replace(/^[A-Z](?=[a-z])/, m => m.toLowerCase()) : lowFirst(s); }).join(', ')}.` : ''), first = D.b === P && !names; return [first ? one(D.B, D.b, D.a) : one(D.A, D.a, D.b), first ? one(D.A, D.a, D.b) : one(D.B, D.b, D.a)].filter(Boolean).join(' '); },
   // one thing changes hands. Gives the day until which it runs, 0 when it is done
@@ -229,11 +261,15 @@ const Deal = {
     const t = yes ? `${cname(c)} gives ${hexesTxt(hs.length)} back to ${o === P ? 'us' : cname(o)}, because it did not pay for them` : `${cname(c)} keeps land that it did not pay for. ${o === P ? 'We have' : `${cname(o)} has`} a reason for war for two years`; News.tell('treaty', [c, o], t, hs[0], { k }); if (o === P) UI.notify(t, k, hs[0]); Pol.recompute(); Pass.dirty(); dirtyMap = true;
   },
   // the part of a payment that buys goods of the same deal at the price of today, $bn a year: that money goes from company to company
-  goodsPay(r) { const D = r.deal && this.list().find(x => x.id === r.deal), e = G.ec[r.f]; if (!D || !e || !Trade.ready()) return 0; let v = 0; for (const i of D.l) if (i.k === 'gas' && i.f === r.t && i.t === r.f && i.until > G.day) { const g = i.g || 'gas'; v += i.v * Trade.price(g) * GOODS[g].value * (e.cal || 1); } return Math.min(r.amt, v); },
+  goodsPay(r, part) { const D = r.deal && this.list().find(x => x.id === r.deal); return D ? this.goodsOf(r, D.l, part) : 0; },
+  // goods that cannot come through are not paid for
+  stuck(r) { const D = this.list().find(x => x.id === r.deal), l = D ? D.l.filter(i => i.k === 'gas' && i.f === r.t && i.t === r.f && i.until > G.day) : []; return l.length > 0 && Trade.ready() && !l.some(i => Trade.open(i.f, i.t, i.g || 'gas')); },
+  // part: only the part of it that pays for energy
+  goodsOf(r, l, part) { const e = r && G.ec[r.f]; if (!e || !Trade.ready()) return 0; let v = 0, en = 0; for (const i of l) if (i.k === 'gas' && i.f === r.t && i.t === r.f && i.until > G.day && Trade.open(i.f, i.t, i.g || 'gas')) { const g = i.g || 'gas', x = i.v * Trade.price(g) * GOODS[g].value * (e.cal || 1); v += x; if (GOODS[g].group === 'energy') en += x; } return v ? Math.min(r.amt, v) * (part ? en / v : 1) : 0; },
   drop(D) { G.dip.deals = this.list().filter(x => x !== D); G.dip.rep = (G.dip.rep || []).filter(r => r.deal !== D.id); },
   // what keeps c in a running deal
   keep(c, D) {
-    const o = D.a === c ? D.b : D.a, L = [['It gave its word', FAVV.keep]], add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }; for (const i of D.l) { const y = (i.until - G.day) / 365, it = i.y ? { ...i, y: Math.max(1, Math.round(y)) } : i; if (i.k === 'gas' || i.k === 'money') this.worth(L, it, c, o, i.f === c); } const r = Pol.rel(c, o); add('It was paid for this', ((D.paid || {})[c] || 0) * Math.max(0, D.until - G.day) / Math.max(1, D.until - D.s));
+    const o = D.a === c ? D.b : D.a, L = [['It gave its word', FAVV.keep]], add = (n, v) => { if (Math.abs(v) >= 0.5) L.push([n, v]); }; { const l = D.l.filter(i => i.k === 'gas' || i.k === 'money').map(i => (i.y ? { ...i, y: Math.max(1, Math.round((i.until - G.day) / 365)) } : i)), N = this.net(c, l.filter(i => i.f === c), l.filter(i => i.f !== c), o); for (const i of N.theirs) this.worth(L, i, c, o, false); for (const i of N.mine) this.worth(L, i, c, o, true); } const r = Pol.rel(c, o); add('It was paid for this', ((D.paid || {})[c] || 0) * Math.max(0, D.until - G.day) / Math.max(1, D.until - D.s));
     add(r < 0 ? `It dislikes ${cname(o)}` : `It likes ${cname(o)}`, r * 0.35); if (D.forced) add('It was forced to sign', -10); if (Causes.power(o) > Causes.power(c) && Pol.neighbours(c).includes(o)) add(`It fears ${cname(o)}`, 12); return L;
   },
   monthly() {
@@ -248,7 +284,7 @@ const Deal = {
   // what c could want from others now: deals without a price
   wants(c) {
     const d = G.dip, out = [], e = G.ec[c], ok = t => isState(t) && t !== c && !atWar(c, t), busy = t => d.deals.some(x => (x.a === c && x.b === t) || (x.a === t && x.b === c));
-    if (e.eBal < 0 && this.gas(c) <= 0) for (const t of Econ.energySellers(c)) if (ok(t) && !busy(t) && Pol.rel(c, t) > -15 && !Pol.sanctions(c, t) && !Pol.sanctions(t, c)) out.push({ D: { a: c, b: t, A: [], B: [{ k: 'gas', v: Math.max(1, Math.round(Math.min(this.spare(t) * 0.3, -e.eBal * 0.25))), y: 5 }] }, y: 5 });
+    if (e.eBal < 0 && this.gas(c) <= 0 && this.unsafe(c)) for (const t of Econ.energySellers(c)) if (ok(t) && !busy(t) && Pol.rel(c, t) > -15 && !Pol.sanctions(c, t) && !Pol.sanctions(t, c)) { const v = Math.round(Math.min(this.spare(t) * 0.3, -e.eBal * 0.25, this.needs(c))); if (v >= 1) out.push({ D: { a: c, b: t, A: [], B: [{ k: 'gas', v, y: 5 }] }, y: 5 }); }
     for (const x of d.claims) if (x.c === c && ok(x.t) && Pol.rel(c, x.t) > -30) { const own = this.districts(x.t), l = [...own].filter(k => claimScope(x) === 'district' ? k === x.dist : claimScope(x) === 'region' ? M.region[Peace.distHexes(k)[0]] === x.region : false).map(k => { const hs = Peace.distHexes(k); return [k, hs.reduce((s, h) => s + kinShare(c, h), 0) / hs.length]; }).sort((p, q) => q[1] - p[1]); if (l.length) out.push({ D: { a: c, b: x.t, A: [], B: [{ k: 'land', d: [l[0][0]] }] }, y: 0 }); }
     for (const x of d.claims) if (x.t === c && ok(x.c) && x.step >= 1) out.push({ D: { a: c, b: x.c, A: [], B: [{ k: 'drop' }] }, y: 0 });
     for (const f of enemiesOf(c)) if (isState(f)) for (const t of Pol.neighbours(f)) if (ok(t) && !Pass.ok(c, t) && Pol.neighbours(c).includes(t) && !this.no({ k: 'pass', y: 1 }, t, c)) out.push({ D: { a: c, b: t, A: [], B: [{ k: 'pass', y: 1 }] }, y: 0 });
@@ -266,11 +302,13 @@ const Deal = {
   // they offer us a deal: D.a is the other country
   card(D) {
     const c = D.a, C = cname(c); UI.eventCard({ kind: 'diplomacy', title: `${C} offers a deal`, hex: M.countries[c].cap, text: `An envoy of ${C} brings an offer${D.secret ? ' that nobody else may hear of' : ''}. ${this.words(D)}`,
-      options: [{ label: 'Sign it', effect: `Relations with ${C} +6. ${this.effect(D)}`, fn: deed('dealSign', D) }, { label: 'Change the terms', effect: 'Opens the deal, so that we can ask for something else.', fn: deed('dealOpen', D) }, { label: 'Refuse', effect: `Relations with ${C} −2.`, fn: deed('rel', c, -2) }] });
+      options: [{ label: 'Sign it', effect: `${this.balance(D)} ${this.effect(D)}`.trim() || 'It begins today.', fn: deed('dealSign', D) }, { label: 'Change the terms', effect: 'Opens the deal, so that we can ask for something else.', fn: deed('dealOpen', D) }, { label: 'Refuse', effect: `Relations with ${C} −2.`, fn: deed('rel', c, -2) }] });
   },
+  // the same numbers as on the sheet, in one sentence for a card
+  balance(D) { const P = G.player, r = this.forecast(D)[D.a === P ? 'a' : 'b'], s = v => `${v < 0 ? '−' : '+'}${money(Math.abs(v))}`, l = [], m = Math.max(0.0005, G.ec[P].gdp * 1e-5); if (Math.abs(r.once) >= m) l.push(`${s(r.once)} once`); if (Math.abs(r.state) >= m) l.push(`budget ${s(r.state)} a year`); if (Math.abs(r.gdp) >= m) l.push(`output ${s(r.gdp)} a year`); return l.length ? `For us: ${l.join(', ')}${r.all != null && r.years && Math.abs(r.all) >= m ? `. Together ${s(r.all)} in ${r.years} year${r.years > 1 ? 's' : ''}` : ''}.` : ''; },
   // what signing it means at home for the player
   effect(D) {
-    const P = G.player, mine = D.a === P ? D.A : D.B, l = []; for (const it of mine) { if (it.k === 'land') { const s = this.hexes(it, P).length / Math.max(1, ownHexes(P).length); l.push(`Giving away land: legitimacy −${Math.round(Math.min(20, 3 + s * 100))}, nationalists −${Math.round(Math.min(30, 8 + s * 150))}.`); } if (it.k === 'gas') l.push('We lose that income.'); if (it.k === 'promise') l.push('When we have the land, they want it. A broken promise costs trust.'); if (it.k === 'recog' && this.parent(it.x) >= 0) l.push(`Relations with ${cname(this.parent(it.x))} −30.`); if (['gas', 'drop', 'leave'].includes(it.k) || it.y) l.push('Breaking it later costs trust.'); } if (D.secret) l.push(`It can come out: ${Secret.hurt({ ...D }).length ? 'then others are furious' : 'then our legitimacy falls'}.`); return [...new Set(l)].join(' ');
+    const P = G.player, mine = D.a === P ? D.A : D.B, l = []; for (const it of mine) { if (it.k === 'land') { const s = this.hexes(it, P).length / Math.max(1, ownHexes(P).length); l.push(`Giving away land: legitimacy −${Math.round(Math.min(20, 3 + s * 100))}, nationalists −${Math.round(Math.min(30, 8 + s * 150))}.`); } if (it.k === 'promise') l.push('When we have the land, they want it. A broken promise costs trust.'); if (it.k === 'recog' && this.parent(it.x) >= 0) l.push(`Relations with ${cname(this.parent(it.x))} −30.`); if (['drop', 'leave'].includes(it.k)) l.push('Breaking it later costs trust.'); } if (D.secret) l.push(`It can come out: ${Secret.hurt({ ...D }).length ? 'then others are furious' : 'then our legitimacy falls'}.`); return [...new Set(l)].join(' ');
   },
 };
 
@@ -338,7 +376,7 @@ OPX.deal = {
   label: o => `Envoy to ${cname(o.t)}: a deal`,
   run(o) {
     const D = o.D, r = Deal.ask(o.t, D), t = cname(o.t); if (r.ok && Deal.sign(D)) return; if (o.c !== G.player) return; if (!r.no) Pol.addRel(o.c, o.t, -1, 0, 'A refused deal');
-    Res.done(`${t} refuses our deal`, null, null, 't', { c: o.t, h: M.countries[o.t].cap, bad: true, go: ['diplomacy', 'Deals'], l: [], note: r.no ? r.no + '.' : `It is worth ${signed(r.s)} points to them, it needs more than 0. Most against it: ${lowFirst(r.why)}.` });
+    Res.done(`${t} refuses our deal`, null, null, 't', { c: o.t, h: M.countries[o.t].cap, bad: true, go: ['diplomacy', 'Deals'], l: [], note: r.no ? r.no + '.' : `Most against it: ${lowFirst(r.why)}.` });
   },
 };
 OPX.call = {

@@ -50,7 +50,7 @@ const ok=(c,m)=>console.log((c?'PASS ':'FAIL ')+m);
  makePeace(P,ar,'white');
  // reparations
  const r=G.dip.rep.find(x=>x.f===ar); ok(!!r,'reparations '+(r?money(r.amt):'')+' a year');
- Peace.monthly(); ok(G.ec[ar].debt>debt0 && G.ec[ar].repOut>0,'Armenia pays');
+ Peace.abroad(ar,G.ec[ar]); Peace.abroad(P,G.ec[P]); ok(Math.abs(Peace.reps(ar).out-r.amt)<1e-9 && G.ec[ar].repOut>0 && G.ec[P].repIn>0,'Armenia pays');
  // release a nation from Russia
  const rus=A.cidx('RUS'); const rel=Peace.releasable(rus); console.log('releasable from Russia:', rel.map(x=>x.name+' '+x.hexes.length).join(', '));
  Pol.declare(P,rus); for(const h of ownHexes(rus).slice(0,120)) G.ctrl[h]=P; hexListsDirty(); // only a winner that holds land may ask for this

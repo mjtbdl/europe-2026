@@ -321,8 +321,8 @@ function giveUpDialog(back) {
   UI.p_economy = function () {
     const h = pe(), e = G.ec[G.player];
     const own = Stake.all(G.player), mine = own ? `<div class="row"><div class="grow"><b>Our companies abroad</b><small>Worth ${money(own)}, they bring ${money(Stake.income(G.player))} a year</small></div></div>` : '';
-    if (!e || (!e.repIn && !e.repOut)) return mine + h;
-    return mine + `<div class="row"><div class="grow"><b>Payments between states</b><small>${e.repIn ? `Received ${money(e.repIn)} a year` : ''}${e.repIn && e.repOut ? ' · ' : ''}${e.repOut ? `Paid ${money(e.repOut)} a year` : ''}</small></div></div>` + h;
+    const r = Peace.reps(G.player); if (!e || (!r.in && !r.out)) return mine + h;
+    return mine + `<div class="row"><div class="grow"><b>Payments between states</b><small>${r.in ? `Received ${money(r.in)} a year` : ''}${r.in && r.out ? ' · ' : ''}${r.out ? `Paid ${money(r.out)} a year` : ''}</small></div></div>` + h;
   };
   setTimeout(() => { const b = $('dealb'); if (b && typeof rotScroll === 'function') rotScroll(b); const x = $('dealx'); if (x) x.onclick = () => PeaceUI.closeDeal(); }, 0);
 })();

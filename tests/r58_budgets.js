@@ -14,7 +14,7 @@ const { boot, start, seen, badNumbers } = require('./lib.js'); let bad = 0; cons
   { const d = e.debt0; day(365); ok(e.debt0 < d * 0.9 && e.debt0 > d * 0.85, 'the old loans run out slowly'); }
 
   /* energy */
-  { const q = Trade.now(), en = a => { const c = id(a); return GK.filter(g => GOODS[g].group === 'energy').reduce((s, g) => s + q.val[g][c], 0) * (E(c).cal || 1); }, n = en('NOR'), r = en('RUS'), d = en('DEU'); ok(n > 60 && n < 140, `Norway sells energy for $${n.toFixed(0)} bn (real 97)`); ok(r > 80 && r < 190, `Russia for $${r.toFixed(0)} bn`); ok(d < -50 && d > -130, `Germany buys for $${(-d).toFixed(0)} bn`); }
+  { const q = Trade.now(), en = a => { const c = id(a); return GK.filter(g => GOODS[g].group === 'energy').reduce((s, g) => s + q.val[g][c], 0) * (E(c).cal || 1) + (G.dip.rep || []).reduce((s, r) => s + (r.deal ? (r.t === c ? 1 : r.f === c ? -1 : 0) * Deal.goodsPay(r, 1) : 0), 0); }, n = en('NOR'), r = en('RUS'), d = en('DEU'); ok(n > 60 && n < 140, `Norway sells energy for $${n.toFixed(0)} bn (real 97)`); ok(r > 80 && r < 190, `Russia for $${r.toFixed(0)} bn`); ok(d < -50 && d > -130, `Germany buys for $${(-d).toFixed(0)} bn`); }
 
   /* tolls and closed straits */
   { start('TUR', 7); day(35); const t = id('TUR'); G.dip.close = G.dip.close || []; for (const s of Strait.of(t)) for (const c of all()) if (c !== t) G.dip.close.push([t, s, c, 1, G.day]); day(31); const L = Econ.budget(t); ok(L.tolls > 0.5 && L.tolls < 30, `tolls at our straits bring $${L.tolls.toFixed(1)} bn a year to the budget`);

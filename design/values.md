@@ -383,6 +383,10 @@ Checked by `tests/r517_free.js`. The rule behind all of it: whoever gets somethi
 |---|---|---|
 | `sides.help.warm` | points of relations that help for a goal brings at most, one a month while it is paid | help and stop on one day brings anything |
 | `deal.warm`, `warmOnce`, `warmMost` | warmth for each point that the other side gains by a deal; the most at once; the most that is felt at a time, forgotten in a year | small gifts bring an alliance |
+| `deal.customer`, `deal.fair` | points for a buyer who signs for years, and for goods against money: how strongly a price away from the market counts | both sides refuse the market price, or any price is taken |
+| `Deal.needs` (1.15 times) | a country buys by contract at most what it buys abroad today | small countries take goods they cannot use |
+| `deal.unsafe` | the share of energy from countries it dislikes above which a computer country looks for a contract. Being short of energy is the other reason | everybody signs with Norway, or nobody does |
+| payments of a deal, profit from abroad | part of the budget every month (`Peace.abroad`): not a change of debt beside it | the budget on the screen and the debt do not fit |
 | `deal.enough` | money, in percent of a year's output, above which more money says less and less | rich countries can buy anything |
 | `deal.landPride`, `landCapital` | how much a country minds selling itself: grows with the square of the share, with all it sold in ten years | a third of a country is for sale, or no border hex is |
 | `deal.sale` | what the seller's people and the neighbours do above `free` (a twentieth of the country) | nobody dares to trade land |

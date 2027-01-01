@@ -56,7 +56,7 @@ const ResearchUI = {
 
 /* ---------------------------------------------------------------- teaching, licences and joint projects in the sheet of a deal */
 {
-  const T = Terms, KH = Deal.KNOW, kinds = T.kinds, add = T.add, year = T.year, choose = T.chooser, tap = T.tap, item = T.item; Object.assign(T.NAME, { teach: 'Teach', lic: 'Licence', joint: 'Joint project' });
+  const T = Terms, KH = Deal.KNOW, kinds = T.kinds, add = T.add, years = T.years, note = T.note, choose = T.chooser, tap = T.tap; Object.assign(T.NAME, { teach: 'Teach', lic: 'Licence', joint: 'Joint project' });
   const list = (S, side, k, f, t) => TECH.map(x => ({ k, id: x.id, y: LEARNV.deal[k === 'teach' ? 'teach' : k === 'lic' ? 'licence' : 'joint'] })).filter(i => !Deal.no(i, f, t) && ![...S.D.A, ...S.D.B].some(x => KH.includes(x.k) && x.id === i.id)).sort((a, b) => Learn.worth(t, TECHI[b.id]).v - Learn.worth(t, TECHI[a.id]).v);
   T.kinds = function (side) { const l = kinds.call(this, side).filter(k => !KH.includes(k)), [f, t] = this.ends(side); return this.s.mode === 'call' ? l : [...l, ...KH.filter(k => (k !== 'joint' || (side === 'B' && this.s.mode === 'deal')) && list(this.s, side, k, f, t).length)]; };
   T.add = function (side, k) { if (!KH.includes(k)) return add.call(this, side, k); const [f, t] = this.ends(side); this.s.pick = { side, k, know: list(this.s, side, k, f, t) }; this.draw(true); };
@@ -64,8 +64,8 @@ const ResearchUI = {
     const p = this.s.pick; if (!p.know) return choose.call(this); const [f, t] = this.ends(p.side), who = t === G.player ? 'us' : 'them';
     return `<h2>${{ teach: 'Teach which technology?', lic: 'A licence for what?', joint: 'Work together on what?' }[p.k]}</h2><p class="muted">${{ teach: `For three years it costs ${who} only a quarter.`, lic: `At once in use, and only to be brought in. It ends with the contract, with a war or with sanctions.`, joint: 'The points of both count for both, and both get it.' }[p.k]}</p>${p.know.map((i, n) => `<button class="opt" data-t="know" data-i="${n}"><b>${TECHI[i.id].n}</b><span>${esc(ResearchUI.gives(t, TECHI[i.id]))}</span></button>`).join('')}<button class="opt" data-t="back"><b>Back</b></button>`;
   };
-  T.year = function (side, i) { const it = this.s.D[side][i]; if (!KH.includes(it.k)) return year.call(this, side, i); const l = LEARNV.deal.years; it.y = l[(l.indexOf(it.y) + 1) % l.length]; this.draw(); };
-  T.item = function (side, it, i) { if (!KH.includes(it.k)) return item.call(this, side, it, i); const [f, t] = this.ends(side), no = Deal.no(it, f, t); return `<div class="row" style="flex-wrap:wrap"><div class="grow"><b>${esc(Deal.text(it, f, t))}</b>${no ? `<small class="bad">${esc(no)}.</small>` : `<small>${esc(ResearchUI.gives(t, TECHI[it.id]))}</small>`}</div><button data-t="del" data-s="${side}" data-i="${i}" aria-label="Take it out">✕</button><div class="btns" style="width:100%;margin:2px 0 0"><button data-t="year" data-s="${side}" data-i="${i}">${it.y} year${it.y > 1 ? 's' : ''}</button></div></div>`; };
+  T.years = it => (KH.includes(it.k) ? LEARNV.deal.years : years(it));
+  T.note = function (it, side) { return KH.includes(it.k) ? ResearchUI.gives(this.ends(side)[1], TECHI[it.id]) : note.call(this, it, side); };
   T.tap = function (d) { const S = this.s; if (d.t === 'know' && S.pick && S.pick.know) { S.D[S.pick.side].push(S.pick.know[+d.i]); S.pick = null; return this.draw(true); } return tap.call(this, d); };
 }
 /* ---------------------------------------------------------------- spies choose what they steal */
