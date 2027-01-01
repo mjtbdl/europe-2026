@@ -368,12 +368,12 @@ const UI = {
     const cl = Save.cloudState;
     const cloudTxt = cl === 'ready' ? (Save.lastCloud ? 'Saved to your account ' + timeAgo(Save.lastCloud) : 'Connected to your account') : cl === 'offline' ? 'Offline: saving on this phone, will sync when back online' : cl === 'connecting' ? 'Connecting…' : cl === 'error' ? 'Cloud save failed; saved on this phone' : 'Cloud save unavailable here; saving on this phone';
     return SaveWatch.row() + `${window.__newVersion ? `<div class="row"><div class="grow"><b>A new version is ready</b><small>Your game is saved first.</small></div><button class="pri" data-act="update">Update now</button></div>` : ''}<h3>Save</h3><div class="row"><div class="grow">${esc(cloudTxt)}<small>${Save.lastLocal ? 'On this phone ' + timeAgo(Save.lastLocal) : 'Not saved yet'} · autosaves every month in game</small></div><button class="pri" data-act="save">Save now</button></div>
-      <h3>Sound</h3><div class="btns"><button data-act="sound" class="${Snd.on ? 'pri' : ''}">${Snd.on ? 'Sound on' : 'Sound off'}</button></div>
+      <h3>Sound</h3><div class="btns"><button data-act="sound" class="${Snd.on ? 'pri' : ''}">${Snd.on ? 'Sound on' : 'Sound off'}</button><button data-act="music" class="${Music.on ? 'pri' : ''}">${Music.on ? 'Music on' : 'Music off'}</button></div>
       <h3>Map</h3><div class="btns"><button data-act="signs" class="${Signs.show ? 'pri' : ''}">${Signs.show ? 'Signs on' : 'Signs off'}</button><button data-act="signKey">What do the signs mean?</button></div>
       <h3>Difficulty</h3><div class="btns">${Object.keys(DIFF).map(k => `<button data-act="diff" data-d="${k}" class="${G.diff === k ? 'pri' : ''}">${DIFF[k].n}</button>`).join('')}</div>
       <h3>Controls</h3><div class="row"><div class="grow"><b>Guide</b><small>Seven short steps through the basics, in this game.</small></div><button data-act="guide">Start</button></div><div class="row"><div class="grow note">
       <b>Map</b>: drag to move, pinch to zoom, tap a place to see it.<br><b>Brigades</b>: tap them, then tap where they should go or attack.<br><b>Armies</b>: choose brigades, then make an army under Army. It holds a front, takes a place or pushes to a line.<br><b>Results</b>: every action shows at the upper left what it changed. Tap a number to go there, swipe it to the left to put it away.<br><b>This page</b>: tap the flag at the upper left.</div></div>
-      <h3>Data</h3><div class="row"><div class="grow note">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. Pictures on the cards: made with AI, elevenlabs.io. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
+      <h3>Data</h3><div class="row"><div class="grow note">Borders, provinces and towns: Natural Earth. Terrain: Natural Earth shaded relief and NASA Blue Marble. Army sizes: IISS Military Balance. GDP and debt: IMF via Wikipedia. Leaders and governing parties: Wikipedia, December 2026. Pictures on the cards and the music: made with AI, elevenlabs.io. The Ukraine front line, party support, culture shares, resources, spending shares and relations are approximate.</div></div>
       <h3>Game</h3><div class="muted">Version ${VERSION}</div><div class="btns"><button data-act="newgame" class="warn">Start a new game</button></div>`;
   },
 };
@@ -481,6 +481,7 @@ const ACT = {
   save() { Save.save(); if (Save.owed) UI.notify('The game saves when the open decision is made', 'info'); else if (!SaveWatch.why) UI.notify('Saving…'); },
   async update() { setSpeed(0); await Save.save(); if (!SaveWatch.why) location.reload(); },   // not without a save: the warning says why
   sound() { Snd.set(!Snd.on); if (Snd.on) Snd.play('good'); UI.render(); },
+  music() { Music.set(!Music.on); UI.render(); },
   signs() { Signs.set(!Signs.show); UI.render(); },
   signKey() { showKey(); },
   diff(d) { G.diff = d.d; UI.render(); },

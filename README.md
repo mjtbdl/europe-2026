@@ -11,6 +11,7 @@ The number is `VERSION` in `core.js`.
 
 | Version | Date | Commit |
 |---|---|---|
+| 5.22 | 1 January 2027 | music: quiet tracks in the background, calm ones in peace and darker ones while our country is at war, with a minute or two of silence between them; a button for it on the page Game, under Settings |
 | 5.21.1 | 1 January 2027 | nine more pictures: energy prices, our people abroad, jets, a cyber attack, a drone strike, a seized ship, proof of secret work, a lost rank and silent archives; long cards show more of their picture; the words of an incident always fit its title |
 | 5.21 | 1 January 2027 | 54 painted pictures instead of the twelve drawings: nearly every card that comes back has one, also news about wars of others, reached goals and the end of a war |
 | 5.20 | 1 January 2027 | a collapse with a warning and an end: the angriest group organises month by month in sight and takes up arms where it is at home; sharing the power can stop it; every rising ends, by battle, by talks or as a new state; lenders come back step by step after a bankruptcy |
