@@ -1,19 +1,25 @@
-// version 5.18: every card gets the drawing that fits its title, or none
+// version 5.21 (drawings in 5.18): every card gets the picture that fits its title, or none
 //   node tests/r518_art.js [FOLDER]
 const fs = require('fs'), path = require('path'), D = process.argv[2] || '.'; let bad = 0; const ok = (c, m) => { bad += !c; console.log((c ? 'PASS ' : 'FAIL ') + m); };
 const src = fs.readFileSync(path.join(D, 'ui16.js'), 'utf8'), i = src.indexOf('const Art = {'); let now = 0; const Art = new Function('month', src.slice(i) + '\nreturn Art;')(() => now);
-const is = (t, n) => { const g = Art.of({ title: t }); ok(g === n, `${t}: ${n || 'no drawing'}${g === n ? '' : ', but got ' + (g || 'none')}`); };
-for (const [t, n] of [['Floods in Lyon', 'flood'], ['Wildfires in Attica', 'fire'], ['Earthquake near İzmir', 'ruins'], ['Drought', 'field'], ['The grid is failing', 'night'], ['Banking crisis', 'bank'], ['General strike', 'factory'], ['Refugees from Ukraine', 'road'],
-  ['Mass protests', 'square'], ['Election on 3 May 2027', 'vote'], ['Russia declares war', 'border'], ['Azerbaijan proposes an alliance', 'table'], ['Greece asks for peace', 'table']]) is(t, n);
-// wrong in 5.18: strikers, snow, a run on the bank, crowds or tanks where nothing of the kind happens
-for (const t of ['A big investment offer', 'Greece gives up', 'Greece offers to exchange prisoners', 'Car makers cut jobs', 'War profits', 'Long queues at the job centres', 'Energy prices jump', 'Oil prices fall', 'Another pipeline is cut', 'The truth about the sabotage', 'Russia threatens to stop our energy', 'Money from abroad', 'An arms dealer calls',
-  'Italy offers a loan', 'Italy does not pay', 'Italy wants to buy a loan', 'The young are leaving', 'Heatwave', 'Pension reform', 'Corruption scandal', 'Coalition crisis', 'The king is dead', 'A new regime: Monarchy', 'We cannot go on', 'The generals want more', 'Soldiers are deserting', 'An officer from Russia defects',
-  'Poland asks for help', 'Poland refuses', 'Poland demands an apology', 'Our secret deal is out', 'A civil war is near', 'After the failed coup', 'A new party: Forward', 'Both sides are worn out', 'United Kingdom makes demands', 'A journalist goes too far']) is(t, '');
-now = 6; is('The grid is failing', ''); now = 9; is('The grid is failing', ''); now = 11; is('The grid is failing', 'night');
+const is = (t, n, more) => { const g = Art.of({ title: t, ...more }); ok(g === n, `${t}: ${n || 'no picture'}${g === n ? '' : ', but got ' + (g || 'none')}`); };
+for (const [t, n] of Object.entries({ 'Floods in Lyon': 'flood', 'Wildfires in Attica': 'fire', 'Earthquake near İzmir': 'quake', Drought: 'drought', 'A record harvest': 'harvest', 'Banking crisis': 'bank', 'General strike': 'strike', 'Refugees from Ukraine': 'refugees', 'A new flu spreads': 'flu',
+  'Mass protests': 'protest', 'Election on 3 May 2027': 'election', 'Russia declares war': 'border', 'Azerbaijan proposes an alliance': 'alliance', 'Greece asks for peace': 'ceasefire', 'Greece offers peace': 'conference', 'Peace conference: Greece': 'conference', 'Greece gives up': 'ceasefire', 'Italy and 2 countries want to go home': 'ceasefire',
+  'Greece proposes a trade agreement': 'trade', 'Greece offers to exchange prisoners': 'prisoners', 'Car makers cut jobs': 'layoffs', 'War profits': 'arms', 'Another pipeline is cut': 'pipeline', 'Who cut the cables?': 'cable', 'The truth about the sabotage': 'cable', 'Russia threatens to stop our energy': 'ultimatum',
+  'Italy offers a loan': 'loan', 'Italy does not pay': 'loan', 'Italy pays Forward': 'secret', 'The king is dead': 'throne', 'A new regime: Military junta': 'office', 'We cannot go on': 'fallen', 'Kyiv has fallen': 'fallen', 'The end of Malta': 'fallen', 'Poland asks for help': 'aid', 'Poland calls us to war': 'farewell',
+  'Ultimatum of Russia': 'ultimatum', 'The last day: ultimatum of Russia': 'ultimatum', 'Nordic Union: common money?': 'assembly', 'Uprising in Bavaria': 'civilwar', 'Talks with Bavaria?': 'talks', 'Talks on Cyprus': 'talks', 'You lead Türkiye': 'office', 'Our national ambition is fulfilled': 'goal', 'Forward stays in power': 'election' })) is(t, n);
+// nothing fits these: no picture. And a title that only sounds alike gets none
+for (const t of ['Energy prices jump', 'Oil prices fall', 'Jets in the airspace', 'Cyber attack', 'A drone strike', 'A ship is seized', 'Heatwave', 'We have fallen to a small power', 'The archives are silent', 'Money from abroad', 'Our people in Crimea', 'Greece declares war on Malta soon']) is(t, '');
+now = 6; is('The grid is failing', ''); is('Soldiers are deserting', 'generals'); now = 11; is('The grid is failing', 'blackout'); is('Soldiers are deserting', 'deserters');
+// news about others goes by its kind and not by its title, a reached step has its own, a page none
+is('Russia declares war on Finland', 'border', { gaz: 'war' }); is('Russia sends Finland an ultimatum', 'ultimatum', { gaz: 'war' }); is('Skopje breaks away from Serbia with 9 hexes', 'independence', { gaz: 'born' }); is('Floods in Lyon', '', { gaz: 'money' });
+is('Half of it', 'goal', { moment: 1 }); is('Floods in Lyon', '', { page: 1 });
+// one-off stories never take a picture by accident
+for (const s of JSON.parse(fs.readFileSync(path.join(D, 'data/stories.json'), 'utf8')).stories) for (const c of s.cards) if (Art.of({ title: c.title.replace('{who}', 'Russia') })) ok(false, `the story "${c.title}" has a picture`);
 // every title in the list still belongs to a card of the game
-{ const all = fs.readdirSync(D).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(path.join(D, f), 'utf8')).join('\n').split('const Art = {'); const code = all[0] + all[1].slice(all[1].indexOf('put(box, ev)'));
-  for (const w of Art.KEY.flatMap(k => k[1].source.match(/[A-Za-z][A-Za-z -]{5,}/g).map(x => x.trim()))) ok(code.includes(w), `the game has a card "${w}"`); }
-ok(Art.of({ title: 'Floods in Lyon', page: 1 }) === '', 'a page never has a drawing');
-const sw = fs.readFileSync(path.join(D, 'sw.js'), 'utf8');
-for (const n of new Set(Art.KEY.map(k => k[0]))) { const f = `data/art/${n}.svg`, p = path.join(D, f), s = fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : ''; ok(s.startsWith('<svg') && s.length < 40000 && sw.includes(f), `${f} is there, small, and in the offline copy (${(s.length / 1024).toFixed(0)} KB)`); }
-console.log('errors', bad);
+{ const all = fs.readdirSync(D).filter(f => /\.js$/.test(f)).map(f => fs.readFileSync(path.join(D, f), 'utf8')).join('\n').split('const Art = {'); const code = (all[0] + all[1].slice(all[1].indexOf('put(box, ev)')) + ['rules', 'influence'].map(f => fs.readFileSync(path.join(D, `data/${f}.json`), 'utf8')).join('\n')).toLowerCase();
+  for (const w of Art.KEY.flatMap(k => k[1].source.match(/[A-Za-z][A-Za-z -]{5,}/g).map(x => x.trim()))) if (!code.includes(w.toLowerCase())) ok(false, `the game has no card "${w}"`); ok(true, 'the titles were looked up in the game'); }
+const sw = fs.readFileSync(path.join(D, 'sw.js'), 'utf8'), used = new Set([...Art.KEY.map(k => k[0]), 'goal', 'victory', 'home', 'independence']), dir = fs.readdirSync(path.join(D, 'data/art')); let sum = 0;
+for (const n of used) { const f = `data/art/${n}.webp`, p = path.join(D, f), b = fs.existsSync(p) ? fs.readFileSync(p) : Buffer.alloc(0); sum += b.length; if (!(b.toString('latin1', 8, 12) === 'WEBP' && b.length < 50000 && sw.includes(f))) ok(false, `${f} is there, small, and in the offline copy (${(b.length / 1024).toFixed(0)} KB)`); }
+ok(dir.length === used.size && dir.every(f => used.has(f.replace('.webp', ''))), `${used.size} pictures, every one is used: ${dir.filter(f => !used.has(f.replace('.webp', '')))}`); ok(sum < 1.6e6, `together ${(sum / 1e6).toFixed(2)} MB`);
+console.log('errors', bad); process.exit(bad ? 1 : 0);

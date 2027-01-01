@@ -121,7 +121,7 @@ const Desk = {
   pack(ev) {
     const x = { day: G.day, title: ev.title }, src = ev.src && Events.source(ev); if (src) return { ...x, src }; if (ev.remake) return { ...x, remake: ev.remake };
     if (ev.html || ev.after || ev.page || !ev.options.every(o => o.fn.deed || this.empty(o.fn))) return null;
-    return { ...x, card: { kind: ev.kind, text: ev.text, hex: ev.hex ?? -1, list: ev.list, options: ev.options.map(({ label, effect, pri, look, off, fn }) => ({ label, effect, pri, look, off, deed: fn.deed })) } };
+    return { ...x, card: { kind: ev.kind, gaz: ev.gaz, text: ev.text, hex: ev.hex ?? -1, list: ev.list, options: ev.options.map(({ label, effect, pri, look, off, fn }) => ({ label, effect, pri, look, off, deed: fn.deed })) } };
   },
   // puts it on the desk again. False: it cannot be made any more
   unpack(x) {
