@@ -69,6 +69,8 @@ part r517_free node "$T/r517_free.js" "$GAME"
 part r523_deals node "$T/r523_deals.js" "$GAME"
 part r519_answer node "$T/r519_answer.js" "$GAME"
 part r520_fall node "$T/r520_fall.js" "$GAME"
+part r524_spectate node "$T/r524_spectate.js" "$GAME"
+part r524_screen python3 "$T/r524_screen.py"
 part r522_music python3 "$T/r522_music.py"
 all
 if [ $MODE = full ]; then

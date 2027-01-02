@@ -510,7 +510,7 @@ const Pol = {
       if (c === m.culprit) m.prog[c] = Math.min(60, m.prog[c] || 0); else if (m.prog[c] >= 100) return this.reveal(c);
     }
     const i = !was[1] && at(80) ? 1 : !was[0] && at(50) ? 0 : -1, l = this.probeLead(); if (i < 0 || !l) return;
-    const t = `${cname(l.c)} is ${i ? 'close to' : 'halfway to'} the truth about 2025: about ${l.v}%. We are at ${Math.min(99, Math.round(m.prog[G.player] || 0))}%`; News.tell('probe', [l.c], t, M.countries[l.c].cap, { k: i ? 'bad' : 'info' });
+    const t = `${cname(l.c)} is ${i ? 'close to' : 'halfway to'} the truth about 2025: about ${l.v}%${G.spec ? '' : `. We are at ${Math.min(99, Math.round(m.prog[G.player] || 0))}%`}`; News.tell('probe', [l.c], t, M.countries[l.c].cap, { k: i ? 'bad' : 'info' });
   },
   canAnswer: (t, by) => G.ec[t].gdp > G.ec[by].gdp * DEEDV.sanction.bigger,   // big enough to answer with sanctions of its own
   // an AI government answers a hostile act from the player

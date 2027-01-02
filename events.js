@@ -336,7 +336,7 @@ const Events = {
   // the player's own decisions: one every three to six weeks
   daily() {
     this.ensure();
-    if (G.over || G.day % 5 || G.day < G.ev.next) return;
+    if (G.over || G.spec || G.day % 5 || G.day < G.ev.next) return;
     // causes make cards, not a clock: the more there is to decide, the sooner one comes. After one the cabinet has REST quiet days
     const P = G.player; let list = this.eligible(P, false); if (rnd() > 1 - Math.exp(-this.PACE * list.reduce((s, x) => s + x[1], 0))) return;
     for (let tries = 0; tries < 5 && list.length; tries++) {
@@ -357,7 +357,7 @@ const Events = {
       const x = this.pick(list); this.fire(c, x[0], x[2]);
     }
     // events for the whole of Europe, shown to the player
-    if (G.over) return;
+    if (G.over || G.spec) return;
     for (const E of EVENTS) {
       if (!E.global) continue;
       if ((G.ev.cd[E.id] ?? -1e9) > G.day || (E.oncePerGame && G.ev.once[E.id])) continue;
