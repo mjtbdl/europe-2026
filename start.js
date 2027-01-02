@@ -26,13 +26,13 @@ const Start = {
   people: n => (n >= 1e6 ? `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)}M people` : `${Math.round(n / 1e3)}k people`),
   output: v => (v >= 1000 ? `$${(v / 1000).toFixed(1)} tn` : v < 1 ? `$${Math.round(v * 1000)}M` : `$${Math.round(v)} bn`),
   // what is known of the saved game: older saves do not say its name or its difficulty
-  old() { const s = this.saved, c = M.countries[s.player]; return { n: s.name || (c ? c.n : ''), flag: c && c.a3 && s.player < M.baseCount ? flag(s.player) : '', when: dateStr(s.day) + (LEVEL[s.diff] ? ', ' + LEVEL[s.diff].toLowerCase() : '') }; },
+  old() { const s = this.saved, c = M.countries[s.player]; return { spec: s.spec, n: s.name || (c ? c.n : ''), flag: c && c.a3 && s.player < M.baseCount ? flag(s.player) : '', when: dateStr(s.day) + (LEVEL[s.diff] && !s.spec ? ', ' + LEVEL[s.diff].toLowerCase() : '') }; },
   PAGES: {
     home() {
       const S = Start, s = S.saved && S.old();
       return { name: 1, title: 'Europe 2026', sub: s ? 'Go on, or lead another country' : S.ended ? 'The map is new, so your old game has ended' : 'Press a country on the map, or choose here',
         body: `<div class="list">${DATA.start.suggested.slice(0, s ? 4 : 5).map(([a, t]) => S.key('pick', cidx(a), flag(cidx(a)), esc(cname(cidx(a))), t)).join('')}</div><button class="act flat" data-a="push" data-v="all"><span>All ${M.baseCount} countries</span>${sign('next', 'nx')}</button>`,
-        go: s ? `<button class="go paper two" data-a="continue" ${S.wait || S.broken ? 'disabled' : ''}>${s.flag}<span>${S.wait ? 'Loading' : S.broken ? 'The save could not be read' : `Continue${s.n ? ' as ' + esc(s.n) : ''}`}<small>${s.when}</small></span></button>` : '' };
+        go: s ? `<button class="go paper two" data-a="continue" ${S.wait || S.broken ? 'disabled' : ''}>${s.flag}<span>${S.wait ? 'Loading' : S.broken ? 'The save could not be read' : s.spec ? 'Continue watching' : `Continue${s.n ? ' as ' + esc(s.n) : ''}`}<small>${s.when}</small></span></button>` : '' };
     },
     country() {
       const S = Start, i = S.pick, c = M.countries[i], r = S.day0()[i], more = r.war.length ? r.brig - r.usual : 0;
@@ -42,16 +42,18 @@ const Start = {
     },
     // a new game writes over the old one: said before it happens, and the key that does it is not where the finger was
     replace() {
-      const S = Start, n = esc(cname(S.pick)), s = S.old();
-      return { title: 'Your old game ends', sub: 'There is room for one game', body: `<p class="story">If you start as ${n}, your game${s.n ? ' as ' + esc(s.n) : ''} from ${dateStr(S.saved.day)} is gone.</p>`,
-        go: `<button class="go plain" data-a="play">Start as ${n}</button><button class="go paper" data-a="back">Keep my game</button>` };
+      const S = Start, w = S.stack.includes('watch'), n = esc(cname(S.pick)), s = S.old();
+      return { title: 'Your old game ends', sub: 'There is room for one game', body: `<p class="story">If you ${w ? 'watch a new game' : `start as ${n}`}, your game${s.n && !s.spec ? ' as ' + esc(s.n) : ''} from ${dateStr(S.saved.day)} is gone.</p>`,
+        go: `<button class="go plain" data-a="${w ? 'spectate' : 'play'}">${w ? 'Watch a new game' : `Start as ${n}`}</button><button class="go paper" data-a="back">Keep my game</button>` };
     },
+    // no country of our own: every country is led by the computer
+    watch: () => ({ title: 'Watch Europe', sub: 'Every country is led by the computer', body: '<p class="story">You lead nobody and decide nothing. The clock runs, and no card stops it. Tap a country or a place to see how it stands.</p>', go: '<button class="go paper" data-a="look">Start watching</button>' }),
     before: () => ({ title: 'What happened', sub: 'Before the first day, 20 December 2026', body: DATA.start.before.map(([d, t]) => `<div class="ev"><b>${d}</b><p>${t}</p></div>`).join('') }),
     all: () => ({ wide: true, title: 'All countries', sub: 'Press one to see it', body: `<div class="grid">${M.countries.slice(0, M.baseCount).map((c, i) => [c.n, i]).sort((a, b) => a[0].localeCompare(b[0], 'en')).map(([n, i]) => `<button data-a="pick" data-v="${i}">${flag(i)}<span>${esc(n)}</span></button>`).join('')}</div>` }),
   },
   render() {
     if (!this.on) return; const id = this.stack[this.stack.length - 1], p = this.ready ? this.PAGES[id]() : { name: 1, title: 'Europe 2026', sub: this.note, body: '' }, key = id + this.pick, b = $('sbody');
-    $('spanel').classList.toggle('wide', !!p.wide); $('shd').className = p.name ? 'name' : ''; $('kstory').classList.toggle('on', id === 'before');
+    $('spanel').classList.toggle('wide', !!p.wide); $('shd').className = p.name ? 'name' : ''; $('kstory').classList.toggle('on', id === 'before'); $('kwatch').classList.toggle('on', id === 'watch');
     $('shd').innerHTML = `${this.stack.length > 1 ? `<button class="x" data-a="back" aria-label="Back">${sign('back')}</button>` : ''}<div><h2>${p.title}</h2><small>${p.sub}</small></div>`;
     if (b._html !== p.body) { const t = b._key === key ? b.scrollTop : 0; b.innerHTML = b._html = p.body; b.scrollTop = t; } if (b._key && b._key !== key) this.turned = performance.now(); b._key = key;
     $('sgo').innerHTML = p.go || ''; more(b); R.ovDirty = true; if (booted) wake();
@@ -73,7 +75,7 @@ const Start = {
   },
   fly(x, y, s, now) {
     if (!booted) return; const d = View.dpr, w = this.free() * d, h = View.h, s0 = View.s, s1 = Math.max(View.minS, Math.min(View.maxS, s * d)), x0 = View.x + w / 2 / s0, y0 = View.y + h / 2 / s0, t0 = performance.now(), T = now || matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 420; cancelAnimationFrame(this.raf);
-    const f = () => { const u = T ? Math.min(1, (performance.now() - t0) / T) : 1, e = 1 - (1 - u) ** 3; View.s = s0 * (s1 / s0) ** e; const m = s1 === s0 ? e : (1 / s0 - 1 / View.s) / (1 / s0 - 1 / s1), X = x0 + (x - x0) * m, Y = y0 + (y - y0) * m; View.x = X - w / 2 / View.s; View.y = Y - h / 2 / View.s; this.clamp(); R.dirty = true; if (u === 1) R.jump = true; wake(); if (u < 1) this.raf = requestAnimationFrame(f); }; f();
+    const f = () => { const u = T ? Math.min(1, (performance.now() - t0) / T) : 1, e = 1 - (1 - u) ** 3; View.s = s0 * (s1 / s0) ** e; const m = Math.abs(s1 / s0 - 1) < 1e-6 ? e : (1 / s0 - 1 / View.s) / (1 / s0 - 1 / s1), X = x0 + (x - x0) * m, Y = y0 + (y - y0) * m; View.x = X - w / 2 / View.s; View.y = Y - h / 2 / View.s; this.clamp(); R.dirty = true; if (u === 1) R.jump = true; wake(); if (u < 1) this.raf = requestAnimationFrame(f); }; f();
   },
   // the chosen country lights up, all others step back
   light(i) {
@@ -92,6 +94,9 @@ const Start = {
     back() { const S = Start; S.stack.pop(); if (S.stack.length === 1 && S.pick >= 0) { S.light(-1); S.render(); S.europe(); } else S.render(); },
     story() { const S = Start; if (S.stack[S.stack.length - 1] === 'before') S.stack.pop(); else S.stack.push('before'); S.render(); },
     europe() { Start.europe(); },
+    watch() { const S = Start, on = S.stack[S.stack.length - 1] === 'watch'; if (S.pick >= 0) S.light(-1); S.stack = on ? ['home'] : ['home', 'watch']; S.render(); S.europe(); },
+    look() { const S = Start; if (S.saved) { S.stack.push('replace'); S.render(); } else S.DO.spectate(); },
+    spectate() { Spec.begin(); enterGame(true); },
     diff(v) { Start.diff = v; Start.render(); },
     lead() { const S = Start; if (S.saved) { S.stack.push('replace'); S.render(); } else S.DO.play(); },
     play() { newGame(M.countries[Start.pick].a3, Start.diff); enterGame(true); },
@@ -101,7 +106,7 @@ const Start = {
     },
   },
   listen() {
-    $('kstory').innerHTML = sign('news') + '<span>Story</span>'; $('kmap').innerHTML = sign('map') + '<span>Europe</span>'; $('sver').textContent = `Version ${VERSION}`;
+    $('kstory').innerHTML = sign('news') + '<span>Story</span>'; $('kmap').innerHTML = sign('map') + '<span>Europe</span>'; $('kwatch').innerHTML = sign('eye') + '<span>Watch</span>'; $('sver').textContent = `Version ${VERSION}`;
     // a second quick tap must not press what has just come under the finger
     $('start').addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !this.ready || performance.now() - this.turned < 300) return; Snd.play('tap'); this.DO[b.dataset.a](b.dataset.v); });
     addEventListener('keydown', e => { if (this.on && e.key === 'Escape' && this.stack.length > 1) this.DO.back(); });

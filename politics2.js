@@ -120,6 +120,7 @@ const Parties = {
     return x;
   },
   maybeNewRadical(c) {
+    if (M.countries[c].kind === 'watch') return;
     const p = G.pol[c]; const cr = this.crisis(c); if (cr < 1.6 || p.parties.length >= 8 || rnd() > 0.08) return;
     const so = G.so[c]; const side = (so.grp[2] < so.grp[5] && G.ec[c].infl > 6) ? 'left' : 'right';
     if (p.parties.some(x => x.rad === side)) return;

@@ -18,6 +18,7 @@ const SIGN = {
   back: '<path d="M12 4l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   next: '<path d="M8 4l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>',
   sel: '<path d="M3 3h4M10 3h4M17 3h2v3M19 9v3M3 6v4M3 13v4M3 19h4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M9.5 9.5 20 13.3l-4.6 1.9-1.9 4.6z" fill="currentColor"/>',
+  eye: '<path d="M1.5 11C4 6.600 7.300 4.500 11 4.500s7 2.100 9.500 6.500c-2.500 4.400-5.800 6.500-9.500 6.500S4 15.400 1.500 11z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="11" cy="11" r="3.2" fill="currentColor"/>',
   home: '<path d="M11 2.2 20.5 10h-2.700v9.3h-4.6v-5.5H8.800v5.5H4.2V10H1.5z" fill="currentColor"/>',
   plus: '<path d="M11 4v14M4 11h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',
   minus: '<path d="M4 11h14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>',

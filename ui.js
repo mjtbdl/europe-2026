@@ -648,7 +648,7 @@ function setMode(m) { View.mode = m; UI.pops(null); R.kind = null; dirtyMap = tr
 const Front = {
   i: 0, t: -1e9,
   places() {
-    const P = G.player, es = enemiesOf(P), v = new Map(), add = (h, n) => v.set(h, (v.get(h) || 0) + n), out = []; if (!es.length) return out;
+    if (G.spec) return SpecUI.fights(); const P = G.player, es = enemiesOf(P), v = new Map(), add = (h, n) => v.set(h, (v.get(h) || 0) + n), out = []; if (!es.length) return out;
     for (const [h, b] of battles) if (b.ac === P || b.dc === P) add(h, 20 + b.att.length + b.def.length);
     for (const h of frontHexes(P, es)) add(h, 1 + 3 * uAt(h).filter(u => u.c === P).length);
     for (const [h] of [...v].sort((a, b) => b[1] - a[1])) if (out.length < 4 && out.every(o => hexDist(o, h) * STEP > 9)) out.push(h);
@@ -963,6 +963,7 @@ function updateTop() {
   if (!G) return;
   $('day').textContent = dateStr(G.day); $('date').classList.toggle('paused', UI.paused);
   const run = UI.paused ? 0 : G.speed, pace = run ? [1, 2, 3, 4, 5].map(i => `<i class="${i <= run ? 'on' : ''}"></i>`).join('') : 'Paused'; if (pace !== UI._pace) { UI._pace = pace; $('pace').innerHTML = pace; $('sp0').innerHTML = sign(run ? 'pause' : 'play'); $('sp0').setAttribute('aria-label', run ? 'Pause' : 'Play'); }
+  if (G.spec) return SpecUI.top();
   const P = G.player, cs = G.cs[P];
   const e = G.ec && G.ec[P], so = G.so && G.so[P], wars = enemiesOf(P).length, bal = e ? Res.budget(P).balance : 0;
   topStats({ brig: G.units.filter(u => u.c === P).length, men: cs.mp >= 1e6 ? (cs.mp / 1e6).toFixed(1) + 'M' : fmt(cs.mp), stab: so ? Danger.text(P)[0] : '', bad: so ? [Danger.text(P)[1] && 'stab', e && (Danger.bust(P).near || e.bankrupt > 0) && 'money'] : [], money: e ? moneyTop(bal) : '' });
@@ -1075,7 +1076,7 @@ function setupGame() {
   const modes = $('modes');
   // Spies and Research are opened from their pages, and stand in the list only while they are on
   const drawModes = () => {
-    modes.innerHTML = MODES.map((m, i) => (i > 6 && View.mode !== i ? '' : `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`)).join('') + `<button id="home">${sign('home')}Capital</button><button data-sg="europe">Europe</button><button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button>${Aside.open() ? '' : '<button data-sg="key">Their meaning</button>'}`;
+    modes.innerHTML = MODES.map((m, i) => ((i > 6 && View.mode !== i) || (G.spec && SpecUI.NOMAP.includes(i)) ? '' : `<button data-m="${i}" class="${View.mode === i ? 'on' : ''}">${m}</button>`)).join('') + `<button id="home">${sign('home')}Capital</button><button data-sg="europe">Europe</button><button data-sg="show">Signs: ${Signs.show ? 'on' : 'off'}</button>${Aside.open() ? '' : '<button data-sg="key">Their meaning</button>'}`;
     const D = { show() { Signs.set(!Signs.show); drawModes(); }, key() { UI.pops(null); showKey(); }, europe() { UI.pops(null); View.s = View.minS; centerOn(M.countries[G.player].cap); } };
     modes.querySelectorAll('[data-sg]').forEach(b => b.onclick = D[b.dataset.sg]);
     modes.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { ResearchUI.map = null; setMode(+b.dataset.m); UI.pops(null); });
@@ -1104,7 +1105,7 @@ function setupGame() {
   if (window.claude && window.claude.hot) { try { window.claude.hot.snapshot(() => G ? { raw: serialize() } : {}); } catch (e) { } }
 }
 function enterGame(fresh) {
-  Start.close(); ArmyUI.end(); UI.reset(); refreshPalette(); R.xInit = false; supplyCache = new Map();
+  Start.close(); ArmyUI.end(); UI.reset(); SpecUI.dress(); refreshPalette(); R.xInit = false; supplyCache = new Map();
   G.speed = G.speed || 2;
   UI.close(); R.sel.clear(); R.selHex = -1; hideCard();
   Save.savedDay = null; dirtyMap = true; rebuildIndex();
@@ -1112,6 +1113,7 @@ function enterGame(fresh) {
   if (fresh || !Here.back()) { setMode(0); centerOn(M.countries[G.player].cap, 0.5 * View.dpr); }
   setSpeed(0);
   if (G.over) { delete G.desk; UI.gameOver(G.owner[homeCap(G.player)]); } else UI.deskBack();
+  if (G.spec) { if (fresh) { View.s = View.minS; centerOn(M.countries[G.player].cap); setSpeed(3); Save.save(); } return; }
   if (fresh) {
     UI.eventCard({
       title: `You lead ${cname(G.player)}`, kind: 'story',

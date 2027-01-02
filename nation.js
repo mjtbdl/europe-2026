@@ -39,7 +39,7 @@ const Nation = {
   },
   // a rebellion without land lays down its arms; a state without land is no more
   end(c) {
-    const C = M.countries[c], P = G.player;
+    const C = M.countries[c], P = G.player; if (C.kind === 'watch') return;   // the seat of who only watches (spectate.js) never had land
     // lists are a day old at most: make sure nothing changed since
     hexListsDirty(); if (ownHexes(c).length || ctrlHexes(c).length) return;
     G.gone[c] = G.day;

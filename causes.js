@@ -8,7 +8,7 @@ let WARV, HELPV, TRUSTV, WATCHV, CLAIMK, INCK, INCREASON;
 fromData(({ rules: { diplomacy: R } }) => { ({ wars: WARV, helpers: HELPV, trust: TRUSTV, watch: WATCHV, claimKinds: CLAIMK, incidents: INCK, incidentReason: INCREASON } = R); });
 
 const within = (v, a, b) => Math.max(a, Math.min(b, v));
-const isState = c => !!(G.ec[c] && M.countries[c] && !['rebel', 'civil'].includes(M.countries[c].kind));
+const isState = c => !!(G.ec[c] && M.countries[c] && !['rebel', 'civil', 'watch'].includes(M.countries[c].kind));
 const pairOf = (l, a, b) => l.some(x => (x[0] === a && x[1] === b) || (x[0] === b && x[1] === a));
 
 const Causes = {

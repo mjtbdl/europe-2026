@@ -405,3 +405,7 @@ html.start #toasts{left:var(--sl);bottom:calc(var(--sb) + 56px)}html.start .toas
 .dk>span{flex:1;min-width:0;font-weight:500;line-height:18px}.dk .mid{text-align:center}.dk .mid :is(i,b){display:block;white-space:nowrap}.dk i{font-style:normal;font-weight:400;font-size:13px;line-height:16px;color:var(--mute)}.dk b{font-weight:600}.dk.seg{margin-top:6px}.dk.seg button{flex:1 1 auto;min-height:40px;white-space:nowrap}.dk.seg .on{background:var(--light);color:var(--onlight);font-weight:600}.di .btns{margin:2px 0 0}
 .dtab{border-top:1px solid var(--line);padding:4px 0}.dtab>div{display:grid;grid-template-columns:1fr 82px 82px;align-items:center;min-height:23px;font-size:14px}.dtab span{color:var(--mute)}.dtab :is(b,i){text-align:right;white-space:nowrap;font-weight:500}.dtab i{font-style:normal;font-size:13px;color:var(--mute)}.dtab .sum{border-top:1px solid var(--line);margin-top:3px;padding-top:3px}.dtab .sum :is(b,span){font-weight:600;color:var(--ink)}
 .dr{display:flex;gap:10px;padding:2px 0 6px;font-size:14px;line-height:18px}.dr>span{flex:0 0 72px;color:var(--mute)}.dr p{margin:0;padding:0}.ln.dv{border:0;padding:0 0 4px;min-height:40px}.ln.dv b{font-weight:600}.dm button{flex:1 1 46%}
+
+/* watching: two keys at the right, nothing that belongs to a country of our own */
+html.spec :is(#k3,#k4,#selt,#war,#goal,#home){display:none!important}html.spec #k2{right:var(--sr);width:82px}html.spec #k1{right:calc(var(--sr) + 90px)}html.spec #pflag svg{width:20px;height:20px}
+#kwatch{left:calc(var(--sl) + 136px);width:60px}

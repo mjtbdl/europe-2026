@@ -96,7 +96,7 @@ const Friends = {
   },
   // the country that is looked at now, or -1
   now() {
-    if (!G || Start.on || R.preview || PeaceUI.view) return -1; if ($('modal').classList.contains('show') && !Aside.on()) return $('mbox').querySelector('.ctabs') ? UI.cdC : UI.cardOpen && Look.hex >= 0 && G.owner[Look.hex] !== G.player ? G.owner[Look.hex] : -1;
+    if (!G || Start.on || R.preview || PeaceUI.view) return -1; if ($('modal').classList.contains('show') && !Aside.on()) return $('mbox').querySelector('.ctabs,.spc') ? UI.cdC : UI.cardOpen && Look.hex >= 0 && G.owner[Look.hex] !== G.player ? G.owner[Look.hex] : -1;
     const h = R.selHex; return h >= 0 && !R.sel.size && View.mode === 0 && View.s / View.dpr < 1.1 && $('card').classList.contains('show') && !battles.has(h) && G.owner[h] !== G.player ? G.owner[h] : -1;
   },
   step() {
@@ -187,7 +187,7 @@ function borderHex(a, b) {
 /* ---------------------------------------------------------------- what we can see */
 // Our land and the hexes next to it, cities and big towns, and 40 km around our brigades. With reconnaissance: everything
 function seesHex(h) {
-  const P = G.player; if (G.ec && G.ec[P] && techFx(P, 'fog') >= 0.5) return true;
+  const P = G.player; if (G.spec || (G.ec && G.ec[P] && techFx(P, 'fog') >= 0.5)) return true;
   if (R._seenDay !== G.day || R._seenG !== G || !R._seen) { R._seen = new Map(); R._seenDay = G.day; R._seenG = G; R._seenBy = G.units.filter(u => u.c === P && !u.sail).map(u => u.h); }
   let v = R._seen.get(h); if (v !== undefined) return v;
   v = M.terrain[h] === 5 || (G.pop ? G.pop[h] : M.pop[h]) > 25000 * STEP * STEP || G.ctrl[h] === P;
@@ -204,7 +204,7 @@ function seenUnits(h) { const us = uAt(h); return us.some(u => u.c !== G.player)
 // One group for each country in a hex. From far only those that matter: ours, our enemies and the friends in our wars. From near all we know of
 function brigades() {
   const P = G.player, av = ArmyUI.on(), kin = !av && ArmyUI.kin(), foes = new Set(enemiesOf(P)), side = new Set([P, ...foes]), out = []; for (const w of G.wars) { if (foes.has(w.a)) side.add(w.b); if (foes.has(w.b)) side.add(w.a); }
-  for (const x of Mass.warnings()) side.add(x.c);
+  for (const x of Mass.warnings()) side.add(x.c); if (G.spec) for (const w of G.wars) side.add(w.a).add(w.b);   // who only watches sees the brigades of every war from far
   rebuildIndex();
   for (const h of unitIndex.keys()) {
     const us = seenUnits(h); if (!us.length) continue; const by = new Map(); for (const u of us) { if (u.sail) continue; let l = by.get(u.c); if (!l) by.set(u.c, l = []); l.push(u); }

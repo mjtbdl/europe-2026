@@ -1,7 +1,7 @@
 /* Europe 2026 — core: data, constants, state, geometry, paths, saving */
 'use strict';
 
-const VERSION = '5.23';                        // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
+const VERSION = '5.24';                        // release.repair: release 1 is 1.0, its first repair 1.1, release 2 is 2.0. On the start screen and in the Game menu
 const STORE = 'eu2026';                        // first part of every name kept on the phone
 let START;                                     // the first day { y, m, d } (month is 0-based)
 let MEN;                                       // soldiers in a full infantry brigade (other types: TYPES.men)
@@ -602,7 +602,7 @@ const Save = {
     }
     this.busy = true; let cloud = null;
     try {
-      const rec = { t: Date.now(), day: G.day, player: G.player, name: cname(G.player), diff: G.diff, map: M.HEX }; rec.data = await packString(serialize());   // the game can be left while it is packed
+      const rec = { t: Date.now(), day: G.day, player: G.player, name: cname(G.player), spec: G.spec, diff: G.diff, map: M.HEX }; rec.data = await packString(serialize());   // the game can be left while it is packed
       try { localStorage.setItem(SAVE_KEY, JSON.stringify(rec)); this.lastLocal = rec.t; } catch (e) { }
       lastSnapshot = rec; this.savedDay = rec.day; if (this.db && opts.cloud !== false) cloud = this.send(rec);
     } finally { this.busy = false; UI.refreshSaveState(); for (const r of opts.here || []) r();
